@@ -1,6 +1,6 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
 import { CURRENCY_OPTIONS } from "@chipin/core/currencies"
-import { todayISO } from "@chipin/core/date"
+import { shortDateLabel, todayISO } from "@chipin/core/date"
 import { offsetDateISO } from "@chipin/core/expense-editor"
 import type { Person, SuggestionBody } from "@chipin/core/generated/model"
 import { currencySymbol, formatMoney, fromMinor } from "@chipin/core/money"
@@ -460,6 +460,13 @@ export function SettleUpDialog({
   }
 
   const check = validatePaymentDraft(draft, paymentGroupId, meId || undefined)
+  const amountCheckMessage =
+    !check.ok &&
+    draft.fromId !== "" &&
+    draft.toId !== "" &&
+    draft.fromId !== draft.toId
+      ? check.message
+      : null
   const canSubmit = formVisible && check.ok
 
   const save = async () => {
@@ -802,22 +809,17 @@ export function SettleUpDialog({
                       Amount
                     </span>
                     <div className="relative">
-                      {amount === "" ? null : (
-                        <span
-                          aria-hidden
-                          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-mono text-muted-foreground text-sm"
-                        >
-                          {currencySymbol(currency)}
-                        </span>
-                      )}
+                      <span
+                        aria-hidden
+                        className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-mono text-muted-foreground text-sm"
+                      >
+                        {currencySymbol(currency)}
+                      </span>
                       <Input
                         aria-label="Amount"
                         className={cn(
                           "h-10 font-mono",
-                          amount !== "" &&
-                            (currencySymbol(currency).length > 2
-                              ? "pl-12"
-                              : "pl-8")
+                          currencySymbol(currency).length > 2 ? "pl-12" : "pl-8"
                         )}
                         disabled={saving}
                         inputMode="decimal"
@@ -841,6 +843,15 @@ export function SettleUpDialog({
                     ))}
                   </select>
                 </div>
+                {amountCheckMessage ? (
+                  <p
+                    className="text-destructive text-xs"
+                    id="settle-up-validation"
+                    role="status"
+                  >
+                    {amountCheckMessage}
+                  </p>
+                ) : null}
                 {showEvaluated && amountResult.ok ? (
                   <p className="text-muted-foreground text-xs">
                     = {formatMoney(amountResult.amountMinor, currency)}
@@ -884,15 +895,28 @@ export function SettleUpDialog({
                       Yesterday
                     </Button>
                   </div>
-                  <input
-                    aria-label="Payment date"
-                    className={nativeControlClassName}
-                    disabled={saving}
-                    id="settle-up-date"
-                    onChange={(event) => setDate(event.target.value)}
-                    type="date"
-                    value={date}
-                  />
+                  <label
+                    className={cn(
+                      "relative inline-flex min-h-11 cursor-pointer items-center rounded-md border px-3 text-sm transition-colors sm:min-h-9",
+                      date !== today && date !== offsetDateISO(-1)
+                        ? "border-primary/40 bg-secondary text-secondary-foreground"
+                        : "border-input bg-card text-foreground hover:bg-muted"
+                    )}
+                  >
+                    {date !== today && date !== offsetDateISO(-1)
+                      ? shortDateLabel(date)
+                      : "Pick a date"}
+                    <input
+                      aria-label="Payment date"
+                      className="absolute inset-0 size-full cursor-pointer opacity-0"
+                      disabled={saving}
+                      onChange={(event) => setDate(event.target.value)}
+                      type="date"
+                      value={
+                        date !== today && date !== offsetDateISO(-1) ? date : ""
+                      }
+                    />
+                  </label>
                   {warnings.date ? (
                     <PaymentWarning>{warnings.date}</PaymentWarning>
                   ) : null}
@@ -914,7 +938,7 @@ export function SettleUpDialog({
           </div>
 
           <DialogFooter className="shrink-0 flex-col items-stretch gap-2 border-border border-t px-5 py-3 sm:flex-row sm:flex-wrap sm:justify-end">
-            {formVisible && !check.ok ? (
+            {formVisible && !check.ok && amountCheckMessage === null ? (
               <p
                 className="w-full text-left text-muted-foreground text-sm"
                 id="settle-up-validation"

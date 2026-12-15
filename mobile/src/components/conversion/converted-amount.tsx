@@ -3,6 +3,7 @@ import {
   friendBalanceApproxParts,
   friendBalanceApproxSentence,
 } from "@chipin/core/friend"
+import { formatMoney } from "@chipin/core/money"
 import type { StyleProp, TextStyle } from "react-native"
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
@@ -43,11 +44,13 @@ export function ApproximateMoney({
 export function ConvertedAmount({
   converted,
   direction,
+  directionWords,
   style,
   variant = "caption",
 }: {
   converted: ConvertedAmountValue | null | undefined
   direction?: "fragment" | "sentence"
+  directionWords?: string
   style?: StyleProp<TextStyle>
   variant?: "caption" | "small"
 }) {
@@ -90,6 +93,30 @@ export function ConvertedAmount({
   }
 
   const magnitude = Math.abs(converted.amountMinor)
+
+  if (directionWords && converted.amountMinor !== 0) {
+    return (
+      <AppText
+        accessibilityLabel={
+          `≈ ${directionWords} ` +
+          formatMoney(magnitude, converted.currency) +
+          ". " +
+          ratesSentence(converted.ratesDate)
+        }
+        style={style}
+        tone="muted"
+        variant={variant}
+      >
+        {`≈ ${directionWords} `}
+        <Money
+          amountMinor={magnitude}
+          currency={converted.currency}
+          tone="muted"
+          variant={variant}
+        />
+      </AppText>
+    )
+  }
 
   return (
     <ApproximateMoney

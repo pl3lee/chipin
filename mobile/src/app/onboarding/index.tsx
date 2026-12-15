@@ -117,7 +117,9 @@ export default function IntroScreen() {
             accessibilityElementsHidden={index !== page}
             contentContainerStyle={{
               ...contentColumn,
+              flexGrow: 1,
               gap: 24,
+              justifyContent: "center",
               paddingBottom: 24,
               paddingHorizontal: 24,
               paddingTop: 48,
@@ -175,6 +177,11 @@ export default function IntroScreen() {
 
 function ReceiptIllustration({ page }: { page: OnboardingIntroPage }) {
   const { colors } = useTheme()
+  const lines = [
+    { amount: "$40.00", label: "Taxi home" },
+    { amount: "$18.50", label: "Groceries" },
+    { amount: "$120.00", label: "Dinner" },
+  ]
 
   return (
     <View
@@ -204,23 +211,11 @@ function ReceiptIllustration({ page }: { page: OnboardingIntroPage }) {
         >
           <BrandMark color={colors.onAccent} height={28} />
         </View>
-        <View style={{ flex: 1, gap: 6 }}>
-          <View
-            style={{
-              backgroundColor: colors.border,
-              borderRadius: 4,
-              height: 7,
-              width: "80%",
-            }}
-          />
-          <View
-            style={{
-              backgroundColor: colors.border,
-              borderRadius: 4,
-              height: 7,
-              width: "52%",
-            }}
-          />
+        <View style={{ flex: 1, gap: 4 }}>
+          <AppText variant="heading">ChipIn</AppText>
+          <AppText tone="muted" variant="small">
+            Receipt
+          </AppText>
         </View>
       </View>
       <View
@@ -230,6 +225,19 @@ function ReceiptIllustration({ page }: { page: OnboardingIntroPage }) {
           borderTopWidth: 1,
         }}
       />
+      <View style={{ gap: 8 }}>
+        {lines.map((line) => (
+          <View
+            key={line.label}
+            style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
+          >
+            <AppText style={{ flex: 1 }} tone="muted" variant="small">
+              {line.label}
+            </AppText>
+            <AppText variant="money">{line.amount}</AppText>
+          </View>
+        ))}
+      </View>
       <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
         <View
           style={{
@@ -243,24 +251,9 @@ function ReceiptIllustration({ page }: { page: OnboardingIntroPage }) {
         >
           <Ionicons color={colors.accent} name={page.icon} size={26} />
         </View>
-        <View style={{ flex: 1, gap: 6 }}>
-          <View
-            style={{
-              backgroundColor: colors.cardAlt,
-              borderRadius: 4,
-              height: 7,
-              width: "72%",
-            }}
-          />
-          <View
-            style={{
-              backgroundColor: colors.cardAlt,
-              borderRadius: 4,
-              height: 7,
-              width: "46%",
-            }}
-          />
-        </View>
+        <AppText style={{ flex: 1 }} variant="small">
+          {page.title}
+        </AppText>
       </View>
     </View>
   )

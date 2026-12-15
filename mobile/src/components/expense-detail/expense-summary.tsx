@@ -95,27 +95,31 @@ export function ExpenseSummary({
       </View>
 
       {!payment && expense.converted ? (
-        <AppText
-          accessibilityLabel={convertedExpenseLine(expense.converted)}
-          tone="muted"
-          variant="caption"
-        >
-          {"≈ "}
-          <Money
-            amountMinor={expense.converted.total_minor}
-            currency={expense.converted.currency}
+        <View style={{ gap: 2 }}>
+          <AppText
+            accessibilityLabel={convertedExpenseLine(expense.converted)}
             tone="muted"
             variant="caption"
-          />
-          {" total · your share ≈ "}
-          <Money
-            amountMinor={expense.converted.my_share_minor}
-            currency={expense.converted.currency}
-            tone="muted"
-            variant="caption"
-          />
-          {` · rates of ${formatRatesDate(expense.converted.rates_date)}`}
-        </AppText>
+          >
+            {"≈ "}
+            <Money
+              amountMinor={expense.converted.total_minor}
+              currency={expense.converted.currency}
+              tone="muted"
+              variant="caption"
+            />
+            {" · your share ≈ "}
+            <Money
+              amountMinor={expense.converted.my_share_minor}
+              currency={expense.converted.currency}
+              tone="muted"
+              variant="caption"
+            />
+          </AppText>
+          <AppText tone="muted" variant="caption">
+            {`Rates of ${formatRatesDate(expense.converted.rates_date)}`}
+          </AppText>
+        </View>
       ) : null}
 
       {deleted ? (

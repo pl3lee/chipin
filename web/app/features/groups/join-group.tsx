@@ -228,7 +228,7 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
             <GroupKindIcon kind={group.kind} size="lg" />
             <div className="min-w-0">
               <h1 className="truncate font-heading font-semibold text-3xl tracking-tight">
-                Join {group.name}
+                {alreadyMember ? group.name : `Join ${group.name}`}
               </h1>
               <p className="text-muted-foreground text-sm">
                 {pluralize(group.member_count, "person", "people")}
@@ -299,13 +299,10 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
           <Card className="mt-5">
             <CardContent className="grid gap-4">
               {alreadyMember ? (
-                <Alert>
-                  <UserPlus />
-                  <AlertTitle>You are already a member</AlertTitle>
-                  <AlertDescription>
-                    You do not need to accept this invite again.
-                  </AlertDescription>
-                </Alert>
+                <p className="text-muted-foreground text-sm">
+                  You are already a member. You do not need to accept this
+                  invite again.
+                </p>
               ) : (
                 <p className="text-muted-foreground text-sm">
                   You will join as {signedInAs ?? "yourself"}.
@@ -316,7 +313,7 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
             </CardContent>
 
             {alreadyMember ? (
-              <CardFooter className="border-border border-t border-dashed">
+              <CardFooter className="border-border border-t">
                 <Button
                   className="w-full"
                   nativeButton={false}

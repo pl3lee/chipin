@@ -30,7 +30,7 @@ import { DetailSection } from "./section"
 const CHECK_SIZE = 22
 const FACE_SIZE = 22
 const FACE_OVERLAP = -8
-const FACES_SHOWN = 4
+const FACES_SHOWN = 2
 const CAPTION_LINE_HEIGHT = 16
 
 export type { ClaimablePerson }

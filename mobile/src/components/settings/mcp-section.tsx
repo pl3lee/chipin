@@ -24,7 +24,14 @@ export function McpSection({ origin }: { origin: string }) {
   const client = mcpClient(clientId)
   const endpoint = mcpUrl(origin)
   const snippet = client.snippet(origin)
-  const wrappedSnippet = snippet.replace(/\//g, "/\u200b")
+  const snippetParts = snippet
+    .split(endpoint)
+    .flatMap((part, index, parts) =>
+      index === parts.length - 1
+        ? [part.replace(/\//g, "/\u200b")]
+        : [part.trimEnd(), endpoint, ""]
+    )
+    .filter((part) => part !== "")
 
   const share = async () => {
     setMessage(null)
@@ -125,13 +132,16 @@ export function McpSection({ origin }: { origin: string }) {
               value={snippet}
             />
           </View>
-          <AppText
-            selectable
-            style={{ fontSize: 12, lineHeight: 17 }}
-            variant="mono"
-          >
-            {wrappedSnippet}
-          </AppText>
+          {snippetParts.map((part) => (
+            <AppText
+              key={part}
+              selectable
+              style={{ fontSize: 12, lineHeight: 17 }}
+              variant="mono"
+            >
+              {part}
+            </AppText>
+          ))}
         </View>
 
         {message ? (

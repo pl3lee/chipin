@@ -406,7 +406,7 @@ export function ActivityView() {
           )}
           {days.map((day) => (
             <section key={day.key}>
-              <h2 className="pb-2 font-medium text-muted-foreground text-xs">
+              <h2 className="pb-2 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
                 {day.label}
               </h2>
               <ul className="divide-y divide-border/70">

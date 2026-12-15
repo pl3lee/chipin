@@ -13,9 +13,11 @@ import { SettingsSection, SettingsSectionSkeleton } from "./settings-section"
 import { useGroupArchive } from "./use-group-archive"
 
 export function GroupSettingsDanger({
+  canDelete = true,
   group,
   onDeleted,
 }: {
+  canDelete?: boolean
   group: GroupBody
   onDeleted: () => void
 }) {
@@ -78,7 +80,7 @@ export function GroupSettingsDanger({
           Only possible when every balance is zero.
         </AppText>
         <Button
-          disabled={remove.isPending}
+          disabled={remove.isPending || !canDelete}
           label={remove.isPending ? "Deleting…" : "Delete group"}
           onPress={confirmDelete}
           variant="destructive"

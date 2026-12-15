@@ -19,14 +19,13 @@ import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 const ROW_FRAME: ViewStyle = {
-  alignItems: "center",
+  alignItems: "flex-start",
   flexDirection: "row",
   gap: 12,
   paddingVertical: 14,
 }
 const ICON_SIZE = 34
 const TEXT_GAP = 3
-const META_GAP = 4
 const TRAILING_GAP = 2
 
 const amountIn = ({
@@ -256,47 +255,12 @@ export function ExpenseRow({
             </View>
           ) : null}
         </View>
-        <View
-          style={{
-            alignItems: "center",
-            flexDirection: "row",
-            gap: META_GAP,
-          }}
-        >
-          {payer === null ? null : (
-            <>
-              <AppText
-                numberOfLines={1}
-                style={{ flexShrink: 1 }}
-                tone="muted"
-                variant="caption"
-              >
-                {payer}
-              </AppText>
-              <AppText style={{ flexShrink: 0 }} tone="muted" variant="caption">
-                ·
-              </AppText>
-            </>
-          )}
-          <AppText style={{ flexShrink: 0 }} tone="muted" variant="caption">
-            {formatShortDate(expense.date)}
-          </AppText>
-          {group === "" ? null : (
-            <>
-              <AppText style={{ flexShrink: 0 }} tone="muted" variant="caption">
-                ·
-              </AppText>
-              <AppText
-                numberOfLines={1}
-                style={{ flexShrink: 1 }}
-                tone="muted"
-                variant="caption"
-              >
-                {group}
-              </AppText>
-            </>
-          )}
-        </View>
+        <AppText tone="muted" variant="caption">
+          {payer}
+          {payer === null ? null : " · "}
+          {formatShortDate(expense.date)}
+          {group === "" ? null : " · " + group}
+        </AppText>
       </View>
       {effect === null && convertedAmount === null ? null : (
         <View style={{ alignItems: "flex-end", gap: TRAILING_GAP }}>
@@ -361,7 +325,7 @@ export function ExpenseRowSkeleton({
           style={{
             alignItems: "center",
             flexDirection: "row",
-            gap: META_GAP,
+            gap: 4,
           }}
         >
           <SkeletonText variant="caption" width="40%" />

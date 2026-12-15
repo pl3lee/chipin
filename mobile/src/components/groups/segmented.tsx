@@ -12,17 +12,20 @@ const EQUAL_PADDING = 6
 const PILL_PADDING = 14
 
 export function Segmented<T extends string>({
+  columns,
   equal = false,
   onChange,
   options,
   value,
 }: {
+  columns?: number
   /** Split one row into equal segments instead of a wrapping row of pills. */
   equal?: boolean
   onChange: (next: T) => void
   options: readonly { id: T; label: string }[]
   value: T
 }) {
+  const stretches = equal || columns !== undefined
   const { colors } = useTheme()
 
   const items = options.map((option) => {
@@ -42,15 +45,15 @@ export function Segmented<T extends string>({
           borderColor: selected ? colors.accent : colors.border,
           borderRadius: radii.pill,
           borderWidth: 1,
-          flex: equal ? 1 : undefined,
+          flex: stretches ? 1 : undefined,
           justifyContent: "center",
           minHeight: SEGMENT_HEIGHT,
           opacity: pressed ? 0.65 : 1,
-          paddingHorizontal: equal ? EQUAL_PADDING : PILL_PADDING,
+          paddingHorizontal: stretches ? EQUAL_PADDING : PILL_PADDING,
         })}
       >
         <AppText
-          maxFontSizeMultiplier={equal ? 1.2 : undefined}
+          maxFontSizeMultiplier={stretches ? 1.2 : undefined}
           numberOfLines={1}
           tone={selected ? "accent" : "ink"}
           variant="small"
@@ -60,6 +63,23 @@ export function Segmented<T extends string>({
       </Pressable>
     )
   })
+
+  if (columns !== undefined) {
+    const rows: (typeof items)[number][][] = []
+    for (let index = 0; index < items.length; index += columns) {
+      rows.push(items.slice(index, index + columns))
+    }
+    return (
+      <View style={{ gap: EQUAL_GAP }}>
+        {rows.map((row, rowIndex) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: rows are in a fixed order
+          <View key={rowIndex} style={{ flexDirection: "row", gap: EQUAL_GAP }}>
+            {row}
+          </View>
+        ))}
+      </View>
+    )
+  }
 
   if (equal) {
     return <View style={{ flexDirection: "row", gap: EQUAL_GAP }}>{items}</View>
@@ -76,12 +96,32 @@ export function Segmented<T extends string>({
   )
 }
 
-export function SegmentedSkeleton({ segments }: { segments: number }) {
+export function SegmentedSkeleton({
+  columns,
+  segments,
+}: {
+  columns?: number
+  segments: number
+}) {
+  const rows: number[][] = []
+  const perRow = columns ?? segments
+  for (let index = 0; index < segments; index += perRow) {
+    rows.push(
+      Array.from(
+        { length: Math.min(perRow, segments - index) },
+        (_, slot) => index + slot
+      )
+    )
+  }
   return (
-    <View style={{ flexDirection: "row", gap: EQUAL_GAP }}>
-      {Array.from({ length: segments }, (_, index) => index).map((slot) => (
-        <View key={`segment-skeleton-${slot}`} style={{ flex: 1 }}>
-          <SkeletonBlock height={SEGMENT_HEIGHT} radius={radii.pill} />
+    <View style={{ gap: EQUAL_GAP }}>
+      {rows.map((row) => (
+        <View key={row[0]} style={{ flexDirection: "row", gap: EQUAL_GAP }}>
+          {row.map((slot) => (
+            <View key={`segment-skeleton-${slot}`} style={{ flex: 1 }}>
+              <SkeletonBlock height={SEGMENT_HEIGHT} radius={radii.pill} />
+            </View>
+          ))}
         </View>
       ))}
     </View>

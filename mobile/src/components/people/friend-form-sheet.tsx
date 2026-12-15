@@ -191,7 +191,7 @@ export function FriendFormSheet({
           hint={
             editing
               ? "With the right email they can sign in and take over this placeholder."
-              : "With an email, an existing ChipIn member is added straight to your friends."
+              : "With an email, they can sign in and claim their history."
           }
           keyboardType="email-address"
           label="Email (optional)"

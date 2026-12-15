@@ -93,14 +93,22 @@ const paymentAmount = (activity: ActivityBody): string | null => {
 const actorSegments = (activity: ActivityBody, meId: string) =>
   isMe(activity, meId) ? plain("You") : strong(actorName(activity, meId))
 
-const conversionScope = (activity: ActivityBody): ActivitySegment[] => {
+const conversionScope = (
+  activity: ActivityBody,
+  meId: string
+): ActivitySegment[] => {
   const group = groupName(activity)
   const target = activity.payload.currency
 
+  if (group) {
+    return [
+      strong(group),
+      plain(" balances"),
+      ...(target ? [plain(" to "), strong(target)] : []),
+    ]
+  }
   return [
-    ...(group
-      ? [strong(group), plain(" balances")]
-      : [strong("the direct balance")]),
+    plain(isMe(activity, meId) ? "your balance" : "a direct balance"),
     ...(target ? [plain(" to "), strong(target)] : []),
   ]
 }
@@ -258,7 +266,7 @@ const activitySegments = (
         context
       )
     case "currency_converted":
-      return [actor, plain(" converted "), ...conversionScope(activity)]
+      return [actor, plain(" converted "), ...conversionScope(activity, meId)]
     case "conversion_deleted":
     case "conversion_restored": {
       const target = activity.payload.currency

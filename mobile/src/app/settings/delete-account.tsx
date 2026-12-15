@@ -92,7 +92,7 @@ export default function DeleteAccountScreen() {
           dispatch({ confirmation, type: "confirmationChanged" })
         }
         onSubmitEditing={() => void submit()}
-        placeholder={DELETE_ACCOUNT_CONFIRM_WORD}
+        placeholder={`Type ${DELETE_ACCOUNT_CONFIRM_WORD}`}
         returnKeyType="done"
         value={state.confirmation}
       />

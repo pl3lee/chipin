@@ -1,3 +1,4 @@
+import { friendlyErrorMessage } from "@chipin/core/errors"
 import type { Telemetry } from "@chipin/core/telemetry"
 import * as SecureStore from "expo-secure-store"
 import {
@@ -96,10 +97,7 @@ export const describeSessionError = (error: unknown): string => {
   if (error instanceof DiscoveryError) {
     return error.message
   }
-  if (error instanceof Error && error.message !== "") {
-    return error.message
-  }
-  return "Something went wrong. Try again."
+  return friendlyErrorMessage(error)
 }
 
 // sessionGeneration changes only when a session starts or ends, never on a
@@ -128,8 +126,16 @@ export const clearToken = async (): Promise<void> => {
   sessionGeneration += 1
   resetOpenedPushPaths()
   clearOnboardingDone()
-  await SecureStore.deleteItemAsync(TOKEN_KEY)
-  update({ pendingSetupSkip: false, telemetry: null, token: null })
+  await Promise.all([
+    SecureStore.deleteItemAsync(TOKEN_KEY),
+    SecureStore.deleteItemAsync(PENDING_INVITE_KEY),
+  ])
+  update({
+    pendingInvite: null,
+    pendingSetupSkip: false,
+    telemetry: null,
+    token: null,
+  })
 }
 
 /** Records that this phone finished the flow for this person on this server. */
@@ -373,10 +379,14 @@ export const markReady = (patch: Partial<SessionState> = {}) => {
 export const markAccountDeleted = async (notice: string): Promise<void> => {
   sessionGeneration += 1
   clearOnboardingDone()
-  await SecureStore.deleteItemAsync(TOKEN_KEY)
+  await Promise.all([
+    SecureStore.deleteItemAsync(TOKEN_KEY),
+    SecureStore.deleteItemAsync(PENDING_INVITE_KEY),
+  ])
   update({
     message: null,
     notice,
+    pendingInvite: null,
     pendingSetupSkip: false,
     phase: "needs-sign-in",
     telemetry: null,

@@ -59,3 +59,5 @@ export const longDateLabel = (value: string): string => {
   )
   return longDayFormatter.format(date)
 }
+
+export const ratesDateLabel = (value: string): string => longDateLabel(value)

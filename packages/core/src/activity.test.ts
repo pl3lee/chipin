@@ -184,18 +184,24 @@ describe("describeActivity", () => {
     ).toEqual(["Sam Rivera", "Lisbon trip", "CAD"])
   })
 
-  it("names the direct balance for a direct conversion", () => {
+  it("names a direct balance for a direct conversion by someone else", () => {
     const value = activity("currency_converted", {
       payload: { currency: "CAD" },
     })
-    expect(sentence(value)).toBe(
-      "Sam Rivera converted the direct balance to CAD"
-    )
+    expect(sentence(value)).toBe("Sam Rivera converted a direct balance to CAD")
     expect(
       describeActivity(value, meId)
         .filter((segment) => segment.emphasis)
         .map((segment) => segment.text)
-    ).toEqual(["Sam Rivera", "the direct balance", "CAD"])
+    ).toEqual(["Sam Rivera", "CAD"])
+  })
+
+  it("says your balance for my own direct conversion", () => {
+    const value = activity("currency_converted", {
+      actor: me,
+      payload: { currency: "CAD" },
+    })
+    expect(sentence(value)).toBe("You converted your balance to CAD")
   })
 
   it("reads an undone and a restored conversion", () => {

@@ -101,18 +101,20 @@ const sentencePartsText = (parts: readonly BalanceSentencePart[]): string =>
 
 export const friendBalanceSentenceParts = (
   name: string,
-  balances: readonly MoneyBody[] | null | undefined
+  balances: readonly MoneyBody[] | null | undefined,
+  fullName?: string
 ): BalanceSentencePart[] => {
   const claims = friendBalanceClaims(balances)
   const trimmed = name.trim()
+  const settledName = fullName?.trim() || trimmed
   const them = trimmed || "them"
 
   if (claims.length === 0) {
     return [
       {
         kind: "text",
-        text: trimmed
-          ? `You are all settled up with ${trimmed}.`
+        text: settledName
+          ? `You are all settled up with ${settledName}.`
           : "You are all settled up.",
       },
     ]
@@ -147,8 +149,10 @@ export const friendBalanceSentenceParts = (
 
 export const friendBalanceSentence = (
   name: string,
-  balances: readonly MoneyBody[] | null | undefined
-): string => sentencePartsText(friendBalanceSentenceParts(name, balances))
+  balances: readonly MoneyBody[] | null | undefined,
+  fullName?: string
+): string =>
+  sentencePartsText(friendBalanceSentenceParts(name, balances, fullName))
 
 export const friendBalanceRowParts = (
   balances: readonly MoneyBody[] | null | undefined,
@@ -205,8 +209,8 @@ export const friendBalanceApproxParts = (
   const label =
     style === "sentence"
       ? owed
-        ? BALANCE_STATUS_YOU_ARE_OWED
-        : BALANCE_STATUS_YOU_OWE
+        ? BALANCE_SUMMARY_YOU_ARE_OWED
+        : BALANCE_SUMMARY_YOU_OWE
       : owed
         ? BALANCE_FRAGMENT_OWES_YOU
         : BALANCE_FRAGMENT_YOU_OWE

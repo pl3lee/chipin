@@ -64,6 +64,7 @@ export type SessionActions = {
 type PreparedTarget = {
   check: ServerCheckSuccess
   discovery: Discovery
+  localToken: string | null
   origin: string
 }
 
@@ -98,11 +99,15 @@ export const createSessionActions = (): SessionActions => {
   const prepareTarget = async (origin: string): Promise<PreparedTarget> => {
     const check = await checkTargetServer(origin)
     const discovery = await discoverServer(origin)
-    return { check, discovery, origin }
+    const localToken =
+      discovery.signIn === "local-bypass"
+        ? await fetchLocalBypassToken(origin)
+        : null
+    return { check, discovery, localToken, origin }
   }
 
   const adoptTarget = async (
-    { check, discovery, origin }: PreparedTarget,
+    { check, discovery, localToken, origin }: PreparedTarget,
     invite: PendingInvite | null
   ) => {
     if (invite !== null) {
@@ -113,7 +118,7 @@ export const createSessionActions = (): SessionActions => {
     const server: Discovery = { ...discovery, signup: check.signupMode }
 
     if (discovery.signIn === "local-bypass") {
-      const token = await fetchLocalBypassToken(origin)
+      const token = localToken ?? (await fetchLocalBypassToken(origin))
       await beginSession(token, { discovery: server, origin })
       return
     }

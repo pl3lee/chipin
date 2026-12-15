@@ -15,18 +15,15 @@ import {
   type HomePerson,
   type HomeStanding,
   homeConversionLine,
+  homeConversionPartSeparator,
   homeConversionPartSuffix,
   homeConversionParts,
   homeFigures,
   homeNetGroups,
   homePeople,
   homePersonBalanceParts,
-  homePersonSourcesLine,
-  homePersonSourcesMixed,
   homeStanding,
   homeSummaryGroups,
-  SOURCE_DIRECTION_OWE,
-  SOURCE_DIRECTION_OWED,
 } from "@chipin/core/home"
 import { personAccessibleName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
@@ -237,7 +234,7 @@ function ConversionLine({
               tone="muted"
               variant="small"
             >
-              {index > 0 ? HOME_CONVERSION_SEPARATOR : ""}
+              {homeConversionPartSeparator(index, parts.length)}
               <Money
                 amountMinor={part.amountMinor}
                 currency={part.currency}
@@ -314,7 +311,6 @@ function PersonRow({
   // stacks the way the friends list does.
   const stacked = useStackedRows()
   const name = entry.person.name.trim() || "Someone"
-  const sourcesMixed = homePersonSourcesMixed(entry)
   const balanceParts = homePersonBalanceParts(entry)
 
   const settleUp = (
@@ -379,37 +375,6 @@ function PersonRow({
               )}
             </AppText>
             <ConvertedAmount converted={entry.converted} direction="fragment" />
-            {entry.sources.length > 0 ? (
-              <AppText
-                accessibilityLabel={homePersonSourcesLine(entry)}
-                tone="muted"
-                variant="caption"
-              >
-                {entry.sources.map((source, index) => (
-                  <AppText
-                    key={`${source.groupId ?? "direct"}-${source.currency}`}
-                    tone="muted"
-                    variant="caption"
-                  >
-                    {index > 0 ? HOME_SOURCES_SEPARATOR : ""}
-                    {source.label}
-                    {sourcesMixed
-                      ? `, ${
-                          source.amountMinor > 0
-                            ? SOURCE_DIRECTION_OWED
-                            : SOURCE_DIRECTION_OWE
-                        } `
-                      : " "}
-                    <Money
-                      amountMinor={Math.abs(source.amountMinor)}
-                      currency={source.currency}
-                      tone={source.amountMinor > 0 ? "owed" : "owe"}
-                      variant="caption"
-                    />
-                  </AppText>
-                ))}
-              </AppText>
-            ) : null}
           </View>
         </Pressable>
         {stacked ? null : settleUp}
@@ -510,7 +475,7 @@ export default function HomeScreen() {
   return (
     <Screen
       footer={
-        <View style={{ alignItems: "center", paddingVertical: 8 }}>
+        <View style={{ alignItems: "center", paddingVertical: 4 }}>
           <View
             style={[
               contentColumn,
@@ -576,11 +541,7 @@ export default function HomeScreen() {
           <AppText tone="muted">
             Add a group or an expense and ChipIn keeps track of who owes whom.
           </AppText>
-          <Button
-            label="New group"
-            onPress={() => router.push("/group/new")}
-            variant="secondary"
-          />
+          <Button label="New group" onPress={() => router.push("/group/new")} />
           <Pressable
             accessibilityRole="link"
             hitSlop={8}

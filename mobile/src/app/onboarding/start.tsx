@@ -18,11 +18,7 @@ import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import {
-  choiceDestination,
-  introSkip,
-  type OnboardingChoice,
-} from "@/lib/onboarding"
+import { choiceDestination, type OnboardingChoice } from "@/lib/onboarding"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useFinishOnboarding } from "@/session/onboarding"
 import { radii } from "@/theme/tokens"
@@ -66,11 +62,6 @@ export default function StartScreen() {
     target(choiceDestination(choice))
   }
 
-  const skip = () => {
-    finish(me)
-    target(introSkip(false))
-  }
-
   return (
     <Screen contentStyle={{ paddingTop: 16 }}>
       <FlowBack onPress={() => target({ kind: "back" })} />
@@ -92,21 +83,6 @@ export default function StartScreen() {
             />
           ))}
         </View>
-
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={8}
-          onPress={skip}
-          style={({ pressed }) => ({
-            alignItems: "center",
-            alignSelf: "center",
-            justifyContent: "center",
-            minHeight: 44,
-            opacity: pressed ? 0.6 : 1,
-          })}
-        >
-          <AppText tone="muted">Skip</AppText>
-        </Pressable>
       </View>
     </Screen>
   )

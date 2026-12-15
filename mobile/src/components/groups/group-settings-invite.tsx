@@ -77,7 +77,7 @@ export function GroupSettingsInvite({ group }: { group: GroupBody }) {
         }}
       >
         <AppText selectable variant="mono">
-          {inviteUrl}
+          {inviteUrl?.replaceAll("/", "/\u200b")}
         </AppText>
       </View>
 

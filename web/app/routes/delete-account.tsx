@@ -1,8 +1,10 @@
-import { Mail, Smartphone, Trash2 } from "lucide-react"
-import { Link } from "react-router"
+import { Mail, Monitor, Smartphone, Trash2 } from "lucide-react"
+import type { LoaderFunctionArgs } from "react-router"
+import { data, Link, useLoaderData } from "react-router"
 
 import { BrandLogo } from "~/components/brand-mark"
 import { buttonVariants } from "~/components/ui/button"
+import { getOptionalUser } from "~/lib/auth.server"
 import { cn } from "~/lib/utils"
 
 export const SUPPORT_EMAIL = "support@getchipin.app"
@@ -27,7 +29,14 @@ const whatStays = [
   "You stay in those groups as Deleted user, and anyone who owes you or is owed money can still settle up.",
 ] as const
 
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const { headers, user } = await getOptionalUser(request)
+
+  return data({ signedIn: user !== null }, { headers })
+}
+
 export default function DeleteAccountPage() {
+  const { signedIn } = useLoaderData<typeof loader>()
   return (
     <main className="min-h-svh bg-background text-foreground">
       <div className="mx-auto flex min-h-svh w-full max-w-2xl flex-col px-5 py-6 sm:px-8">
@@ -73,7 +82,7 @@ export default function DeleteAccountPage() {
             </div>
             <div className="flex flex-col gap-1">
               <p className="flex items-center gap-2 font-medium">
-                <Trash2 className="size-4 shrink-0 text-muted-foreground" />
+                <Monitor className="size-4 shrink-0 text-muted-foreground" />
                 Web
               </p>
               <p className="text-muted-foreground leading-relaxed">
@@ -84,12 +93,21 @@ export default function DeleteAccountPage() {
                 in the section at the bottom of the page.
               </p>
             </div>
-            <Link
-              className={cn(buttonVariants({ variant: "outline" }), "w-fit")}
-              to="/app/settings"
-            >
-              Open settings
-            </Link>
+            {signedIn ? (
+              <Link
+                className={cn(buttonVariants({ variant: "outline" }), "w-fit")}
+                to="/app/settings"
+              >
+                Open settings
+              </Link>
+            ) : (
+              <Link
+                className={cn(buttonVariants({ variant: "outline" }), "w-fit")}
+                to="/"
+              >
+                Sign in to open Settings
+              </Link>
+            )}
           </section>
 
           <section className="space-y-4 border-border border-t px-6 py-5">

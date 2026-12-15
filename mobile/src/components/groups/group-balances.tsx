@@ -30,16 +30,22 @@ import { useTheme } from "@/theme/use-theme"
 
 const SECTIONS_GAP = 24
 const MEMBER_ROW: ViewStyle = {
-  alignItems: "center",
+  alignItems: "flex-start",
   flexDirection: "row",
   gap: 12,
   paddingVertical: 10,
 }
 const MEMBER_AVATAR_SIZE = 30
 const TRAILING_GAP = 2
-const DEBT_ROW: ViewStyle = { gap: 6, paddingVertical: 10 }
+const DEBT_ROW: ViewStyle = {
+  alignItems: "center",
+  flexDirection: "row",
+  gap: 8,
+  paddingVertical: 10,
+}
 const DEBT_LINE: ViewStyle = {
   alignItems: "baseline",
+  flex: 1,
   flexDirection: "row",
   gap: 8,
 }
@@ -100,6 +106,15 @@ function MemberBalances({
       <ConvertedAmount
         converted={toConvertedAmount(converted)}
         direction={isMe ? "sentence" : undefined}
+        directionWords={
+          isMe
+            ? undefined
+            : converted && converted.amount_minor !== 0
+              ? converted.amount_minor > 0
+                ? "is owed"
+                : "owes"
+              : undefined
+        }
       />
     </View>
   )
@@ -189,11 +204,11 @@ export function GroupBalances({
 
       <View>
         <SectionLabel>Debts</SectionLabel>
-        <AppText tone="muted" variant="small">
-          {simplified
-            ? "Netted across the group, so the fewest payments settle everyone."
-            : "Each expense creates a debt back to whoever paid it."}
-        </AppText>
+        {simplified ? (
+          <AppText tone="muted" variant="small">
+            Netted across the group, so the fewest payments settle everyone.
+          </AppText>
+        ) : null}
 
         {debts.length === 0 ? (
           <AppText tone="muted" variant="small">

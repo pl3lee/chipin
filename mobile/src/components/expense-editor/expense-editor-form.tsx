@@ -983,8 +983,11 @@ export function ExpenseEditorForm({
                       alignItems: "center",
                       flexDirection: "row",
                       gap: 4,
+                      justifyContent: "center",
                       minHeight: 44,
+                      minWidth: 44,
                       opacity: pressed ? 0.6 : 1,
+                      paddingHorizontal: 8,
                     })}
                   >
                     <AppText tone="accent" variant="small">
@@ -1073,8 +1076,9 @@ export function ExpenseEditorForm({
               <View style={{ flexDirection: "row", gap: 10 }}>
                 {state.mode === "create" ? (
                   <Button
+                    accessibilityLabel={SAVE_AND_ADD_LABEL}
                     disabled={saving || createFriend.isPending}
-                    label={SAVE_AND_ADD_LABEL}
+                    label="Save & new"
                     onPress={() => void save("another")}
                     style={{ opacity: previewable ? undefined : 0.6 }}
                     variant="ghost"

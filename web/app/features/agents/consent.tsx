@@ -43,12 +43,14 @@ export function ConsentCard({
   return (
     <Card>
       <CardHeader>
-        <h1 className="text-balance font-heading font-semibold text-2xl tracking-tight">
+        <h1 className="font-heading font-semibold text-2xl tracking-tight">
           {request.client.name} wants to use your ChipIn account
         </h1>
         <CardDescription>
           {host ? (
-            <span className="block truncate font-mono text-xs">{host}</span>
+            <span className="block truncate text-muted-foreground text-xs">
+              {host}
+            </span>
           ) : null}
           <span className="mt-0.5 block text-xs">{UNVERIFIED_CLIENT}</span>
         </CardDescription>

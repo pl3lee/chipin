@@ -322,18 +322,17 @@ export function GroupMembersCard({
                 : "Leave once your balance is settled."}
             </p>
           </div>
-          {canRemoveMember(myBalances) ? (
-            <Button
-              onClick={() => {
-                setLeaveError(null)
-                setLeavingOpen(true)
-              }}
-              variant="outline"
-            >
-              <LogOut />
-              Leave group
-            </Button>
-          ) : null}
+          <Button
+            disabled={!canRemoveMember(myBalances)}
+            onClick={() => {
+              setLeaveError(null)
+              setLeavingOpen(true)
+            }}
+            variant="outline"
+          >
+            <LogOut />
+            Leave group
+          </Button>
         </div>
       </CardContent>
 

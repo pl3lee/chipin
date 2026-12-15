@@ -174,7 +174,11 @@ export default function FriendScreen() {
   )
   const lines = body ? friendBalanceLines(body) : []
   const firstName = person ? friendShortName(person) : ""
-  const sentenceParts = friendBalanceSentenceParts(firstName, body?.balances)
+  const sentenceParts = friendBalanceSentenceParts(
+    firstName,
+    body?.balances,
+    person?.name
+  )
   const remindParts =
     person && canRemind(person)
       ? friendRemindLabelParts(firstName, body?.balances)
@@ -287,7 +291,7 @@ export default function FriendScreen() {
           </View>
 
           {lines.length > 0 ? (
-            <View style={{ gap: 4 }}>
+            <View style={{ gap: 4, paddingLeft: BALANCE_AVATAR_SIZE + 12 }}>
               {lines.map((line) => (
                 <View key={line.groupId ?? "direct"} style={{ gap: 1 }}>
                   <AppText tone="muted" variant="small">
@@ -308,7 +312,10 @@ export default function FriendScreen() {
                       </AppText>
                     ))}
                   </AppText>
-                  <ConvertedAmount converted={line.converted} />
+                  <ConvertedAmount
+                    converted={line.converted}
+                    direction="sentence"
+                  />
                 </View>
               ))}
             </View>

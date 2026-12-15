@@ -187,7 +187,7 @@ export default function SignInScreen() {
 
       {message ? <ErrorNotice message={message} /> : null}
 
-      <View style={{ gap: 16 }}>
+      <View style={{ gap: 16, marginTop: 4 }}>
         {showReview ? (
           <SignInLink
             label="App Review sign-in"

@@ -9,6 +9,8 @@ import { View } from "react-native"
 
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
+import { ScreenHeader } from "@/components/header"
+import { HeaderAction } from "@/components/header-action"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { describeConnectFailure } from "@/lib/connect-form"
@@ -20,7 +22,11 @@ import {
 } from "@/lib/invite-server"
 import { serverHost } from "@/lib/server-url"
 import { useSessionActions } from "@/session/provider"
-import { getSession, keepPendingInvite } from "@/session/store"
+import {
+  clearPendingInvite,
+  getSession,
+  keepPendingInvite,
+} from "@/session/store"
 import { useSession } from "@/session/use-session"
 
 export default function InviteServerScreen() {
@@ -124,6 +130,9 @@ export default function InviteServerScreen() {
       : `This invite is for a group on ${host}. You will sign out of ${signedInHost} and sign in there.`
 
   const leave = () => {
+    if (session.pendingInvite?.token === decision.token) {
+      void clearPendingInvite()
+    }
     if (router.canGoBack()) {
       router.back()
       return
@@ -153,15 +162,26 @@ export default function InviteServerScreen() {
   }
 
   return (
-    <Screen contentStyle={{ paddingTop: 32 }}>
+    <Screen
+      header={
+        <ScreenHeader
+          right={
+            <HeaderAction
+              accessibilityLabel="Cancel"
+              label="Cancel"
+              onPress={leave}
+            />
+          }
+        />
+      }
+    >
       <View style={{ gap: 10 }}>
         <AppText variant="display">{`Join a group on ${host}?`}</AppText>
         <AppText tone="muted">{body}</AppText>
       </View>
 
-      {error ? <ErrorNotice message={error} /> : null}
-
       <View style={{ gap: 12 }}>
+        {error ? <ErrorNotice message={error} /> : null}
         <Button
           label="Continue"
           loading={busy}

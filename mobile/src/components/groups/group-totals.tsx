@@ -1,4 +1,4 @@
-import { shortDateLabel } from "@chipin/core/date"
+import { ratesDateLabel } from "@chipin/core/date"
 import {
   rangeFilters,
   TOTALS_LEGEND_I_PAID,
@@ -137,7 +137,7 @@ export function GroupTotals({
   return (
     <View style={{ gap: TOTALS_GAP }}>
       <Segmented
-        equal
+        columns={2}
         onChange={setPreset}
         options={TOTALS_PRESETS}
         value={preset}
@@ -174,30 +174,21 @@ export function GroupTotals({
                 (in {total.currency})
               </AppText>
             ))}
-            <View
-              style={{
-                alignItems: "baseline",
-                flexDirection: "row",
-                gap: 10,
-                justifyContent: "space-between",
-              }}
-            >
-              <AppText tone="muted" variant="small">
-                Your share {totalsSection.data.insights.rates_date ? "≈ " : ""}
-                <Money
-                  amountMinor={totalsSection.data.insights.my_share_minor}
-                  currency={totalsSection.data.insights.currency}
-                  tone="ink"
-                  variant="small"
-                />
+            <AppText tone="muted" variant="small">
+              Your share {totalsSection.data.insights.rates_date ? "≈ " : ""}
+              <Money
+                amountMinor={totalsSection.data.insights.my_share_minor}
+                currency={totalsSection.data.insights.currency}
+                tone="ink"
+                variant="small"
+              />
+            </AppText>
+            {totalsSection.data.insights.rates_date ? (
+              <AppText tone="muted" variant="caption">
+                at {ratesDateLabel(totalsSection.data.insights.rates_date)}{" "}
+                rates
               </AppText>
-              {totalsSection.data.insights.rates_date ? (
-                <AppText tone="muted" variant="caption">
-                  at {shortDateLabel(totalsSection.data.insights.rates_date)}{" "}
-                  rates
-                </AppText>
-              ) : null}
-            </View>
+            ) : null}
           </View>
 
           {leftOutNote ? (
@@ -228,7 +219,7 @@ export function GroupTotals({
                           size={CATEGORY_ICON_SIZE}
                         />
                         <AppText
-                          numberOfLines={1}
+                          numberOfLines={2}
                           style={{ flex: 1 }}
                           variant="small"
                         >
@@ -300,7 +291,7 @@ export function TotalsSectionSkeleton({
     <View>
       <SectionLabelSkeleton width={44} />
       <View style={{ gap: TOTALS_GAP }}>
-        <SegmentedSkeleton segments={TOTALS_PRESETS.length} />
+        <SegmentedSkeleton columns={2} segments={TOTALS_PRESETS.length} />
         <GroupTotalsSkeleton compact={compact} />
       </View>
     </View>

@@ -757,6 +757,11 @@ function ExpenseDetail({
               className="size-11 shrink-0 sm:size-9"
               disabled={addComment.isPending || commentDraft.trim() === ""}
               size="icon-sm"
+              title={
+                commentDraft.trim() === ""
+                  ? "Write a comment to send it"
+                  : undefined
+              }
               type="submit"
             >
               {addComment.isPending ? (

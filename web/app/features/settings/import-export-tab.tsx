@@ -7,7 +7,6 @@ import {
   importedLabel,
   importMappingBody,
   importMappingIssue,
-  importMappingTarget,
   importPayerLabel,
   importPreviewRows,
   initialImportMapping,
@@ -32,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select"
+import { SettingsSectionHeader } from "~/features/settings/section-header"
 import { errorMessage } from "~/features/shell/error-message"
 import { useGetV1Groups, useGetV1Me } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
@@ -188,13 +188,6 @@ export function ImportExportTab() {
     </div>
   ) : null
 
-  const changeGroup = () => {
-    resetFile()
-    const trigger = document.getElementById("import-group")
-    trigger?.scrollIntoView({ block: "center" })
-    trigger?.focus()
-  }
-
   const previewRows = preview
     ? importPreviewRows(preview, (columns) =>
         importPayerLabel(
@@ -212,26 +205,10 @@ export function ImportExportTab() {
       )
     : null
 
-  const memberName = (personId: string): string | null => {
-    const member = members.find((candidate) => candidate.id === personId)
-
-    return member ? member.name : null
-  }
-
-  const mappedLabel = (draft: ImportMappingPerson): string =>
-    importMappingTarget(draft, memberName, meId)
-
   return (
     <section className="overflow-hidden rounded-[10px] border border-border bg-card">
-      <header className="flex items-start gap-2.5 border-border border-b px-6 py-5">
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Upload className="size-4" />
-        </span>
-        <div>
-          <h2 className="font-heading font-semibold text-lg tracking-tight">
-            Import from Splitwise
-          </h2>
-        </div>
+      <header className="border-border border-b px-6 py-5">
+        <SettingsSectionHeader icon={Upload} title="Import from Splitwise" />
       </header>
 
       <div className="space-y-4 px-6 py-5">
@@ -308,24 +285,8 @@ export function ImportExportTab() {
 
       {preview && (
         <div className="border-border border-t">
-          <div className="px-6 py-4">
-            <p className="font-medium text-sm">Import preview</p>
-            <p className="text-muted-foreground text-xs">
-              Nothing has been imported yet.
-            </p>
-          </div>
-          <div className="flex items-center gap-2 border-border border-t px-6 py-3">
-            <p className="text-sm">
-              Into {selectedGroup?.name ?? "selected group"}
-            </p>
-            <Button
-              disabled={busy === "import"}
-              onClick={changeGroup}
-              size="sm"
-              variant="ghost"
-            >
-              Change
-            </Button>
+          <div className="border-border border-b px-6 py-4">
+            <p className="font-medium text-sm">Preview</p>
           </div>
           {preview.sample_rows?.length ? (
             <div className="border-border border-t px-6 py-4">
@@ -371,11 +332,7 @@ export function ImportExportTab() {
                   key={draft.column}
                 >
                   <span className="min-w-0 flex-1 truncate font-medium text-sm">
-                    {draft.column}{" "}
-                    <span aria-hidden className="font-mono">
-                      →
-                    </span>{" "}
-                    {mappedLabel(draft)}
+                    {draft.column} (in file)
                     {draft.mode === "placeholder" ? (
                       <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-primary text-xs">
                         New
@@ -462,20 +419,13 @@ export function ImportExportTab() {
         </div>
       )}
 
-      <header className="flex items-start gap-2.5 border-border border-t px-6 py-5">
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <ArrowLeftRight className="size-4" />
-        </span>
-        <div>
-          <h2 className="font-heading font-semibold text-lg tracking-tight">
-            Export
-          </h2>
-        </div>
+      <header className="border-border border-t px-6 py-5">
+        <SettingsSectionHeader icon={ArrowLeftRight} title="Export" />
       </header>
 
       <div className="flex flex-col gap-2 border-border border-t px-6 py-5 sm:flex-row sm:items-center">
         <label className="font-medium text-sm sm:w-32" htmlFor="export-group">
-          Group
+          From
         </label>
         <Select
           items={groupItems}
@@ -483,7 +433,7 @@ export function ImportExportTab() {
           value={exportGroupId}
         >
           <SelectTrigger
-            aria-label="Group to export"
+            aria-label="Export from"
             className="w-full sm:w-72"
             id="export-group"
           >

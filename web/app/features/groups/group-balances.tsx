@@ -50,7 +50,7 @@ function MemberBalances({
   }
 
   return (
-    <span className="flex min-w-0 flex-col items-end gap-0.5 text-right">
+    <span className="flex min-w-0 flex-col items-start gap-0.5 text-left">
       {totals.map((total) => {
         const positive = total.amountMinor > 0
         const words = isMe
@@ -68,7 +68,7 @@ function MemberBalances({
               amountMinor={Math.abs(total.amountMinor)}
               className="font-medium"
               currency={total.currency}
-              tone={isMe ? (positive ? "owed" : "owe") : "muted"}
+              tone={positive ? "owed" : "owe"}
             />
           </span>
         )
@@ -81,6 +81,13 @@ function MemberBalances({
               ? "owed"
               : "owe"
             : null
+        }
+        directionWords={
+          !isMe && converted && converted.amountMinor !== 0
+            ? converted.amountMinor > 0
+              ? "is owed"
+              : "owes"
+            : undefined
         }
       />
     </span>
@@ -230,7 +237,7 @@ export function GroupBalances({
                 <span className="min-w-0 flex-1 truncate text-sm">
                   {displayName(member.person, meId)}
                 </span>
-                <div className="w-full min-w-0 pl-11 sm:ml-auto sm:w-auto sm:pl-0">
+                <div className="w-full min-w-0 pl-9">
                   <MemberBalances
                     converted={toConvertedAmount(member.converted)}
                     isMe={isMe}

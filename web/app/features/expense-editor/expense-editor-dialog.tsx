@@ -874,13 +874,16 @@ function ExpenseEditorForm({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2" id="expense-date">
+        <div
+          className="flex flex-wrap items-center gap-1.5 sm:gap-2"
+          id="expense-date"
+        >
           <Button
             className={cn(
-              "min-h-11 rounded-md border px-3 text-sm sm:min-h-9",
+              "min-h-11 rounded-md border px-2.5 text-sm sm:min-h-9 sm:px-3",
               state.date === today
                 ? "border-primary/40 bg-secondary text-secondary-foreground"
-                : "border-input bg-card text-muted-foreground hover:bg-muted"
+                : "border-input bg-card text-foreground hover:bg-muted"
             )}
             onClick={() => dispatch({ type: "setDate", value: today })}
             size="sm"
@@ -891,10 +894,10 @@ function ExpenseEditorForm({
           </Button>
           <Button
             className={cn(
-              "min-h-11 rounded-md border px-3 text-sm sm:min-h-9",
+              "min-h-11 rounded-md border px-2.5 text-sm sm:min-h-9 sm:px-3",
               state.date === offsetDateISO(-1)
                 ? "border-primary/40 bg-secondary text-secondary-foreground"
-                : "border-input bg-card text-muted-foreground hover:bg-muted"
+                : "border-input bg-card text-foreground hover:bg-muted"
             )}
             onClick={() =>
               dispatch({ type: "setDate", value: offsetDateISO(-1) })
@@ -907,10 +910,10 @@ function ExpenseEditorForm({
           </Button>
           <label
             className={cn(
-              "relative inline-flex min-h-11 cursor-pointer items-center rounded-md border px-3 text-sm transition-colors sm:min-h-9",
+              "relative inline-flex min-h-11 cursor-pointer items-center rounded-md border px-2.5 text-sm transition-colors sm:min-h-9 sm:px-3",
               state.date !== today && state.date !== offsetDateISO(-1)
                 ? "border-primary/40 bg-secondary text-secondary-foreground"
-                : "border-input bg-card text-muted-foreground hover:bg-muted"
+                : "border-input bg-card text-foreground hover:bg-muted"
             )}
           >
             {state.date !== today && state.date !== offsetDateISO(-1)

@@ -120,18 +120,6 @@ export function GroupDetail() {
         showSettleUp={hasMyDebt}
       />
 
-      {balances.state === "loading" ? (
-        <Skeleton className="mt-4 h-6 w-64" />
-      ) : balances.state === "failed" ? (
-        <SectionError
-          onRetry={balances.retry}
-          retrying={balances.retrying}
-          section="balances"
-        />
-      ) : (
-        <GroupPosition debts={debts} groupId={groupId} meId={me.id} />
-      )}
-
       {searchParams.get("invite") === "1" ? (
         <div className="mt-5">
           <GroupInviteCard
@@ -144,6 +132,18 @@ export function GroupDetail() {
           />
         </div>
       ) : null}
+
+      {balances.state === "loading" ? (
+        <Skeleton className="mt-4 h-6 w-64" />
+      ) : balances.state === "failed" ? (
+        <SectionError
+          onRetry={balances.retry}
+          retrying={balances.retrying}
+          section="balances"
+        />
+      ) : (
+        <GroupPosition debts={debts} groupId={groupId} meId={me.id} />
+      )}
 
       <div className="mt-6">
         <InputGroup className="w-full">

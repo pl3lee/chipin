@@ -33,6 +33,7 @@ import {
 } from "~/components/ui/dialog"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
+import { SettingsSectionHeader } from "~/features/settings/section-header"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1OauthConnectionsConnectionId,
@@ -80,13 +81,8 @@ export function AgentsTab({ origin }: AgentsTabProps) {
 
   return (
     <section className="overflow-hidden rounded-[10px] border border-border bg-card">
-      <header className="flex items-start gap-2.5 border-border border-b px-6 py-5">
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Bot className="size-4" />
-        </span>
-        <h2 className="font-heading font-semibold text-lg tracking-tight">
-          Connect an agent
-        </h2>
+      <header className="border-border border-b px-6 py-5">
+        <SettingsSectionHeader icon={Bot} title="Connect an agent" />
       </header>
 
       <div className="space-y-5 px-6 py-5">
@@ -112,7 +108,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
 
         <div className="flex flex-col gap-3">
           <ToggleGroup
-            className="max-w-full [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] sm:[mask-image:none]"
+            className="grid w-full grid-cols-3 overflow-visible"
             onValueChange={(value) => {
               const next = value[0]
               if (next) {
@@ -122,7 +118,11 @@ export function AgentsTab({ origin }: AgentsTabProps) {
             value={[clientId]}
           >
             {MCP_CLIENTS.map((option) => (
-              <ToggleGroupItem key={option.id} value={option.id}>
+              <ToggleGroupItem
+                className="min-w-0 shrink whitespace-normal px-1 text-center leading-tight"
+                key={option.id}
+                value={option.id}
+              >
                 {option.label}
               </ToggleGroupItem>
             ))}
@@ -130,7 +130,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
 
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <p className="break-all font-mono text-muted-foreground text-xs">
+              <p className="break-all text-muted-foreground text-xs">
                 {client.configPath}
               </p>
               <Button
@@ -169,13 +169,11 @@ export function AgentsTab({ origin }: AgentsTabProps) {
         </div>
       </div>
 
-      <header className="flex items-start gap-2.5 border-border border-t px-6 py-5">
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <MonitorSmartphone className="size-4" />
-        </span>
-        <h2 className="font-heading font-semibold text-lg tracking-tight">
-          Approve a device
-        </h2>
+      <header className="border-border border-t px-6 py-5">
+        <SettingsSectionHeader
+          icon={MonitorSmartphone}
+          title="Approve a device"
+        />
       </header>
       <div className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center">
         <Link
@@ -185,17 +183,12 @@ export function AgentsTab({ origin }: AgentsTabProps) {
           )}
           to="/device"
         >
-          Approve a device
+          Open device approval
         </Link>
       </div>
 
-      <header className="flex items-start gap-2.5 border-border border-t px-6 py-5">
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Plug className="size-4" />
-        </span>
-        <h2 className="font-heading font-semibold text-lg tracking-tight">
-          Connected agents
-        </h2>
+      <header className="border-border border-t px-6 py-5">
+        <SettingsSectionHeader icon={Plug} title="Connected agents" />
       </header>
       <div className="space-y-3 px-6 py-5">
         {connectionsQuery.isPending ? (

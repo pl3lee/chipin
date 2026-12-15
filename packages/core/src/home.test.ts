@@ -374,10 +374,12 @@ describe("homeConversionLine", () => {
     expect(homeConversionParts(figures)).toEqual([
       { amountMinor: 4821, currency: "EUR", direction: "owed" },
     ])
-    expect(homeConversionLine(figures)).toBe("Includes €48.21 converted")
+    expect(homeConversionLine(figures)).toBe(
+      "Includes €48.21, converted at today's rate."
+    )
   })
 
-  it("joins several converted currencies with and", () => {
+  it("joins several converted currencies with commas, a final and and the rate clause", () => {
     const figures = homeFigures(
       balances({
         totals: [
@@ -389,7 +391,7 @@ describe("homeConversionLine", () => {
     )
 
     expect(homeConversionLine(figures)).toBe(
-      "Includes €40.00 and £10.00 converted"
+      "Includes €40.00 and £10.00, converted at today's rate."
     )
   })
 
@@ -405,7 +407,24 @@ describe("homeConversionLine", () => {
       { amountMinor: 4000, currency: "EUR", direction: "owe" },
     ])
     expect(homeConversionLine(figures)).toBe(
-      "Includes €40.00 owed to you and €40.00 you owe converted"
+      "Includes €40.00 owed to you and €40.00 you owe, converted at today's rate."
+    )
+  })
+
+  it("joins three or more currencies with an Oxford comma", () => {
+    const figures = homeFigures(
+      balances({
+        totals: [
+          total("USD", 0, 1000, -1000),
+          total("CAD", 20000, 0, 20000),
+          total("EUR", 12773, 0, 12773),
+          total("JPY", 2400, 0, 2400),
+        ],
+      })
+    )
+
+    expect(homeConversionLine(figures)).toBe(
+      "Includes CA$200.00, €127.73, and ¥2,400, converted at today's rate."
     )
   })
 

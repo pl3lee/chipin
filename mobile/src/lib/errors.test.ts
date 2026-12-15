@@ -14,6 +14,9 @@ describe("describeError", () => {
     expect(describeError(new Error("Failed to fetch"))).toBe(
       "Can't reach your server. Check that it is running."
     )
+    expect(
+      describeError(new Error("fetch failed: java.net.ConnectException"))
+    ).toBe("Can't reach your server. Check that it is running.")
   })
 
   it("maps a 401 to the ended-session text", () => {
@@ -40,7 +43,9 @@ describe("describeError", () => {
     expect(
       describeError(apiError(422, { detail: "kind must be one of home" }))
     ).toBe("kind must be one of home")
-    expect(describeError(new Error("offline"))).toBe("offline")
+    expect(describeError(new Error("offline"))).toBe(
+      "Something went wrong. Try again."
+    )
     expect(describeError(undefined)).toBe("Something went wrong. Try again.")
     expect(describeError(new Error(""), "Custom fallback.")).toBe(
       "Custom fallback."

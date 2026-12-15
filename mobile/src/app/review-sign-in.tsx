@@ -3,7 +3,6 @@ import { type ComponentRef, useEffect, useRef, useState } from "react"
 import { type TextInput, View } from "react-native"
 
 import { Button } from "@/components/button"
-import { ErrorNotice } from "@/components/error-notice"
 import { FormFooter } from "@/components/form-footer"
 import { ScreenHeader } from "@/components/header"
 import { useKeyboardHeight, useScrollToFocused } from "@/components/keyboard"
@@ -117,15 +116,16 @@ export default function ReviewSignInScreen() {
             autoCapitalize="none"
             autoComplete="current-password"
             autoCorrect={false}
-            error={passwordError}
+            error={passwordError ?? error}
             inputRef={passwordRef}
             label="Password"
             onBlur={releaseOnBlur("password")}
             onChangeText={(value) => {
               setPassword(value)
               setPasswordError(null)
+              setError(null)
             }}
-            onFocus={revealOnFocus("password")}
+            onFocus={revealOnFocus("form")}
             onSubmitEditing={() => void submit()}
             returnKeyType="go"
             secureTextEntry
@@ -133,8 +133,6 @@ export default function ReviewSignInScreen() {
             value={password}
           />
         </View>
-
-        {error ? <ErrorNotice message={error} /> : null}
       </View>
     </Screen>
   )

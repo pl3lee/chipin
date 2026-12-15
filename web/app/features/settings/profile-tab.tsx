@@ -4,17 +4,12 @@ import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card"
+import { Card, CardContent, CardHeader } from "~/components/ui/card"
 import { Field, FieldError, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import { ReplayConsentSection } from "~/features/settings/replay-consent-section"
+import { SettingsSectionHeader } from "~/features/settings/section-header"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   type CurrentPerson,
@@ -77,16 +72,12 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
 
   return (
     <Card>
-      <CardHeader className="flex items-start gap-2.5">
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <UserRound className="size-4" />
-        </span>
-        <div>
-          <CardTitle>Profile</CardTitle>
-          <CardDescription>
-            Your name, default currency and email.
-          </CardDescription>
-        </div>
+      <CardHeader>
+        <SettingsSectionHeader
+          description="Your name, default currency and email."
+          icon={UserRound}
+          title="Profile"
+        />
       </CardHeader>
       <CardContent>
         <form
@@ -143,7 +134,7 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
               {isSaving ? "Saving..." : "Save changes"}
             </Button>
             {!isDirty && (
-              <span className="text-muted-foreground text-xs">
+              <span className="text-muted-foreground text-sm">
                 Everything is saved.
               </span>
             )}

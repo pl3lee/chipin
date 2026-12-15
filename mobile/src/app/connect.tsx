@@ -166,6 +166,13 @@ export default function ConnectScreen() {
               Traffic to this server is not encrypted.
             </AppText>
           ) : null}
+          {error ? (
+            <ErrorNotice
+              message={error.message}
+              onRetry={error.retryable ? continueToOfficial : undefined}
+              retryLabel="Retry"
+            />
+          ) : null}
           <AppText tone="muted" variant="caption">
             Your server address is saved on this device, and you can change it
             later.
@@ -173,7 +180,7 @@ export default function ConnectScreen() {
         </View>
       )}
 
-      {error ? (
+      {error && showOfficial ? (
         <ErrorNotice
           message={error.message}
           onRetry={error.retryable ? continueToOfficial : undefined}

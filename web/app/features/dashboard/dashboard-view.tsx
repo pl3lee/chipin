@@ -6,7 +6,6 @@ import {
 } from "@chipin/core/first-run"
 import {
   HOME_CONVERSION_PREFIX,
-  HOME_CONVERSION_SEPARATOR,
   HOME_CONVERSION_SUFFIX,
   HOME_SUMMARY_LABELS,
   type HomeConversionPart,
@@ -14,6 +13,7 @@ import {
   type HomePerson,
   type HomeStanding,
   homeConversionLine,
+  homeConversionPartSeparator,
   homeConversionPartSuffix,
   homeConversionParts,
   homeFigures,
@@ -108,14 +108,14 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
       <div className="mt-2 rounded-[10px] bg-primary/10">
         <PopoverTrigger
           aria-label={line}
-          className="flex min-h-11 w-full items-center gap-1.5 px-3 text-left text-muted-foreground text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          className="flex min-h-11 w-full items-start gap-1.5 px-3 py-2.5 text-left text-muted-foreground text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         >
-          <Info className="size-4 shrink-0" />
+          <Info className="mt-0.5 size-4 shrink-0" />
           <span>
             {HOME_CONVERSION_PREFIX}
             {parts.map((part, index) => (
               <span key={`${part.currency}-${part.direction}`}>
-                {index > 0 ? HOME_CONVERSION_SEPARATOR : ""}
+                {homeConversionPartSeparator(index, parts.length)}
                 <Money
                   amountMinor={part.amountMinor}
                   currency={part.currency}
@@ -358,7 +358,7 @@ function PersonRow({ entry }: { entry: HomePerson }) {
         </span>
       </Link>
       <Button
-        className="min-h-11 shrink-0 self-start sm:min-h-8 sm:self-center"
+        className="ml-11 min-h-11 shrink-0 self-start sm:ml-0 sm:min-h-8 sm:self-center"
         onClick={() => open({ personId: entry.person.id })}
         size="sm"
         variant="outline"

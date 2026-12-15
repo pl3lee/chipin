@@ -40,7 +40,7 @@ function GroupBalance({
   }
 
   return (
-    <span className="flex shrink-0 flex-col items-end gap-0.5 text-sm">
+    <span className="flex min-w-0 flex-col gap-0.5 text-sm max-[430px]:basis-full max-[430px]:pl-12 min-[431px]:shrink-0 min-[431px]:items-end">
       {totals.map((total) => (
         <span key={total.currency}>
           <span className="text-muted-foreground">
@@ -88,13 +88,15 @@ function GroupRow({
 
   return (
     <Link
-      className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
       to={`/app/groups/${group.id}`}
     >
       <GroupKindIcon kind={group.kind} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium text-sm">{group.name}</span>
-        <span className="block text-muted-foreground text-xs">
+      <span className="min-w-0 flex-1 basis-40">
+        <span className="block font-medium text-sm [overflow-wrap:anywhere]">
+          {group.name}
+        </span>
+        <span className="block whitespace-nowrap text-muted-foreground text-xs">
           {pluralize(members.length, "person", "people")}
         </span>
       </span>

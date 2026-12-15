@@ -1129,12 +1129,17 @@ function SettleUpForm({
                         style={{ flex: 1 }}
                         value={amount}
                       />
-                      <CurrencyPicker
-                        compact
-                        disabled={saving}
-                        onChange={setCurrency}
-                        value={currency}
-                      />
+                      <View style={{ gap: 6 }}>
+                        <AppText aria-hidden tone="muted" variant="small">
+                          {"\u00a0"}
+                        </AppText>
+                        <CurrencyPicker
+                          compact
+                          disabled={saving}
+                          onChange={setCurrency}
+                          value={currency}
+                        />
+                      </View>
                     </View>
 
                     {warnings.amount ? (

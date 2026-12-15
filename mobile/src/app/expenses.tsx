@@ -320,9 +320,7 @@ export default function ExpensesSearchScreen() {
               },
             }}
             onAddExpense={() => router.push("/expense/new")}
-            onClearFilters={
-              emptyActions.clearFilters ? clearFilters : undefined
-            }
+            onClearFilters={undefined}
             onClearSearch={emptyActions.clearSearch ? clearSearch : undefined}
             onEndReached={() => {
               if (

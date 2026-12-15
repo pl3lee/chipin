@@ -265,7 +265,7 @@ export default function NewGroupScreen() {
       router.replace(`/group/${created.id}?invite=1`)
       void askPushPermission()
     } catch (error) {
-      setFormError(describeError(error))
+      setFormError(describeError(error, "The group could not be created."))
     } finally {
       setSubmitting(false)
     }

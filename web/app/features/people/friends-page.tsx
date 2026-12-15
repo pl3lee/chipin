@@ -155,7 +155,7 @@ export function FriendsPage() {
                   return (
                     <li className="py-0" key={friend.id}>
                       <Link
-                        className="flex flex-col gap-1 px-4 py-3 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:gap-3"
+                        className="flex flex-col gap-1 px-4 py-3 transition-colors hover:bg-muted/40"
                         to={`/app/friends/${friend.id}`}
                       >
                         <span className="flex min-w-0 flex-1 items-center gap-3">
@@ -175,7 +175,7 @@ export function FriendsPage() {
                             ) : null}
                           </span>
                         </span>
-                        <span className="flex flex-col items-start gap-0.5 text-left sm:max-w-[22rem] sm:shrink-0">
+                        <span className="flex flex-col items-start gap-0.5 pl-11 text-left">
                           <FriendBalances balances={active} />
                           <ApproxAmount
                             converted={converted}

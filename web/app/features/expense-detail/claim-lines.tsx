@@ -22,6 +22,7 @@ import {
   myShareMinor,
   unclaimedSummary,
 } from "~/features/expenses/item-claims"
+import { errorMessage } from "~/features/shell/error-message"
 import {
   useGetV1Groups,
   usePostV1ExpensesByExpenseIdItemClaimsConfirm,
@@ -55,7 +56,7 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
   const confirm = usePostV1ExpensesByExpenseIdItemClaimsConfirm({
     mutation: {
       onSuccess: () => queryClient.invalidateQueries(),
-      onError: (error) => toast.error(error.message),
+      onError: (error) => toast.error(errorMessage(error)),
     },
   })
 

@@ -15,7 +15,7 @@ export function GroupInviteCard({
   placeholderNames: readonly string[]
 }) {
   return (
-    <section className="max-w-md rounded-[10px] border border-border bg-card px-4 py-4">
+    <section className="rounded-[10px] border border-border bg-card px-4 py-4">
       <h2 className="font-heading font-semibold text-base">
         {INVITE_CARD_TITLE}
       </h2>

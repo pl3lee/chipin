@@ -2,8 +2,7 @@ import { ADD_FRIEND_PARAM, addFriendRequested } from "@chipin/core/first-run"
 import { friendSections, outstandingBalances } from "@chipin/core/friend"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
-import { View } from "react-native"
-import { Divider } from "@/components/divider"
+import { StyleSheet, View } from "react-native"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
@@ -18,10 +17,12 @@ import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { useTheme } from "@/theme/use-theme"
 
 const SKELETON_ROWS = [0, 1, 2] as const
 
 export default function FriendsScreen() {
+  const { colors } = useTheme()
   const router = useRouter()
   const { addFriend } = useLocalSearchParams<{ addFriend?: string }>()
   const [addOpen, setAddOpen] = useState(false)
@@ -85,7 +86,14 @@ export default function FriendsScreen() {
                   <ListCard>
                     {group.rows.map(({ balanceLine, friend }, rowIndex) => (
                       <View key={friend.id}>
-                        {rowIndex > 0 ? <Divider /> : null}
+                        {rowIndex > 0 ? (
+                          <View
+                            style={{
+                              backgroundColor: colors.border,
+                              height: StyleSheet.hairlineWidth,
+                            }}
+                          />
+                        ) : null}
                         <PersonRow
                           balances={outstandingBalances(balanceLine?.balances)}
                           converted={balanceLine?.converted}

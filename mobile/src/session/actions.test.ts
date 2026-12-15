@@ -244,6 +244,25 @@ describe("connectForInvite", () => {
     })
   })
 
+  it("changes nothing when the local token for the target cannot be fetched", async () => {
+    const { store } = await loadActions()
+    const session = await startSession(store)
+    checkServer.mockResolvedValue(passingCheck)
+    discoverServer.mockResolvedValue({ ...discovery, signIn: "local-bypass" })
+    fetchLocalBypassToken.mockRejectedValue(
+      new Error("fetch failed: java.net.ConnectException")
+    )
+
+    await expect(
+      session.connectForInvite(targetOrigin, "abc123", null)
+    ).rejects.toThrow("fetch failed: java.net.ConnectException")
+
+    expect(requestLogout).not.toHaveBeenCalled()
+    expect(store.getSession().origin).toBe(currentOrigin)
+    expect(store.getSession().token).toBe("session-token")
+    expect(store.getSession().pendingInvite).toBeNull()
+  })
+
   it("changes nothing when the target cannot be discovered", async () => {
     const { store } = await loadActions()
     const session = await startSession(store)

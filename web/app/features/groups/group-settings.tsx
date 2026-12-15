@@ -687,12 +687,12 @@ function InviteCard({ group }: { group: GroupBody }) {
   return (
     <SettingsCard title="Invite link">
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Input
-          aria-label="Invite link"
-          className="font-mono text-xs"
-          readOnly
-          value={inviteUrl}
-        />
+        <div
+          className="flex h-11 min-w-0 flex-1 items-center overflow-hidden rounded-md border border-input bg-card px-3 sm:h-10"
+          title={inviteUrl}
+        >
+          <span className="truncate font-mono text-xs">{inviteUrl}</span>
+        </div>
         <div className="flex gap-2">
           <Button
             onClick={() => {
@@ -741,7 +741,13 @@ function InviteCard({ group }: { group: GroupBody }) {
   )
 }
 
-function DangerZoneCard({ group }: { group: GroupBody }) {
+function DangerZoneCard({
+  balances,
+  group,
+}: {
+  balances: GroupSettingsProps["balances"]
+  group: GroupBody
+}) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const remove = useDeleteV1GroupsByGroupId()
@@ -752,6 +758,12 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const isArchived = group.archived_at !== null
+  const balancesData = balances.state === "ready" ? balances.data : null
+  const canDelete =
+    balancesData !== null &&
+    (balancesData.members ?? []).every((member) =>
+      (member.balances ?? []).every((balance) => balance.amount_minor === 0)
+    )
 
   const deleteGroup = async () => {
     setDeleteError(null)
@@ -799,11 +811,12 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
             </p>
           </div>
           <Button
+            disabled={!canDelete}
             onClick={() => {
               setDeleteError(null)
               setConfirmOpen(true)
             }}
-            variant="destructive"
+            variant={canDelete ? "destructive" : "secondary"}
           >
             <Trash2 />
             Delete group
@@ -876,7 +889,7 @@ export function GroupSettings({ balances, group, meId }: GroupSettingsProps) {
       <DefaultSplitCard group={group} meId={meId} />
       <GroupMembersCard balances={balances} group={group} meId={meId} />
       <InviteCard group={group} />
-      <DangerZoneCard group={group} />
+      <DangerZoneCard balances={balances} group={group} />
     </div>
   )
 }

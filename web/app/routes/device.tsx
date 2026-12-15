@@ -11,7 +11,12 @@ import {
   CardDescription,
   CardHeader,
 } from "~/components/ui/card"
-import { Field, FieldDescription, FieldLabel } from "~/components/ui/field"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import {
   AgentPage,
@@ -214,10 +219,7 @@ export default function DeviceRoute() {
                 value={code}
               />
               {error ? (
-                <Alert variant="destructive">
-                  <TriangleAlert />
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
+                <FieldError>{error}</FieldError>
               ) : (
                 <FieldDescription>
                   The code is eight characters, with a dash in the middle.

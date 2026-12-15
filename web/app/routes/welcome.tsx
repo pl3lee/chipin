@@ -396,9 +396,6 @@ function StartStep({ meId, returnTo }: { meId: string; returnTo: string }) {
           label={START_LOOK_AROUND_LABEL}
           value="complete"
         />
-        <div className="mt-1">
-          <SkipButton label="Skip" />
-        </div>
         {pending ? (
           <p className="text-muted-foreground text-sm" role="status">
             Opening ChipIn...
@@ -414,7 +411,7 @@ export default function WelcomeRoute() {
 
   return (
     <main className="min-h-svh bg-background text-foreground">
-      <div className="mx-auto w-full max-w-md px-4 py-10 sm:py-16">
+      <div className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center px-4 py-10 sm:py-12">
         <BrandLogo />
 
         {step === "start" ? (

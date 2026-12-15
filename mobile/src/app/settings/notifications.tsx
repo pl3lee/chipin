@@ -262,7 +262,7 @@ export default function NotificationsScreen() {
               tone="muted"
               variant="small"
             >
-              Saved. We will use these once notifications are on.
+              These apply once notifications are on.
             </AppText>
           ) : null}
         </View>

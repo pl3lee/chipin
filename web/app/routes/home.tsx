@@ -1,10 +1,4 @@
-import {
-  ArrowRight,
-  Server,
-  ShieldCheck,
-  Sparkles,
-  TriangleAlert,
-} from "lucide-react"
+import { Server, ShieldCheck, Sparkles, TriangleAlert } from "lucide-react"
 import type { LoaderFunctionArgs } from "react-router"
 import { data, Link, redirect, useLoaderData } from "react-router"
 
@@ -87,7 +81,7 @@ const proofPoints = [
     title: "Nothing held back",
   },
   {
-    body: "Run it on your own server. The ledger belongs to the people in it.",
+    body: "Run it on your own server, with the people in it.",
     icon: Server,
     title: "Self-hostable",
   },
@@ -168,13 +162,12 @@ export default function Home() {
             >
               <a
                 className={buttonVariants({
-                  className: "group relative w-full",
+                  className: "relative w-full",
                   size: "lg",
                 })}
                 href={signInPath("google", returnTo, invite)}
               >
                 Continue with Google
-                <ArrowRight className="absolute right-4 transition-transform duration-150 group-hover:translate-x-0.5" />
               </a>
               {appleEnabled && (
                 <AppleSignInButton
@@ -244,7 +237,7 @@ export default function Home() {
                 <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-muted-foreground">You owe</dt>
                   <dd>
-                    <Money amountMinor={-23850} currency="USD" />
+                    <Money amountMinor={23850} currency="USD" />
                   </dd>
                 </div>
               </div>

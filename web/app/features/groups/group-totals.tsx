@@ -1,4 +1,4 @@
-import { shortDateLabel } from "@chipin/core/date"
+import { ratesDateLabel } from "@chipin/core/date"
 import {
   rangeFilters,
   TOTALS_LEGEND_I_PAID,
@@ -300,7 +300,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                 (in {total.currency})
               </p>
             ))}
-            <div className="flex items-baseline justify-between gap-3">
+            <div>
               <p>
                 Your share {totalsSection.data.insights.rates_date ? "≈ " : ""}
                 <Money
@@ -310,10 +310,10 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                 />
               </p>
               {totalsSection.data.insights.rates_date ? (
-                <span className="shrink-0 text-xs">
-                  at {shortDateLabel(totalsSection.data.insights.rates_date)}{" "}
+                <p className="text-xs">
+                  At {ratesDateLabel(totalsSection.data.insights.rates_date)}{" "}
                   rates
-                </span>
+                </p>
               ) : null}
             </div>
           </div>

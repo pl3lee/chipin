@@ -1,10 +1,18 @@
 import { Ionicons } from "@expo/vector-icons"
 import type { ReactNode } from "react"
-import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
+import { useEffect, useState } from "react"
+import {
+  Keyboard,
+  Platform,
+  Pressable,
+  ScrollView,
+  StatusBar,
+  useWindowDimensions,
+  View,
+} from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
 import { BottomSheetModal } from "@/components/bottom-sheet-modal"
-import { useKeyboardHeight } from "@/components/keyboard"
 import { AppText } from "@/components/text"
 import { useTheme } from "@/theme/use-theme"
 
@@ -25,17 +33,43 @@ export function Sheet({
 }) {
   const { colors } = useTheme()
   const { height } = useWindowDimensions()
-  const keyboardHeight = useKeyboardHeight()
-  // Leave the gesture bar and the keyboard their own room so the card never
-  // runs off the bottom edge of the screen.
+  const [keyboard, setKeyboard] = useState({ height: 0, screenY: 0 })
+
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", (event) =>
+      setKeyboard({
+        height: Math.round(event.endCoordinates.height),
+        screenY: Math.round(event.endCoordinates.screenY),
+      })
+    )
+    const hide = Keyboard.addListener("keyboardDidHide", () =>
+      setKeyboard({ height: 0, screenY: 0 })
+    )
+    return () => {
+      show.remove()
+      hide.remove()
+    }
+  }, [])
+
+  const keyboardOpen = keyboard.height > 0
+  const statusBarHeight =
+    Platform.OS === "android" ? (StatusBar.currentHeight ?? 0) : 0
+  const keyboardOverlap =
+    !keyboardOpen || keyboard.screenY === 0
+      ? 0
+      : Math.max(
+          0,
+          Math.min(keyboard.height, statusBarHeight + height - keyboard.screenY)
+        )
+  const availableHeight = Math.max(0, height - keyboardOverlap)
   const maxHeight = Math.max(
-    240,
-    Math.min(height * 0.85, height - keyboardHeight - 64)
+    180,
+    Math.min(availableHeight - (keyboardOpen ? 0 : 8), height * 0.92)
   )
 
   return (
     <BottomSheetModal onClose={onClose} visible={visible}>
-      <View style={{ paddingBottom: keyboardHeight }}>
+      <View style={{ paddingBottom: keyboardOverlap }}>
         <SafeAreaView
           edges={["bottom"]}
           style={{
@@ -47,7 +81,7 @@ export function Sheet({
             borderTopLeftRadius: 20,
             borderTopRightRadius: 20,
             borderTopWidth: 1,
-            marginBottom: keyboardHeight > 0 ? 0 : 8,
+            marginBottom: keyboardOpen ? 0 : 8,
             maxHeight,
             maxWidth: SHEET_MAX_WIDTH,
             width: "100%",

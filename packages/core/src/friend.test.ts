@@ -126,6 +126,9 @@ describe("friendBalanceSentence", () => {
     expect(friendBalanceSentence("Sam", [])).toBe(
       "You are all settled up with Sam."
     )
+    expect(friendBalanceSentence("Sam", [], "Sam Rivera")).toBe(
+      "You are all settled up with Sam Rivera."
+    )
     expect(
       friendBalanceSentence("", [{ amount_minor: 0, currency: "USD" }])
     ).toBe("You are all settled up.")
@@ -209,7 +212,7 @@ describe("friendBalanceApproxParts", () => {
         "sentence"
       )
     ).toEqual([
-      { kind: "text", text: "≈ You are owed " },
+      { kind: "text", text: "≈ you are owed " },
       { amountMinor: 3000, currency: "USD", direction: "owed", kind: "money" },
     ])
     expect(

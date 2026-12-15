@@ -31,11 +31,11 @@ const FAILED_LINK =
 const MISSING_LINK =
   "This sign-in link is missing. Start again from your agent."
 const UNUSABLE_LINK =
-  "This sign-in link cannot be used. Start again from your agent."
+  "This sign-in link is incomplete. Start again from your agent."
 const UNKNOWN_CLIENT =
   "This agent is not registered on this ChipIn server. Start again from your agent."
 const INVALID_LINK =
-  "This agent is not registered on this ChipIn server, or the sign-in link is not valid. Start again from your agent."
+  "This sign-in link does not refer to a registered agent, or it is incomplete. Start again from your agent."
 
 const noticeForError = (code: string | null): string => {
   switch (code) {

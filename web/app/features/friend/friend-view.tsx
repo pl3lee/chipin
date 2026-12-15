@@ -63,14 +63,16 @@ import { EditPersonDialog } from "./edit-person-dialog"
 
 function BalanceSentence({
   balances,
+  fullName,
   name,
   settled,
 }: {
   balances: Parameters<typeof friendBalanceSentenceParts>[1]
+  fullName?: string
   name: string
   settled: boolean
 }) {
-  const parts = friendBalanceSentenceParts(name, balances)
+  const parts = friendBalanceSentenceParts(name, balances, fullName)
   return (
     <p
       className={
@@ -233,6 +235,7 @@ export function FriendView() {
             ) : null}
             <BalanceSentence
               balances={body.balances}
+              fullName={person.name}
               name={firstName}
               settled={claims.length === 0}
             />

@@ -21,12 +21,12 @@ export function PublicFooter({
         className
       )}
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p>ChipIn. Receipt paper for shared money.</p>
         <Link className={footerLinkClassName} to="/delete-account">
           Delete your account
         </Link>
-        <LegalLinks />
+        <LegalLinks className="contents" />
         <p>Self-hosted · MCP ready</p>
       </div>
       {showSupportEmail ? (

@@ -242,8 +242,21 @@ export const homeConversionBreakdown = (
 export const HOME_SOURCES_SEPARATOR = " · "
 
 export const HOME_CONVERSION_PREFIX = "Includes "
-export const HOME_CONVERSION_SEPARATOR = " and "
-export const HOME_CONVERSION_SUFFIX = " converted"
+export const HOME_CONVERSION_SEPARATOR = ", "
+export const HOME_CONVERSION_SUFFIX = ", converted at today's rate."
+
+export const homeConversionPartSeparator = (
+  index: number,
+  count: number
+): string => {
+  if (index <= 0 || count <= 1) {
+    return ""
+  }
+  if (index < count - 1) {
+    return ", "
+  }
+  return count === 2 ? " and " : ", and "
+}
 
 export const DIRECT_SOURCE_LABEL = "Direct"
 
@@ -373,11 +386,12 @@ export const homeConversionLine = (figures: HomeFigures): string | null => {
   }
   const listed = parts
     .map(
-      (part) =>
+      (part, index) =>
+        homeConversionPartSeparator(index, parts.length) +
         formatMoney(part.amountMinor, part.currency) +
         homeConversionPartSuffix(part, parts)
     )
-    .join(HOME_CONVERSION_SEPARATOR)
+    .join("")
   return HOME_CONVERSION_PREFIX + listed + HOME_CONVERSION_SUFFIX
 }
 

@@ -186,22 +186,28 @@ export default function JoinGroupScreen() {
             }}
             onFocus={revealOnFocus("invite")}
             onSubmitEditing={proceed}
-            placeholder="https://chipin.example.com/join/…"
+            placeholder="Paste invite link"
             returnKeyType="go"
-            trailing={
-              <Button
-                label="Paste"
-                onPress={() => void paste()}
-                style={{ height: 44, minHeight: 44, paddingHorizontal: 12 }}
-                variant="secondary"
-              />
-            }
             value={value}
           />
         </View>
-        <AppText tone="muted" variant="small">
-          Paste the invite link. It works whether or not you are signed in.
-        </AppText>
+        <View
+          style={{
+            alignItems: "center",
+            flexDirection: "row",
+            gap: 12,
+          }}
+        >
+          <AppText style={{ flex: 1 }} tone="muted" variant="small">
+            It works whether or not you are signed in.
+          </AppText>
+          <Button
+            label="Paste"
+            onPress={() => void paste()}
+            style={{ height: 44, minHeight: 44, paddingHorizontal: 16 }}
+            variant="secondary"
+          />
+        </View>
       </View>
 
       {invite && !invalidLink && !lookupError ? (

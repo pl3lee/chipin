@@ -290,7 +290,11 @@ export function GroupSettingsSplit({
             </View>
           </Pressable>
         }
-        description="Fewer transfers settle the whole group."
+        description={
+          previewState.state === "ready" && previewState.count === 0
+            ? undefined
+            : "Fewer transfers settle the whole group."
+        }
         title="Simplify debts"
       >
         {previewState.state === "ready" ? (

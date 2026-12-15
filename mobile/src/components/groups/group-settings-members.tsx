@@ -116,7 +116,10 @@ export function GroupSettingsMembers({
       setNewPerson(null)
       setSearchKey((value) => value + 1)
     } catch (error) {
-      setMessage({ text: describeError(error), tone: "owe" })
+      setMessage({
+        text: describeError(error, "The member could not be added."),
+        tone: "owe",
+      })
     }
   }
 

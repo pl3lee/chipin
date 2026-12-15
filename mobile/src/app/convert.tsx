@@ -22,6 +22,7 @@ import {
   CurrencyPicker,
   CurrencyPickerSkeleton,
 } from "@/components/currency-picker"
+import { FormFooter } from "@/components/form-footer"
 import { ScreenHeader } from "@/components/header"
 import { Notice } from "@/components/notice"
 import { Screen } from "@/components/screen"
@@ -174,7 +175,26 @@ export default function ConvertScreen() {
   }
 
   return (
-    <Screen>
+    <Screen
+      footer={
+        <FormFooter>
+          {failure ? <Notice message={failure} tone="error" /> : null}
+          <Button
+            disabled={
+              preview === null ||
+              legs.length === 0 ||
+              !previewQuery.isSuccess ||
+              previewQuery.isFetching
+            }
+            label={
+              currency === "" ? "Convert balances" : `Convert to ${currency}`
+            }
+            loading={create.isPending}
+            onPress={() => void confirm()}
+          />
+        </FormFooter>
+      }
+    >
       <ScreenHeader
         onBack={close}
         title={
@@ -226,26 +246,12 @@ export default function ConvertScreen() {
           <Notice message={conversionPreviewNote} tone="info" />
           <ConversionLegs legs={legs} meId={me?.id ?? ""} scope={legScope} />
           {rateLines.map((line) => (
-            <AppText key={line} tone="muted" variant="mono">
+            <AppText key={line} tone="muted" variant="small">
               {line}
             </AppText>
           ))}
         </View>
       ) : null}
-
-      {failure ? <Notice message={failure} tone="error" /> : null}
-
-      <Button
-        disabled={
-          preview === null ||
-          legs.length === 0 ||
-          !previewQuery.isSuccess ||
-          previewQuery.isFetching
-        }
-        label={currency === "" ? "Convert balances" : `Convert to ${currency}`}
-        loading={create.isPending}
-        onPress={() => void confirm()}
-      />
     </Screen>
   )
 }

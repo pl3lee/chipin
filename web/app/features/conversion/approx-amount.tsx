@@ -12,6 +12,7 @@ export type ApproxAmountProps = {
   className?: string
   converted: ConvertedAmount | null
   direction?: "owe" | "owed" | null
+  directionWords?: string
 }
 
 const lowerFirst = (text: string) =>
@@ -21,6 +22,7 @@ export function ApproxAmount({
   className,
   converted,
   direction = null,
+  directionWords,
 }: ApproxAmountProps) {
   if (!converted || converted.amountMinor === 0) {
     return null
@@ -33,7 +35,9 @@ export function ApproxAmount({
     >
       <span aria-hidden>≈ </span>
       <span className="sr-only">approximately </span>
-      {direction ? (
+      {directionWords ? (
+        <span>{lowerFirst(directionWords)} </span>
+      ) : direction ? (
         <span>
           {lowerFirst(
             direction === "owed"

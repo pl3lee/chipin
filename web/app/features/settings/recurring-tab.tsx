@@ -8,6 +8,7 @@ import { Money } from "~/components/money"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
+import { SettingsSectionHeader } from "~/features/settings/section-header"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1RecurringByScheduleId,
@@ -37,15 +38,8 @@ export function RecurringTab() {
   return (
     <div className="grid gap-6">
       <section className="overflow-hidden rounded-[10px] border border-border bg-card">
-        <header className="flex items-start gap-2.5 border-border border-b px-6 py-5">
-          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <Repeat className="size-4" />
-          </span>
-          <div>
-            <h2 className="font-heading font-semibold text-lg tracking-tight">
-              Recurring expenses
-            </h2>
-          </div>
+        <header className="border-border border-b px-6 py-5">
+          <SettingsSectionHeader icon={Repeat} title="Recurring expenses" />
         </header>
 
         {recurringQuery.isPending ? (

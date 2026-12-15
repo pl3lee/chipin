@@ -346,7 +346,7 @@ export default function AllExpensesRoute() {
                 </SheetBody>
                 <SheetFooter className="flex-row gap-2 border-border border-t px-6">
                   <Button
-                    className="flex-1"
+                    className="flex-1 text-foreground"
                     disabled={!expenseSearchHasFilters(filters)}
                     onClick={clearFilters}
                     type="button"
@@ -397,7 +397,7 @@ export default function AllExpensesRoute() {
                 />
                 <div className="mt-2 border-border border-t pt-2">
                   <Button
-                    className="w-full"
+                    className="w-full text-foreground"
                     disabled={!expenseSearchHasFilters(filters)}
                     onClick={clearFilters}
                     size="sm"
@@ -464,7 +464,7 @@ export default function AllExpensesRoute() {
             </span>
           ))}
           <Button
-            className="min-h-11 sm:h-7"
+            className="min-h-11 text-foreground sm:h-7"
             onClick={clearFilters}
             size="xs"
             type="button"
