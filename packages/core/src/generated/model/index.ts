@@ -68,6 +68,7 @@ export * from './groupTotalsMemberBody';
 export * from './groupTotalsResponseBody';
 export * from './healthzBody';
 export * from './importPreviewBody';
+export * from './importPreviewRowBody';
 export * from './importResponseBody';
 export * from './input';
 export * from './insightsResponseBody';

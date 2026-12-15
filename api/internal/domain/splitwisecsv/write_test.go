@@ -52,6 +52,7 @@ func TestWriteParseRoundTrip(t *testing.T) {
 	people := []string{"Alice Smith", "Bob", "Carol"}
 	rows := []Row{
 		{
+			Line:        2,
 			Date:        date(2026, time.January, 3),
 			Description: "Groceries",
 			Category:    "Groceries",
@@ -60,6 +61,7 @@ func TestWriteParseRoundTrip(t *testing.T) {
 			Nets:        []string{"40.00", "-20.00", "-20.00"},
 		},
 		{
+			Line:        3,
 			Date:        date(2026, time.January, 5),
 			Description: "Alice S. paid Bob",
 			Category:    "Payment",
@@ -69,6 +71,7 @@ func TestWriteParseRoundTrip(t *testing.T) {
 			IsPayment:   true,
 		},
 		{
+			Line:        4,
 			Date:        date(2026, time.February, 1),
 			Description: "Dinner, with \"Bob\"",
 			Category:    "",

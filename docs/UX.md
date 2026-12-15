@@ -531,7 +531,17 @@ undone." or the error) and **View** (which opens the same conversion detail as A
 
 Tabs: Profile (name, default currency), Agents (see "Connected agents" below), Import & export (Splitwise CSV import per group, full
 CSV export), Recurring (list schedules, stop). Under the tabs, below a hairline, the same three
-policy links as the landing footer.
+policy links as the landing footer. The import preview reads "Import preview" and "Nothing has
+been imported yet.", names the group it imports into with a **Change** way back to the group
+choice, shows the first three rows with a short date, the description, a "paid by" line resolved
+through the current mapping ("you" only when that column maps to the signed-in person) and the
+formatted amount, then "+ n more", and reads each person mapping as the CSV name, an arrow, then
+"you", the member's name, or "new placeholder" with a "New" badge (the proposed name stays in
+its editable field). On mobile the preview is a bottom sheet with the error and the import button
+pinned at its bottom, and **Change** dismisses it and opens the group picker. The import button
+counts what it imports ("Import 24 expenses and 2 payments"); an error sits directly above it
+with its headline in bold and the API's recovery after it, and
+success is a toast ("Imported 24 expenses and 2 payments") with **Open group**.
 
 Under the Profile tab, a **Sign-in methods** section lists one row per provider the server offers
 (spec: `auth_providers`, in that order): the provider's name, then the address it proved as a muted

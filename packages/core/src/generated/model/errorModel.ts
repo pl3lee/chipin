@@ -14,6 +14,8 @@ export interface ErrorModel {
   instance?: string;
   /** Stable machine-readable error key. */
   key: string;
+  /** What the person can do next when the problem has a known recovery. */
+  recovery?: string;
   /** HTTP status code */
   status?: number;
   /** A short, human-readable summary of the problem type. This value should not change between occurrences of the error. */

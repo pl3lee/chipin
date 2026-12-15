@@ -56,12 +56,14 @@ export function BottomSheetModal({
   backdropLabel = "Close",
   children,
   onClose,
+  onDismissed,
   statusBarTranslucent,
   visible,
 }: {
   backdropLabel?: string
   children: ReactNode
   onClose: () => void
+  onDismissed?: () => void
   statusBarTranslucent?: boolean
   visible: boolean
 }) {
@@ -77,6 +79,16 @@ export function BottomSheetModal({
     (action: () => void) => presses.press(action, onClose),
     [onClose, presses]
   )
+  const dismissedNotified = useRef(false)
+  const onDismissedRef = useRef(onDismissed)
+  onDismissedRef.current = onDismissed
+  const notifyDismissed = useCallback(() => {
+    presses.dismissed()
+    if (!dismissedNotified.current) {
+      dismissedNotified.current = true
+      onDismissedRef.current?.()
+    }
+  }, [presses])
 
   useEffect(() => {
     let listening = true
@@ -100,6 +112,7 @@ export function BottomSheetModal({
       return
     }
     setMounted(true)
+    dismissedNotified.current = false
     presses.opened()
   }, [presses, visible])
 
@@ -136,7 +149,7 @@ export function BottomSheetModal({
         }
         setMounted(false)
         if (!RELEASES_ON_DISMISS) {
-          presses.dismissed()
+          notifyDismissed()
         }
       })
     })
@@ -144,7 +157,7 @@ export function BottomSheetModal({
       cancelAnimationFrame(frame)
       animation.stop()
     }
-  }, [mounted, presses, progress, visible])
+  }, [mounted, notifyDismissed, progress, visible])
 
   const slide = reduceMotion ? 0 : (panelHeight ?? windowHeight)
   const translateY = progress.interpolate({
@@ -160,7 +173,7 @@ export function BottomSheetModal({
     <SheetActionContext.Provider value={runInSheet}>
       <Modal
         animationType="none"
-        onDismiss={presses.dismissed}
+        onDismiss={notifyDismissed}
         onRequestClose={onClose}
         statusBarTranslucent={statusBarTranslucent}
         transparent

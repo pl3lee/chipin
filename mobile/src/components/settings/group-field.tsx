@@ -1,6 +1,6 @@
 import type { GroupBody } from "@chipin/core/generated/model"
 import { Ionicons } from "@expo/vector-icons"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Pressable, View } from "react-native"
 import { AppText } from "@/components/text"
 import { radii } from "@/theme/tokens"
@@ -15,6 +15,7 @@ export function GroupField({
   groups,
   label,
   onChange,
+  openSignal = 0,
   placeholder = "Choose a group",
   value,
 }: {
@@ -22,11 +23,17 @@ export function GroupField({
   groups: readonly GroupBody[]
   label: string
   onChange: (groupId: string) => void
+  openSignal?: number
   placeholder?: string
   value: string
 }) {
   const { colors } = useTheme()
   const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (openSignal > 0) {
+      setOpen(true)
+    }
+  }, [openSignal])
   const selected = groups.find((group) => group.id === value)
   const shown = selected
     ? selected.name
