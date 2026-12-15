@@ -4,9 +4,7 @@ import {
   type FriendBalanceLine,
   friendBalanceClaims,
   friendBalanceLines,
-  friendOwesMe,
-  friendRemindAmounts,
-  friendRemindLabel,
+  friendRemindLabelParts,
   friendShortName,
 } from "@chipin/core/friend"
 import { canRemind } from "@chipin/core/person"
@@ -16,6 +14,7 @@ import {
   ArrowLeftRight,
   BellRing,
   CalendarPlus,
+  ChevronRight,
   HandCoins,
   MoreHorizontal,
   Pencil,
@@ -212,6 +211,9 @@ export function FriendView() {
   const claims = friendBalanceClaims(body.balances)
   const lines = friendBalanceLines(body)
   const firstName = friendShortName(person)
+  const remindParts = canRemind(person)
+    ? friendRemindLabelParts(firstName, body.balances)
+    : []
 
   const remind = async () => {
     try {
@@ -331,41 +333,30 @@ export function FriendView() {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          {canRemind(person) && friendOwesMe(body.balances) ? (
+          {remindParts.length > 0 ? (
             <button
-              aria-label={
-                friendRemindLabel(firstName, body.balances) ?? undefined
-              }
-              className="inline-flex min-h-11 items-center gap-2 px-1 text-left text-sm transition-colors hover:text-foreground disabled:opacity-60"
+              className="inline-flex min-h-11 items-center gap-2 px-1 text-left text-primary text-sm transition-opacity hover:opacity-80 disabled:opacity-60"
               disabled={remindMutation.isPending}
               onClick={() => void remind()}
               type="button"
             >
               <BellRing className="size-4 shrink-0" />
-              <span>
-                {remindMutation.isPending ? (
-                  "Sending..."
-                ) : (
-                  <>
-                    Remind {firstName} about{" "}
-                    {friendRemindAmounts(body.balances).map(
-                      (amount, index, amounts) => (
-                        <span key={amount.currency}>
-                          {index > 0
-                            ? index === amounts.length - 1
-                              ? " and "
-                              : ", "
-                            : null}
-                          <Money
-                            amountMinor={amount.amountMinor}
-                            currency={amount.currency}
-                          />
-                        </span>
+              <span className="flex-1">
+                {remindMutation.isPending
+                  ? "Sending..."
+                  : remindParts.map((part) =>
+                      part.kind === "text" ? (
+                        <span key={part.text}>{part.text}</span>
+                      ) : (
+                        <Money
+                          amountMinor={part.amountMinor}
+                          currency={part.currency}
+                          key={part.currency}
+                        />
                       )
                     )}
-                  </>
-                )}
               </span>
+              <ChevronRight className="size-4 shrink-0" />
             </button>
           ) : null}
         </div>

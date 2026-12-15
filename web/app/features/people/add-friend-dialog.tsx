@@ -62,10 +62,10 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
     setFormError(null)
   }
 
-  const close = (discard = false) => {
+  const requestClose = () => {
     const hasUnsavedFriend =
       input.name.trim() !== "" || input.email.trim() !== ""
-    if (!discard && hasUnsavedFriend) {
+    if (hasUnsavedFriend) {
       setDiscardOpen(true)
       return
     }
@@ -87,7 +87,7 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
       const person = successData(created.data)
       await queryClient.invalidateQueries()
       toast.success(friendAddedMessage(person?.name ?? input.name.trim()))
-      close(true)
+      finishClose()
     } catch (error) {
       setFormError(errorMessage(error))
     }
@@ -99,7 +99,7 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
         if (nextOpen) {
           onOpenChange(true)
         } else {
-          close()
+          requestClose()
         }
       }}
       open={open}
@@ -187,7 +187,7 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
           )}
 
           <DialogFooter className="-mx-6 mt-1 -mb-4">
-            <Button onClick={() => close()} type="button" variant="outline">
+            <Button onClick={requestClose} type="button" variant="outline">
               Cancel
             </Button>
             <Button disabled={createFriend.isPending} type="submit">
@@ -206,10 +206,7 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => close(true)}
-              variant="destructive"
-            >
+            <AlertDialogAction onClick={finishClose} variant="destructive">
               Discard
             </AlertDialogAction>
           </AlertDialogFooter>

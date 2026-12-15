@@ -1,5 +1,9 @@
 import { type ConvertedAmount, toConvertedAmount } from "./conversion"
-import type { FriendBalanceResponseBody, MoneyBody } from "./generated/model"
+import type {
+  FriendBalanceBody,
+  FriendBalanceResponseBody,
+  MoneyBody,
+} from "./generated/model"
 import { formatMoney } from "./money"
 
 export type FriendBalanceLine = {
@@ -54,9 +58,7 @@ export const friendBalanceClaims = (
 
 export type FriendBalanceDirection = "owed" | "owe" | "settled"
 
-// A friend can have balances in both directions across currencies. Keep those
-// amounts separate, and use the owed direction when deciding whether a
-// reminder is useful.
+// Returns "owed" when they owe me in any currency, even if I owe them in another.
 export const friendBalanceDirection = (
   balances: readonly MoneyBody[] | null | undefined
 ): FriendBalanceDirection => {
@@ -85,22 +87,86 @@ export const friendRemindAmounts = (
       currency: claim.currency,
     }))
 
+export type FriendRemindLabelPart =
+  | { kind: "text"; text: string }
+  | { amountMinor: number; currency: string; kind: "money" }
+
+export const friendRemindLabelParts = (
+  name: string,
+  balances: readonly MoneyBody[] | null | undefined
+): FriendRemindLabelPart[] => {
+  const amounts = friendRemindAmounts(balances)
+  if (amounts.length === 0) {
+    return []
+  }
+  const parts: FriendRemindLabelPart[] = [
+    { kind: "text", text: `Remind ${name} about ` },
+  ]
+  amounts.forEach((amount, index) => {
+    if (index > 0) {
+      parts.push({
+        kind: "text",
+        text: index === amounts.length - 1 ? " and " : ", ",
+      })
+    }
+    parts.push({
+      amountMinor: amount.amountMinor,
+      currency: amount.currency,
+      kind: "money",
+    })
+  })
+  return parts
+}
+
 export const friendRemindLabel = (
   name: string,
   balances: readonly MoneyBody[] | null | undefined
 ): string | null => {
-  const amounts = friendRemindAmounts(balances)
-  if (amounts.length === 0) {
+  const parts = friendRemindLabelParts(name, balances)
+  if (parts.length === 0) {
     return null
   }
-  const formatted = amounts.map((amount) =>
-    formatMoney(amount.amountMinor, amount.currency)
+  return parts
+    .map((part) =>
+      part.kind === "text"
+        ? part.text
+        : formatMoney(part.amountMinor, part.currency)
+    )
+    .join("")
+}
+
+export type FriendSection<Friend> = {
+  direction: FriendBalanceDirection
+  friends: Friend[]
+  title: string
+}
+
+export const friendSections = <Friend extends { id: string }>(
+  friends: readonly Friend[],
+  balances: readonly FriendBalanceBody[] | null | undefined
+): FriendSection<Friend>[] => {
+  const balancesByPerson = new Map(
+    (balances ?? []).map((line) => [line.person.id, line])
   )
-  const joined =
-    formatted.length === 1
-      ? formatted[0]
-      : `${formatted.slice(0, -1).join(", ")} and ${formatted[formatted.length - 1]}`
-  return `Remind ${name} about ${joined}`
+  const sections: ReadonlyArray<{
+    direction: FriendBalanceDirection
+    title: string
+  }> = [
+    { direction: "owed", title: "Owes you" },
+    { direction: "owe", title: "You owe" },
+    { direction: "settled", title: "Settled" },
+  ]
+  return sections
+    .map(({ direction, title }) => ({
+      direction,
+      friends: friends.filter(
+        (friend) =>
+          friendBalanceDirection(balancesByPerson.get(friend.id)?.balances) ===
+          direction
+      ),
+      title,
+    }))
+    .filter((section) => section.friends.length > 0)
 }
 
 export const friendBalanceLines = (

@@ -12,6 +12,7 @@ import { Alert, View } from "react-native"
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { TextField } from "@/components/text-field"
+import { useToast } from "@/components/toast"
 import {
   usePatchV1PeopleByPersonId,
   usePostV1Friends,
@@ -31,6 +32,7 @@ export function FriendFormSheet({
   visible: boolean
 }) {
   const queryClient = useQueryClient()
+  const toast = useToast()
   const createFriend = usePostV1Friends()
   const updatePerson = usePatchV1PeopleByPersonId()
   const [input, setInput] = useState<FriendInput>({ email: "", name: "" })
@@ -55,10 +57,10 @@ export function FriendFormSheet({
     onClose()
   }
 
-  const close = (discard = false) => {
+  const requestClose = () => {
     const hasUnsavedFriend =
       !editing && (input.name.trim() !== "" || input.email.trim() !== "")
-    if (!discard && hasUnsavedFriend) {
+    if (hasUnsavedFriend) {
       Alert.alert("Discard this friend?", "Your changes will be lost.", [
         { text: "Keep editing", style: "cancel" },
         { text: "Discard", style: "destructive", onPress: finishClose },
@@ -76,6 +78,7 @@ export function FriendFormSheet({
     }
 
     setFormError(null)
+    let addedMessage: string | null = null
     try {
       if (person) {
         await updatePerson.mutateAsync({
@@ -93,12 +96,14 @@ export function FriendFormSheet({
         })
         const createdPerson = successData(created.data)
         await queryClient.invalidateQueries()
-        Alert.alert(
-          "Friend added",
-          friendAddedMessage(createdPerson?.name ?? input.name.trim())
+        addedMessage = friendAddedMessage(
+          createdPerson?.name ?? input.name.trim()
         )
       }
-      close(true)
+      finishClose()
+      if (addedMessage !== null) {
+        toast.show({ check: true, message: addedMessage })
+      }
     } catch (error) {
       setFormError(describeError(error))
     }
@@ -108,7 +113,7 @@ export function FriendFormSheet({
 
   return (
     <Sheet
-      onClose={close}
+      onClose={requestClose}
       title={editing ? "Edit details" : "Add a friend"}
       visible={visible}
     >
@@ -150,7 +155,7 @@ export function FriendFormSheet({
         <Button
           disabled={saving}
           label="Cancel"
-          onPress={close}
+          onPress={requestClose}
           variant="ghost"
         />
         <Button

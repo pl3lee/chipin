@@ -29,15 +29,23 @@ test.describe("friends", () => {
     await expect(alex).toContainText("you owe")
     await expect(alex).toContainText("$780.31")
     await expect(friendRow(page, "Grandma")).toContainText("Settled up")
+    const owesYouSection = page.locator("section").filter({
+      has: page.getByRole("heading", { level: 2, name: "Owes you" }),
+    })
+    await expect(owesYouSection).toBeVisible()
     await expect(
-      page.getByRole("heading", { level: 2, name: "Owes you" })
+      owesYouSection.getByRole("link", { name: /Alex Chen/ })
     ).toBeVisible()
     await expect(
       page.getByRole("heading", { level: 2, name: "You owe" })
     ).toHaveCount(0)
     await expect(friendRow(page, "Alex Chen")).toHaveCount(1)
+    const settledSection = page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { level: 2, name: "Settled" }) })
+    await expect(settledSection).toBeVisible()
     await expect(
-      page.getByRole("heading", { level: 2, name: "Settled" })
+      settledSection.getByRole("link", { name: /Grandma/ })
     ).toBeVisible()
 
     await alex.getByRole("link", { name: /Alex Chen/ }).click()

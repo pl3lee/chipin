@@ -2,9 +2,7 @@ import { toConvertedAmount } from "@chipin/core/conversion"
 import {
   friendBalanceClaims,
   friendBalanceLines,
-  friendOwesMe,
-  friendRemindAmounts,
-  friendRemindLabel,
+  friendRemindLabelParts,
   friendShortName,
 } from "@chipin/core/friend"
 import { DEFAULT_CURRENCY } from "@chipin/core/money"
@@ -167,6 +165,10 @@ export default function FriendScreen() {
   const claims = friendBalanceClaims(body?.balances)
   const lines = body ? friendBalanceLines(body) : []
   const firstName = person ? friendShortName(person) : ""
+  const remindParts =
+    person && canRemind(person)
+      ? friendRemindLabelParts(firstName, body?.balances)
+      : []
   const settled = claims.length === 0
 
   return (
@@ -299,11 +301,8 @@ export default function FriendScreen() {
               })
             }
           />
-          {canRemind(person) && friendOwesMe(body?.balances) ? (
+          {remindParts.length > 0 ? (
             <Pressable
-              accessibilityLabel={
-                friendRemindLabel(firstName, body?.balances) ?? undefined
-              }
               accessibilityRole="button"
               accessibilityState={{ disabled: remindMutation.isPending }}
               disabled={remindMutation.isPending}
@@ -318,36 +317,28 @@ export default function FriendScreen() {
               })}
             >
               <Ionicons
-                color={colors.muted}
+                color={colors.accent}
                 name="notifications-outline"
                 size={20}
               />
-              <AppText variant="body">
-                {remindMutation.isPending ? (
-                  "Sending\u2026"
-                ) : (
-                  <>
-                    {"Remind "}
-                    {firstName}
-                    {" about "}
-                    {friendRemindAmounts(body?.balances).map(
-                      (amount, index, amounts) => (
-                        <AppText key={amount.currency} variant="body">
-                          {index > 0
-                            ? index === amounts.length - 1
-                              ? " and "
-                              : ", "
-                            : null}
-                          <Money
-                            amountMinor={amount.amountMinor}
-                            currency={amount.currency}
-                          />
+              <AppText style={{ flex: 1 }} tone="accent" variant="body">
+                {remindMutation.isPending
+                  ? "Sending\u2026"
+                  : remindParts.map((part) =>
+                      part.kind === "text" ? (
+                        <AppText key={part.text} tone="accent" variant="body">
+                          {part.text}
                         </AppText>
+                      ) : (
+                        <Money
+                          amountMinor={part.amountMinor}
+                          currency={part.currency}
+                          key={part.currency}
+                        />
                       )
                     )}
-                  </>
-                )}
               </AppText>
+              <Ionicons color={colors.muted} name="chevron-forward" size={18} />
             </Pressable>
           ) : null}
         </View>

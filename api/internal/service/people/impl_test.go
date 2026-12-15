@@ -406,7 +406,7 @@ func TestPeopleServiceSendReminder(t *testing.T) {
 		balances []money.Money
 	}{
 		{name: "settled friend"},
-		{name: "friend only owed money", balances: []money.Money{{Currency: "USD", AmountMinor: -500}}},
+		{name: "I only owe the friend", balances: []money.Money{{Currency: "USD", AmountMinor: -500}}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

@@ -7,8 +7,15 @@ tags: [people]
 - extendedWaitUntil:
     visible: "Add friend"
     timeout: 45000
-- assertVisible: "Owes you"
-- assertVisible: "Settled"
+- extendedWaitUntil:
+    visible: "Owes you"
+    timeout: 45000
+- assertVisible:
+    text: "Alex Chen"
+    below: "Owes you"
+- assertVisible:
+    text: "Grandma"
+    below: "Settled"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -58,6 +65,7 @@ tags: [people]
     visible: "Discard this friend[?]"
     timeout: 10000
 - tapOn: "Keep editing"
+- assertVisible: "Add a friend"
 - tapOn: "Cancel"
 - tapOn: "Discard"
 - extendedWaitUntil:
@@ -82,10 +90,8 @@ tags: [people]
 - pressKey: Enter
 - tapOn: "Add friend"
 - extendedWaitUntil:
-    visible: "Friend added"
+    visible: "Quinn Park is on your list[.] Add an expense with them, or share an invite so they can sign in[.]"
     timeout: 20000
-- assertVisible: "Quinn Park is on your list[.] Add an expense with them, or share an invite so they can sign in[.]"
-- tapOn: "OK"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -108,9 +114,8 @@ tags: [people]
 - pressKey: Enter
 - tapOn: "Add friend"
 - extendedWaitUntil:
-    visible: "Friend added"
+    visible: "Nana is on your list[.] Add an expense with them, or share an invite so they can sign in[.]"
     timeout: 20000
-- tapOn: "OK"
 - runFlow:
     file: ../subflows/row.yaml
     env:

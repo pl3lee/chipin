@@ -1,8 +1,5 @@
 import { ADD_FRIEND_PARAM, addFriendRequested } from "@chipin/core/first-run"
-import {
-  friendBalanceDirection,
-  outstandingBalances,
-} from "@chipin/core/friend"
+import { friendSections, outstandingBalances } from "@chipin/core/friend"
 import type { FriendBalanceBody } from "@chipin/core/generated/model"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
@@ -15,7 +12,7 @@ import { ListCard } from "@/components/list-card"
 import { FriendFormSheet } from "@/components/people/friend-form-sheet"
 import { PersonRow, PersonRowSkeleton } from "@/components/people/person-row"
 import { Screen } from "@/components/screen"
-import { AppText } from "@/components/text"
+import { SectionLabel } from "@/components/section-label"
 import { useGetV1Balances, useGetV1Friends } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
@@ -33,26 +30,13 @@ export default function FriendsScreen() {
   const balancesQuery = useGetV1Balances({ query: { subscribed } })
 
   const friends = successData(friendsQuery.data?.data)?.friends ?? []
+  const balanceLines = successData(balancesQuery.data?.data)?.friends ?? []
   const balancesByPerson = new Map<string, FriendBalanceBody>(
-    (successData(balancesQuery.data?.data)?.friends ?? []).map((line) => [
-      line.person.id,
-      line,
-    ])
+    balanceLines.map((line) => [line.person.id, line])
   )
-  const error = friendsQuery.error
+  const error = friendsQuery.error ?? balancesQuery.error
   const loading = friendsQuery.isLoading || balancesQuery.isLoading
-  const friendGroups = [
-    { direction: "owed" as const, title: "Owes you" },
-    { direction: "owe" as const, title: "You owe" },
-    { direction: "settled" as const, title: "Settled" },
-  ].map(({ direction, title }) => ({
-    friends: friends.filter(
-      (friend) =>
-        friendBalanceDirection(balancesByPerson.get(friend.id)?.balances) ===
-        direction
-    ),
-    title,
-  }))
+  const sections = friendSections(friends, balanceLines)
 
   const refresh = usePullToRefresh([
     friendsQuery.refetch,
@@ -96,28 +80,26 @@ export default function FriendsScreen() {
             />
           ) : null}
 
-          {friends.length > 0
-            ? friendGroups
-                .filter((group) => group.friends.length > 0)
-                .map((group) => (
-                  <View key={group.title} style={{ gap: 8 }}>
-                    <AppText variant="heading">{group.title}</AppText>
-                    <ListCard>
-                      {group.friends.map((friend) => (
-                        <PersonRow
-                          balances={outstandingBalances(
-                            balancesByPerson.get(friend.id)?.balances
-                          )}
-                          converted={balancesByPerson.get(friend.id)?.converted}
-                          email={friend.email}
-                          key={friend.id}
-                          onPress={() => router.push(`/friend/${friend.id}`)}
-                          person={friend}
-                        />
-                      ))}
-                    </ListCard>
-                  </View>
-                ))
+          {!error && friends.length > 0
+            ? sections.map((group) => (
+                <View key={group.title}>
+                  <SectionLabel>{group.title}</SectionLabel>
+                  <ListCard>
+                    {group.friends.map((friend) => (
+                      <PersonRow
+                        balances={outstandingBalances(
+                          balancesByPerson.get(friend.id)?.balances
+                        )}
+                        converted={balancesByPerson.get(friend.id)?.converted}
+                        email={friend.email}
+                        key={friend.id}
+                        onPress={() => router.push(`/friend/${friend.id}`)}
+                        person={friend}
+                      />
+                    ))}
+                  </ListCard>
+                </View>
+              ))
             : null}
         </>
       )}

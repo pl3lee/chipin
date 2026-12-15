@@ -6,10 +6,15 @@ import {
   friendOwesMe,
   friendRemindAmounts,
   friendRemindLabel,
+  friendRemindLabelParts,
+  friendSections,
   friendShortName,
   outstandingBalances,
 } from "./friend"
-import type { FriendBalanceResponseBody } from "./generated/model"
+import type {
+  FriendBalanceBody,
+  FriendBalanceResponseBody,
+} from "./generated/model"
 
 const person = {
   avatar_url: "",
@@ -111,6 +116,66 @@ describe("friendRemindLabel", () => {
     ).toBeNull()
     expect(friendRemindLabel("Sam", [])).toBeNull()
     expect(friendRemindAmounts(null)).toEqual([])
+  })
+})
+
+describe("friendRemindLabelParts", () => {
+  it("returns the label as ordered text and money parts joined with and", () => {
+    expect(
+      friendRemindLabelParts("Sam", [
+        { amount_minor: 4500, currency: "USD" },
+        { amount_minor: 2000, currency: "EUR" },
+        { amount_minor: -100, currency: "GBP" },
+      ])
+    ).toEqual([
+      { kind: "text", text: "Remind Sam about " },
+      { kind: "money", amountMinor: 4500, currency: "USD" },
+      { kind: "text", text: " and " },
+      { kind: "money", amountMinor: 2000, currency: "EUR" },
+    ])
+    expect(
+      friendRemindLabelParts("Sam", [{ amount_minor: -100, currency: "USD" }])
+    ).toEqual([])
+  })
+})
+
+describe("friendSections", () => {
+  const line = (
+    id: string,
+    balances: FriendBalanceBody["balances"]
+  ): FriendBalanceBody => ({
+    balances,
+    person: { ...person, id, name: id },
+  })
+
+  it("orders sections, hides empty ones and puts a mixed friend in Owes you once", () => {
+    const friends = [
+      { id: "mixed" },
+      { id: "owe" },
+      { id: "even" },
+      { id: "ghost" },
+    ]
+    const sections = friendSections(friends, [
+      line("mixed", [
+        { amount_minor: 500, currency: "EUR" },
+        { amount_minor: -700, currency: "USD" },
+      ]),
+      line("owe", [{ amount_minor: -300, currency: "USD" }]),
+      line("even", [{ amount_minor: 0, currency: "USD" }]),
+    ])
+    expect(sections.map((section) => section.title)).toEqual([
+      "Owes you",
+      "You owe",
+      "Settled",
+    ])
+    expect(
+      sections.map((section) => section.friends.map((friend) => friend.id))
+    ).toEqual([["mixed"], ["owe"], ["even", "ghost"]])
+  })
+
+  it("omits the You owe section when nobody is only owed by me", () => {
+    const sections = friendSections([{ id: "even" }], [line("even", [])])
+    expect(sections.map((section) => section.title)).toEqual(["Settled"])
   })
 })
 
