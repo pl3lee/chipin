@@ -141,7 +141,7 @@ export function FriendsPage() {
           />
         </div>
       ) : (
-        <div className="mt-6 space-y-6 pr-16 lg:pr-0">
+        <div className="mt-6 space-y-6">
           {sections.map((group) => (
             <section key={group.title}>
               <h2 className="mb-2 font-medium text-muted-foreground text-sm">

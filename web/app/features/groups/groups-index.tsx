@@ -156,7 +156,7 @@ export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
         ) : null}
       </header>
 
-      <div className="mt-5 pr-16 lg:pr-0">
+      <div className="mt-5">
         {groupsQuery.isLoading ? (
           <GroupsSkeleton />
         ) : groupsQuery.isError ? (

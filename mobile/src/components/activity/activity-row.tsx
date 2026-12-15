@@ -86,14 +86,7 @@ export function ActivityRow({
           }}
         />
       ) : null}
-      {activity.actor?.id === meId ? (
-        <View
-          style={{
-            height: ACTOR_SIZE,
-            width: ACTOR_SIZE,
-          }}
-        />
-      ) : activity.actor ? (
+      {activity.actor && activity.actor.id !== meId ? (
         <Avatar
           id={activity.actor.id}
           isPlaceholder={activity.actor.is_placeholder}

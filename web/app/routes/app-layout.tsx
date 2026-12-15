@@ -454,7 +454,7 @@ function ShellFrame({
               "flex-1 px-4 sm:px-6 lg:px-0 lg:pt-2 lg:pb-12",
               hideFloatingAdd
                 ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))]"
-                : "pb-[calc(10rem+env(safe-area-inset-bottom))]"
+                : "pb-[calc(11.5rem+env(safe-area-inset-bottom))]"
             )}
           >
             {children}

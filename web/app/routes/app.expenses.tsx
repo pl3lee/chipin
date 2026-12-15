@@ -482,7 +482,7 @@ export default function AllExpensesRoute() {
           </p>
         )
       ) : (
-        <div className="pr-16 lg:pr-0">
+        <div>
           <ExpenseList
             filtered={expenseSearchIsFiltered(filters)}
             filteredEmptyAction={

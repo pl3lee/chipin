@@ -46,15 +46,12 @@ function ActorAvatar({
   activity: ActivityBody
   meId: string
 }) {
-  if (!activity.actor) {
+  if (!activity.actor || activity.actor.id === meId) {
     return (
       <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <ActivityIcon className="size-4" />
       </span>
     )
-  }
-  if (activity.actor.id === meId) {
-    return null
   }
 
   return (
@@ -391,7 +388,7 @@ export function ActivityView() {
           </div>
         )
       ) : (
-        <div className="mt-6 space-y-6 pr-16 lg:pr-0">
+        <div className="mt-6 space-y-6">
           {fresh.length > 0 && (
             <section>
               <div className="flex items-center gap-3 pb-2">

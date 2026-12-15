@@ -371,7 +371,7 @@ function PersonRow({ entry }: { entry: HomePerson }) {
 
 function PeopleList({ people }: { people: HomePerson[] }) {
   return (
-    <ul className="mt-6 border-border border-t pr-16 lg:pr-0">
+    <ul className="mt-6 border-border border-t">
       {people.map((entry) => (
         <PersonRow entry={entry} key={entry.person.id} />
       ))}
