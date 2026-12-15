@@ -38,6 +38,13 @@ type SheetAction = (action: () => void) => void
 
 const SheetActionContext = createContext<SheetAction | null>(null)
 
+const SheetModalHeightContext = createContext(0)
+
+/** Height of the modal window the sheet panel lives in, which may itself resize under the keyboard. */
+export function useSheetModalHeight(): number {
+  return useContext(SheetModalHeightContext)
+}
+
 /** A row's way out: it closes the sheet and runs the action once it is gone. */
 export function useSheetAction(): SheetAction {
   const action = useContext(SheetActionContext)
@@ -72,6 +79,7 @@ export function BottomSheetModal({
   const [presses] = useState(createSheetPresses)
   const [mounted, setMounted] = useState(visible)
   const [panelHeight, setPanelHeight] = useState<number | null>(null)
+  const [modalHeight, setModalHeight] = useState(0)
   const [reduceMotion, setReduceMotion] = useState(false)
   const progress = useRef(new Animated.Value(visible ? 1 : 0)).current
 
@@ -171,55 +179,63 @@ export function BottomSheetModal({
 
   return (
     <SheetActionContext.Provider value={runInSheet}>
-      <Modal
-        animationType="none"
-        onDismiss={notifyDismissed}
-        onRequestClose={onClose}
-        statusBarTranslucent={statusBarTranslucent}
-        transparent
-        visible={mounted}
-      >
-        <View pointerEvents={visible ? "auto" : "none"} style={{ flex: 1 }}>
-          <Animated.View
-            pointerEvents="none"
-            style={{
-              backgroundColor: colors.overlay,
-              bottom: 0,
-              left: 0,
-              opacity: progress,
-              position: "absolute",
-              right: 0,
-              top: 0,
-            }}
-          />
-          <Pressable
-            accessible
-            accessibilityLabel={backdropLabel}
-            accessibilityRole="button"
-            onPress={onClose}
-            style={{
-              bottom: panelHeight ?? windowHeight,
-              left: 0,
-              position: "absolute",
-              right: 0,
-              top: 0,
-            }}
-          />
-          <Animated.View
-            onLayout={measure}
-            style={{
-              bottom: 0,
-              left: 0,
-              opacity: reduceMotion ? progress : 1,
-              position: "absolute",
-              right: 0,
-              transform: [{ translateY }],
-            }}
+      <SheetModalHeightContext.Provider value={modalHeight}>
+        <Modal
+          animationType="none"
+          onDismiss={notifyDismissed}
+          onRequestClose={onClose}
+          statusBarTranslucent={statusBarTranslucent}
+          transparent
+          visible={mounted}
+        >
+          <View
+            onLayout={(event) =>
+              setModalHeight(event.nativeEvent.layout.height)
+            }
+            pointerEvents={visible ? "auto" : "none"}
+            style={{ flex: 1 }}
           >
-            {children}
-          </Animated.View>
-        </View>
-      </Modal>
+            <Animated.View
+              pointerEvents="none"
+              style={{
+                backgroundColor: colors.overlay,
+                bottom: 0,
+                left: 0,
+                opacity: progress,
+                position: "absolute",
+                right: 0,
+                top: 0,
+              }}
+            />
+            <Pressable
+              accessible
+              accessibilityLabel={backdropLabel}
+              accessibilityRole="button"
+              onPress={onClose}
+              style={{
+                bottom: panelHeight ?? windowHeight,
+                left: 0,
+                position: "absolute",
+                right: 0,
+                top: 0,
+              }}
+            />
+            <Animated.View
+              onLayout={measure}
+              style={{
+                bottom: 0,
+                left: 0,
+                opacity: reduceMotion ? progress : 1,
+                position: "absolute",
+                right: 0,
+                transform: [{ translateY }],
+              }}
+            >
+              {children}
+            </Animated.View>
+          </View>
+        </Modal>
+      </SheetModalHeightContext.Provider>
     </SheetActionContext.Provider>
   )
 }

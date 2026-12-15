@@ -33,7 +33,7 @@ export function KeyboardFrameRoot({ children }: { children: ReactNode }) {
 
 type KeyboardMetrics = { height: number; screenY: number }
 
-function useKeyboardMetrics(): KeyboardMetrics {
+export function useKeyboardMetrics(): KeyboardMetrics {
   const [metrics, setMetrics] = useState<KeyboardMetrics>({
     height: 0,
     screenY: 0,

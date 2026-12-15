@@ -23,7 +23,7 @@ import {
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 
-import { Sheet } from "./sheet"
+import { Sheet, useSheetScroll } from "./sheet"
 
 export function FriendFormSheet({
   onClose,
@@ -36,6 +36,7 @@ export function FriendFormSheet({
 }) {
   const queryClient = useQueryClient()
   const toast = useToast()
+  const sheetScroll = useSheetScroll()
   const createFriend = usePostV1Friends()
   const updatePerson = usePatchV1PeopleByPersonId()
   const [input, setInput] = useState<FriendInput>({ email: "", name: "" })
@@ -169,39 +170,47 @@ export function FriendFormSheet({
         title={editing ? "Edit details" : "Add a friend"}
         visible={visible}
       >
-        <TextField
-          autoCapitalize="words"
-          autoFocus={!editing}
-          editable={!saving}
-          error={errors.name}
-          hint="This is the name on their expenses and balances."
-          label="Name"
-          maxLength={80}
-          onChangeText={(value) => {
-            setInput((current) => ({ ...current, name: value }))
-            setErrors((current) => ({ ...current, name: undefined }))
-          }}
-          placeholder="Sam Rivera"
-          value={input.name}
-        />
+        <View onLayout={sheetScroll?.remember("name")}>
+          <TextField
+            autoCapitalize="words"
+            autoFocus={!editing}
+            editable={!saving}
+            error={errors.name}
+            hint="This is the name on their expenses and balances."
+            label="Name"
+            maxLength={80}
+            onBlur={sheetScroll?.releaseOnBlur("name")}
+            onFocus={sheetScroll?.revealOnFocus("name")}
+            onChangeText={(value) => {
+              setInput((current) => ({ ...current, name: value }))
+              setErrors((current) => ({ ...current, name: undefined }))
+            }}
+            placeholder="Sam Rivera"
+            value={input.name}
+          />
+        </View>
 
-        <TextField
-          editable={!saving}
-          error={errors.email}
-          hint={
-            editing
-              ? "With the right email they can sign in and take over this placeholder."
-              : "With an email, they can sign in and claim their history."
-          }
-          keyboardType="email-address"
-          label="Email (optional)"
-          onChangeText={(value) => {
-            setInput((current) => ({ ...current, email: value }))
-            setErrors((current) => ({ ...current, email: undefined }))
-          }}
-          placeholder="sam@example.com"
-          value={input.email}
-        />
+        <View onLayout={sheetScroll?.remember("email")}>
+          <TextField
+            editable={!saving}
+            error={errors.email}
+            hint={
+              editing
+                ? "With the right email they can sign in and take over this placeholder."
+                : "With an email, they can sign in and claim their history."
+            }
+            keyboardType="email-address"
+            label="Email (optional)"
+            onBlur={sheetScroll?.releaseOnBlur("email")}
+            onFocus={sheetScroll?.revealOnFocus("email")}
+            onChangeText={(value) => {
+              setInput((current) => ({ ...current, email: value }))
+              setErrors((current) => ({ ...current, email: undefined }))
+            }}
+            placeholder="sam@example.com"
+            value={input.email}
+          />
+        </View>
 
         {formError ? <ErrorNotice message={formError} /> : null}
 

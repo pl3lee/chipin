@@ -1,11 +1,12 @@
 import * as Linking from "expo-linking"
 import {
+  useFocusEffect,
   useLocalSearchParams,
   useRootNavigationState,
   useRouter,
 } from "expo-router"
-import { useEffect, useRef, useState } from "react"
-import { View } from "react-native"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { BackHandler, View } from "react-native"
 
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
@@ -24,7 +25,9 @@ import { serverHost } from "@/lib/server-url"
 import { useSessionActions } from "@/session/provider"
 import {
   clearPendingInvite,
+  dismissInviteLink,
   getSession,
+  isInviteLinkDismissed,
   keepPendingInvite,
 } from "@/session/store"
 import { useSession } from "@/session/use-session"
@@ -53,7 +56,7 @@ export default function InviteServerScreen() {
   const sessionReady = session.phase !== "loading"
   const navigationReady = navigationState?.key != null
   const decision =
-    target === null
+    target === null || isInviteLinkDismissed(target.origin, target.token)
       ? null
       : decideInviteLink(target, {
           origin: session.origin,
@@ -110,12 +113,31 @@ export default function InviteServerScreen() {
     sessionReady,
   ])
 
+  const leaveRef = useRef<(() => void) | null>(null)
+
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          if (leaveRef.current === null) {
+            return false
+          }
+          leaveRef.current()
+          return true
+        }
+      )
+      return () => subscription.remove()
+    }, [])
+  )
+
   if (
     !sessionReady ||
     !navigationReady ||
     decision === null ||
     decision.kind !== "confirm"
   ) {
+    leaveRef.current = null
     return <Screen>{null}</Screen>
   }
 
@@ -130,6 +152,7 @@ export default function InviteServerScreen() {
       : `This invite is for a group on ${host}. You will sign out of ${signedInHost} and sign in there.`
 
   const leave = () => {
+    dismissInviteLink(decision.origin, decision.token)
     if (session.pendingInvite?.token === decision.token) {
       void clearPendingInvite()
     }
@@ -139,6 +162,7 @@ export default function InviteServerScreen() {
     }
     router.replace(accessibleHome(getSession()))
   }
+  leaveRef.current = leave
 
   const confirm = async () => {
     if (busy) {

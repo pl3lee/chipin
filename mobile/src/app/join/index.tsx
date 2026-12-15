@@ -25,6 +25,7 @@ import {
 } from "@/lib/invite-server"
 import { serverHost } from "@/lib/server-url"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { undismissInviteLink } from "@/session/store"
 import { useSession } from "@/session/use-session"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -106,6 +107,7 @@ export default function JoinGroupScreen() {
       return
     }
     if (target !== null && decision?.kind === "confirm") {
+      undismissInviteLink(target.origin, target.token)
       router.push(inviteServerHref(target, value.trim()))
       return
     }
