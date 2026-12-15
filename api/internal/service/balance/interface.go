@@ -84,6 +84,7 @@ type GroupBalancesInput struct {
 	GroupID         uuid.UUID
 	ViewerID        uuid.UUID
 	DefaultCurrency money.Currency
+	SimplifyDebts   *bool
 }
 
 type MemberBalances struct {

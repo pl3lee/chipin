@@ -98,6 +98,7 @@ func TestInsightsRoutes_GetInsights(t *testing.T) {
 	}).Return(insightservice.InsightsOutput{
 		Currency:     "EUR",
 		Approximate:  true,
+		RatesDate:    "2026-11-19",
 		MyShareMinor: 4210,
 		PaidMinor:    8420,
 		ByCategory:   []insightservice.CategoryAmount{{Category: category.Dining, AmountMinor: 4210}},
@@ -110,9 +111,11 @@ func TestInsightsRoutes_GetInsights(t *testing.T) {
 	var body insightsapi.InsightsResponseBody
 	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/insights", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
+	ratesDate := "2026-11-19"
 	require.Empty(t, cmp.Diff(insightsapi.InsightsResponseBody{
 		Currency:          "EUR",
 		Approximate:       true,
+		RatesDate:         &ratesDate,
 		LeftOutCurrencies: []string{},
 		MyShareMinor:      4210,
 		PaidMinor:         8420,

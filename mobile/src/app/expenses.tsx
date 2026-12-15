@@ -1,7 +1,19 @@
 import { expenseCategories } from "@chipin/core/category"
 import { todayISO } from "@chipin/core/date"
-import { expenseSearchDateError } from "@chipin/core/expense-search"
+import {
+  clearExpenseSearchFilters,
+  clearExpenseSearchText,
+  expenseSearchDateError,
+  expenseSearchEmptyActions,
+  expenseSearchPeopleFilterLabel,
+  expenseSearchPeopleHint,
+} from "@chipin/core/expense-search"
 import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
+import {
+  listState,
+  nextPageFailureKey,
+  nextPageState,
+} from "@chipin/core/list-state"
 import {
   type InfiniteData,
   keepPreviousData,
@@ -11,7 +23,7 @@ import { File, Paths } from "expo-file-system"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import * as Sharing from "expo-sharing"
 import { useEffect, useState } from "react"
-import { Alert, View } from "react-native"
+import { Alert, Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { ErrorNotice } from "@/components/error-notice"
 import { ExpenseSearchList } from "@/components/expense-search/expense-search-list"
@@ -35,7 +47,6 @@ import {
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import {
-  EMPTY_EXPENSE_SEARCH_FILTERS,
   type ExpenseFilterNames,
   expenseCsvParams,
   expenseFilterChips,
@@ -61,6 +72,7 @@ export default function ExpensesSearchScreen() {
   )
   const [draftQuery, setDraftQuery] = useState(() => filters.q)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [peoplePicker, setPeoplePicker] = useState(false)
   const dateError = expenseSearchDateError(filters)
 
   useEffect(() => {
@@ -92,6 +104,7 @@ export default function ExpensesSearchScreen() {
     ...expenseListParams(filters),
     prioritize_item_claims: true,
   }
+  const expenseQueryKey = [...getGetV1ExpensesQueryKey(listParams), "infinite"]
   const expensesQuery = useInfiniteQuery<
     ListExpensesResponseBody,
     Error,
@@ -114,13 +127,46 @@ export default function ExpensesSearchScreen() {
       }
       return body
     },
-    queryKey: [...getGetV1ExpensesQueryKey(listParams), "infinite"],
+    queryKey: expenseQueryKey,
     subscribed,
   })
 
   const expenses = (expensesQuery.data?.pages ?? []).flatMap(
     (page) => page.expenses ?? []
   )
+  const state = listState({
+    count: expenses.length,
+    hasData: expensesQuery.data !== undefined,
+    isError: expensesQuery.isError,
+    isPlaceholderData: expensesQuery.isPlaceholderData,
+  })
+  const nextCursor = expensesQuery.data?.pages.at(-1)?.next_cursor ?? null
+  const [failedCursor, setFailedCursor] = useState<string | null>(null)
+  const latchKey = nextPageFailureKey(expenseQueryKey, nextCursor)
+  const pagination = nextPageState({
+    failedCursor,
+    isFetchNextPageError: expensesQuery.isFetchNextPageError,
+    isFetchingNextPage: expensesQuery.isFetchingNextPage,
+    nextCursor,
+    queryKey: expenseQueryKey,
+  })
+
+  useEffect(() => {
+    const errorUpdatedAt = expensesQuery.errorUpdatedAt
+    if (
+      expensesQuery.isFetchNextPageError &&
+      latchKey &&
+      nextCursor &&
+      errorUpdatedAt > 0
+    ) {
+      setFailedCursor((prev) => (prev === latchKey ? prev : latchKey))
+    }
+  }, [
+    expensesQuery.isFetchNextPageError,
+    expensesQuery.errorUpdatedAt,
+    latchKey,
+    nextCursor,
+  ])
 
   const peopleNames = new Map<string, string>()
   for (const friend of friends) {
@@ -145,9 +191,11 @@ export default function ExpensesSearchScreen() {
       setDraftQuery(next.q)
     }
   }
-  const clearSearch = () => applyFilters({ ...filters, q: "" })
+  const mergedFilters = { ...filters, q: draftQuery }
+  const emptyActions = expenseSearchEmptyActions(mergedFilters)
+  const clearSearch = () => applyFilters(clearExpenseSearchText(mergedFilters))
   const clearFilters = () =>
-    applyFilters({ ...EMPTY_EXPENSE_SEARCH_FILTERS, q: draftQuery })
+    applyFilters(clearExpenseSearchFilters(mergedFilters))
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -223,9 +271,25 @@ export default function ExpensesSearchScreen() {
               onPress={() => setFiltersOpen(true)}
             />
           </View>
-          <AppText tone="muted" variant="caption">
-            To find expenses by person, choose Person in Filters.
-          </AppText>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
+            <AppText tone="muted" variant="caption">
+              {expenseSearchPeopleHint}
+            </AppText>
+            <Pressable
+              accessibilityLabel={expenseSearchPeopleFilterLabel}
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => {
+                setPeoplePicker(true)
+                setFiltersOpen(true)
+              }}
+              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            >
+              <AppText tone="accent" variant="caption">
+                {expenseSearchPeopleFilterLabel}
+              </AppText>
+            </Pressable>
+          </View>
 
           <ExpenseFilterChips
             chips={chips}
@@ -248,25 +312,34 @@ export default function ExpensesSearchScreen() {
           </View>
         ) : (
           <ExpenseSearchList
-            error={expensesQuery.error}
             expenses={expenses}
-            fetchingNext={expensesQuery.isFetchingNextPage}
-            hasNextPage={expensesQuery.hasNextPage}
-            isLoading={expensesQuery.isLoading}
             meId={meId}
+            nextPage={{
+              failed: pagination.failed,
+              fetching: pagination.fetching,
+              retry: () => {
+                setFailedCursor(null)
+                void expensesQuery.fetchNextPage()
+              },
+            }}
             onAddExpense={() => router.push("/expense/new")}
-            onClearFilters={chips.length > 0 ? clearFilters : undefined}
-            onClearSearch={filters.q.trim() !== "" ? clearSearch : undefined}
+            onClearFilters={
+              emptyActions.clearFilters ? clearFilters : undefined
+            }
+            onClearSearch={emptyActions.clearSearch ? clearSearch : undefined}
             onEndReached={() => {
               if (
                 expensesQuery.hasNextPage &&
-                !expensesQuery.isFetchingNextPage
+                !expensesQuery.isFetchingNextPage &&
+                !pagination.blocked &&
+                !expensesQuery.isFetchNextPageError
               ) {
                 void expensesQuery.fetchNextPage()
               }
             }}
             refresh={refresh}
             showFilteredEmpty={hasExpenseFilters(filters)}
+            state={state}
           />
         )}
 
@@ -288,9 +361,13 @@ export default function ExpensesSearchScreen() {
               })),
             ],
           }}
-          filters={{ ...filters, q: draftQuery }}
+          filters={mergedFilters}
+          initialPicker={peoplePicker ? "person" : undefined}
           onChange={applyFilters}
-          onClose={() => setFiltersOpen(false)}
+          onClose={() => {
+            setFiltersOpen(false)
+            setPeoplePicker(false)
+          }}
           visible={filtersOpen}
         />
       </ContentColumn>

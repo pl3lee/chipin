@@ -1,4 +1,4 @@
-import type { ComponentRef, RefObject } from "react"
+import type { ComponentRef, ReactNode, RefObject } from "react"
 import type {
   DimensionValue,
   KeyboardTypeOptions,
@@ -43,6 +43,7 @@ export function TextField({
   suffix,
   testID,
   textContentType,
+  trailing,
   value,
 }: {
   autoCapitalize?: "none" | "sentences" | "words" | "characters"
@@ -69,6 +70,7 @@ export function TextField({
   suffix?: string
   testID?: string
   textContentType?: TextInputProps["textContentType"]
+  trailing?: ReactNode
   value: string
 }) {
   const { colors, fonts } = useTheme()
@@ -138,6 +140,7 @@ export function TextField({
             {suffix}
           </AppText>
         ) : null}
+        {trailing}
       </View>
       {error ? (
         <AppText tone="owe" variant="small">

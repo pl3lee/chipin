@@ -23,6 +23,7 @@ const SETUP_RECORDS_KEY = "chipin.setupRecords"
 // Written by older builds for the persisted PostHog target. Current builds
 // never read or write it; hydration deletes whatever an upgrade left behind.
 const LEGACY_ANALYTICS_KEY = "chipin.analytics"
+const LEGACY_PENDING_INVITE_PASTED_KEY = "chipin.pendingInvitePasted"
 
 export type SessionPhase = "loading" | "ready" | "needs-sign-in"
 
@@ -34,7 +35,7 @@ export type SessionState = {
   onboardingDone: OnboardingDone | null
   origin: string | null
   pendingSetupSkip: boolean
-  pendingInvite: string | null
+  pendingInvite: PendingInvite | null
   pendingPushPath: PendingPushPath | null
   phase: SessionPhase
   setupRecords: SetupRecords
@@ -84,6 +85,9 @@ export const getSessionOrigin = (): string | null => state.origin
 // this device. Telemetry destinations are never stored any more.
 const forgetLegacyAnalytics = (): void => {
   void SecureStore.deleteItemAsync(LEGACY_ANALYTICS_KEY).catch(() => undefined)
+  void SecureStore.deleteItemAsync(LEGACY_PENDING_INVITE_PASTED_KEY).catch(
+    () => undefined
+  )
 }
 
 export const getSessionToken = (): string | null => state.token
@@ -207,9 +211,38 @@ export const clearPendingSetupSkip = (): void => {
   }
 }
 
-export const keepPendingInvite = (invite: string): void => {
+export type PendingInvite = { pasted: string | null; token: string }
+
+/** Reads the one stored pending invite; records from before the draft was kept are a bare token. */
+export const parseStoredPendingInvite = (
+  value: string | null
+): PendingInvite | null => {
+  if (value === null || value === "") {
+    return null
+  }
+  if (!value.startsWith("{")) {
+    return { pasted: null, token: value }
+  }
+  try {
+    const parsed: unknown = JSON.parse(value)
+    if (typeof parsed !== "object" || parsed === null) {
+      return null
+    }
+    const { pasted, token } = parsed as { pasted?: unknown; token?: unknown }
+    if (typeof token !== "string" || token === "") {
+      return null
+    }
+    return { pasted: typeof pasted === "string" ? pasted : null, token }
+  } catch {
+    return null
+  }
+}
+
+export const keepPendingInvite = (invite: PendingInvite): void => {
   update({ pendingInvite: invite })
-  SecureStore.setItemAsync(PENDING_INVITE_KEY, invite).catch(() => undefined)
+  SecureStore.setItemAsync(PENDING_INVITE_KEY, JSON.stringify(invite)).catch(
+    () => undefined
+  )
 }
 
 export const clearPendingInvite = async (): Promise<void> => {
@@ -368,7 +401,7 @@ type StoredSession = {
   onboardingDone: OnboardingDone | null
   origin: string | null
   setupRecords: SetupRecords
-  pendingInvite: string | null
+  pendingInvite: PendingInvite | null
   pendingPushPath: PendingPushPath | null
   signup: SignupMode
   token: string | null
@@ -505,7 +538,7 @@ const readStoredSession = async (): Promise<StoredSession> => {
     onboardingDone: readStoredOnboardingDone(onboardingDone),
     setupRecords: readStoredSetupRecords(setupRecords),
     origin,
-    pendingInvite,
+    pendingInvite: parseStoredPendingInvite(pendingInvite),
     pendingPushPath: readStoredPushPath(storedPushPath),
     signup: signup === "invited" ? "invited" : "open",
     token,

@@ -4,6 +4,12 @@ import {
   connectionMeta,
 } from "@chipin/core/agent-connection"
 import type { ConnectionResponseBody } from "@chipin/core/generated/model"
+import {
+  MCP_CLIENTS,
+  type McpClientId,
+  mcpClient,
+  mcpUrl,
+} from "@chipin/core/mcp-setup"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   Bot,
@@ -28,12 +34,6 @@ import {
 } from "~/components/ui/dialog"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
-import {
-  MCP_CLIENTS,
-  type McpClientId,
-  mcpClient,
-  mcpUrl,
-} from "~/features/settings/mcp-snippets"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1OauthConnectionsConnectionId,

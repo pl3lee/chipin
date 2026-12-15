@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest"
-
-import { rangeFilters, totalsRange } from "./totals-range"
+import { rangeFilters, TOTALS_PRESETS, totalsRange } from "./group-totals"
 
 const today = new Date(2026, 10, 26)
+
+describe("TOTALS_PRESETS", () => {
+  it("labels periods in plain words", () => {
+    expect(TOTALS_PRESETS.map((preset) => preset.label)).toEqual([
+      "This month",
+      "Last 3 months",
+      "This year",
+      "All time",
+    ])
+  })
+})
 
 describe("totalsRange", () => {
   it("starts this month on the first", () => {

@@ -412,7 +412,7 @@ is gone.
 `Money` shape: `{ "currency": "USD", "amount_minor": 1234 }`.
 
 Errors carry a stable machine-readable `key` and a `detail`; clients switch on `key`, never
-parse `detail`. A 409 `balance_not_settled` is the exception in wording: its `detail` is a
+parse `detail`. An error with a known recovery also carries `recovery`, shown after `detail`. A 409 `balance_not_settled` is the exception in wording: its `detail` is a
 human sentence naming the unsettled balance, starting with a capital letter and ending with
 a full stop.
 
@@ -574,7 +574,9 @@ members: [GroupMember], invite_url }`. `GroupMember`: `Person` + `default_weight
 (nullable, the member's effective weight: null in an equal-split group and for a deleted
 member, otherwise the stored weight or, when none is stored, the smallest live weight). A
 person added to a group or joining by invite starts with the smallest live weight in a
-weighted group, and no weight in an equal-split group.
+weighted group, and no weight in an equal-split group. `invite_url` is a
+`/join/<token>` path when `PUBLIC_APP_ORIGIN` is empty, so clients make it
+absolute against their own origin before copying or sharing.
 
 - `GET /v1/groups?include_archived=false` → `{ groups: [Group] }`, most recently active first
   (latest expense date, else created_at).
@@ -789,8 +791,11 @@ lines is read from its items. Rules:
   balance in at least one currency other than my default and the rates are available. One rates
   fetch per currency per request serves every row, and a currency no source publishes costs its
   own rows their figure without emptying the others'.
-- `GET /v1/groups/{id}/balances` → `{ members: [{ person, balances: [Money], converted }],
-  debts: [{ from: Person, to: Person, currency, amount_minor }], simplified }`.
+- `GET /v1/groups/{id}/balances?simplify=true|false` → `{ members: [{ person, balances: [Money],
+  converted }], debts: [{ from: Person, to: Person, currency, amount_minor }], simplified }`.
+  The optional `simplify` query returns the debts as if the group's simplify-debts setting had
+  that value, without saving it; `simplified` reports the value in effect for the response.
+  Without the query the group's saved setting applies.
 - `GET /v1/friends/{person_id}/balance` → `{ person, balances: [Money], converted, groups:
   [{ group_id, group_name, balances: [Money], converted }], direct: [Money] }` (the Balance
   Explanation).
@@ -798,11 +803,16 @@ lines is read from its items. Rules:
   amount_minor, group_id }] }`, only debts where I am `from` or `to`. Without `group_id` it
   covers direct debts and every group, one row per (counterparty, group, currency).
 - `POST /v1/reminders` `{ person_id, group_id? }` → 204, records `reminder_sent`.
+  The recipient must owe the sender in at least one currency. A group reminder uses the
+  group's displayed debts, and a friend reminder uses the friend balance. No matching
+  debt returns 422 (`this person does not owe you`) without recording an activity.
 - `GET /v1/insights?group_id&date_from&date_to` → my share in my default currency (other
   currencies converted, `approximate: true` when any were): `{ currency, approximate,
-  left_out_currencies: [string], my_share_minor, paid_minor, by_category: [{ category,
-  amount_minor }], by_month: [{ month: "2026-11", my_share_minor, paid_minor }],
-  top_expenses: [Expense] }`. Amounts in a currency that has no rate, or all foreign amounts
+  rates_date (string date or null: the latest quote date used converting my share, null
+  when my share needed no conversion), left_out_currencies: [string], my_share_minor,
+  paid_minor,
+  by_category: [{ category, amount_minor }], by_month: [{ month: "2026-11", my_share_minor,
+  paid_minor }], top_expenses: [Expense] }`. Amounts in a currency that has no rate, or all foreign amounts
   while rates are unavailable, are left out of every figure instead of failing the read, and their
   codes are listed in `left_out_currencies` (empty when nothing was left out).
 - `GET /v1/groups/{id}/totals?date_from&date_to` → `{ totals: [{ currency, spent_minor,
@@ -979,16 +989,27 @@ app's APNs key.
   on; a real name always keeps its own column, so the numbers can skip.
 - `POST /v1/groups/{id}/import/preview` multipart `file` (a Splitwise CSV export) →
   `{ people_columns: [string], row_count, payment_count, currencies: [string],
-  suggested_mapping: [{ column, person_id | null }] }`. Rows with an empty date (the trailing
-  "Total balance" line) are skipped.
+  suggested_mapping: [{ column, person_id | null }],
+  sample_rows: [{ date, description, category, cost, currency, is_payment, paid_by_columns }] }`.
+  `sample_rows` holds the first three rows; `paid_by_columns` names the CSV person columns with a
+  positive net in each row, or every column when every net is zero, so clients resolve the payer
+  through the current mapping. Rows with an
+  empty date (the trailing "Total balance" line) are skipped.
 - `POST /v1/groups/{id}/import` multipart `file` + `mapping` JSON
   `[{ column, person_id } | { column, create_placeholder_name }]` → `{ imported_count }`.
   Reconstruction per row with cost C and nets n_i: category `Payment` → a payment from the
   positive to the negative person. Otherwise payers are the people with n_i > 0, each paying
   `Allocate(C, n_i)`, and every person's `owed = paid − n_i` (exact split). When every n_i is
   0 (each person paid their own share), every person with a value in the row is both payer and
-  participant, each paying and owing `Allocate(C, equal)`, so balances are unchanged. All rows
-  in one transaction; one `expense_created` activity summarising the import.
+  participant, each paying and owing `Allocate(C, equal)`, so balances are unchanged. The API
+  validates every row first. The new placeholders and group memberships, all rows, and the
+  activities commit in one transaction, including one `expense_created` activity summarising the
+  import. If validation fails, the API returns the headline in `detail` and the recovery in
+  `recovery`: a row problem reads "Row <n>: ..." (n is the file's physical line, blank lines
+  included) with recovery "Fix the file and choose it again. Nothing was imported.", and a mapping
+  problem (including a mapped person who stops being a current member before the import commits)
+  with recovery "Review the mapping and try again. Nothing was imported." No rows, placeholders or
+  memberships were imported in either case.
 
 ## Agent authorization (OAuth 2.1)
 

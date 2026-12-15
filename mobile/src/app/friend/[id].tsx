@@ -2,8 +2,13 @@ import { toConvertedAmount } from "@chipin/core/conversion"
 import {
   friendBalanceClaims,
   friendBalanceLines,
+  friendHistoryHasMore,
+  friendRemindLabel,
+  friendRemindLabelParts,
+  friendSeeAllExpensesLabel,
   friendShortName,
 } from "@chipin/core/friend"
+import { listState } from "@chipin/core/list-state"
 import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { canRemind } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
@@ -26,6 +31,7 @@ import { Money } from "@/components/money"
 import { FriendFormSheet } from "@/components/people/friend-form-sheet"
 import { Sheet } from "@/components/people/sheet"
 import { Screen } from "@/components/screen"
+import { SectionError } from "@/components/section-error"
 import { SectionLabel } from "@/components/section-label"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
@@ -52,6 +58,7 @@ export default function FriendScreen() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const stacked = useStackedRows()
+  const { colors } = useTheme()
   const params = useLocalSearchParams<{ id: string }>()
   const personId = typeof params.id === "string" ? params.id : ""
 
@@ -75,7 +82,7 @@ export default function FriendScreen() {
   const body = successData(balanceQuery.data?.data)
   const history = successData(expensesQuery.data?.data)
   const expenses = history?.expenses ?? []
-  const error = balanceQuery.error ?? expensesQuery.error
+  const error = balanceQuery.error
 
   const closeMore = () => setMoreOpen(false)
   const addExpense = () =>
@@ -158,6 +165,11 @@ export default function FriendScreen() {
     )
   }
 
+  const expenseState = listState({
+    count: expenses.length,
+    hasData: expensesQuery.data !== undefined,
+    isError: expensesQuery.isError,
+  })
   const person = body?.person
   const canConvertDirect = shouldOfferConversion(
     body?.direct,
@@ -166,6 +178,10 @@ export default function FriendScreen() {
   const claims = friendBalanceClaims(body?.balances)
   const lines = body ? friendBalanceLines(body) : []
   const firstName = person ? friendShortName(person) : ""
+  const remindParts =
+    person && canRemind(person)
+      ? friendRemindLabelParts(firstName, body?.balances)
+      : []
   const settled = claims.length === 0
 
   return (
@@ -289,21 +305,76 @@ export default function FriendScreen() {
             </View>
           ) : null}
 
-          <Button
-            label="Settle up"
-            onPress={() =>
-              router.push({
-                pathname: "/settle-up",
-                params: { personId: person.id },
-              })
-            }
-          />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Button
+                label="Settle up"
+                onPress={() =>
+                  router.push({
+                    pathname: "/settle-up",
+                    params: { personId: person.id },
+                  })
+                }
+              />
+            </View>
+            {person.is_deleted ? null : (
+              <Button
+                label="Add expense"
+                onPress={addExpense}
+                variant="secondary"
+              />
+            )}
+          </View>
+          {remindParts.length > 0 ? (
+            <Pressable
+              accessibilityLabel={
+                friendRemindLabel(firstName, body?.balances) ?? undefined
+              }
+              accessibilityRole="button"
+              accessibilityState={{ disabled: remindMutation.isPending }}
+              disabled={remindMutation.isPending}
+              onPress={() => void remind()}
+              style={({ pressed }) => ({
+                alignItems: "center",
+                flexDirection: "row",
+                gap: 8,
+                minHeight: 44,
+                opacity: pressed || remindMutation.isPending ? 0.6 : 1,
+                paddingHorizontal: 4,
+              })}
+            >
+              <Ionicons
+                color={colors.accent}
+                name="notifications-outline"
+                size={20}
+              />
+              <AppText style={{ flex: 1 }} tone="accent" variant="body">
+                {remindMutation.isPending
+                  ? "Sending\u2026"
+                  : remindParts.map((part, index) =>
+                      part.kind === "text" ? (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: label parts are in a fixed order
+                        <AppText key={index} tone="accent" variant="body">
+                          {part.text}
+                        </AppText>
+                      ) : (
+                        <Money
+                          // biome-ignore lint/suspicious/noArrayIndexKey: label parts are in a fixed order
+                          key={index}
+                          amountMinor={part.amountMinor}
+                          currency={part.currency}
+                        />
+                      )
+                    )}
+              </AppText>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
       <View>
         <SectionLabel>Expenses</SectionLabel>
-        {expensesQuery.isLoading
+        {expenseState === "loading"
           ? EXPENSE_SKELETON_ROWS.map((row) => (
               <View key={`expense-skeleton-${row}`}>
                 {row > 0 ? <Divider /> : null}
@@ -311,7 +382,14 @@ export default function FriendScreen() {
               </View>
             ))
           : null}
-        {expensesQuery.isSuccess && expenses.length === 0 ? (
+        {expenseState === "failed" ? (
+          <SectionError
+            onRetry={() => void expensesQuery.refetch()}
+            retrying={expensesQuery.isFetching}
+            section="expenses"
+          />
+        ) : null}
+        {expenseState === "empty" ? (
           person && !person.is_deleted ? (
             <EmptyState
               actionLabel="Add expense"
@@ -339,9 +417,9 @@ export default function FriendScreen() {
             <ExpenseRow expense={expense} meId={meId} showGroup />
           </View>
         ))}
-        {history?.next_cursor ? (
+        {friendHistoryHasMore(history) ? (
           <Button
-            label="See all expenses"
+            label={friendSeeAllExpensesLabel}
             onPress={() =>
               router.push({ params: { personId }, pathname: "/expenses" })
             }
@@ -353,15 +431,6 @@ export default function FriendScreen() {
       {person ? (
         <>
           <Sheet onClose={closeMore} title={person.name} visible={moreOpen}>
-            {person.is_deleted ? null : (
-              <FriendSheetRow
-                icon="add-circle-outline"
-                label={
-                  firstName ? `Add expense with ${firstName}` : "Add expense"
-                }
-                onPress={addExpense}
-              />
-            )}
             {canConvertDirect ? (
               <FriendSheetRow
                 icon="swap-horizontal-outline"
@@ -372,14 +441,6 @@ export default function FriendScreen() {
                     params: { personId: person.id },
                   })
                 }
-              />
-            ) : null}
-            {canRemind(person) ? (
-              <FriendSheetRow
-                disabled={remindMutation.isPending}
-                icon="notifications-outline"
-                label={remindMutation.isPending ? "Sending…" : "Remind"}
-                onPress={() => void remind()}
               />
             ) : null}
             {person.is_placeholder ? (

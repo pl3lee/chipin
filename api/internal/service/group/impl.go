@@ -474,15 +474,9 @@ func (s *GroupServiceImpl) resolvePerson(ctx context.Context, userID uuid.UUID, 
 		return domainuser.User{}, fmt.Errorf("new person id: %w", err)
 	}
 	now := s.now()
-	created, createErr := s.personRepository.CreatePerson(ctx, domainuser.User{
-		ID:              personID,
-		Email:           email,
-		Name:            name,
-		DefaultCurrency: domainuser.DefaultCurrency,
-		CreatedByUserID: userID,
-		CreatedAt:       now,
-		UpdatedAt:       now,
-	})
+	createdUser := domainuser.NewPlaceholder(personID, name, userID, now)
+	createdUser.Email = email
+	created, createErr := s.personRepository.CreatePerson(ctx, createdUser)
 	if createErr != nil {
 		if errors.Is(createErr, domainuser.ErrUserAlreadyExists) && email != "" {
 			existing, findErr := s.personRepository.FindPersonByEmail(ctx, email)

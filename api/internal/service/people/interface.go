@@ -32,14 +32,15 @@ type ActivityRecorder interface {
 	Record(ctx context.Context, input domainactivity.NewActivity) (domainactivity.Activity, error)
 }
 
-// BalanceChecker answers whether two people are square and explains the
-// amounts when removing a friend is blocked. The balances service implements
-// it; a friend can only be removed once every balance is zero.
+// BalanceChecker supplies settlement state and balances for friend removal
+// and reminder eligibility. The balances service owns the debt direction and
+// simplification rules used by the screens and reminder checks.
 type BalanceChecker interface {
 	IsGroupMemberSettled(ctx context.Context, groupID, personID uuid.UUID) (bool, error)
 	IsGroupSettled(ctx context.Context, groupID uuid.UUID) (bool, error)
 	IsFriendSettled(ctx context.Context, me, other uuid.UUID) (bool, error)
 	GetFriendBalance(ctx context.Context, input balanceservice.FriendBalanceInput) (balanceservice.FriendBalanceOutput, error)
+	GetGroupBalances(ctx context.Context, input balanceservice.GroupBalancesInput) (balanceservice.GroupBalancesOutput, error)
 }
 
 type SearchPeopleInput struct {

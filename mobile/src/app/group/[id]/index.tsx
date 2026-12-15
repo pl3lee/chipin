@@ -1,12 +1,20 @@
 import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
+import { INVITE_COPY_FAILED } from "@chipin/core/group-invite"
 import {
-  type InfiniteData,
-  useInfiniteQuery,
-  useQueryClient,
-} from "@tanstack/react-query"
+  GROUP_UNAVAILABLE_ACTION,
+  GROUP_UNAVAILABLE_BODY,
+  GROUP_UNAVAILABLE_TITLE,
+} from "@chipin/core/group-unavailable"
+import {
+  listState,
+  nextPageFailureKey,
+  nextPageState,
+} from "@chipin/core/list-state"
+import { sectionState } from "@chipin/core/section-error"
+import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query"
 import * as Clipboard from "expo-clipboard"
 import { useLocalSearchParams, useRouter } from "expo-router"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { ActivityIndicator, FlatList, Share, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { Button, ButtonSkeleton } from "@/components/button"
@@ -15,6 +23,7 @@ import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ExpenseRow, ExpenseRowSkeleton } from "@/components/expense-row"
 import { ActionSheet } from "@/components/groups/action-sheet"
+import { GroupInviteCard } from "@/components/groups/group-invite-card"
 import {
   GroupKindIcon,
   GroupKindIconSkeleton,
@@ -27,27 +36,30 @@ import {
   GroupTotals,
   TotalsSectionSkeleton,
 } from "@/components/groups/group-totals"
+import { useGroupArchive } from "@/components/groups/use-group-archive"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
+import { LoadMoreError } from "@/components/load-more-error"
 import { Notice } from "@/components/notice"
 import { contentColumn } from "@/components/screen"
+import { SectionError } from "@/components/section-error"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
+import { exportExpensesCsv, shareCsv } from "@/components/settings/import-api"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
   getGetV1ExpensesQueryKey,
   getV1Expenses,
-  useGetV1GroupsByGroupId,
   useGetV1GroupsByGroupIdBalances,
   useGetV1Me,
-  usePostV1GroupsByGroupIdArchive,
-  usePostV1GroupsByGroupIdUnarchive,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { describeError, isNotFoundError } from "@/lib/errors"
+import { describeError } from "@/lib/errors"
 import { groupDebts } from "@/lib/group-debts"
 import { groupKind } from "@/lib/group-kind"
 import { pluralize } from "@/lib/plural"
+import { useGroup } from "@/lib/use-group"
+import { useGroupInviteUrl } from "@/lib/use-invite-url"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useTheme } from "@/theme/use-theme"
@@ -57,22 +69,17 @@ const EXPENSE_SKELETON_ROWS = [0, 1] as const
 export default function GroupDetailScreen() {
   const router = useRouter()
   const { colors } = useTheme()
-  const queryClient = useQueryClient()
-  const params = useLocalSearchParams<{ id: string }>()
+  const params = useLocalSearchParams<{ id: string; invite?: string }>()
   const groupId = typeof params.id === "string" ? params.id : ""
 
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
-  const groupQuery = useGetV1GroupsByGroupId(groupId, {
+  const { group, query: groupQuery, unavailable } = useGroup(groupId)
+  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, undefined, {
     query: { subscribed },
   })
-  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, {
-    query: { subscribed },
-  })
-  const archive = usePostV1GroupsByGroupIdArchive()
-  const unarchive = usePostV1GroupsByGroupIdUnarchive()
-
   const listParams = { group_id: groupId, prioritize_item_claims: true }
+  const expenseQueryKey = [...getGetV1ExpensesQueryKey(listParams), "infinite"]
   const expensesQuery = useInfiniteQuery<
     ListExpensesResponseBody,
     Error,
@@ -93,30 +100,34 @@ export default function GroupDetailScreen() {
       }
       return body
     },
-    queryKey: [...getGetV1ExpensesQueryKey(listParams), "infinite"],
+    queryKey: expenseQueryKey,
     subscribed,
   })
 
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
-  const group = successData(groupQuery.data?.data)
+  const { setArchived } = useGroupArchive(group ?? { id: groupId, name: "" })
   const groupBalances = successData(balancesQuery.data?.data)
+  const balancesSection = sectionState({
+    data: groupBalances,
+    isPending: balancesQuery.isPending,
+    retry: () => void balancesQuery.refetch(),
+    retrying: balancesQuery.isFetching,
+  })
   const expenses = (expensesQuery.data?.pages ?? []).flatMap(
     (page) => page.expenses ?? []
   )
   const members = group?.members ?? []
+  const inviteUrl = useGroupInviteUrl(group?.invite_url ?? "")
 
   const [menuOpen, setMenuOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [message, setMessage] = useState<{
     text: string
-    tone: "error" | "success"
+    tone: "error" | "info" | "success"
   } | null>(null)
 
-  const error =
-    groupQuery.error ??
-    balancesQuery.error ??
-    expensesQuery.error ??
-    meQuery.error
+  const error = groupQuery.error ?? meQuery.error
 
   const refresh = usePullToRefresh([
     groupQuery.refetch,
@@ -126,54 +137,62 @@ export default function GroupDetailScreen() {
   ])
 
   const copyInvite = async () => {
-    if (!group) {
+    if (!group || !inviteUrl) {
       return
     }
 
     setMessage(null)
     try {
-      await Clipboard.setStringAsync(group.invite_url)
+      await Clipboard.setStringAsync(inviteUrl)
+      router.setParams({ invite: undefined })
       setMessage({ text: "Invite link copied.", tone: "success" })
     } catch {
       setMessage({
-        text: "Could not copy the link. Open Settings to copy it.",
+        text: INVITE_COPY_FAILED,
         tone: "error",
       })
     }
   }
 
   const shareInvite = async () => {
-    if (!group) {
+    if (!group || !inviteUrl) {
       return
     }
 
     setMessage(null)
     try {
-      await Share.share({ message: group.invite_url })
+      const result = await Share.share({
+        message: inviteUrl,
+      })
+      if (result.action === Share.sharedAction) {
+        router.setParams({ invite: undefined })
+      }
     } catch (shareError) {
       setMessage({ text: describeError(shareError), tone: "error" })
     }
   }
 
-  const setArchived = async (archived: boolean) => {
-    if (!group) {
+  const exportCsv = async () => {
+    if (!group || exporting) {
       return
     }
-
-    setMessage(null)
+    setExporting(true)
+    setMessage({ text: "Preparing CSV…", tone: "info" })
+    let failed = false
     try {
-      if (archived) {
-        await archive.mutateAsync({ groupId: group.id })
-      } else {
-        await unarchive.mutateAsync({ groupId: group.id })
-      }
-      void queryClient.invalidateQueries()
+      const { fileName, text } = await exportExpensesCsv(group.id)
+      await shareCsv(fileName, text)
+    } catch (error) {
+      failed = true
       setMessage({
-        text: archived ? "Group archived." : "Group unarchived.",
-        tone: "success",
+        text: describeError(error, "Could not export the CSV."),
+        tone: "error",
       })
-    } catch (archiveError) {
-      setMessage({ text: describeError(archiveError), tone: "error" })
+    } finally {
+      setExporting(false)
+      if (!failed) {
+        setMessage(null)
+      }
     }
   }
 
@@ -191,10 +210,7 @@ export default function GroupDetailScreen() {
         { label: "Share invite link", onPress: () => void shareInvite() },
         {
           label: "Export CSV",
-          onPress: () =>
-            router.push(
-              `/settings/import-export?groupId=${encodeURIComponent(group.id)}`
-            ),
+          onPress: () => void exportCsv(),
         },
         {
           label: "Import CSV",
@@ -212,10 +228,76 @@ export default function GroupDetailScreen() {
       ]
     : []
 
-  const isLoading = groupQuery.isLoading || balancesQuery.isLoading
   const loadingMore = expensesQuery.isFetchingNextPage
+  const expenseState = listState({
+    count: expenses.length,
+    hasData: expensesQuery.data !== undefined,
+    isError: expensesQuery.isError,
+  })
+  const nextCursor = expensesQuery.data?.pages.at(-1)?.next_cursor ?? null
+  const [failedCursor, setFailedCursor] = useState<string | null>(null)
+  const latchKey = nextPageFailureKey(expenseQueryKey, nextCursor)
+  const pagination = nextPageState({
+    failedCursor,
+    isFetchNextPageError: expensesQuery.isFetchNextPageError,
+    isFetchingNextPage: loadingMore,
+    nextCursor,
+    queryKey: expenseQueryKey,
+  })
+
+  useEffect(() => {
+    const errorUpdatedAt = expensesQuery.errorUpdatedAt
+    if (
+      expensesQuery.isFetchNextPageError &&
+      latchKey &&
+      nextCursor &&
+      errorUpdatedAt > 0
+    ) {
+      setFailedCursor((prev) => (prev === latchKey ? prev : latchKey))
+    }
+  }, [
+    expensesQuery.isFetchNextPageError,
+    expensesQuery.errorUpdatedAt,
+    latchKey,
+    nextCursor,
+  ])
+
+  const nextPage = {
+    failed: pagination.failed,
+    fetching: pagination.fetching,
+    retry: () => {
+      setFailedCursor(null)
+      void expensesQuery.fetchNextPage()
+    },
+  }
   // A group with no expenses has nothing to total yet; the empty list says it.
   const showTotals = expensesQuery.isLoading || expenses.length > 0
+
+  if (unavailable) {
+    return (
+      <SafeAreaView
+        edges={["top", "left", "right", "bottom"]}
+        style={{ backgroundColor: colors.page, flex: 1 }}
+      >
+        <View
+          style={{
+            ...contentColumn,
+            gap: 20,
+            paddingHorizontal: 20,
+            paddingTop: 8,
+          }}
+        >
+          <ScreenHeader onBack={() => router.back()} title="Group" />
+          <EmptyState
+            actionLabel={GROUP_UNAVAILABLE_ACTION}
+            body={GROUP_UNAVAILABLE_BODY}
+            onAction={() => router.replace("/(tabs)/groups")}
+            title={GROUP_UNAVAILABLE_TITLE}
+          />
+        </View>
+      </SafeAreaView>
+    )
+  }
 
   return (
     <SafeAreaView
@@ -233,7 +315,7 @@ export default function GroupDetailScreen() {
         key={refresh.scrollKey}
         keyExtractor={(expense) => expense.id}
         ListEmptyComponent={
-          expensesQuery.isLoading ? (
+          expenseState === "loading" ? (
             <View>
               {EXPENSE_SKELETON_ROWS.map((row) => (
                 <View key={`expense-skeleton-${row}`}>
@@ -242,7 +324,13 @@ export default function GroupDetailScreen() {
                 </View>
               ))}
             </View>
-          ) : group ? (
+          ) : expenseState === "failed" ? (
+            <SectionError
+              onRetry={() => void expensesQuery.refetch()}
+              retrying={expensesQuery.isFetching}
+              section="expenses"
+            />
+          ) : group && expenseState === "empty" ? (
             <EmptyState
               body="Add the first one for this group."
               title="No expenses yet."
@@ -254,6 +342,8 @@ export default function GroupDetailScreen() {
             <View style={{ paddingVertical: 18 }}>
               <ActivityIndicator color={colors.accent} />
             </View>
+          ) : nextPage.failed ? (
+            <LoadMoreError onRetry={nextPage.retry} />
           ) : undefined
         }
         ListHeaderComponent={
@@ -285,7 +375,7 @@ export default function GroupDetailScreen() {
               </View>
             ) : null}
 
-            {isLoading && !group ? (
+            {groupQuery.isLoading && !group ? (
               <View style={{ gap: 20 }}>
                 <View
                   style={{
@@ -319,33 +409,39 @@ export default function GroupDetailScreen() {
               </View>
             ) : null}
 
-            {error && !isNotFoundError(error) ? (
+            {error ? (
               <ErrorNotice
                 message={describeError(error)}
                 onRetry={refresh.retry}
               />
             ) : null}
 
-            {!isLoading && !group ? (
-              <EmptyState
-                actionLabel="Back to groups"
-                body="It may have been deleted, or you are not a member any more."
-                onAction={() => router.replace("/(tabs)/groups")}
-                title="This group is not available."
-              />
-            ) : null}
-
             {group ? (
               <>
-                {balancesQuery.isLoading ? (
+                {balancesSection.state === "loading" ? (
                   <GroupPositionSkeleton />
+                ) : balancesSection.state === "failed" ? (
+                  <SectionError
+                    onRetry={balancesSection.retry}
+                    retrying={balancesSection.retrying}
+                    section="balances"
+                  />
                 ) : (
                   <GroupPosition
-                    debts={groupDebts(groupBalances?.debts)}
+                    debts={groupDebts(balancesSection.data.debts)}
                     meId={meId}
                     onShowAll={() => router.push(`/group/${group.id}/balances`)}
                   />
                 )}
+
+                {params.invite === "1" ? (
+                  <GroupInviteCard
+                    onShare={() => void shareInvite()}
+                    placeholderNames={members
+                      .filter((member) => member.is_placeholder)
+                      .map((member) => member.name)}
+                  />
+                ) : null}
 
                 <Button
                   label="Add expense"
@@ -400,7 +496,12 @@ export default function GroupDetailScreen() {
           </View>
         }
         onEndReached={() => {
-          if (expensesQuery.hasNextPage && !loadingMore) {
+          if (
+            expensesQuery.hasNextPage &&
+            !loadingMore &&
+            !pagination.blocked &&
+            !expensesQuery.isFetchNextPageError
+          ) {
             void expensesQuery.fetchNextPage()
           }
         }}

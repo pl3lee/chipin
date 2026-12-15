@@ -1,3 +1,9 @@
+import {
+  GROUP_UNAVAILABLE_ACTION,
+  GROUP_UNAVAILABLE_BODY,
+  GROUP_UNAVAILABLE_TITLE,
+} from "@chipin/core/group-unavailable"
+import { sectionState } from "@chipin/core/section-error"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { View } from "react-native"
 
@@ -14,15 +20,16 @@ import {
 } from "@/components/groups/group-totals"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
+import { SectionError } from "@/components/section-error"
 import { SectionLabel } from "@/components/section-label"
 import {
-  useGetV1GroupsByGroupId,
   useGetV1GroupsByGroupIdBalances,
   useGetV1Me,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { shouldOfferConversion } from "@/lib/conversion"
 import { describeError, isNotFoundError } from "@/lib/errors"
+import { useGroup } from "@/lib/use-group"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
@@ -33,17 +40,20 @@ export default function GroupBalancesScreen() {
 
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
-  const groupQuery = useGetV1GroupsByGroupId(groupId, {
-    query: { subscribed },
-  })
-  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, {
+  const { group, query: groupQuery, unavailable } = useGroup(groupId)
+  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, undefined, {
     query: { subscribed },
   })
 
   const me = successData(meQuery.data?.data)
-  const group = successData(groupQuery.data?.data)
   const balances = successData(balancesQuery.data?.data)
-  const error = groupQuery.error ?? balancesQuery.error ?? meQuery.error
+  const balancesSection = sectionState({
+    data: balances,
+    isPending: balancesQuery.isPending,
+    retry: () => void balancesQuery.refetch(),
+    retrying: balancesQuery.isFetching,
+  })
+  const pageError = groupQuery.error ?? meQuery.error
 
   const refresh = usePullToRefresh([
     groupQuery.refetch,
@@ -51,13 +61,30 @@ export default function GroupBalancesScreen() {
     meQuery.refetch,
   ])
 
-  const isLoading = groupQuery.isLoading || balancesQuery.isLoading
   const canConvert =
+    group !== undefined &&
     group !== null &&
+    balancesSection.state === "ready" &&
     shouldOfferConversion(
-      (balances?.members ?? []).flatMap((member) => member.balances ?? []),
+      (balancesSection.data.members ?? []).flatMap(
+        (member) => member.balances ?? []
+      ),
       group.default_currency
     )
+
+  if (unavailable) {
+    return (
+      <Screen>
+        <ScreenHeader onBack={() => router.back()} title="Balances & totals" />
+        <EmptyState
+          actionLabel={GROUP_UNAVAILABLE_ACTION}
+          body={GROUP_UNAVAILABLE_BODY}
+          onAction={() => router.replace("/(tabs)/groups")}
+          title={GROUP_UNAVAILABLE_TITLE}
+        />
+      </Screen>
+    )
+  }
 
   return (
     <Screen refresh={refresh}>
@@ -68,33 +95,33 @@ export default function GroupBalancesScreen() {
         title="Balances & totals"
       />
 
-      {isLoading && !group ? (
+      {groupQuery.isLoading && !group ? (
         <>
           <GroupBalancesSkeleton />
           <TotalsSectionSkeleton />
         </>
       ) : null}
 
-      {error && !isNotFoundError(error) ? (
-        <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />
-      ) : null}
-
-      {!isLoading && !group ? (
-        <EmptyState
-          actionLabel="Back to groups"
-          body="It may have been deleted, or you are not a member any more."
-          onAction={() => router.replace("/(tabs)/groups")}
-          title="This group is not available."
+      {pageError && !isNotFoundError(pageError) ? (
+        <ErrorNotice
+          message={describeError(pageError)}
+          onRetry={refresh.retry}
         />
       ) : null}
 
       {group ? (
         <>
-          {balancesQuery.isLoading ? (
+          {balancesSection.state === "loading" ? (
             <GroupBalancesSkeleton />
+          ) : balancesSection.state === "failed" ? (
+            <SectionError
+              onRetry={balancesSection.retry}
+              retrying={balancesSection.retrying}
+              section="balances"
+            />
           ) : (
             <GroupBalances
-              balances={balances}
+              balances={balancesSection.data}
               groupId={groupId}
               meId={me?.id ?? ""}
               onRecordPayment={(personId) =>

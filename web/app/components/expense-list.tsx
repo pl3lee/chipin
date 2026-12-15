@@ -3,11 +3,18 @@ import type {
   GetV1ExpensesParams,
   ListExpensesResponseBody,
 } from "@chipin/core/generated/model"
+import {
+  listState,
+  nextPageFailureKey,
+  nextPageState,
+} from "@chipin/core/list-state"
+import { LOAD_MORE_ERROR } from "@chipin/core/section-error"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { Plus, ReceiptText, SearchX } from "lucide-react"
-import { type ReactNode, useEffect, useRef } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { EmptyState } from "~/components/empty-state"
 import { ExpenseRow } from "~/components/expense-row"
+import { SectionError } from "~/components/section-error"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import { useOptionalExpenseEditor } from "~/features/expense-editor/editor-context"
@@ -76,6 +83,7 @@ export function ExpenseList({
   const editor = useOptionalExpenseEditor()
   const me = useMe()
   const sentinelRef = useRef<HTMLDivElement | null>(null)
+  const queryKey = [...getGetV1ExpensesQueryKey(filters), "infinite"]
   const query = useInfiniteQuery<
     ListExpensesResponseBody,
     Error,
@@ -99,7 +107,7 @@ export function ExpenseList({
       }
       return body
     },
-    queryKey: [...getGetV1ExpensesQueryKey(filters), "infinite"],
+    queryKey,
   })
 
   const expenses = (query.data?.pages ?? []).flatMap(
@@ -115,10 +123,51 @@ export function ExpenseList({
       : expenses
   )
   const { fetchNextPage, hasNextPage, isFetchingNextPage } = query
+  const state = listState({
+    count: expenses.length,
+    hasData: query.data !== undefined,
+    isError: query.isError,
+  })
+  const nextCursor = query.data?.pages.at(-1)?.next_cursor ?? null
+  const [failedCursor, setFailedCursor] = useState<string | null>(null)
+  const latchKey = nextPageFailureKey(queryKey, nextCursor)
+  const pagination = nextPageState({
+    failedCursor,
+    isFetchNextPageError: query.isFetchNextPageError,
+    isFetchingNextPage,
+    nextCursor,
+    queryKey,
+  })
+
+  useEffect(() => {
+    const errorUpdatedAt = query.errorUpdatedAt
+    if (
+      query.isFetchNextPageError &&
+      latchKey &&
+      nextCursor &&
+      errorUpdatedAt > 0
+    ) {
+      setFailedCursor((prev) => (prev === latchKey ? prev : latchKey))
+    }
+  }, [query.isFetchNextPageError, query.errorUpdatedAt, latchKey, nextCursor])
+
+  const nextPage = {
+    failed: pagination.failed,
+    fetching: pagination.fetching,
+    retry: () => {
+      setFailedCursor(null)
+      void fetchNextPage()
+    },
+  }
 
   useEffect(() => {
     const node = sentinelRef.current
-    if (!node || !hasNextPage) {
+    if (
+      !node ||
+      !hasNextPage ||
+      pagination.blocked ||
+      query.isFetchNextPageError
+    ) {
       return
     }
 
@@ -133,9 +182,15 @@ export function ExpenseList({
 
     observer.observe(node)
     return () => observer.disconnect()
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage])
+  }, [
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    pagination.blocked,
+    query.isFetchNextPageError,
+  ])
 
-  if (query.isLoading) {
+  if (state === "loading") {
     return (
       <div className="divide-y divide-border/70">
         {SKELETON_ROWS.map((row) => (
@@ -145,26 +200,17 @@ export function ExpenseList({
     )
   }
 
-  if (query.isError) {
+  if (state === "failed") {
     return (
-      <div className="rounded-[10px] border border-border border-dashed bg-card/60 px-4 py-6 text-center">
-        <p className="font-medium text-sm">Couldn't load expenses</p>
-        <p className="mt-1 text-muted-foreground text-sm">
-          {query.error.message}
-        </p>
-        <Button
-          className="mt-3"
-          onClick={() => query.refetch()}
-          size="sm"
-          variant="outline"
-        >
-          Try again
-        </Button>
-      </div>
+      <SectionError
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+        section="expenses"
+      />
     )
   }
 
-  if (expenses.length === 0 && filtered) {
+  if (state === "empty" && filtered) {
     return (
       <EmptyState
         action={filteredEmptyAction}
@@ -174,7 +220,7 @@ export function ExpenseList({
     )
   }
 
-  if (expenses.length === 0) {
+  if (state === "empty") {
     return (
       <EmptyState
         action={
@@ -244,6 +290,20 @@ export function ExpenseList({
         <div className="divide-y divide-border/70">
           <ExpenseRowSkeleton />
           <ExpenseRowSkeleton />
+        </div>
+      ) : null}
+
+      {nextPage.failed ? (
+        <div className="px-4 py-6 text-center">
+          <p className="text-muted-foreground text-sm">{LOAD_MORE_ERROR}</p>
+          <Button
+            className="mt-3"
+            onClick={nextPage.retry}
+            size="sm"
+            variant="outline"
+          >
+            Retry
+          </Button>
         </div>
       ) : null}
 

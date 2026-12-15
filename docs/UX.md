@@ -111,7 +111,12 @@ Mobile conventions, applied on every screen:
 - **Modal forms.** New group, Join a group, Add expense and Edit expense share one header: the
   display title on the left gutter and **Cancel** as a 44dp text action on the right, in every
   editor state including loading and load failure, so there is always a way out. Settle up is
-  a pushed screen with a back chevron; its form pins **Record payment** in a footer bar.
+  a pushed screen with a back chevron; its form pins **Record payment** in a footer bar, and
+  New group's **Create group** button is pinned in a footer too — on mobile the footer stays
+  above the keyboard. Cancelling, Back, the iOS swipe (mobile) and dialog close and browser
+  Back (web) ask before discarding a changed new-group form: "Discard this group?" with
+  **Discard** (destructive) and **Keep editing**; an unchanged form closes at once, and while
+  the create request runs nothing closes the form.
 - **Money.** Every amount is Geist Mono, at any size, also inside a sentence ("You paid
   $2,400.00"); only the big balance figures use Bricolage Grotesque. Amount input fields use the
   same mono face. Color marks only my own money: other people's amounts stay ink.
@@ -258,11 +263,42 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
   group." No balance card, no "pairwise/simplified" badge on this page.
 - The page body is the expense list. A single search field sits above it, aligned right and
   compact; no category filter here.
+- The expense list on the group and friend screens: when the query has data, show the data
+  even if the latest refetch failed; show the section error with Retry only when the query
+  failed and has no data; show the empty state only after a successful response with no rows.
+  The error and the empty state never appear together. A failed next page keeps the rows and
+  shows "Couldn't load more." with Retry under them, and never retries by itself.
+- Right after creating a group, the group screen shows an **Invite people** card above
+  **Add expense**: "Share a link so {names} can join." naming the group's placeholders, or
+  "Share a link so people can join." with none, and a **Share invite link** button. It shows
+  only on the visit that follows creation and goes away after a successful share or copy.
+- Archiving runs at once from the group menu or Settings and shows a toast "Archived
+  {name}." with an **Undo** action that unarchives; there is no confirm dialog. Delete group
+  keeps its confirm dialog.
+- A group that answers 404 shows "This group is not available." with a link back to Groups
+  and no Retry, even when an older group response is cached.
 - **Balances & totals** (`/app/groups/:id/balances`): everyone's balance, the debts list with a
   one-line note about simplified debts, and the spending charts (my share is never an invented
   amount; when some currencies had no rate, one muted line under my share names them: "Leaves
-  out amounts in XYZ: no exchange rate."). **Settings**
-  (`/app/groups/:id/settings`): as before. No tab bar on the group page.
+  out amounts in XYZ: no exchange rate."). Periods are named in words ("This month", "Last 3
+  months", "This year", "All time"). Each currency's spend reads "Spent $412.00 (in USD)". My
+  share reads "Your share $230.00", or "Your share ≈ $230.00" with "at Dec 12 rates" at the
+  right when my share was converted; the ≈ and the rate date describe my share only. No tab
+  bar on the group page.
+- **Settings** (`/app/groups/:id/settings`): each member row carries its balance line under the
+  name ("Zoe is owed €20.00.", "Settled up in this group.", "You owe $45.00."). Remove and
+  Leave group stay disabled while a member's balance is open in any currency, with a "Settle up"
+  link under the line. The Simplify debts card states "Fewer transfers settle the whole group.",
+  then how many balances the change would change ("Changes 3 balances.") with a Preview link;
+  the preview lists the debts after the change and its primary button applies the setting. When
+  either preview read fails, the card shows "Couldn't load the preview." with its own retry
+  instead of a count. When
+  balances cannot load, the members card shows the balances section error with its own retry and
+  Remove and Leave stay disabled.
+- A section that fails to load replaces only itself, with its own retry ("Couldn't load
+  balances.", "Couldn't load totals."); the other sections stay usable. When a section already
+  shows data, a failed refresh keeps showing that data instead of the error. The empty state
+  appears only after a successful response with no rows, never beside the error.
 - Expense rows (shared with every list): category icon; description; muted second line "You
   paid $36.75" (plus "· Maple Street" outside a group page); on the right my effect as one
   colored amount with a small muted word above it ("You lent" / "You borrowed"); not involved →
@@ -274,12 +310,23 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 ### Friend `/app/friends/:id`
 
 - Header: avatar, name, the balance as a sentence ("Alex owes you €127.73 and you owe Alex
-  $780.31"), actions **Settle up** (primary), `⋯` (Add expense with Alex, Remind, Edit details
-  for placeholders, Remove friend).
+  $780.31"), actions **Settle up** (primary), `⋯` (Add expense with Alex, Edit details for
+  placeholders, Remove friend). When they owe you in at least one currency, a **Remind Alex
+  about $45.00** row sits under the action buttons, with a bell icon and each amount they owe
+  you joined with "and"; a settled friend has no such row.
 - "Why" breakdown: up to one muted line per group/direct under the header ("Maple Street: you
   owe $780.31 · Lisbon trip: owes you €127.73"), not a card.
 - The shared expense list.
 - On mobile, the list shows **See all expenses** when the next page exists and offers **Add expense** when the history is empty.
+
+### Friends `/app/friends`
+
+- Group friends into **Owes you**, **You owe**, and **Settled** sections. Classify from the
+  per-currency balances without netting currencies; when both directions are present, show the
+  person under **Owes you** and keep each amount visible.
+- Closing a changed Add friend form asks "Discard this friend?" (**Discard** destructive,
+  **Keep editing**); an unchanged form closes at once. After saving, "<name> is on your list.
+  Add an expense with them, or share an invite so they can sign in."
 
 ### Activity `/app/activity`
 
@@ -515,7 +562,17 @@ undone." or the error) and **View** (which opens the same conversion detail as A
 
 Tabs: Profile (name, default currency), Agents (see "Connected agents" below), Import & export (Splitwise CSV import per group, full
 CSV export), Recurring (list schedules, stop). Under the tabs, below a hairline, the same three
-policy links as the landing footer.
+policy links as the landing footer. The import preview reads "Import preview" and "Nothing has
+been imported yet.", names the group it imports into with a **Change** way back to the group
+choice, shows the first three rows with a short date, the description, a "paid by" line resolved
+through the current mapping ("you" only when that column maps to the signed-in person) and the
+formatted amount, then "+ n more", and reads each person mapping as the CSV name, an arrow, then
+"you", the member's name, or "new placeholder" with a "New" badge (the proposed name stays in
+its editable field). On mobile the preview is a bottom sheet with the error and the import button
+pinned at its bottom, and **Change** dismisses it and opens the group picker. The import button
+counts what it imports ("Import 24 expenses and 2 payments"); an error sits directly above it
+with its headline in bold and the API's recovery after it, and
+success is a toast ("Imported 24 expenses and 2 payments") with **Open group**.
 
 Under the Profile tab, a **Sign-in methods** section lists one row per provider the server offers
 (spec: `auth_providers`, in that order): the provider's name, then the address it proved as a muted
@@ -637,8 +694,30 @@ deleted for you. Linked from the landing page footer.
 
 ### Join `/join/:token`
 
-Group preview card; if signed out → sign in then return. If the group has name-only
-placeholders: "Are you one of these people?" choice list + "No, I'm new". Then lands on the group.
+Group preview card; if signed out → sign in then return. When the group has name-only
+placeholders and you are not already a member, the screen asks "Which one is you?", says
+"These people are in <group>. Pick yourself to keep their expenses.", and shows a group card
+(icon, name, "<n> people"; on mobile also the server host). One list card holds a radio row per
+placeholder (the name, with their email or "Placeholder in this group" under it) and a last row,
+"I'm not on this list", with "Join as a new person: <signed-in email or name>" under it. Nothing
+is selected unless one placeholder's name matches your name exactly once; that row carries a
+"Matches your name" badge. Selecting a placeholder shows an info box, "Claiming keeps their
+expenses" ("You will see every expense <name> added, and their balances move to you."). The
+button names the choice: "Join as <name>" for a placeholder, "Join <group>" for a new person.
+Afterwards a toast confirms: "You are <name> in <group>." for a claim, "You joined <group>." for
+a new person. Without placeholders the screen stays simple ("You will join as …" and
+"Join <group>"). On mobile, paste and deep links both keep the invite's server. A failed preview
+of a pasted link offers to edit the link; a tapped dead link keeps "Go to your groups" (the
+mobile-only Edit action is recorded in mobile/README.md).
+
+The mobile paste form (web has none; links open directly) labels its field "Invite link" with
+the helper "Paste the invite link. It works whether or not you are signed in.", a Paste button
+in the field's row, and a working Go key. Once the text is a valid link, an invite card shows
+before continuing: on this server while signed in it fetches the invite and reads "Invite to
+<group>" with "on <host>" under it; on another server it reads "Invite on <host>" with "This is
+a different server. You will sign in there, and nothing is sent from this one." The button then
+reads "Continue to <host>" (still through the server-switch confirmation below), or "Continue"
+on this server.
 
 ### Open in the ChipIn app (web, phone browsers only)
 

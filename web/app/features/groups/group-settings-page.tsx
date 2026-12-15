@@ -1,4 +1,5 @@
 import {
+  GroupPageFailed,
   GroupPageSkeleton,
   GroupPageUnavailable,
   GroupSubPageHeader,
@@ -7,10 +8,27 @@ import {
 import { GroupSettings } from "./group-settings"
 
 export function GroupSettingsPage() {
-  const { group, isLoading, me } = useGroupPage()
+  const {
+    balances,
+    group,
+    groupFailed,
+    groupRetrying,
+    isLoading,
+    me,
+    retryGroup,
+    unavailable,
+  } = useGroupPage()
+
+  if (unavailable) {
+    return <GroupPageUnavailable />
+  }
 
   if (isLoading) {
     return <GroupPageSkeleton />
+  }
+
+  if (!group && groupFailed) {
+    return <GroupPageFailed onRetry={retryGroup} retrying={groupRetrying} />
   }
 
   if (!group) {
@@ -21,7 +39,12 @@ export function GroupSettingsPage() {
     <div className="py-5 lg:py-8">
       <GroupSubPageHeader group={group} title="Settings" />
       <div className="mt-6">
-        <GroupSettings key={group.id} group={group} meId={me.id} />
+        <GroupSettings
+          balances={balances}
+          key={group.id}
+          group={group}
+          meId={me.id}
+        />
       </div>
     </div>
   )

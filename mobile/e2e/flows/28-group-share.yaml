@@ -11,5 +11,5 @@ tags: [groups]
 - tapOn: "More group actions"
 - tapOn: "Share invite link"
 - extendedWaitUntil:
-    visible: "Sharing text|Copy"
+    visible: "Sharing (text|link)|Copy( link)?"
     timeout: 20000

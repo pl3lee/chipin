@@ -24,7 +24,9 @@ import (
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
+	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
 	ledgerentriesrepo "github.com/pl3lee/chipin/api/internal/repository/ledgerentries"
+	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
 	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
 	testpostgres "github.com/pl3lee/chipin/api/internal/testutil/postgres"
 	"github.com/stretchr/testify/require"
@@ -72,7 +74,7 @@ func newFixture(t *testing.T) fixture {
 	activities := activityrepo.NewActivityRepository(queries, transactor)
 	entries := ledgerentriesrepo.NewLedgerEntryRepository(queries)
 	conversions := conversionrepo.NewConversionRepository(queries, transactor, activities, entries)
-	expenses := expenserepo.NewExpenseRepository(queries, transactor, activities)
+	expenses := expenserepo.NewExpenseRepository(queries, transactor, activities, peoplerepo.NewPeopleRepository(queries, transactor), grouprepo.NewGroupRepository(queries, transactor, activities))
 	service := conversionservice.NewConversionService(entries, conversions, fixedGateway{})
 
 	seed(t, pool, ctx)

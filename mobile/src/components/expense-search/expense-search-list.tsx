@@ -1,13 +1,14 @@
 import type { Expense } from "@chipin/core/generated/model"
+import type { ListState } from "@chipin/core/list-state"
 import { ActivityIndicator, SectionList, View } from "react-native"
 import { Button } from "@/components/button"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
-import { ErrorNotice } from "@/components/error-notice"
 import { ExpenseRow, ExpenseRowSkeleton } from "@/components/expense-row"
+import { LoadMoreError } from "@/components/load-more-error"
+import { SectionError } from "@/components/section-error"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { describeError } from "@/lib/errors"
 import { groupExpensesByMonth } from "@/lib/expense-search"
 import type { PullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useTheme } from "@/theme/use-theme"
@@ -30,32 +31,34 @@ function ExpenseSearchListSkeleton() {
   )
 }
 
+export type NextPageState = {
+  failed: boolean
+  fetching: boolean
+  retry: () => void
+}
+
 export function ExpenseSearchList({
-  error,
   expenses,
-  fetchingNext,
-  hasNextPage,
-  isLoading,
   meId,
+  nextPage,
   onAddExpense,
   onClearFilters,
   onClearSearch,
   onEndReached,
   refresh,
   showFilteredEmpty,
+  state,
 }: {
-  error: Error | null
   expenses: readonly Expense[]
-  fetchingNext: boolean
-  hasNextPage: boolean
-  isLoading: boolean
   meId: string
+  nextPage: NextPageState
   onAddExpense: () => void
   onClearFilters?: () => void
   onClearSearch?: () => void
   onEndReached: () => void
   refresh: PullToRefresh
   showFilteredEmpty: boolean
+  state: ListState
 }) {
   const { colors } = useTheme()
   const pendingClaims = expenses.filter(
@@ -72,17 +75,21 @@ export function ExpenseSearchList({
   }
 
   const empty = () => {
-    if (isLoading) {
+    if (state === "loading") {
       return (
         <View style={{ paddingTop: 8 }}>
           <ExpenseSearchListSkeleton />
         </View>
       )
     }
-    if (error) {
+    if (state === "failed") {
       return (
         <View style={{ paddingTop: 8 }}>
-          <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />
+          <SectionError
+            onRetry={refresh.retry}
+            retrying={false}
+            section="expenses"
+          />
         </View>
       )
     }
@@ -143,13 +150,15 @@ export function ExpenseSearchList({
       keyboardShouldPersistTaps="handled"
       ListEmptyComponent={empty()}
       ListFooterComponent={
-        fetchingNext ? (
+        nextPage.fetching ? (
           <View style={{ paddingVertical: 18 }}>
             <ActivityIndicator color={colors.accent} />
           </View>
+        ) : nextPage.failed ? (
+          <LoadMoreError onRetry={nextPage.retry} />
         ) : undefined
       }
-      onEndReached={hasNextPage ? onEndReached : undefined}
+      onEndReached={onEndReached}
       onEndReachedThreshold={0.5}
       refreshControl={refresh.control}
       renderItem={({ item }) => (

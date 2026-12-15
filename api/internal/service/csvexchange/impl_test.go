@@ -67,7 +67,12 @@ func newTestService(t *testing.T) (*ExchangeServiceImpl, *ExpenseRepositoryMock,
 	groups := NewGroupServiceMock(t)
 	service := NewExchangeService(expenses, groups)
 	service.now = func() time.Time { return testNow }
-	ids := []uuid.UUID{expenseID, paymentID, activityID}
+	withTestIDs(service, expenseID, paymentID, activityID)
+
+	return service, expenses, groups
+}
+
+func withTestIDs(service *ExchangeServiceImpl, ids ...uuid.UUID) {
 	service.newID = func() (uuid.UUID, error) {
 		next := ids[0]
 		ids = ids[1:]
@@ -75,7 +80,6 @@ func newTestService(t *testing.T) (*ExchangeServiceImpl, *ExpenseRepositoryMock,
 		return next, nil
 	}
 
-	return service, expenses, groups
 }
 
 func expectGroup(t *testing.T, groups *GroupServiceMock, actor domainuser.User, group domaingroup.Group) {

@@ -7,6 +7,15 @@ tags: [people]
 - extendedWaitUntil:
     visible: "Add friend"
     timeout: 45000
+- extendedWaitUntil:
+    visible: "Owes you"
+    timeout: 45000
+- assertVisible:
+    text: "Alex Chen"
+    below: "Owes you"
+- assertVisible:
+    text: "Grandma"
+    below: "Settled"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -49,6 +58,29 @@ tags: [people]
     timeout: 20000
 - tapOn:
     id: "Name"
+- inputText: "Unsubmitted friend"
+- pressKey: Enter
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Discard this friend[?]"
+    timeout: 10000
+- tapOn: "Keep editing"
+- assertVisible: "Add a friend"
+- tapOn: "Cancel"
+- tapOn: "Discard"
+- extendedWaitUntil:
+    visible: "Add friend"
+    timeout: 10000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Add friend"
+- tapOn: "Add friend"
+- extendedWaitUntil:
+    visible: "Add a friend"
+    timeout: 20000
+- tapOn:
+    id: "Name"
 - runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "Quinn Park"
 - pressKey: Enter
@@ -58,9 +90,8 @@ tags: [people]
 - pressKey: Enter
 - tapOn: "Add friend"
 - extendedWaitUntil:
-    visible: "Friend added"
+    visible: "Quinn Park is on your list[.] Add an expense with them, or share an invite so they can sign in[.]"
     timeout: 20000
-- tapOn: "OK"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -83,9 +114,8 @@ tags: [people]
 - pressKey: Enter
 - tapOn: "Add friend"
 - extendedWaitUntil:
-    visible: "Friend added"
+    visible: "Nana is on your list[.] Add an expense with them, or share an invite so they can sign in[.]"
     timeout: 20000
-- tapOn: "OK"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -104,9 +134,14 @@ tags: [people]
     visible: "No expenses with Quinn yet[.]"
     timeout: 20000
 - assertVisible: "You.re all settled up with Quinn[.]"
+- assertNotVisible: "Remind Quinn about.*"
 - runFlow: ../subflows/back.yaml
 
-# Reminders go through the friend's menu.
+# Reminders are a row under Settle up.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Add friend"
 - extendedWaitUntil:
     visible: "Add friend"
     timeout: 20000
@@ -120,8 +155,7 @@ tags: [people]
     visible: "Sam owes you THB.600[.]00 and you owe Sam [$]386[.]21"
     timeout: 20000
 - waitForAnimationToEnd
-- tapOn: "More actions"
-- tapOn: "([\\uE000-\\uF8FF], )?Remind"
+- tapOn: "Remind Sam about .*600[.]00"
 - extendedWaitUntil:
     visible: "Reminder sent"
     timeout: 20000
@@ -191,6 +225,10 @@ tags: [people]
 
 # Removing a friend keeps every shared expense.
 - runFlow: ../subflows/back.yaml
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Add friend"
 - extendedWaitUntil:
     visible: "Add friend"
     timeout: 20000
@@ -214,6 +252,10 @@ tags: [people]
     timeout: 20000
 - assertVisible: "Nana is no longer a friend[.]"
 - tapOn: "OK"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Add friend"
 - extendedWaitUntil:
     visible: "Add friend"
     timeout: 20000
