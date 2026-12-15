@@ -1,36 +1,27 @@
 import { describe, expect, it } from "vitest"
 
-import { type ListStateInput, listState } from "./list-state"
-
-const base: ListStateInput = {
-  count: 0,
-  hasData: false,
-  isError: false,
-  isLoading: false,
-  isPending: false,
-}
+import { listState } from "./list-state"
 
 describe("listState", () => {
-  it("is loading while the first fetch is pending or paused", () => {
-    expect(listState({ ...base, isLoading: true, isPending: true })).toBe(
+  it("is loading while the first fetch has produced neither data nor an error", () => {
+    expect(listState({ count: 0, hasData: false, isError: false })).toBe(
       "loading"
     )
-    expect(listState({ ...base, isPending: true })).toBe("loading")
   })
 
   it("failed only when the query failed with no data", () => {
-    expect(listState({ ...base, isError: true })).toBe("failed")
+    expect(listState({ count: 0, hasData: false, isError: true })).toBe(
+      "failed"
+    )
   })
 
   it("keeps showing data after a failed refetch", () => {
-    expect(listState({ ...base, count: 3, hasData: true, isError: true })).toBe(
-      "ready"
-    )
-    expect(listState({ ...base, hasData: true, isError: true })).toBe("empty")
+    expect(listState({ count: 3, hasData: true, isError: true })).toBe("ready")
+    expect(listState({ count: 0, hasData: true, isError: true })).toBe("empty")
   })
 
   it("is empty after a successful response with no rows, ready with rows", () => {
-    expect(listState({ ...base, hasData: true })).toBe("empty")
-    expect(listState({ ...base, count: 1, hasData: true })).toBe("ready")
+    expect(listState({ count: 0, hasData: true, isError: false })).toBe("empty")
+    expect(listState({ count: 1, hasData: true, isError: false })).toBe("ready")
   })
 })

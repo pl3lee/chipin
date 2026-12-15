@@ -88,7 +88,7 @@ export const absoluteInviteUrl = (
   }
 }
 
-export const formatInviteNameList = (names: readonly string[]): string => {
+const formatInviteNameList = (names: readonly string[]): string => {
   if (names.length === 0) {
     return ""
   }

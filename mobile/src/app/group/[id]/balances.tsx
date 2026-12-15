@@ -33,7 +33,7 @@ export default function GroupBalancesScreen() {
 
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
-  const { group, query: groupQuery } = useGroup(groupId)
+  const { group, query: groupQuery, unavailable } = useGroup(groupId)
   const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, {
     query: { subscribed },
   })
@@ -57,6 +57,20 @@ export default function GroupBalancesScreen() {
       group.default_currency
     )
 
+  if (unavailable) {
+    return (
+      <Screen>
+        <ScreenHeader onBack={() => router.back()} title="Balances & totals" />
+        <EmptyState
+          actionLabel="Back to groups"
+          body="It may have been deleted, or you are not a member any more."
+          onAction={() => router.replace("/(tabs)/groups")}
+          title="This group is not available."
+        />
+      </Screen>
+    )
+  }
+
   return (
     <Screen refresh={refresh}>
       <ScreenHeader
@@ -75,15 +89,6 @@ export default function GroupBalancesScreen() {
 
       {error && !isNotFoundError(error) ? (
         <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />
-      ) : null}
-
-      {!isLoading && !group ? (
-        <EmptyState
-          actionLabel="Back to groups"
-          body="It may have been deleted, or you are not a member any more."
-          onAction={() => router.replace("/(tabs)/groups")}
-          title="This group is not available."
-        />
       ) : null}
 
       {group ? (

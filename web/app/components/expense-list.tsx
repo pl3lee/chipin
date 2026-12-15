@@ -4,9 +4,10 @@ import type {
   ListExpensesResponseBody,
 } from "@chipin/core/generated/model"
 import { listState } from "@chipin/core/list-state"
+import { LOAD_MORE_ERROR } from "@chipin/core/section-error"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { Plus, ReceiptText, SearchX } from "lucide-react"
-import { type ReactNode, useEffect, useRef } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { EmptyState } from "~/components/empty-state"
 import { ExpenseRow } from "~/components/expense-row"
 import { SectionError } from "~/components/section-error"
@@ -119,13 +120,28 @@ export function ExpenseList({
     count: expenses.length,
     hasData: query.data !== undefined,
     isError: query.isError,
-    isLoading: query.isLoading,
-    isPending: query.isPending,
   })
+  const nextCursor = query.data?.pages.at(-1)?.next_cursor ?? null
+  const [failedCursor, setFailedCursor] = useState<string | null>(null)
+  const loadMoreFailed = failedCursor !== null && failedCursor === nextCursor
+  const nextPage = {
+    failed: loadMoreFailed && !isFetchingNextPage,
+    fetching: isFetchingNextPage,
+    retry: () => {
+      setFailedCursor(null)
+      void fetchNextPage()
+    },
+  }
+
+  useEffect(() => {
+    if (query.isFetchNextPageError && nextCursor) {
+      setFailedCursor(nextCursor)
+    }
+  }, [query.isFetchNextPageError, nextCursor])
 
   useEffect(() => {
     const node = sentinelRef.current
-    if (!node || !hasNextPage || query.isFetchNextPageError) {
+    if (!node || !hasNextPage || loadMoreFailed) {
       return
     }
 
@@ -140,12 +156,7 @@ export function ExpenseList({
 
     observer.observe(node)
     return () => observer.disconnect()
-  }, [
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    query.isFetchNextPageError,
-  ])
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage, loadMoreFailed])
 
   if (state === "loading") {
     return (
@@ -250,14 +261,12 @@ export function ExpenseList({
         </div>
       ) : null}
 
-      {query.isFetchNextPageError ? (
+      {nextPage.failed ? (
         <div className="px-4 py-6 text-center">
-          <p className="text-muted-foreground text-sm">Couldn't load more.</p>
+          <p className="text-muted-foreground text-sm">{LOAD_MORE_ERROR}</p>
           <Button
             className="mt-3"
-            onClick={() => {
-              void fetchNextPage()
-            }}
+            onClick={nextPage.retry}
             size="sm"
             variant="outline"
           >

@@ -161,8 +161,6 @@ export default function FriendScreen() {
     count: expenses.length,
     hasData: expensesQuery.data !== undefined,
     isError: expensesQuery.isError,
-    isLoading: expensesQuery.isLoading,
-    isPending: expensesQuery.isPending,
   })
   const person = body?.person
   const canConvertDirect = shouldOfferConversion(

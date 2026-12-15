@@ -1,5 +1,7 @@
 export type LoadSection = "expenses" | "balances" | "totals"
 
+export const LOAD_MORE_ERROR = "Couldn't load more."
+
 export function sectionLoadError(section: LoadSection): {
   title: string
   body: string | null

@@ -305,6 +305,26 @@ test.describe("groups", () => {
     await expect(dialog).toBeHidden()
   })
 
+  test("discards a changed form on the new-group route with one question", async ({
+    page,
+  }) => {
+    await openApp(page, "/app/groups/new")
+    const dialog = page.getByRole("dialog", { name: "New group" })
+    await expect(dialog).toBeVisible()
+    await dialog.getByLabel("Name").fill("Discard me")
+    await dialog.getByRole("button", { name: "Cancel" }).click()
+
+    const discard = page.getByRole("alertdialog")
+    await expect(
+      discard.getByRole("heading", { name: "Discard this group?" })
+    ).toBeVisible()
+    await discard.getByRole("button", { name: "Discard" }).click()
+
+    await expect(dialog).toBeHidden()
+    await expect(page.getByRole("alertdialog")).toBeHidden()
+    await expect(page).toHaveURL(/\/app\/groups$/)
+  })
+
   test("@mobile opens a group from the bottom tabs", async ({ page }) => {
     await openApp(page)
 

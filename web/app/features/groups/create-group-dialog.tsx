@@ -94,7 +94,7 @@ export function CreateGroupDialog({
   const [formError, setFormError] = useState<string | null>(null)
   const [resetKey, setResetKey] = useState(0)
   const [discardOpen, setDiscardOpen] = useState(false)
-  const allowClose = useRef(false)
+  const closingRef = useRef(false)
   const createdRef = useRef(false)
 
   const createGroup = usePostV1Groups()
@@ -122,7 +122,7 @@ export function CreateGroupDialog({
       Boolean(open) &&
       dirty &&
       !createdRef.current &&
-      !createGroup.isPending &&
+      !closingRef.current &&
       (currentLocation.pathname !== nextLocation.pathname ||
         currentLocation.search !== nextLocation.search)
   )
@@ -130,25 +130,29 @@ export function CreateGroupDialog({
   useEffect(() => {
     if (open) {
       createdRef.current = false
+      closingRef.current = false
     }
   }, [open])
 
   useEffect(() => {
     if (blocker.state === "blocked") {
+      if (createGroup.isPending) {
+        blocker.reset()
+        return
+      }
       setDiscardOpen(true)
     }
-  }, [blocker.state])
+  }, [blocker, blocker.state, createGroup.isPending])
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
       if (createGroup.isPending) {
         return
       }
-      if (dirty && !allowClose.current) {
+      if (dirty && !closingRef.current) {
         setDiscardOpen(true)
         return
       }
-      allowClose.current = false
       reset()
     }
     onOpenChange?.(next)
@@ -197,7 +201,7 @@ export function CreateGroupDialog({
       await queryClient.invalidateQueries()
       toast.success(`${response.data.name} created.`)
       createdRef.current = true
-      allowClose.current = true
+      closingRef.current = true
       handleOpenChange(false)
       navigate(`/app/groups/${response.data.id}?invite=1`)
     } catch (submitError) {
@@ -441,7 +445,15 @@ export function CreateGroupDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
-      <AlertDialog onOpenChange={setDiscardOpen} open={discardOpen}>
+      <AlertDialog
+        onOpenChange={(next) => {
+          setDiscardOpen(next)
+          if (!next && !closingRef.current && blocker.state === "blocked") {
+            blocker.reset()
+          }
+        }}
+        open={discardOpen}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{DISCARD_GROUP_TITLE}</AlertDialogTitle>
@@ -462,7 +474,7 @@ export function CreateGroupDialog({
             <AlertDialogAction
               className="bg-destructive text-white hover:bg-destructive/90"
               onClick={() => {
-                allowClose.current = true
+                closingRef.current = true
                 setDiscardOpen(false)
                 if (blocker.state === "blocked") {
                   blocker.proceed()

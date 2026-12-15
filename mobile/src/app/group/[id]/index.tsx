@@ -3,7 +3,7 @@ import { listState } from "@chipin/core/list-state"
 import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query"
 import * as Clipboard from "expo-clipboard"
 import { useLocalSearchParams, useRouter } from "expo-router"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { ActivityIndicator, FlatList, Share, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { Button, ButtonSkeleton } from "@/components/button"
@@ -28,6 +28,7 @@ import {
 import { useGroupArchive } from "@/components/groups/use-group-archive"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
+import { LoadMoreError } from "@/components/load-more-error"
 import { Notice } from "@/components/notice"
 import { contentColumn } from "@/components/screen"
 import { SectionError } from "@/components/section-error"
@@ -192,9 +193,24 @@ export default function GroupDetailScreen() {
     count: expenses.length,
     hasData: expensesQuery.data !== undefined,
     isError: expensesQuery.isError,
-    isLoading: expensesQuery.isLoading,
-    isPending: expensesQuery.isPending,
   })
+  const nextCursor = expensesQuery.data?.pages.at(-1)?.next_cursor ?? null
+  const [failedCursor, setFailedCursor] = useState<string | null>(null)
+  const loadMoreFailed = failedCursor !== null && failedCursor === nextCursor
+  const nextPage = {
+    failed: loadMoreFailed && !loadingMore,
+    fetching: loadingMore,
+    retry: () => {
+      setFailedCursor(null)
+      void expensesQuery.fetchNextPage()
+    },
+  }
+
+  useEffect(() => {
+    if (expensesQuery.isFetchNextPageError && nextCursor) {
+      setFailedCursor(nextCursor)
+    }
+  }, [expensesQuery.isFetchNextPageError, nextCursor])
   // A group with no expenses has nothing to total yet; the empty list says it.
   const showTotals = expensesQuery.isLoading || expenses.length > 0
 
@@ -267,19 +283,8 @@ export default function GroupDetailScreen() {
             <View style={{ paddingVertical: 18 }}>
               <ActivityIndicator color={colors.accent} />
             </View>
-          ) : expensesQuery.isFetchNextPageError ? (
-            <View
-              style={{ alignItems: "center", gap: 10, paddingVertical: 18 }}
-            >
-              <AppText tone="muted" variant="small">
-                Couldn't load more.
-              </AppText>
-              <Button
-                label="Retry"
-                onPress={() => void expensesQuery.fetchNextPage()}
-                variant="secondary"
-              />
-            </View>
+          ) : nextPage.failed ? (
+            <LoadMoreError onRetry={nextPage.retry} />
           ) : undefined
         }
         ListHeaderComponent={
@@ -426,11 +431,7 @@ export default function GroupDetailScreen() {
           </View>
         }
         onEndReached={() => {
-          if (
-            expensesQuery.hasNextPage &&
-            !loadingMore &&
-            !expensesQuery.isFetchNextPageError
-          ) {
+          if (expensesQuery.hasNextPage && !loadingMore && !loadMoreFailed) {
             void expensesQuery.fetchNextPage()
           }
         }}

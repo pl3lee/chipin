@@ -1,6 +1,7 @@
 import { expenseCategories } from "@chipin/core/category"
 import { todayISO } from "@chipin/core/date"
 import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
+import { listState } from "@chipin/core/list-state"
 import {
   type InfiniteData,
   keepPreviousData,
@@ -116,6 +117,20 @@ export default function ExpensesSearchScreen() {
   const expenses = (expensesQuery.data?.pages ?? []).flatMap(
     (page) => page.expenses ?? []
   )
+  const state = listState({
+    count: expenses.length,
+    hasData: expensesQuery.data !== undefined,
+    isError: expensesQuery.isError,
+  })
+  const nextCursor = expensesQuery.data?.pages.at(-1)?.next_cursor ?? null
+  const [failedCursor, setFailedCursor] = useState<string | null>(null)
+  const loadMoreFailed = failedCursor !== null && failedCursor === nextCursor
+
+  useEffect(() => {
+    if (expensesQuery.isFetchNextPageError && nextCursor) {
+      setFailedCursor(nextCursor)
+    }
+  }, [expensesQuery.isFetchNextPageError, nextCursor])
 
   const peopleNames = new Map<string, string>()
   for (const friend of friends) {
@@ -222,29 +237,29 @@ export default function ExpensesSearchScreen() {
         </View>
 
         <ExpenseSearchList
-          error={expensesQuery.error}
           expenses={expenses}
-          fetchingNext={expensesQuery.isFetchingNextPage}
-          hasData={expensesQuery.data !== undefined}
-          hasNextPage={expensesQuery.hasNextPage}
-          isLoading={expensesQuery.isLoading}
-          isPending={expensesQuery.isPending}
           meId={meId}
-          nextPageFailed={expensesQuery.isFetchNextPageError}
+          nextPage={{
+            failed: loadMoreFailed && !expensesQuery.isFetchingNextPage,
+            fetching: expensesQuery.isFetchingNextPage,
+            retry: () => {
+              setFailedCursor(null)
+              void expensesQuery.fetchNextPage()
+            },
+          }}
           onAddExpense={() => router.push("/expense/new")}
           onEndReached={() => {
             if (
               expensesQuery.hasNextPage &&
               !expensesQuery.isFetchingNextPage &&
-              !expensesQuery.isFetchNextPageError
+              !loadMoreFailed
             ) {
               void expensesQuery.fetchNextPage()
             }
           }}
-          onRetryNextPage={() => void expensesQuery.fetchNextPage()}
-          retrying={expensesQuery.isFetching}
           refresh={refresh}
           showFilteredEmpty={hasExpenseFilters(filters)}
+          state={state}
         />
 
         <ExpenseFilterSheet

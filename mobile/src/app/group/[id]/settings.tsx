@@ -43,11 +43,25 @@ export default function GroupSettingsScreen() {
 
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
-  const { group, query: groupQuery } = useGroup(groupId)
+  const { group, query: groupQuery, unavailable } = useGroup(groupId)
   const me = successData(meQuery.data?.data)
   const error = groupQuery.error ?? meQuery.error
 
   const refresh = usePullToRefresh([groupQuery.refetch, meQuery.refetch])
+
+  if (unavailable) {
+    return (
+      <Screen>
+        <ScreenHeader onBack={() => router.back()} title="Settings" />
+        <EmptyState
+          actionLabel="Back to groups"
+          body="It may have been deleted, or you are not a member any more."
+          onAction={() => router.replace("/(tabs)/groups")}
+          title="This group is not available."
+        />
+      </Screen>
+    )
+  }
 
   return (
     <Screen refresh={refresh}>
@@ -70,15 +84,6 @@ export default function GroupSettingsScreen() {
 
       {error && !isNotFoundError(error) ? (
         <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />
-      ) : null}
-
-      {!groupQuery.isLoading && !group ? (
-        <EmptyState
-          actionLabel="Back to groups"
-          body="It may have been deleted, or you are not a member any more."
-          onAction={() => router.replace("/(tabs)/groups")}
-          title="This group is not available."
-        />
       ) : null}
 
       {group ? (

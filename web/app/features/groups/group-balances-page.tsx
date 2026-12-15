@@ -10,8 +10,13 @@ import {
 import { GroupTotals } from "./group-totals"
 
 export function GroupBalancesPage() {
-  const { balances, group, groupId, isLoading, me } = useGroupPage()
+  const { balances, group, groupId, isLoading, me, unavailable } =
+    useGroupPage()
   const settleUp = useSettleUp()
+
+  if (unavailable) {
+    return <GroupPageUnavailable />
+  }
 
   if (isLoading) {
     return <GroupPageSkeleton />

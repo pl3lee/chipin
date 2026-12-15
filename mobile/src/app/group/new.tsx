@@ -16,6 +16,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { usePreventRemove, useRouter } from "expo-router"
 import { useState } from "react"
 import { Alert, Pressable, Switch, TextInput, View } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
 import { CurrencyPicker } from "@/components/currency-picker"
@@ -24,6 +25,7 @@ import { PersonSearch } from "@/components/groups/person-search"
 import { Segmented } from "@/components/groups/segmented"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
+import { useKeyboardHeight } from "@/components/keyboard"
 import { contentColumn, Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
@@ -80,6 +82,8 @@ export default function NewGroupScreen() {
   const [drafts, setDrafts] = useState<DraftMember[]>([])
   const [nameError, setNameError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  const insets = useSafeAreaInsets()
+  const keyboardHeight = useKeyboardHeight()
   const [submitting, setSubmitting] = useState(false)
 
   const selectedCurrency = currency ?? me?.default_currency ?? DEFAULT_CURRENCY
@@ -262,7 +266,7 @@ export default function NewGroupScreen() {
             backgroundColor: colors.page,
             borderTopColor: colors.border,
             borderTopWidth: 1,
-            paddingBottom: 12,
+            paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom + 12,
             paddingHorizontal: 20,
             paddingTop: 12,
           }}
@@ -271,6 +275,11 @@ export default function NewGroupScreen() {
             {formError ? (
               <AppText tone="owe" variant="small">
                 {formError}
+              </AppText>
+            ) : null}
+            {nameError ? (
+              <AppText tone="owe" variant="small">
+                {nameError}
               </AppText>
             ) : null}
             <Button

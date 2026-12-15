@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import {
   absoluteInviteUrl,
-  formatInviteNameList,
   inviteChoice,
   inviteClaimBody,
   inviteClaimInfoBody,
@@ -107,26 +106,20 @@ describe("absoluteInviteUrl", () => {
   })
 })
 
-describe("formatInviteNameList", () => {
-  it("joins one, two and three names", () => {
-    expect(formatInviteNameList([])).toBe("")
-    expect(formatInviteNameList(["Noor"])).toBe("Noor")
-    expect(formatInviteNameList(["Noor", "Sam"])).toBe("Noor and Sam")
-    expect(formatInviteNameList(["A", "B", "C"])).toBe("A, B and C")
-  })
-
-  it("summarises more than three names with the first two", () => {
-    expect(formatInviteNameList(["A", "B", "C", "D"])).toBe("A, B and 2 others")
-    expect(formatInviteNameList(["A", "B", "C", "D", "E"])).toBe(
-      "A, B and 3 others"
-    )
-  })
-})
-
 describe("invitePeopleBody", () => {
-  it("names the placeholders who can join", () => {
+  it("names one, two and three placeholders who can join", () => {
+    expect(invitePeopleBody(["Noor"])).toBe("Share a link so Noor can join.")
     expect(invitePeopleBody(["Noor", "Sam"])).toBe(
       "Share a link so Noor and Sam can join."
+    )
+    expect(invitePeopleBody(["A", "B", "C"])).toBe(
+      "Share a link so A, B and C can join."
+    )
+  })
+
+  it("summarises more than three placeholders with the first two", () => {
+    expect(invitePeopleBody(["A", "B", "C", "D"])).toBe(
+      "Share a link so A, B and 2 others can join."
     )
   })
 

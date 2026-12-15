@@ -27,7 +27,8 @@ import { useGroupArchive } from "./use-group-archive"
 import { useGroupInviteUrl } from "./use-invite-url"
 
 export function GroupDetail() {
-  const { balances, group, groupId, isLoading, me } = useGroupPage()
+  const { balances, group, groupId, isLoading, me, unavailable } =
+    useGroupPage()
   const [searchParams, setSearchParams] = useSearchParams()
   const expenseEditor = useExpenseEditor()
   const settleUp = useSettleUp()
@@ -66,6 +67,10 @@ export function GroupDetail() {
     } catch {
       toast.error("Could not copy the link. Open Settings to copy it.")
     }
+  }
+
+  if (unavailable) {
+    return <GroupPageUnavailable />
   }
 
   if (isLoading) {
