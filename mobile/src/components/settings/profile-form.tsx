@@ -8,7 +8,7 @@ import {
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
 import { useFocusEffect, usePreventRemove } from "expo-router"
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { BackHandler, View } from "react-native"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { ConfirmSheet } from "@/components/confirm-sheet"
@@ -58,6 +58,8 @@ export function ProfileForm({
   )
 
   const [discardOpen, setDiscardOpen] = useState(false)
+  const [discarding, setDiscarding] = useState(false)
+  const [discardAction, setDiscardAction] = useState<(() => void) | null>(null)
   const pendingDiscard = useRef<(() => void) | null>(null)
 
   const askDiscard = useCallback((onDiscard: () => void) => {
@@ -65,11 +67,14 @@ export function ProfileForm({
     setDiscardOpen(true)
   }, [])
 
-  const disablePrevention = usePreventRemove(isDirty, ({ repeat }) => {
-    askDiscard(repeat)
-  })
+  const disablePrevention = usePreventRemove(
+    isDirty && !discarding,
+    ({ repeat }) => {
+      askDiscard(repeat)
+    }
+  )
 
-  const requestBack = () => {
+  const requestBack = useCallback(() => {
     if (!isDirty) {
       onBack()
       return
@@ -78,7 +83,15 @@ export function ProfileForm({
       disablePrevention()
       onBack()
     })
-  }
+  }, [askDiscard, disablePrevention, isDirty, onBack])
+
+  useEffect(() => {
+    if (!discarding || !discardAction) {
+      return
+    }
+    setDiscardAction(null)
+    discardAction()
+  }, [discardAction, discarding])
 
   useFocusEffect(
     useCallback(() => {
@@ -88,15 +101,12 @@ export function ProfileForm({
       const subscription = BackHandler.addEventListener(
         "hardwareBackPress",
         () => {
-          askDiscard(() => {
-            disablePrevention()
-            onBack()
-          })
+          requestBack()
           return true
         }
       )
       return () => subscription.remove()
-    }, [askDiscard, disablePrevention, isDirty, onBack])
+    }, [isDirty, requestBack])
   )
 
   const save = async () => {
@@ -236,7 +246,10 @@ export function ProfileForm({
           const run = pendingDiscard.current
           pendingDiscard.current = null
           setDiscardOpen(false)
-          run?.()
+          if (run) {
+            setDiscarding(true)
+            setDiscardAction(() => run)
+          }
         }}
         title={DISCARD_PROFILE_TITLE}
         visible={discardOpen}

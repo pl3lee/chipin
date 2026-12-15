@@ -134,6 +134,7 @@ export function SignInMethodsSection() {
         return
       }
       window.location.assign(startUrl)
+      setPendingProvider(null)
     } catch (error) {
       setRefusal(signInMethodErrorMessage(error))
       setPendingProvider(null)
@@ -161,10 +162,14 @@ export function SignInMethodsSection() {
   }
 
   return (
-    <section className="mt-6 overflow-hidden rounded-[10px] border border-border bg-card">
+    <section
+      aria-labelledby="sign-in-methods-heading"
+      className="mt-6 overflow-hidden rounded-[10px] border border-border bg-card"
+    >
       <header className="border-border border-b px-6 py-5">
         <SettingsSectionHeader
           description="Every way you can sign in to this ChipIn account."
+          headingId="sign-in-methods-heading"
           icon={KeyRound}
           title="Sign-in methods"
         />
@@ -199,7 +204,9 @@ export function SignInMethodsSection() {
         <ul className="divide-y divide-border">
           {methods.map((method) => {
             const soleConnected = method.connected && connectedCount === 1
-            const rowError = rowErrors[method.provider]
+            const rowError = method.connected
+              ? undefined
+              : rowErrors[method.provider]
 
             return (
               <li

@@ -2,10 +2,12 @@ import type { LucideIcon } from "lucide-react"
 
 export function SettingsSectionHeader({
   description,
+  headingId,
   icon: Icon,
   title,
 }: {
   description?: string
+  headingId?: string
   icon: LucideIcon
   title: string
 }) {
@@ -15,7 +17,10 @@ export function SettingsSectionHeader({
         <Icon className="size-4" />
       </span>
       <div>
-        <h2 className="font-heading font-semibold text-lg tracking-tight">
+        <h2
+          className="font-heading font-semibold text-lg tracking-tight"
+          id={headingId}
+        >
           {title}
         </h2>
         {description ? (

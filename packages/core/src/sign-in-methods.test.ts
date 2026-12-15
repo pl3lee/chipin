@@ -5,7 +5,6 @@ import {
   disconnectSignInMethodTitle,
   onlySignInMethodReason,
   resolveSignInConnectUrl,
-  SIGN_IN_BROWSER_OPEN_FAILED_MESSAGE,
   signInConnectUnavailableMessage,
   signInProviderLabel,
 } from "./sign-in-methods"
@@ -73,12 +72,6 @@ describe("sign-in method copy", () => {
     expect(signInProviderLabel("google")).toBe("Google")
     expect(signInProviderLabel("apple")).toBe("Apple")
     expect(signInProviderLabel("github")).toBe("github")
-  })
-
-  it("says when no browser could be opened on this phone", () => {
-    expect(SIGN_IN_BROWSER_OPEN_FAILED_MESSAGE).toBe(
-      "Could not open a browser on this phone. Try again."
-    )
   })
 
   it("names the provider in the only-method reason", () => {

@@ -337,7 +337,9 @@ export default function SignInMethodsScreen() {
         <SettingsGroup>
           {methods.map((method) => {
             const onlyMethod = method.connected && connectedCount === 1
-            const rowError = rowErrors[method.provider]
+            const rowError = method.connected
+              ? undefined
+              : rowErrors[method.provider]
             return (
               <SettingsRow
                 badge={onlyMethod ? ONLY_SIGN_IN_METHOD_PILL : undefined}

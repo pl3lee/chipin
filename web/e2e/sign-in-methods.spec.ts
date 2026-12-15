@@ -24,9 +24,7 @@ test.beforeAll(async () => {
 })
 
 const signInMethods = (page: Page) =>
-  page.locator("section").filter({
-    has: page.getByRole("heading", { name: "Sign-in methods" }),
-  })
+  page.getByRole("region", { name: "Sign-in methods" })
 
 const rowFor = (page: Page, provider: string) =>
   signInMethods(page)
