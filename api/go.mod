@@ -3,6 +3,7 @@ module github.com/pl3lee/chipin/api
 go 1.26.0
 
 require (
+	github.com/TwiN/go-away v1.8.1
 	github.com/alicebob/miniredis/v2 v2.37.0
 	github.com/danielgtaylor/huma/v2 v2.34.1
 	github.com/exaring/otelpgx v0.10.0

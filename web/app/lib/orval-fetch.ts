@@ -1,4 +1,7 @@
+import { moderationMessage } from "@chipin/core/moderation"
 import { diagnosticEvents } from "@chipin/core/telemetry"
+
+import { toast } from "sonner"
 
 import {
   getCurrentTelemetry,
@@ -149,6 +152,11 @@ export const customFetch = async <T>(
       status: response.status,
       statusText: response.statusText,
     })
+  }
+
+  const notice = moderationMessage(response.headers)
+  if (notice) {
+    toast.info(notice)
   }
 
   return {

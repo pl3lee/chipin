@@ -19,7 +19,9 @@ import (
 	domaincategory "github.com/pl3lee/chipin/api/internal/domain/category"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domainfx "github.com/pl3lee/chipin/api/internal/domain/fx"
+	"github.com/pl3lee/chipin/api/internal/domain/moderation"
 	domainmoney "github.com/pl3lee/chipin/api/internal/domain/money"
+	domainpush "github.com/pl3lee/chipin/api/internal/domain/push"
 	domainsplit "github.com/pl3lee/chipin/api/internal/domain/split"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
@@ -88,12 +90,18 @@ func TestCreateExpenseGroupExpense(t *testing.T) {
 			return created, nil
 		})
 
-	created, err := service.CreateExpense(context.Background(), expenseservice.CreateExpenseInput{
+	ctx, changes := moderation.Track(context.Background(), nil)
+	input := equalSplitInput()
+	input.Description = "Dinner at Lupa, SHIT!"
+	input.Notes = "Café, shit."
+	created, err := service.CreateExpense(ctx, expenseservice.CreateExpenseInput{
 		Actor:   alex,
-		Expense: equalSplitInput(),
+		Expense: input,
 	})
 	require.NoError(t, err)
-	require.Equal(t, "Dinner at Lupa", created.Description)
+	require.Equal(t, "Dinner at Lupa, ****!", created.Description)
+	require.Equal(t, "Café, ****.", created.Notes)
+	require.Equal(t, "expense_description, expense_notes", changes.Fields())
 
 	require.Equal(t, domainexpense.KindExpense, gotExpense.Kind)
 	require.Equal(t, groupID, gotExpense.GroupID)
@@ -107,7 +115,7 @@ func TestCreateExpenseGroupExpense(t *testing.T) {
 	require.Equal(t, groupID, gotActivity.GroupID)
 	require.Equal(t, gotExpense.ID, gotActivity.ExpenseID)
 	require.Equal(t, []uuid.UUID{alex.ID, sam.ID}, gotActivity.Recipients)
-	require.Equal(t, "Dinner at Lupa", gotActivity.Payload.ExpenseDescription)
+	require.Equal(t, "Dinner at Lupa, ****!", gotActivity.Payload.ExpenseDescription)
 	require.Equal(t, int64(8420), *gotActivity.Payload.TotalMinor)
 	require.Equal(t, "USD", gotActivity.Payload.Currency)
 }
@@ -594,17 +602,35 @@ func TestAddComment(t *testing.T) {
 			return domainexpense.Comment{ID: input.ID, ExpenseID: input.ExpenseID, Author: alex, Body: input.Body, CreatedAt: input.CreatedAt}, nil
 		})
 
-	comment, err := service.AddComment(context.Background(), expenseservice.AddCommentInput{
+	ctx, changes := moderation.Track(context.Background(), nil)
+	comment, err := service.AddComment(ctx, expenseservice.AddCommentInput{
 		Actor:     alex,
 		ExpenseID: existing.ID,
-		Body:      "  I paid the tip  ",
+		Body:      "  SHIT, I paid the tip!  ",
 	})
 	require.NoError(t, err)
-	require.Equal(t, "I paid the tip", comment.Body)
-	require.Equal(t, "I paid the tip", gotInput.Body)
+	require.Equal(t, "****, I paid the tip!", comment.Body)
+	require.Equal(t, "****, I paid the tip!", gotInput.Body)
 	require.Equal(t, domainactivity.KindCommentAdded, gotActivity.Kind)
-	require.Equal(t, "I paid the tip", gotActivity.Payload.CommentBody)
+	require.Equal(t, "****, I paid the tip!", gotActivity.Payload.CommentBody)
+	require.Equal(t, "comment", changes.Fields())
 	require.Equal(t, []uuid.UUID{alex.ID, sam.ID}, gotActivity.Recipients)
+
+	owed := int64(100)
+	push := domainpush.Decide(domainpush.Batch{
+		UserID:      sam.ID,
+		Preferences: domainpush.Preferences{Comments: true},
+		Rows: []domainpush.PendingRow{{
+			ActivityID: gotActivity.ID,
+			Kind:       gotActivity.Kind,
+			ActorID:    alex.ID,
+			ActorName:  alex.Name,
+			Expense:    domainpush.ExpenseContext{ID: existing.ID, OwedMinor: &owed},
+			Payload:    gotActivity.Payload,
+			CreatedAt:  gotActivity.CreatedAt,
+		}},
+	}, gotActivity.CreatedAt)
+	require.Equal(t, alex.Name+": ****, I paid the tip!", push.Body)
 }
 
 func TestAddCommentRejectsBlankBody(t *testing.T) {

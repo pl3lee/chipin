@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
+	"github.com/pl3lee/chipin/api/internal/domain/moderation"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainperson "github.com/pl3lee/chipin/api/internal/domain/person"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
@@ -109,7 +110,7 @@ func (s *PeopleServiceImpl) AddFriend(ctx context.Context, input AddFriendInput)
 	person := domainuser.User{
 		ID:              newID,
 		Email:           email,
-		Name:            name,
+		Name:            moderation.Mask(ctx, moderation.DisplayName, name),
 		DefaultCurrency: domainuser.DefaultCurrency,
 		CreatedByUserID: input.UserID,
 		CreatedAt:       now,
@@ -202,7 +203,9 @@ func (s *PeopleServiceImpl) UpdatePerson(ctx context.Context, input UpdatePerson
 		if nameErr != nil {
 			return UpdatePersonOutput{}, nameErr
 		}
-		person.Name = name
+		if name != person.Name {
+			person.Name = moderation.Mask(ctx, moderation.DisplayName, name)
+		}
 	}
 
 	if input.Email != nil {

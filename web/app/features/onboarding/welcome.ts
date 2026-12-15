@@ -79,6 +79,8 @@ export const shouldShowFinishSetupCard = (input: {
 
 export const SETUP_FINISHED_PARAM = "finishSetup"
 export const ABOUT_SAVED_PARAM = "aboutSaved"
+export const MASKED_NAME_PARAM = "maskedName"
+export const MASKED_NAME_NOTICE = "Profanity was masked in: display name."
 
 export type WelcomeStep = "about" | "start"
 

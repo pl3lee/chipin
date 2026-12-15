@@ -15,7 +15,7 @@ vi.mock("~/lib/session.server", () => ({
   skipWelcomeFor: vi.fn(),
 }))
 
-import { completeOnboarding } from "~/lib/api.server"
+import { completeOnboarding, fetchApi } from "~/lib/api.server"
 import { getOptionalUser } from "~/lib/auth.server"
 import { clearWelcomeSkipped, skipWelcomeFor } from "~/lib/session.server"
 
@@ -106,6 +106,34 @@ describe("welcome action", () => {
     expect(response.headers.get("Set-Cookie")).toContain(
       "chipin_welcome_skipped=person-1"
     )
+  })
+
+  it.each([
+    ["0", "/welcome", "aboutSaved"],
+    ["1", "/app", "finishSetup"],
+  ])("carries the masked-name notice across a save redirect (%s)", async (standalone, path, savedParam) => {
+    vi.mocked(fetchApi).mockResolvedValue({
+      response: new Response(null, {
+        headers: { "Chipin-Masked-Fields": "display_name" },
+      }),
+      sessionCookie: undefined,
+    })
+
+    const response = await respond({
+      default_currency: "USD",
+      intent: "save",
+      name: "Profane display name",
+      standalone,
+    })
+
+    expect(response.status).toBe(302)
+    const redirect = new URL(
+      response.headers.get("Location") ?? "",
+      "http://localhost"
+    )
+    expect(redirect.pathname).toBe(path)
+    expect(redirect.searchParams.get(savedParam)).toBe("1")
+    expect(redirect.searchParams.get("maskedName")).toBe("1")
   })
 
   it("refuses an intent that is not one of its buttons", async () => {
