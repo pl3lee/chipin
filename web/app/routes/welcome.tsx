@@ -3,6 +3,7 @@ import {
   ABOUT_YOU_FOOTER,
   ABOUT_YOU_TITLE,
 } from "@chipin/core/first-run"
+import { moderationMessage } from "@chipin/core/moderation"
 import { ArrowRight, DoorOpen, UserPlus, UsersRound } from "lucide-react"
 import { useEffect, useState } from "react"
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router"
@@ -17,6 +18,7 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router"
+import { toast } from "sonner"
 
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Field, FieldLabel } from "~/components/ui/field"
@@ -25,6 +27,8 @@ import {
   ABOUT_SAVED_PARAM,
   aboutSavedStorageKey,
   appReturnTo,
+  MASKED_NAME_NOTICE,
+  MASKED_NAME_PARAM,
   profileErrorMessage,
   SETUP_FINISHED_PARAM,
   setupSkippedStorageKey,
@@ -167,8 +171,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       headers.append("Set-Cookie", result.sessionCookie)
     }
 
+    const maskedName = moderationMessage(result.response.headers) !== null
     if (form.get("standalone") === "1") {
-      return redirect(`/app?${SETUP_FINISHED_PARAM}=1`, { headers })
+      const next = new URLSearchParams({ [SETUP_FINISHED_PARAM]: "1" })
+      if (maskedName) {
+        next.set(MASKED_NAME_PARAM, "1")
+      }
+      return redirect(`/app?${next.toString()}`, { headers })
     }
 
     const next = new URLSearchParams({
@@ -177,6 +186,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       step: "start",
     })
 
+    if (maskedName) {
+      next.set(MASKED_NAME_PARAM, "1")
+    }
     return redirect(`/welcome?${next.toString()}`, { headers })
   }
 
@@ -350,10 +362,14 @@ function StartStep({ meId, returnTo }: { meId: string; returnTo: string }) {
       window.localStorage.setItem(aboutSavedStorageKey(meId), "1")
       window.localStorage.removeItem(setupSkippedStorageKey(meId))
     } catch {
-      return
+      // The save still succeeded when local storage is unavailable.
     }
     const next = new URLSearchParams(searchParams)
     next.delete(ABOUT_SAVED_PARAM)
+    if (next.get(MASKED_NAME_PARAM) === "1") {
+      toast.info(MASKED_NAME_NOTICE, { id: MASKED_NAME_PARAM })
+      next.delete(MASKED_NAME_PARAM)
+    }
     void navigate(`?${next.toString()}`, { replace: true })
   }, [meId, navigate, searchParams])
 

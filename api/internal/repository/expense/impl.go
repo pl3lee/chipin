@@ -711,6 +711,7 @@ func (r *ExpenseRepositoryImpl) CreateInstanceTx(ctx context.Context, queries *s
 	if buildErr != nil {
 		return domainexpense.Expense{}, buildErr
 	}
+	instance.ModerateText(ctx, nil)
 	if err := insertExpense(ctx, queries, instance); err != nil {
 		return domainexpense.Expense{}, err
 	}

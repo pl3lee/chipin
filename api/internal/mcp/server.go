@@ -4,6 +4,7 @@ import (
 	"context"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/pl3lee/chipin/api/internal/domain/moderation"
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
@@ -97,11 +98,15 @@ func registerTool[In, Out any](
 		if err := caller.requireScope(tool); err != nil {
 			return nil, zero, tools.translateError(ctx, tool.Name, err)
 		}
+		ctx, changes := moderation.Track(ctx)
 		result, out, err := run(ctx, caller, in)
 		if err != nil {
 			return nil, zero, tools.translateError(ctx, tool.Name, err)
 		}
 
+		if fields := changes.Fields(); fields != "" && result != nil {
+			result.Content = append(result.Content, &sdk.TextContent{Text: "Profanity was masked in these fields: " + fields + "."})
+		}
 		return result, out, nil
 	})
 }

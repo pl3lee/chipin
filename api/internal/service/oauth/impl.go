@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/pl3lee/chipin/api/internal/domain/moderation"
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 )
 
@@ -133,7 +134,7 @@ func (s *OAuthServiceImpl) RegisterClient(ctx context.Context, input RegisterCli
 	client, err := s.clients.UpsertClient(ctx, domainoauth.Client{
 		ID:              clientID,
 		Kind:            domainoauth.ClientKindRegistered,
-		Name:            name,
+		Name:            moderation.Mask(ctx, moderation.AgentName, name),
 		URI:             clientURI,
 		LogoURI:         logoURI,
 		RedirectURIs:    redirectURIs,
@@ -183,7 +184,7 @@ func (s *OAuthServiceImpl) ClientForID(ctx context.Context, clientID string) (do
 	client, upsertErr := s.clients.UpsertClient(ctx, domainoauth.Client{
 		ID:                trimmed,
 		Kind:              domainoauth.ClientKindMetadataDocument,
-		Name:              strings.TrimSpace(document.ClientName),
+		Name:              moderation.Mask(ctx, moderation.AgentName, strings.TrimSpace(document.ClientName)),
 		URI:               optionalString(document.ClientURI),
 		LogoURI:           optionalString(document.LogoURI),
 		RedirectURIs:      document.RedirectURIs,

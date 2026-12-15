@@ -17,6 +17,7 @@ import (
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	"github.com/pl3lee/chipin/api/internal/domain/ledger"
+	"github.com/pl3lee/chipin/api/internal/domain/moderation"
 	domainmoney "github.com/pl3lee/chipin/api/internal/domain/money"
 	domainperson "github.com/pl3lee/chipin/api/internal/domain/person"
 	domainsplit "github.com/pl3lee/chipin/api/internal/domain/split"
@@ -201,13 +202,19 @@ func (s *ExchangeServiceImpl) Import(ctx context.Context, input ImportInput) (Im
 		if buildErr != nil {
 			return ImportOutput{}, buildErr
 		}
+		built.ModerateText(ctx, nil)
 		expenses = append(expenses, built)
 	}
 	if len(expenses) == 0 {
 		return ImportOutput{ImportedCount: 0}, nil
 	}
 
-	record, err := s.importActivity(input.Actor, input.ViaAgent, group, len(expenses), input.FileName, now)
+	for index := range importPeople.Placeholders {
+		person := &importPeople.Placeholders[index]
+		person.Name = moderation.Mask(ctx, moderation.DisplayName, person.Name)
+	}
+	filename := moderation.Mask(ctx, moderation.ImportFilename, input.FileName)
+	record, err := s.importActivity(input.Actor, input.ViaAgent, group, len(expenses), filename, now)
 	if err != nil {
 		return ImportOutput{}, err
 	}

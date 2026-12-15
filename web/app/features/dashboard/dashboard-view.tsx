@@ -29,6 +29,7 @@ import { personAccessibleName } from "@chipin/core/person"
 import { Info, Plus, UsersRound, X } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router"
+import { toast } from "sonner"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -44,6 +45,8 @@ import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import { CreateGroupDialog } from "~/features/groups/create-group-dialog"
 import {
   aboutSavedStorageKey,
+  MASKED_NAME_NOTICE,
+  MASKED_NAME_PARAM,
   SETUP_FINISHED_PARAM,
   setupSkippedStorageKey,
   shouldShowFinishSetupCard,
@@ -441,6 +444,10 @@ export function Home({ shell }: { shell: ShellData }) {
       setShowFinishSetup(false)
       const next = new URLSearchParams(searchParams)
       next.delete(SETUP_FINISHED_PARAM)
+      if (next.get(MASKED_NAME_PARAM) === "1") {
+        toast.info(MASKED_NAME_NOTICE, { id: MASKED_NAME_PARAM })
+        next.delete(MASKED_NAME_PARAM)
+      }
       setSearchParams(next, { preventScrollReset: true, replace: true })
       return
     }

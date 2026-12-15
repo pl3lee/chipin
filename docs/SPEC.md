@@ -603,6 +603,33 @@ absolute against their own origin before copying or sharing.
   person and themselves. Already a member → returns the group. A sign-in that claims a placeholder
   by email updates that row in place, so the person id and every conversion stay as they are.
 
+### Shared text moderation
+
+ChipIn masks a small English profanity list on writes. It matches whole words
+case-insensitively, replaces each matched letter with an asterisk, and preserves
+punctuation, Unicode text, and words that merely contain a match. The dictionary
+lives in `api/internal/domain/moderation/filter.go`. Add new terms there and
+test representative names and product labels before expanding it.
+
+| Shared text | Where masking happens |
+| --- | --- |
+| Expense description, expense and payment notes, item names | Expense and payment services for REST and MCP writes, including MCP receipt-derived items. New recurring instances apply the same policy when copying their template. |
+| Comment body | Expense comment service before writing the comment and its activity. |
+| Group name | Group service on create and rename. |
+| Profile and placeholder display names | Auth service on profile update and first sign-in, People service for friend and placeholder writes, and Group service when adding a new placeholder. |
+| Imported expense description, new placeholder names and filename shown in activity | CSV import service after parsing and mapping the original columns. |
+| Agent display name | OAuth service on dynamic registration or when caching external client metadata. |
+
+Successful REST writes with changes return an optional `Chipin-Masked-Fields`
+header containing comma-separated field keys. Web and mobile explain which
+saved fields changed. MCP tools report masked fields alongside their saved
+results. Failed writes and previews do not emit a saved-text notice. Existing
+records and historical activity are left as stored. Expense edits preserve
+unchanged legacy text. Structured values, including IDs, currencies, amounts,
+email addresses, credentials, URLs and uploaded file bytes, keep their own
+validation and storage behavior. New activity and notifications use the masked
+text from the save.
+
 ### Expenses and payments
 
 `ExpenseInput`:
