@@ -41,18 +41,27 @@ export function FriendFormSheet({
   const [errors, setErrors] = useState<FriendFormErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const formGeneration = useRef(0)
+  const wasVisible = useRef(false)
+  const openPersonId = useRef<string | undefined>(undefined)
 
   const editing = person !== undefined
 
   useEffect(() => {
+    const sessionStarted =
+      visible && (!wasVisible.current || openPersonId.current !== person?.id)
+    wasVisible.current = visible
     if (!visible) {
+      openPersonId.current = undefined
       return
     }
-    formGeneration.current += 1
+    openPersonId.current = person?.id
+    if (sessionStarted) {
+      formGeneration.current += 1
+    }
     setInput({ email: person?.email ?? "", name: person?.name ?? "" })
     setErrors({})
     setFormError(null)
-  }, [person?.email, person?.name, visible])
+  }, [person?.email, person?.name, person?.id, visible])
 
   const finishClose = () => {
     setInput({ email: "", name: "" })

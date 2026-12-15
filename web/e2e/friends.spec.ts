@@ -110,19 +110,27 @@ test.describe("friends", () => {
     const dialog = page.getByRole("dialog", { name: "Add a friend" })
     await dialog.getByLabel("Name").fill("Unsubmitted friend")
 
-    await dialog.getByRole("button", { name: "Cancel" }).click()
     const discardPrompt = page.getByRole("alertdialog", {
       name: "Discard this friend?",
     })
+    const discardOverlay = page.locator('[data-slot="alert-dialog-overlay"]')
+
+    await page.setViewportSize({ height: 800, width: 1280 })
+    await dialog.getByRole("button", { name: "Cancel" }).click()
     await expect(discardPrompt).toBeVisible()
+    await expect(discardPrompt).toHaveCSS("opacity", "1")
+    await expect(discardOverlay).toBeVisible()
+    await expect(discardOverlay).toHaveCSS("opacity", "1")
     await discardPrompt.getByRole("button", { name: "Keep editing" }).click()
     await expect(dialog).toBeVisible()
 
+    await page.setViewportSize({ height: 844, width: 390 })
     await dialog.getByRole("button", { name: "Cancel" }).click()
-    await page
-      .getByRole("alertdialog", { name: "Discard this friend?" })
-      .getByRole("button", { name: "Discard" })
-      .click()
+    await expect(discardPrompt).toBeVisible()
+    await expect(discardPrompt).toHaveCSS("opacity", "1")
+    await expect(discardOverlay).toBeVisible()
+    await expect(discardOverlay).toHaveCSS("opacity", "1")
+    await discardPrompt.getByRole("button", { name: "Discard" }).click()
     await expect(dialog).toHaveCount(0)
     await expect(friendRow(page, "Unsubmitted friend")).toHaveCount(0)
   })
