@@ -111,7 +111,12 @@ Mobile conventions, applied on every screen:
 - **Modal forms.** New group, Join a group, Add expense and Edit expense share one header: the
   display title on the left gutter and **Cancel** as a 44dp text action on the right, in every
   editor state including loading and load failure, so there is always a way out. Settle up is
-  a pushed screen with a back chevron; its form pins **Record payment** in a footer bar.
+  a pushed screen with a back chevron; its form pins **Record payment** in a footer bar, and
+  New group's **Create group** button is pinned in a footer too — on mobile the footer stays
+  above the keyboard. Cancelling, Back, the iOS swipe (mobile) and dialog close and browser
+  Back (web) ask before discarding a changed new-group form: "Discard this group?" with
+  **Discard** (destructive) and **Keep editing**; an unchanged form closes at once, and while
+  the create request runs nothing closes the form.
 - **Money.** Every amount is Geist Mono, at any size, also inside a sentence ("You paid
   $2,400.00"); only the big balance figures use Bricolage Grotesque. Amount input fields use the
   same mono face. Color marks only my own money: other people's amounts stay ink.
@@ -258,11 +263,42 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
   group." No balance card, no "pairwise/simplified" badge on this page.
 - The page body is the expense list. A single search field sits above it, aligned right and
   compact; no category filter here.
+- The expense list on the group and friend screens: when the query has data, show the data
+  even if the latest refetch failed; show the section error with Retry only when the query
+  failed and has no data; show the empty state only after a successful response with no rows.
+  The error and the empty state never appear together. A failed next page keeps the rows and
+  shows "Couldn't load more." with Retry under them, and never retries by itself.
+- Right after creating a group, the group screen shows an **Invite people** card above
+  **Add expense**: "Share a link so {names} can join." naming the group's placeholders, or
+  "Share a link so people can join." with none, and a **Share invite link** button. It shows
+  only on the visit that follows creation and goes away after a successful share or copy.
+- Archiving runs at once from the group menu or Settings and shows a toast "Archived
+  {name}." with an **Undo** action that unarchives; there is no confirm dialog. Delete group
+  keeps its confirm dialog.
+- A group that answers 404 shows "This group is not available." with a link back to Groups
+  and no Retry, even when an older group response is cached.
 - **Balances & totals** (`/app/groups/:id/balances`): everyone's balance, the debts list with a
   one-line note about simplified debts, and the spending charts (my share is never an invented
   amount; when some currencies had no rate, one muted line under my share names them: "Leaves
-  out amounts in XYZ: no exchange rate."). **Settings**
-  (`/app/groups/:id/settings`): as before. No tab bar on the group page.
+  out amounts in XYZ: no exchange rate."). Periods are named in words ("This month", "Last 3
+  months", "This year", "All time"). Each currency's spend reads "Spent $412.00 (in USD)". My
+  share reads "Your share $230.00", or "Your share ≈ $230.00" with "at Dec 12 rates" at the
+  right when my share was converted; the ≈ and the rate date describe my share only. No tab
+  bar on the group page.
+- **Settings** (`/app/groups/:id/settings`): each member row carries its balance line under the
+  name ("Zoe is owed €20.00.", "Settled up in this group.", "You owe $45.00."). Remove and
+  Leave group stay disabled while a member's balance is open in any currency, with a "Settle up"
+  link under the line. The Simplify debts card states "Fewer transfers settle the whole group.",
+  then how many balances the change would change ("Changes 3 balances.") with a Preview link;
+  the preview lists the debts after the change and its primary button applies the setting. When
+  either preview read fails, the card shows "Couldn't load the preview." with its own retry
+  instead of a count. When
+  balances cannot load, the members card shows the balances section error with its own retry and
+  Remove and Leave stay disabled.
+- A section that fails to load replaces only itself, with its own retry ("Couldn't load
+  balances.", "Couldn't load totals."); the other sections stay usable. When a section already
+  shows data, a failed refresh keeps showing that data instead of the error. The empty state
+  appears only after a successful response with no rows, never beside the error.
 - Expense rows (shared with every list): category icon; description; muted second line "You
   paid $36.75" (plus "· Maple Street" outside a group page); on the right my effect as one
   colored amount with a small muted word above it ("You lent" / "You borrowed"); not involved →

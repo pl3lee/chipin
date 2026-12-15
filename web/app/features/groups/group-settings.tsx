@@ -6,8 +6,19 @@ import {
   weightPreview,
   weightsDiffer,
 } from "@chipin/core/default-split"
-import type { GroupBody } from "@chipin/core/generated/model"
+import type {
+  DebtBody,
+  GroupBalancesResponseBody,
+  GroupBody,
+} from "@chipin/core/generated/model"
+import { INVITE_COPY_FAILED } from "@chipin/core/group-invite"
 import { displayName } from "@chipin/core/person"
+import type { SectionState } from "@chipin/core/section-error"
+import {
+  simplifyChangeLine,
+  simplifyPreview,
+  simplifyToggleLabel,
+} from "@chipin/core/simplify-debts"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   Archive,
@@ -17,10 +28,12 @@ import {
   TriangleAlert,
   Undo2,
 } from "lucide-react"
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
+import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
+import { SectionError } from "~/components/section-error"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import {
   AlertDialog,
@@ -41,6 +54,13 @@ import {
   CardTitle,
 } from "~/components/ui/card"
 import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "~/components/ui/dialog"
+import {
   Field,
   FieldDescription,
   FieldError,
@@ -53,9 +73,11 @@ import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1GroupsByGroupId,
+  useGetV1GroupsByGroupIdBalances,
   usePatchV1GroupsByGroupId,
   usePostV1GroupsByGroupIdInviteRotate,
 } from "~/generated/api/client"
+import { toDebtLines } from "./group-balance"
 import { GROUP_KINDS, type GroupKind } from "./group-kind"
 import { copyToClipboard } from "./group-links"
 import { GroupMembersCard } from "./group-members-card"
@@ -63,6 +85,7 @@ import { useGroupArchive } from "./use-group-archive"
 import { useGroupInviteUrl } from "./use-invite-url"
 
 export type GroupSettingsProps = {
+  balances: SectionState<GroupBalancesResponseBody>
   group: GroupBody
   meId: string
 }
@@ -223,25 +246,95 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
   )
 }
 
-function SimplifyDebtsCard({ group }: { group: GroupBody }) {
+function SimplifyDebtsCard({
+  group,
+  meId,
+}: {
+  group: GroupBody
+  meId: string
+}) {
   const queryClient = useQueryClient()
   const update = usePatchV1GroupsByGroupId()
   const [formError, setFormError] = useState<string | null>(null)
+  const [previewError, setPreviewError] = useState<string | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [snapshot, setSnapshot] = useState<{
+    debts: readonly DebtBody[]
+    targetMode: boolean
+  } | null>(null)
+  const currentQuery = useGetV1GroupsByGroupIdBalances(group.id)
+  const alternateQuery = useGetV1GroupsByGroupIdBalances(group.id, {
+    simplify: group.simplify_debts ? "false" : "true",
+  })
+  const preview = simplifyPreview({
+    alternate: {
+      balances:
+        alternateQuery.data?.status === 200 ? alternateQuery.data.data : null,
+      failed: alternateQuery.isError,
+      fetching: alternateQuery.isFetching,
+      pending: alternateQuery.isPending,
+      retry: () => void alternateQuery.refetch(),
+    },
+    current: {
+      balances:
+        currentQuery.data?.status === 200 ? currentQuery.data.data : null,
+      failed: currentQuery.isError,
+      fetching: currentQuery.isFetching,
+      pending: currentQuery.isPending,
+      retry: () => void currentQuery.refetch(),
+    },
+    savedMode: group.simplify_debts,
+  })
+  const previewDebts = toDebtLines(snapshot?.debts)
 
-  const toggle = async (checked: boolean) => {
+  const toggle = async (
+    checked: boolean,
+    fromPreview = false
+  ): Promise<boolean> => {
     setFormError(null)
+    setPreviewError(null)
     try {
       await update.mutateAsync({
         data: { simplify_debts: checked },
         groupId: group.id,
       })
+      if (fromPreview) {
+        setPreviewOpen(false)
+        setSnapshot(null)
+      }
       await queryClient.invalidateQueries()
       toast.success(
         checked ? "Debts are now simplified." : "Debts now follow each expense."
       )
+      return true
     } catch (error) {
-      setFormError(errorMessage(error))
+      if (fromPreview) {
+        setPreviewError(errorMessage(error))
+      } else {
+        setFormError(errorMessage(error))
+      }
+      return false
     }
+  }
+
+  useEffect(() => {
+    if (
+      previewOpen &&
+      snapshot &&
+      group.simplify_debts === snapshot.targetMode
+    ) {
+      setPreviewOpen(false)
+      setSnapshot(null)
+    }
+  }, [group.simplify_debts, previewOpen, snapshot])
+
+  const openPreview = () => {
+    if (preview.state !== "ready") {
+      return
+    }
+    setSnapshot({ debts: preview.debts, targetMode: preview.targetMode })
+    setPreviewError(null)
+    setPreviewOpen(true)
   }
 
   return (
@@ -264,33 +357,121 @@ function SimplifyDebtsCard({ group }: { group: GroupBody }) {
       description="Fewer transfers settle the whole group."
       title="Simplify debts"
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <p className="text-muted-foreground text-xs">On · fewest payments</p>
-          <p className="mt-1 font-mono text-xs">
-            Ann <span className="text-muted-foreground">→</span> Jo $20.00
-          </p>
-        </div>
-        <div className="border-border sm:border-l sm:pl-3">
-          <p className="text-muted-foreground text-xs">Off · every expense</p>
-          <p className="mt-1 font-mono text-xs">
-            Ann <span className="text-muted-foreground">→</span> Sam $12.50
-          </p>
-          <p className="font-mono text-xs">
-            Sam <span className="text-muted-foreground">→</span> Jo $7.50
-          </p>
-        </div>
-      </div>
-      <p className="mt-3 text-muted-foreground text-xs leading-relaxed">
-        {group.simplify_debts
-          ? "ChipIn nets everyone's balances across the group, so the debts list shows the fewest payments that settle everyone."
-          : "Each expense creates a debt back to whoever paid it, so you may see more, smaller transfers."}
-      </p>
+      {preview.state === "ready" ? (
+        <p className="text-muted-foreground text-sm">
+          {simplifyChangeLine(preview.count)}
+          {preview.count > 0 ? (
+            <>
+              {" "}
+              <button
+                className="text-foreground underline underline-offset-4 hover:text-accent-foreground"
+                onClick={openPreview}
+                type="button"
+              >
+                Preview
+              </button>
+            </>
+          ) : null}
+        </p>
+      ) : preview.state === "failed" ? (
+        <SectionError
+          onRetry={preview.retry}
+          retrying={preview.retrying}
+          section="preview"
+        />
+      ) : null}
       {formError ? (
         <Alert className="mt-3" variant="destructive">
           <AlertDescription>{formError}</AlertDescription>
         </Alert>
       ) : null}
+
+      <Dialog
+        onOpenChange={(open) => {
+          setPreviewOpen(open)
+          if (!open) {
+            setSnapshot(null)
+            setPreviewError(null)
+          }
+        }}
+        open={previewOpen}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Debts after this change</DialogTitle>
+          </DialogHeader>
+          {previewDebts.length === 0 ? (
+            <p className="px-6 text-muted-foreground text-sm">
+              Nobody owes anybody.
+            </p>
+          ) : (
+            <ul className="grid max-h-80 gap-1 overflow-y-auto px-6">
+              {previewDebts.map((debt) => {
+                const iOwe = debt.from.id === meId
+                const owesMe = debt.to.id === meId
+                return (
+                  <li
+                    className="flex items-baseline justify-between gap-3 text-sm"
+                    key={debt.from.id + debt.to.id + debt.currency}
+                  >
+                    <span>
+                      {iOwe ? (
+                        <>You owe {displayName(debt.to, meId)}</>
+                      ) : owesMe ? (
+                        <>{displayName(debt.from, meId)} owes you</>
+                      ) : (
+                        <>
+                          {displayName(debt.from, meId)} owes{" "}
+                          {displayName(debt.to, meId)}
+                        </>
+                      )}
+                    </span>
+                    <Money
+                      amountMinor={debt.amountMinor}
+                      className="shrink-0 font-medium"
+                      currency={debt.currency}
+                      tone={iOwe ? "owe" : owesMe ? "owed" : "muted"}
+                    />
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {previewError ? (
+            <div className="px-6">
+              <Alert variant="destructive">
+                <AlertDescription>{previewError}</AlertDescription>
+              </Alert>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button
+              onClick={() => {
+                setPreviewOpen(false)
+                setSnapshot(null)
+                setPreviewError(null)
+              }}
+              variant="ghost"
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={update.isPending}
+              onClick={() => {
+                if (snapshot) {
+                  void toggle(snapshot.targetMode, true)
+                }
+              }}
+            >
+              {update.isPending
+                ? "Saving..."
+                : simplifyToggleLabel(
+                    snapshot ? !snapshot.targetMode : group.simplify_debts
+                  )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </SettingsCard>
   )
 }
@@ -470,7 +651,7 @@ function InviteCard({ group }: { group: GroupBody }) {
       await copyToClipboard(inviteUrl)
       toast.success("Invite link copied.")
     } catch {
-      toast.error("Could not copy the link. Select it and copy manually.")
+      toast.error(INVITE_COPY_FAILED)
     }
   }
 
@@ -550,7 +731,10 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const remove = useDeleteV1GroupsByGroupId()
-  const { isPending: isArchiving, setArchived } = useGroupArchive(group.id)
+  const { isPending: isArchiving, setArchived } = useGroupArchive(
+    group.id,
+    group.name
+  )
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const isArchived = group.archived_at !== null
@@ -664,7 +848,7 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
   )
 }
 
-export function GroupSettings({ group, meId }: GroupSettingsProps) {
+export function GroupSettings({ balances, group, meId }: GroupSettingsProps) {
   const isArchived = group.archived_at !== null
 
   return (
@@ -681,9 +865,9 @@ export function GroupSettings({ group, meId }: GroupSettingsProps) {
       ) : null}
 
       <GroupDetailsCard group={group} />
-      <SimplifyDebtsCard group={group} />
+      <SimplifyDebtsCard group={group} meId={meId} />
       <DefaultSplitCard group={group} meId={meId} />
-      <GroupMembersCard group={group} meId={meId} />
+      <GroupMembersCard balances={balances} group={group} meId={meId} />
       <InviteCard group={group} />
       <DangerZoneCard group={group} />
     </div>

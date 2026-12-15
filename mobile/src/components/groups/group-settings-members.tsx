@@ -1,5 +1,15 @@
-import type { GroupBody, GroupMemberBody } from "@chipin/core/generated/model"
+import type {
+  GroupBalancesResponseBody,
+  GroupBody,
+  GroupMemberBody,
+} from "@chipin/core/generated/model"
+import {
+  canRemoveMember,
+  memberBalanceParts,
+  memberSettleTarget,
+} from "@chipin/core/member-balance"
 import { displayName } from "@chipin/core/person"
+import type { SectionState } from "@chipin/core/section-error"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
@@ -7,6 +17,8 @@ import { Alert, Pressable, View } from "react-native"
 import { Avatar } from "@/components/avatar"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { Divider } from "@/components/divider"
+import { Money } from "@/components/money"
+import { SectionError } from "@/components/section-error"
 import {
   SkeletonBlock,
   SkeletonCircle,
@@ -41,13 +53,19 @@ type NewPerson = {
 }
 
 export function GroupSettingsMembers({
+  balances,
   group,
   meId,
   onLeft,
+  onOpenBalances,
+  onSettleUp,
 }: {
+  balances: SectionState<GroupBalancesResponseBody>
   group: GroupBody
   meId: string
   onLeft: () => void
+  onOpenBalances: () => void
+  onSettleUp: (personId: string | null) => void
 }) {
   const { colors } = useTheme()
   const queryClient = useQueryClient()
@@ -55,6 +73,11 @@ export function GroupSettingsMembers({
   const removeMember = useDeleteV1GroupsByGroupIdMembersByPersonId()
   const members = group.members ?? []
   const me = members.find((member) => member.id === meId)
+  const balancesData = balances.state === "ready" ? balances.data : null
+  const myBalances = balancesData?.members?.find(
+    (entry) => entry.person.id === meId
+  )?.balances
+  const canLeave = canRemoveMember(myBalances)
 
   const [newPerson, setNewPerson] = useState<NewPerson | null>(null)
   const [searchKey, setSearchKey] = useState(0)
@@ -150,8 +173,25 @@ export function GroupSettingsMembers({
       description="A member leaves or is removed only when their balance in every currency is zero."
       title="Members"
     >
+      {balances.state === "failed" ? (
+        <SectionError
+          onRetry={balances.retry}
+          retrying={balances.retrying}
+          section="balances"
+        />
+      ) : null}
       {members.map((member, index) => {
         const isMe = member.id === meId
+        const memberEntry = balancesData?.members?.find(
+          (entry) => entry.person.id === member.id
+        )
+        const memberBalances = memberEntry?.balances
+        const canRemove = canRemoveMember(memberBalances)
+        const settleTarget = memberSettleTarget({
+          debts: balancesData?.debts,
+          meId,
+          memberId: member.id,
+        })
 
         return (
           <View key={member.id}>
@@ -173,12 +213,54 @@ export function GroupSettingsMembers({
                       (member.is_placeholder ? " · placeholder" : "")
                     : "Placeholder · not signed in yet"}
                 </AppText>
+                {balancesData ? (
+                  <AppText tone="muted" variant="caption">
+                    {memberBalanceParts(member, memberBalances, meId).map(
+                      (part) =>
+                        part.type === "money" ? (
+                          <Money
+                            amountMinor={part.amountMinor}
+                            currency={part.currency}
+                            key={part.currency}
+                            tone={part.tone}
+                            variant="caption"
+                          />
+                        ) : (
+                          part.value
+                        )
+                    )}
+                  </AppText>
+                ) : null}
+                {balancesData && memberEntry && !canRemove ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() =>
+                      settleTarget.kind === "mine"
+                        ? onSettleUp(null)
+                        : settleTarget.kind === "person"
+                          ? onSettleUp(member.id)
+                          : onOpenBalances()
+                    }
+                    style={({ pressed }) => ({
+                      alignSelf: "flex-start",
+                      justifyContent: "center",
+                      minHeight: 44,
+                      opacity: pressed ? 0.6 : 1,
+                    })}
+                  >
+                    <AppText tone="accent" variant="caption">
+                      Settle up
+                    </AppText>
+                  </Pressable>
+                ) : null}
               </View>
               {isMe ? null : (
                 <Pressable
                   accessibilityLabel={`Remove ${displayName(member, meId)}`}
                   accessibilityRole="button"
-                  disabled={pendingId === member.id}
+                  accessibilityState={{ disabled: !canRemove }}
+                  disabled={!canRemove || pendingId === member.id}
                   hitSlop={8}
                   onPress={() => confirmRemove(member)}
                   style={({ pressed }) => ({
@@ -187,7 +269,7 @@ export function GroupSettingsMembers({
                     paddingVertical: 6,
                   })}
                 >
-                  <AppText tone="owe" variant="small">
+                  <AppText tone={canRemove ? "owe" : "muted"} variant="small">
                     Remove
                   </AppText>
                 </Pressable>
@@ -295,7 +377,7 @@ export function GroupSettingsMembers({
           up.
         </AppText>
         <Button
-          disabled={!me || pendingId === meId}
+          disabled={!me || !canLeave || pendingId === meId}
           label="Leave group"
           onPress={confirmLeave}
           variant="secondary"

@@ -3,13 +3,20 @@ import {
   parseWeight,
   weightPreview,
 } from "@chipin/core/default-split"
+import {
+  DISCARD_GROUP_CONFIRM,
+  DISCARD_GROUP_DESCRIPTION,
+  DISCARD_GROUP_KEEP_EDITING,
+  DISCARD_GROUP_TITLE,
+} from "@chipin/core/discard-group"
 import type { UpdateGroupRequestBody } from "@chipin/core/generated/model"
 import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
-import { useRouter } from "expo-router"
+import { usePreventRemove, useRouter } from "expo-router"
 import { useState } from "react"
 import { Alert, Pressable, Switch, TextInput, View } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
 import { CurrencyPicker } from "@/components/currency-picker"
@@ -18,7 +25,8 @@ import { PersonSearch } from "@/components/groups/person-search"
 import { Segmented } from "@/components/groups/segmented"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
-import { Screen } from "@/components/screen"
+import { useKeyboardHeight } from "@/components/keyboard"
+import { contentColumn, Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
 import {
@@ -74,9 +82,51 @@ export default function NewGroupScreen() {
   const [drafts, setDrafts] = useState<DraftMember[]>([])
   const [nameError, setNameError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  const insets = useSafeAreaInsets()
+  const keyboardHeight = useKeyboardHeight()
   const [submitting, setSubmitting] = useState(false)
 
   const selectedCurrency = currency ?? me?.default_currency ?? DEFAULT_CURRENCY
+  const dirty =
+    name.trim().length > 0 ||
+    kind !== DEFAULT_GROUP_KIND ||
+    (currency !== null &&
+      currency !== (me?.default_currency ?? DEFAULT_CURRENCY)) ||
+    !simplifyDebts ||
+    splitMode !== "equal" ||
+    drafts.length > 0 ||
+    JSON.stringify(weights) !== JSON.stringify({ me: "1" })
+
+  const askDiscard = (onDiscard: () => void) => {
+    Alert.alert(DISCARD_GROUP_TITLE, DISCARD_GROUP_DESCRIPTION, [
+      { style: "cancel", text: DISCARD_GROUP_KEEP_EDITING },
+      { onPress: onDiscard, style: "destructive", text: DISCARD_GROUP_CONFIRM },
+    ])
+  }
+
+  const disablePrevention = usePreventRemove(
+    dirty || submitting,
+    ({ repeat }) => {
+      if (submitting) {
+        return
+      }
+      askDiscard(repeat)
+    }
+  )
+
+  const attemptClose = () => {
+    if (submitting) {
+      return
+    }
+    if (dirty) {
+      askDiscard(() => {
+        disablePrevention()
+        router.back()
+      })
+      return
+    }
+    router.back()
+  }
   const allDrafts: DraftMember[] = [{ key: "me", type: "me" }, ...drafts]
   const weightOf = (key: string) => parseWeight(weights[key] ?? "1")
   const previews = new Map(
@@ -199,7 +249,8 @@ export default function NewGroupScreen() {
       }
 
       void queryClient.invalidateQueries()
-      router.replace(`/group/${created.id}`)
+      disablePrevention()
+      router.replace(`/group/${created.id}?invite=1`)
       void askPushPermission()
     } catch (error) {
       setFormError(describeError(error))
@@ -209,13 +260,44 @@ export default function NewGroupScreen() {
   }
 
   return (
-    <Screen>
+    <Screen
+      footer={
+        <View
+          style={{
+            backgroundColor: colors.page,
+            borderTopColor: colors.border,
+            borderTopWidth: 1,
+            paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom + 12,
+            paddingHorizontal: 20,
+            paddingTop: 12,
+          }}
+        >
+          <View style={[contentColumn, { gap: 10 }]}>
+            {formError ? (
+              <AppText tone="owe" variant="small">
+                {formError}
+              </AppText>
+            ) : null}
+            {nameError ? (
+              <AppText tone="owe" variant="small">
+                {nameError}
+              </AppText>
+            ) : null}
+            <Button
+              disabled={submitting || invalidWeights}
+              label={submitting ? "Creating…" : "Create group"}
+              onPress={() => void submit()}
+            />
+          </View>
+        </View>
+      }
+    >
       <ScreenHeader
         right={
           <HeaderAction
             accessibilityLabel="Cancel"
             label="Cancel"
-            onPress={() => router.back()}
+            onPress={attemptClose}
           />
         }
         title="New group"
@@ -437,18 +519,6 @@ export default function NewGroupScreen() {
           value={simplifyDebts}
         />
       </View>
-
-      {formError ? (
-        <AppText tone="owe" variant="small">
-          {formError}
-        </AppText>
-      ) : null}
-
-      <Button
-        disabled={submitting || invalidWeights}
-        label={submitting ? "Creating…" : "Create group"}
-        onPress={() => void submit()}
-      />
     </Screen>
   )
 }

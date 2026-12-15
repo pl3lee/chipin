@@ -38,6 +38,7 @@ type ListBalancesOutput struct {
 type GroupBalancesInput struct {
 	Authorization string `header:"Authorization"`
 	GroupID       string `path:"groupId" apicheck:"required,uuid_not_nil"`
+	Simplify      string `query:"simplify" enum:"true,false"`
 }
 
 type GroupBalancesOutput struct {
@@ -144,11 +145,13 @@ func (h Handler) groupBalances(ctx context.Context, input *GroupBalancesInput) (
 	if parseErr != nil {
 		return nil, parseErr
 	}
+	simplify := optionalSimplify(input.Simplify)
 
 	result, balanceErr := h.service.GetGroupBalances(ctx, balanceservice.GroupBalancesInput{
 		GroupID:         groupID,
 		ViewerID:        authenticated.User.ID,
 		DefaultCurrency: money.Currency(authenticated.User.NormalizedDefaultCurrency()),
+		SimplifyDebts:   simplify,
 	})
 	if balanceErr != nil {
 		return nil, mapError(ctx, balanceErr)
@@ -203,6 +206,19 @@ func (h Handler) settleUp(ctx context.Context, input *SettleUpInput) (*SettleUpO
 	}
 
 	return &SettleUpOutput{Body: newSettleUpResponseBody(result)}, nil
+}
+
+func optionalSimplify(value string) *bool {
+	switch value {
+	case "true":
+		simplify := true
+		return &simplify
+	case "false":
+		simplify := false
+		return &simplify
+	default:
+		return nil
+	}
 }
 
 func parseUUID(value string, field string) (uuid.UUID, error) {

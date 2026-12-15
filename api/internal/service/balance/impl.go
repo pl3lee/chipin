@@ -179,9 +179,14 @@ func (s *BalanceServiceImpl) GetGroupBalances(ctx context.Context, input GroupBa
 		return GroupBalancesOutput{}, fmt.Errorf("view group balances: %w", domaingroup.ErrGroupNotFound)
 	}
 
+	simplified := group.SimplifyDebts
+	if input.SimplifyDebts != nil {
+		simplified = *input.SimplifyDebts
+	}
+
 	ledgerEntries := ledgerEntries(entries)
 	nets := ledger.Nets(ledgerEntries)
-	debts := ledger.GroupDebts(ledgerEntries, group.SimplifyDebts)
+	debts := ledger.GroupDebts(ledgerEntries, simplified)
 
 	persons := make(map[uuid.UUID]domainuser.User, len(members))
 	for _, member := range members {
@@ -251,7 +256,7 @@ func (s *BalanceServiceImpl) GetGroupBalances(ctx context.Context, input GroupBa
 	return GroupBalancesOutput{
 		Members:    memberBalances,
 		Debts:      debtLines,
-		Simplified: group.SimplifyDebts,
+		Simplified: simplified,
 	}, nil
 }
 

@@ -8,6 +8,7 @@ import {
   inviteJoinedMessage,
   inviteJoinLabel,
   inviteNewPersonDescription,
+  invitePeopleBody,
   NEW_INVITE_MEMBER,
 } from "./group-invite"
 
@@ -102,6 +103,28 @@ describe("absoluteInviteUrl", () => {
     expect(absoluteInviteUrl("/join/token", null)).toBe("/join/token")
     expect(absoluteInviteUrl("/join/token", "")).toBe("/join/token")
     expect(absoluteInviteUrl("", "https://chipin.example")).toBe("")
+  })
+})
+
+describe("invitePeopleBody", () => {
+  it("names one, two and three placeholders who can join", () => {
+    expect(invitePeopleBody(["Noor"])).toBe("Share a link so Noor can join.")
+    expect(invitePeopleBody(["Noor", "Sam"])).toBe(
+      "Share a link so Noor and Sam can join."
+    )
+    expect(invitePeopleBody(["A", "B", "C"])).toBe(
+      "Share a link so A, B and C can join."
+    )
+  })
+
+  it("summarises more than three placeholders with the first two", () => {
+    expect(invitePeopleBody(["A", "B", "C", "D"])).toBe(
+      "Share a link so A, B and 2 others can join."
+    )
+  })
+
+  it("falls back to people when there are no placeholders", () => {
+    expect(invitePeopleBody([])).toBe("Share a link so people can join.")
   })
 })
 

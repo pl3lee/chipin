@@ -1,3 +1,11 @@
+import type { DebtBody } from "@chipin/core/generated/model"
+import {
+  GROUP_UNAVAILABLE_ACTION,
+  GROUP_UNAVAILABLE_BODY,
+  GROUP_UNAVAILABLE_TITLE,
+} from "@chipin/core/group-unavailable"
+import { sectionState } from "@chipin/core/section-error"
+import type { SimplifyRead } from "@chipin/core/simplify-debts"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { View } from "react-native"
 
@@ -26,9 +34,13 @@ import {
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
-import { useGetV1GroupsByGroupId, useGetV1Me } from "@/generated/api/client"
+import {
+  useGetV1GroupsByGroupIdBalances,
+  useGetV1Me,
+} from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError, isNotFoundError } from "@/lib/errors"
+import { useGroup } from "@/lib/use-group"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { radii } from "@/theme/tokens"
@@ -42,14 +54,60 @@ export default function GroupSettingsScreen() {
 
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
-  const groupQuery = useGetV1GroupsByGroupId(groupId, {
+  const { group, query: groupQuery, unavailable } = useGroup(groupId)
+  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, undefined, {
     query: { subscribed },
   })
   const me = successData(meQuery.data?.data)
-  const group = successData(groupQuery.data?.data)
+  const balances = successData(balancesQuery.data?.data)
+  const balancesSection = sectionState({
+    data: balances,
+    isPending: balancesQuery.isPending,
+    retry: () => void balancesQuery.refetch(),
+    retrying: balancesQuery.isFetching,
+  })
+  const alternateQuery = useGetV1GroupsByGroupIdBalances(
+    groupId,
+    { simplify: group?.simplify_debts ? "false" : "true" },
+    { query: { subscribed } }
+  )
+  const alternate = successData(alternateQuery.data?.data)
+  const currentRead: SimplifyRead<DebtBody> = {
+    balances,
+    failed: balancesQuery.isError,
+    fetching: balancesQuery.isFetching,
+    pending: balancesQuery.isPending,
+    retry: () => void balancesQuery.refetch(),
+  }
+  const alternateRead: SimplifyRead<DebtBody> = {
+    balances: alternate,
+    failed: alternateQuery.isError,
+    fetching: alternateQuery.isFetching,
+    pending: alternateQuery.isPending,
+    retry: () => void alternateQuery.refetch(),
+  }
   const error = groupQuery.error ?? meQuery.error
 
-  const refresh = usePullToRefresh([groupQuery.refetch, meQuery.refetch])
+  const refresh = usePullToRefresh([
+    groupQuery.refetch,
+    balancesQuery.refetch,
+    alternateQuery.refetch,
+    meQuery.refetch,
+  ])
+
+  if (unavailable) {
+    return (
+      <Screen>
+        <ScreenHeader onBack={() => router.back()} title="Settings" />
+        <EmptyState
+          actionLabel={GROUP_UNAVAILABLE_ACTION}
+          body={GROUP_UNAVAILABLE_BODY}
+          onAction={() => router.replace("/(tabs)/groups")}
+          title={GROUP_UNAVAILABLE_TITLE}
+        />
+      </Screen>
+    )
+  }
 
   return (
     <Screen refresh={refresh}>
@@ -74,15 +132,6 @@ export default function GroupSettingsScreen() {
         <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />
       ) : null}
 
-      {!groupQuery.isLoading && !group ? (
-        <EmptyState
-          actionLabel="Back to groups"
-          body="It may have been deleted, or you are not a member any more."
-          onAction={() => router.replace("/(tabs)/groups")}
-          title="This group is not available"
-        />
-      ) : null}
-
       {group ? (
         <>
           {group.archived_at ? (
@@ -103,11 +152,25 @@ export default function GroupSettingsScreen() {
           ) : null}
 
           <GroupSettingsDetails key={group.id} group={group} />
-          <GroupSettingsSplit group={group} meId={me?.id ?? ""} />
+          <GroupSettingsSplit
+            alternate={alternateRead}
+            current={currentRead}
+            group={group}
+            meId={me?.id ?? ""}
+          />
           <GroupSettingsMembers
+            balances={balancesSection}
             group={group}
             meId={me?.id ?? ""}
             onLeft={() => router.replace("/(tabs)/groups")}
+            onSettleUp={(personId) =>
+              router.push(
+                personId
+                  ? `/settle-up?groupId=${encodeURIComponent(group.id)}&personId=${encodeURIComponent(personId)}`
+                  : `/settle-up?groupId=${encodeURIComponent(group.id)}`
+              )
+            }
+            onOpenBalances={() => router.push(`/group/${group.id}/balances`)}
           />
           <GroupSettingsInvite group={group} />
           <GroupSettingsDanger
