@@ -1,4 +1,4 @@
-export type LoadSection = "expenses" | "balances" | "totals"
+export type LoadSection = "expenses" | "balances" | "preview" | "totals"
 
 export function sectionLoadError(section: LoadSection): {
   title: string
@@ -12,6 +12,8 @@ export function sectionLoadError(section: LoadSection): {
       }
     case "expenses":
       return { body: null, title: "Couldn't load expenses." }
+    case "preview":
+      return { body: null, title: "Couldn't load the preview." }
     case "totals":
       return { body: null, title: "Couldn't load totals." }
   }

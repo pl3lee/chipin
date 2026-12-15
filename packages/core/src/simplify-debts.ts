@@ -1,5 +1,3 @@
-import type { SectionState } from "./section-error"
-
 type SimplifyDebt = {
   amount_minor: number
   currency: string
@@ -63,7 +61,7 @@ export const simplifyToggleLabel = (simplified: boolean): string =>
 
 export type SimplifyPreview<D extends SimplifyDebt> =
   | { state: "loading" }
-  | { state: "failed" }
+  | { retry: () => void; retrying: boolean; state: "failed" }
   | { count: number; debts: readonly D[]; state: "ready"; targetMode: boolean }
 
 type SimplifyBalances<D extends SimplifyDebt> = {
@@ -71,32 +69,66 @@ type SimplifyBalances<D extends SimplifyDebt> = {
   simplified: boolean
 }
 
+export type SimplifyRead<D extends SimplifyDebt> = {
+  balances: SimplifyBalances<D> | null
+  failed: boolean
+  fetching: boolean
+  pending: boolean
+  retry: () => void
+}
+
 export function simplifyPreview<D extends SimplifyDebt>(input: {
-  alternate: SectionState<SimplifyBalances<D>>
-  current: SectionState<SimplifyBalances<D>>
+  alternate: SimplifyRead<D>
+  current: SimplifyRead<D>
   savedMode: boolean
 }): SimplifyPreview<D> {
-  if (input.current.state === "failed" || input.alternate.state === "failed") {
-    return { state: "failed" }
+  const { alternate, current } = input
+  const currentData = current.balances
+  const alternateData = alternate.balances
+  const currentMismatch =
+    currentData !== null && currentData.simplified !== input.savedMode
+  const alternateMismatch =
+    alternateData !== null && alternateData.simplified !== !input.savedMode
+  const retryReads: SimplifyRead<D>[] = []
+  if (
+    current.failed ||
+    (currentData === null && !current.pending) ||
+    (currentMismatch && !current.fetching)
+  ) {
+    retryReads.push(current)
   }
   if (
-    input.current.state === "loading" ||
-    input.alternate.state === "loading"
+    alternate.failed ||
+    (alternateData === null && !alternate.pending) ||
+    (alternateMismatch && !alternate.fetching)
+  ) {
+    retryReads.push(alternate)
+  }
+  if (retryReads.length > 0) {
+    return {
+      retry: () => {
+        for (const read of retryReads) {
+          read.retry()
+        }
+      },
+      retrying: retryReads.some((read) => read.fetching),
+      state: "failed",
+    }
+  }
+  if (
+    current.pending ||
+    alternate.pending ||
+    currentMismatch ||
+    alternateMismatch
   ) {
     return { state: "loading" }
   }
-  const { current, alternate } = input
-  if (
-    current.state !== "ready" ||
-    alternate.state !== "ready" ||
-    current.data.simplified !== input.savedMode ||
-    alternate.data.simplified !== !input.savedMode
-  ) {
+  if (currentData === null || alternateData === null) {
     return { state: "loading" }
   }
-  const debts = alternate.data.debts ?? []
+  const debts = alternateData.debts ?? []
   return {
-    count: simplifyChangeCount(current.data.debts ?? [], debts),
+    count: simplifyChangeCount(currentData.debts ?? [], debts),
     debts,
     state: "ready",
     targetMode: !input.savedMode,

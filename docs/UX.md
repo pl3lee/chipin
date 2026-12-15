@@ -272,6 +272,8 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
   link under the line. The Simplify debts card states "Fewer transfers settle the whole group.",
   then how many balances the change would change ("Changes 3 balances.") with a Preview link;
   the preview lists the debts after the change and its primary button applies the setting. When
+  either preview read fails, the card shows "Couldn't load the preview." with its own retry
+  instead of a count. When
   balances cannot load, the members card shows the balances section error with its own retry and
   Remove and Leave stay disabled.
 - A section that fails to load replaces only itself, with its own retry ("Couldn't load

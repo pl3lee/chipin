@@ -13,7 +13,7 @@ import type {
   GroupBody,
 } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
-import type { SectionState } from "@chipin/core/section-error"
+import type { SimplifyRead } from "@chipin/core/simplify-debts"
 import {
   simplifyChangeLine,
   simplifyPreview,
@@ -36,6 +36,7 @@ import { BottomSheetModal } from "@/components/bottom-sheet-modal"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { Divider } from "@/components/divider"
 import { Money } from "@/components/money"
+import { SectionError } from "@/components/section-error"
 import {
   SkeletonBlock,
   SkeletonCircle,
@@ -118,18 +119,20 @@ function PreviewDebtRow({ debt, meId }: { debt: DebtBody; meId: string }) {
 
 export function GroupSettingsSplit({
   alternate,
-  balances,
+  current,
   group,
   meId,
 }: {
-  alternate: SectionState<GroupBalancesResponseBody>
-  balances: SectionState<GroupBalancesResponseBody>
+  alternate: SimplifyRead<DebtBody>
+  current: SimplifyRead<DebtBody>
   group: GroupBody
   meId: string
 }) {
   const { colors } = useTheme()
   const queryClient = useQueryClient()
-  const update = usePatchV1GroupsByGroupId()
+  const simplifyUpdate = usePatchV1GroupsByGroupId()
+  const weightsUpdate = usePatchV1GroupsByGroupId()
+  const anySavePending = simplifyUpdate.isPending || weightsUpdate.isPending
   const members = group.members ?? []
   const [draft, setDraft] = useState<Record<string, string> | null>(null)
   const [simplifyMessage, setSimplifyMessage] = useState<Message | null>(null)
@@ -143,17 +146,9 @@ export function GroupSettingsSplit({
   const { height } = useWindowDimensions()
   const previewState = simplifyPreview({
     alternate,
-    current: balances,
+    current,
     savedMode: group.simplify_debts,
   })
-  const retryPreview = () => {
-    if (balances.state === "failed") {
-      balances.retry()
-    }
-    if (alternate.state === "failed") {
-      alternate.retry()
-    }
-  }
 
   const rows = defaultWeightRows(members)
   const savedWeights = rows.map((row) => ({
@@ -181,7 +176,7 @@ export function GroupSettingsSplit({
     setSimplifyMessage(null)
     setPreviewError(null)
     try {
-      await update.mutateAsync({
+      await simplifyUpdate.mutateAsync({
         data: { simplify_debts: checked },
         groupId: group.id,
       })
@@ -209,7 +204,7 @@ export function GroupSettingsSplit({
     setWeightsMessage(null)
     const equal = isEqualSplit(parsed)
     try {
-      await update.mutateAsync({
+      await weightsUpdate.mutateAsync({
         data: {
           default_weights: equal
             ? []
@@ -254,7 +249,7 @@ export function GroupSettingsSplit({
             </AppText>
             <Switch
               accessibilityLabel="Simplify debts"
-              disabled={update.isPending}
+              disabled={anySavePending}
               ios_backgroundColor={colors.cardAlt}
               onValueChange={(checked) => void toggleSimplified(checked)}
               thumbColor={group.simplify_debts ? colors.accent : colors.card}
@@ -296,25 +291,11 @@ export function GroupSettingsSplit({
             ) : null}
           </View>
         ) : previewState.state === "failed" ? (
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-            <AppText tone="muted" variant="small">
-              Couldn't load the preview.
-            </AppText>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={retryPreview}
-              style={({ pressed }) => ({
-                justifyContent: "center",
-                minHeight: 44,
-                opacity: pressed ? 0.6 : 1,
-              })}
-            >
-              <AppText tone="accent" variant="small">
-                Retry
-              </AppText>
-            </Pressable>
-          </View>
+          <SectionError
+            onRetry={previewState.retry}
+            retrying={previewState.retrying}
+            section="preview"
+          />
         ) : null}
         {simplifyMessage ? (
           <AppText tone={simplifyMessage.tone} variant="small">
@@ -379,9 +360,9 @@ export function GroupSettingsSplit({
                 variant="secondary"
               />
               <Button
-                disabled={update.isPending}
+                disabled={anySavePending}
                 label={
-                  update.isPending
+                  simplifyUpdate.isPending
                     ? "Saving\u2026"
                     : simplifyToggleLabel(
                         snapshot ? !snapshot.targetMode : group.simplify_debts
@@ -491,8 +472,8 @@ export function GroupSettingsSplit({
 
         <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
           <Button
-            disabled={invalid || !isDirty || update.isPending}
-            label={update.isPending ? "Saving…" : "Save weights"}
+            disabled={invalid || !isDirty || anySavePending}
+            label={weightsUpdate.isPending ? "Saving…" : "Save weights"}
             onPress={() => void saveWeights()}
             variant="secondary"
           />

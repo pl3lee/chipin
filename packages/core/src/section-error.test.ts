@@ -12,6 +12,10 @@ describe("sectionLoadError", () => {
       title: "Couldn't load totals.",
       body: null,
     })
+    expect(sectionLoadError("preview")).toEqual({
+      title: "Couldn't load the preview.",
+      body: null,
+    })
   })
 
   it("reassures only balances, whose figures never change on a failed read", () => {

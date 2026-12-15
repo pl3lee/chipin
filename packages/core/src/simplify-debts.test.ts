@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import type { SectionState } from "./section-error"
 import {
+  type SimplifyRead,
   simplifyChangeCount,
   simplifyChangeLine,
   simplifyPreview,
@@ -71,9 +71,16 @@ type Balances = {
   simplified: boolean
 }
 
-const ready = (data: Balances): SectionState<Balances> => ({
-  data,
-  state: "ready",
+const read = (
+  data: Balances | null,
+  overrides: Partial<SimplifyRead<ReturnType<typeof debt>>> = {}
+) => ({
+  balances: data,
+  failed: false,
+  fetching: false,
+  pending: false,
+  retry: () => {},
+  ...overrides,
 })
 
 describe("simplifyPreview", () => {
@@ -89,8 +96,8 @@ describe("simplifyPreview", () => {
   it("is ready with count, debts and target mode when both modes match", () => {
     expect(
       simplifyPreview({
-        alternate: ready(alternate),
-        current: ready(current),
+        alternate: read(alternate),
+        current: read(current),
         savedMode: false,
       })
     ).toEqual({
@@ -104,37 +111,103 @@ describe("simplifyPreview", () => {
   it("is loading while either read is pending", () => {
     expect(
       simplifyPreview({
-        alternate: { state: "loading" },
-        current: ready(current),
+        alternate: read(null, { pending: true }),
+        current: read(current),
         savedMode: false,
       })
     ).toEqual({ state: "loading" })
   })
 
-  it("is failed when either read failed", () => {
-    expect(
-      simplifyPreview({
-        alternate: ready(alternate),
-        current: { retry: () => {}, retrying: false, state: "failed" },
-        savedMode: false,
-      })
-    ).toEqual({ state: "failed" })
+  it("is failed when a read has settled with no data", () => {
+    const preview = simplifyPreview({
+      alternate: read(alternate),
+      current: read(null),
+      savedMode: false,
+    })
+    expect(preview.state).toBe("failed")
   })
 
-  it("is loading while a ready response answers a different mode", () => {
+  it("is failed after a failed refetch even with cached data, retrying only that read", () => {
+    let currentRetries = 0
+    let alternateRetries = 0
+    const preview = simplifyPreview({
+      alternate: read(alternate, {
+        retry: () => {
+          alternateRetries += 1
+        },
+      }),
+      current: read(current, {
+        failed: true,
+        retry: () => {
+          currentRetries += 1
+        },
+      }),
+      savedMode: false,
+    })
+    expect(preview.state).toBe("failed")
+    if (preview.state === "failed") {
+      expect(preview.retrying).toBe(false)
+      preview.retry()
+    }
+    expect(currentRetries).toBe(1)
+    expect(alternateRetries).toBe(0)
+  })
+
+  it("reports retrying while the failed read refetches", () => {
+    const preview = simplifyPreview({
+      alternate: read(alternate),
+      current: read(current, { failed: true, fetching: true }),
+      savedMode: false,
+    })
+    expect(preview).toMatchObject({ retrying: true, state: "failed" })
+  })
+
+  it("is failed, not loading, on a settled mode mismatch, retrying the mismatched read", () => {
+    let currentRetries = 0
+    let alternateRetries = 0
+    const preview = simplifyPreview({
+      alternate: read(
+        { ...alternate, simplified: false },
+        {
+          retry: () => {
+            alternateRetries += 1
+          },
+        }
+      ),
+      current: read(current, {
+        retry: () => {
+          currentRetries += 1
+        },
+      }),
+      savedMode: false,
+    })
+    expect(preview.state).toBe("failed")
+    if (preview.state === "failed") {
+      preview.retry()
+    }
+    expect(alternateRetries).toBe(1)
+    expect(currentRetries).toBe(0)
+  })
+
+  it("is loading while a mismatched read is still fetching", () => {
     expect(
       simplifyPreview({
-        alternate: ready({ ...alternate, simplified: false }),
-        current: ready(current),
+        alternate: read(
+          { ...alternate, simplified: false },
+          { fetching: true }
+        ),
+        current: read(current),
         savedMode: false,
       })
     ).toEqual({ state: "loading" })
-    expect(
-      simplifyPreview({
-        alternate: ready(alternate),
-        current: ready({ ...current, simplified: true }),
-        savedMode: false,
-      })
-    ).toEqual({ state: "loading" })
+  })
+
+  it("is failed when the current read answers the wrong mode", () => {
+    const preview = simplifyPreview({
+      alternate: read(alternate),
+      current: read({ ...current, simplified: true }),
+      savedMode: false,
+    })
+    expect(preview.state).toBe("failed")
   })
 })

@@ -1,4 +1,6 @@
+import type { DebtBody } from "@chipin/core/generated/model"
 import { sectionState } from "@chipin/core/section-error"
+import type { SimplifyRead } from "@chipin/core/simplify-debts"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { View } from "react-native"
 
@@ -68,12 +70,20 @@ export default function GroupSettingsScreen() {
     { query: { subscribed } }
   )
   const alternate = successData(alternateQuery.data?.data)
-  const alternateSection = sectionState({
-    data: alternate,
-    isPending: alternateQuery.isPending,
+  const currentRead: SimplifyRead<DebtBody> = {
+    balances,
+    failed: balancesQuery.isError,
+    fetching: balancesQuery.isFetching,
+    pending: balancesQuery.isPending,
+    retry: () => void balancesQuery.refetch(),
+  }
+  const alternateRead: SimplifyRead<DebtBody> = {
+    balances: alternate,
+    failed: alternateQuery.isError,
+    fetching: alternateQuery.isFetching,
+    pending: alternateQuery.isPending,
     retry: () => void alternateQuery.refetch(),
-    retrying: alternateQuery.isFetching,
-  })
+  }
   const error = groupQuery.error ?? meQuery.error
 
   const refresh = usePullToRefresh([
@@ -136,8 +146,8 @@ export default function GroupSettingsScreen() {
 
           <GroupSettingsDetails key={group.id} group={group} />
           <GroupSettingsSplit
-            alternate={alternateSection}
-            balances={balancesSection}
+            alternate={alternateRead}
+            current={currentRead}
             group={group}
             meId={me?.id ?? ""}
           />

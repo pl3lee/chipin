@@ -13,7 +13,6 @@ import type {
 } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import type { SectionState } from "@chipin/core/section-error"
-import { sectionState } from "@chipin/core/section-error"
 import {
   simplifyChangeLine,
   simplifyPreview,
@@ -33,6 +32,7 @@ import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
+import { SectionError } from "~/components/section-error"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import {
   AlertDialog,
@@ -246,11 +246,9 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
 }
 
 function SimplifyDebtsCard({
-  balances,
   group,
   meId,
 }: {
-  balances: SectionState<GroupBalancesResponseBody>
   group: GroupBody
   meId: string
 }) {
@@ -263,28 +261,29 @@ function SimplifyDebtsCard({
     debts: readonly DebtBody[]
     targetMode: boolean
   } | null>(null)
+  const currentQuery = useGetV1GroupsByGroupIdBalances(group.id)
   const alternateQuery = useGetV1GroupsByGroupIdBalances(group.id, {
     simplify: group.simplify_debts ? "false" : "true",
   })
-  const alternate =
-    alternateQuery.data?.status === 200 ? alternateQuery.data.data : null
-  const alternateSection = sectionState({
-    data: alternate,
-    isPending: alternateQuery.isPending,
-    retry: () => void alternateQuery.refetch(),
-    retrying: alternateQuery.isFetching,
-  })
   const preview = simplifyPreview({
-    alternate: alternateSection,
-    current: balances,
+    alternate: {
+      balances:
+        alternateQuery.data?.status === 200 ? alternateQuery.data.data : null,
+      failed: alternateQuery.isError,
+      fetching: alternateQuery.isFetching,
+      pending: alternateQuery.isPending,
+      retry: () => void alternateQuery.refetch(),
+    },
+    current: {
+      balances:
+        currentQuery.data?.status === 200 ? currentQuery.data.data : null,
+      failed: currentQuery.isError,
+      fetching: currentQuery.isFetching,
+      pending: currentQuery.isPending,
+      retry: () => void currentQuery.refetch(),
+    },
     savedMode: group.simplify_debts,
   })
-  const retryPreview = () => {
-    if (balances.state === "failed") {
-      balances.retry()
-    }
-    void alternateQuery.refetch()
-  }
   const previewDebts = toDebtLines(snapshot?.debts)
 
   const toggle = async (
@@ -374,14 +373,11 @@ function SimplifyDebtsCard({
           ) : null}
         </p>
       ) : preview.state === "failed" ? (
-        <p className="flex items-center gap-3 text-sm">
-          <span className="text-muted-foreground">
-            Couldn't load the preview.
-          </span>
-          <Button onClick={retryPreview} size="sm" variant="outline">
-            Retry
-          </Button>
-        </p>
+        <SectionError
+          onRetry={preview.retry}
+          retrying={preview.retrying}
+          section="preview"
+        />
       ) : null}
       {formError ? (
         <Alert className="mt-3" variant="destructive">
@@ -865,7 +861,7 @@ export function GroupSettings({ balances, group, meId }: GroupSettingsProps) {
       ) : null}
 
       <GroupDetailsCard group={group} />
-      <SimplifyDebtsCard balances={balances} group={group} meId={meId} />
+      <SimplifyDebtsCard group={group} meId={meId} />
       <DefaultSplitCard group={group} meId={meId} />
       <GroupMembersCard balances={balances} group={group} meId={meId} />
       <InviteCard group={group} />
