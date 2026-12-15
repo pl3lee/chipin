@@ -1,5 +1,13 @@
 import type { SignInMethodBody } from "@chipin/core/generated/model"
 import { isSignInMethodsUnavailable } from "@chipin/core/person"
+import {
+  disconnectSignInMethodDescription,
+  disconnectSignInMethodTitle,
+  onlySignInMethodPill,
+  onlySignInMethodReason,
+  resolveSignInConnectUrl,
+  signInConnectUnavailableMessage,
+} from "@chipin/core/sign-in-methods"
 import { useQueryClient } from "@tanstack/react-query"
 import * as AppleAuthentication from "expo-apple-authentication"
 import * as Linking from "expo-linking"
@@ -65,6 +73,7 @@ export default function SignInMethodsScreen() {
     text: string
     tone: "error" | "success"
   } | null>(null)
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({})
   const pendingState = useRef<string | null>(null)
   const redeeming = useRef(new Map<string, Promise<void>>())
   const returnedUrl = Linking.useURL()
@@ -147,6 +156,7 @@ export default function SignInMethodsScreen() {
 
   const connectThroughBrowser = async (provider: string) => {
     setMessage(null)
+    setRowErrors((current) => ({ ...current, [provider]: "" }))
     setBusyProvider(provider)
 
     try {
@@ -161,14 +171,29 @@ export default function SignInMethodsScreen() {
         throw new Error("Connecting failed. Try again.")
       }
 
-      const startUrl = session.origin
-        ? new URL(body.start_url, session.origin).toString()
-        : body.start_url
-      pendingState.current = expectedState
-      const result = await WebBrowser.openAuthSessionAsync(
-        startUrl,
-        redirectUri
+      const startUrl = resolveSignInConnectUrl(
+        body.start_url,
+        session.origin ?? ""
       )
+      if (startUrl === null) {
+        setRowErrors((current) => ({
+          ...current,
+          [provider]: signInConnectUnavailableMessage(provider),
+        }))
+        return
+      }
+      pendingState.current = expectedState
+      let result: WebBrowser.WebBrowserAuthSessionResult
+      try {
+        result = await WebBrowser.openAuthSessionAsync(startUrl, redirectUri)
+      } catch {
+        pendingState.current = null
+        setRowErrors((current) => ({
+          ...current,
+          [provider]: signInConnectUnavailableMessage(provider),
+        }))
+        return
+      }
       if (result.type !== "success") {
         pendingState.current = null
         return
@@ -249,8 +274,8 @@ export default function SignInMethodsScreen() {
 
   const confirmDisconnect = (method: SignInMethodBody) => {
     Alert.alert(
-      `Disconnect ${providerLabel(method.provider)}?`,
-      "You can connect it again later. Your sessions stay signed in, and a new sign-in needs one of your other methods.",
+      disconnectSignInMethodTitle(method.provider),
+      disconnectSignInMethodDescription(connectedCount),
       [
         { style: "cancel", text: "Cancel" },
         {
@@ -311,17 +336,21 @@ export default function SignInMethodsScreen() {
         <SettingsGroup>
           {methods.map((method) => {
             const onlyMethod = method.connected && connectedCount === 1
+            const rowError = rowErrors[method.provider]
             return (
               <SettingsRow
-                badge={onlyMethod ? "Connected" : undefined}
+                badge={onlyMethod ? onlySignInMethodPill : undefined}
                 detail={methodDetail(method)}
                 key={method.provider}
                 label={providerLabel(method.provider)}
                 note={
-                  onlyMethod
-                    ? "This is your only way to sign in. Connect another one before disconnecting it."
-                    : undefined
+                  rowError
+                    ? rowError
+                    : onlyMethod
+                      ? onlySignInMethodReason(method.provider)
+                      : undefined
                 }
+                noteTone={rowError ? "owe" : "muted"}
                 right={
                   onlyMethod ? undefined : (
                     <Button

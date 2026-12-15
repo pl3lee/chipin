@@ -1,14 +1,14 @@
 import { Ionicons } from "@expo/vector-icons"
 import type { ReactNode } from "react"
 import type { DimensionValue, ViewStyle } from "react-native"
-import { Pressable, View } from "react-native"
+import { ActivityIndicator, Pressable, View } from "react-native"
 
 import {
   SkeletonBlock,
   SkeletonCircle,
   SkeletonText,
 } from "@/components/skeleton"
-import { AppText } from "@/components/text"
+import { AppText, type TextTone } from "@/components/text"
 import type { ThemeColors } from "@/theme/tokens"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -94,9 +94,12 @@ export function SettingsRow({
   badge,
   destructive = false,
   detail,
+  disabled = false,
   label,
   leading,
+  loading = false,
   note,
+  noteTone = "muted",
   onPress,
   right,
 }: {
@@ -104,9 +107,12 @@ export function SettingsRow({
   badge?: string
   destructive?: boolean
   detail?: string
+  disabled?: boolean
   label: string
   leading?: ReactNode
+  loading?: boolean
   note?: string
+  noteTone?: TextTone
   onPress?: () => void
   right?: ReactNode
 }) {
@@ -140,12 +146,14 @@ export function SettingsRow({
           </View>
         ) : null}
         {note ? (
-          <AppText style={{ marginTop: 4 }} tone="muted" variant="caption">
+          <AppText style={{ marginTop: 4 }} tone={noteTone} variant="caption">
             {note}
           </AppText>
         ) : null}
       </View>
-      {right !== undefined ? (
+      {loading ? (
+        <ActivityIndicator color={colors.accent} />
+      ) : right !== undefined ? (
         right
       ) : onPress && !destructive ? (
         <Ionicons
@@ -165,8 +173,12 @@ export function SettingsRow({
     <Pressable
       accessibilityHint={accessibilityHint}
       accessibilityRole="button"
+      accessibilityState={{ disabled: disabled || loading }}
+      disabled={disabled || loading}
       onPress={onPress}
-      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({
+        opacity: pressed || disabled || loading ? 0.6 : 1,
+      })}
     >
       {content}
     </Pressable>

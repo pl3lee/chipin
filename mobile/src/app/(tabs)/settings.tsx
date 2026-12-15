@@ -1,6 +1,7 @@
 import { isSignInMethodsUnavailable } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
+import { useState } from "react"
 import { Alert } from "react-native"
 import { Avatar } from "@/components/avatar"
 import { ErrorNotice } from "@/components/error-notice"
@@ -35,7 +36,14 @@ export default function SettingsScreen() {
   const origin = session.origin ?? ""
   const { colors } = useTheme()
 
+  const [busyAction, setBusyAction] = useState<
+    "changeServer" | "signOut" | null
+  >(null)
+
   const confirmChangeServer = () => {
+    if (busyAction !== null) {
+      return
+    }
     Alert.alert(
       "Change server?",
       "You will be signed out and this device will forget the server.",
@@ -43,9 +51,12 @@ export default function SettingsScreen() {
         { style: "cancel", text: "Cancel" },
         {
           onPress: () => {
+            setBusyAction("changeServer")
             void actions
               .changeServer()
               .then(() => router.replace("/connect?ownServer=1"))
+              .catch(() => {})
+              .finally(() => setBusyAction(null))
           },
           style: "destructive",
           text: "Change server",
@@ -56,13 +67,22 @@ export default function SettingsScreen() {
   }
 
   const confirmSignOut = () => {
+    if (busyAction !== null) {
+      return
+    }
     Alert.alert(
       "Sign out?",
       "You can sign in again with the same server.",
       [
         { style: "cancel", text: "Cancel" },
         {
-          onPress: () => void actions.signOut(),
+          onPress: () => {
+            setBusyAction("signOut")
+            void actions
+              .signOut()
+              .catch(() => {})
+              .finally(() => setBusyAction(null))
+          },
           style: "destructive",
           text: "Sign out",
         },
@@ -151,7 +171,10 @@ export default function SettingsScreen() {
         <SettingsRow label={origin} />
         <SettingsRow
           accessibilityHint="Signs out and forgets this server"
-          label="Change server"
+          label={
+            busyAction === "changeServer" ? "Changing server…" : "Change server"
+          }
+          loading={busyAction === "changeServer"}
           onPress={confirmChangeServer}
         />
       </SettingsGroup>
@@ -164,7 +187,8 @@ export default function SettingsScreen() {
         <SettingsRow
           accessibilityHint="Signs out and keeps the server"
           destructive
-          label="Sign out"
+          label={busyAction === "signOut" ? "Signing out…" : "Sign out"}
+          loading={busyAction === "signOut"}
           onPress={confirmSignOut}
         />
       </SettingsGroup>

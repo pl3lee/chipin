@@ -1,9 +1,18 @@
 import { isSignInMethodsUnavailable } from "@chipin/core/person"
+import {
+  disconnectSignInMethodDescription,
+  disconnectSignInMethodTitle,
+  onlySignInMethodPill,
+  onlySignInMethodReason,
+  resolveSignInConnectUrl,
+  signInConnectUnavailableMessage,
+} from "@chipin/core/sign-in-methods"
 import { useQueryClient } from "@tanstack/react-query"
 import { KeyRound } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
+import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import {
   Dialog,
@@ -44,9 +53,11 @@ export function SignInMethodsSection() {
   const [pendingProvider, setPendingProvider] = useState<string | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<SignInMethod | null>(null)
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({})
   const settledCode = useRef<string | null>(null)
 
   const methods = successData(methodsQuery.data?.data)?.methods ?? []
+  const connectedCount = methods.filter((method) => method.connected).length
   const code = searchParams.get(CONNECT_CODE_PARAM)
   const result = searchParams.get(CONNECT_RESULT_PARAM)
 
@@ -101,6 +112,7 @@ export function SignInMethodsSection() {
 
   const connect = async (provider: string) => {
     setRefusal(null)
+    setRowErrors((current) => ({ ...current, [provider]: "" }))
     setPendingProvider(provider)
 
     try {
@@ -109,9 +121,19 @@ export function SignInMethodsSection() {
       if (!body) {
         throw new Error("Connecting failed. Try again.")
       }
-      window.location.assign(
-        new URL(body.start_url, window.location.origin).toString()
+      const startUrl = resolveSignInConnectUrl(
+        body.start_url,
+        window.location.origin
       )
+      if (startUrl === null) {
+        setRowErrors((current) => ({
+          ...current,
+          [provider]: signInConnectUnavailableMessage(provider),
+        }))
+        setPendingProvider(null)
+        return
+      }
+      window.location.assign(startUrl)
     } catch (error) {
       setRefusal(signInMethodErrorMessage(error))
       setPendingProvider(null)
@@ -176,9 +198,8 @@ export function SignInMethodsSection() {
       ) : (
         <ul className="divide-y divide-border">
           {methods.map((method) => {
-            const soleConnected =
-              method.connected &&
-              methods.filter((candidate) => candidate.connected).length === 1
+            const soleConnected = method.connected && connectedCount === 1
+            const rowError = rowErrors[method.provider]
 
             return (
               <li
@@ -192,18 +213,22 @@ export function SignInMethodsSection() {
                   <p className="truncate text-muted-foreground text-sm">
                     {methodAddress(method)}
                   </p>
-                  {soleConnected ? (
-                    <p className="mt-1 text-muted-foreground text-xs">
-                      Your only sign-in method, so it stays connected.
+                  {rowError ? (
+                    <p className="mt-1 text-destructive text-sm" role="alert">
+                      {rowError}
                     </p>
+                  ) : null}
+                  {soleConnected ? (
+                    <>
+                      <Badge className="mt-2">{onlySignInMethodPill}</Badge>
+                      <p className="mt-3 border-border border-t pt-3 text-muted-foreground text-xs">
+                        {onlySignInMethodReason(method.provider)}
+                      </p>
+                    </>
                   ) : null}
                 </div>
                 {method.connected ? (
-                  soleConnected ? (
-                    <span className="shrink-0 text-muted-foreground text-sm">
-                      Connected
-                    </span>
-                  ) : (
+                  soleConnected ? null : (
                     <Button
                       disabled={pendingProvider === method.provider}
                       onClick={() => setConfirming(method)}
@@ -250,12 +275,11 @@ export function SignInMethodsSection() {
           <DialogHeader>
             <DialogTitle>
               {confirming
-                ? `Disconnect ${providerLabel(confirming.provider)}?`
+                ? disconnectSignInMethodTitle(confirming.provider)
                 : "Disconnect?"}
             </DialogTitle>
             <DialogDescription>
-              You can connect it again later. Your sessions stay signed in, and
-              a new sign-in needs one of your other methods.
+              {disconnectSignInMethodDescription(connectedCount)}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

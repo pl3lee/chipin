@@ -60,6 +60,7 @@ function PreferenceRow({
   detail,
   disabled,
   label,
+  muted = false,
   onChange,
   testID,
   value,
@@ -67,6 +68,7 @@ function PreferenceRow({
   detail: string
   disabled: boolean
   label: string
+  muted?: boolean
   onChange: (value: boolean) => void
   testID: string
   value: boolean
@@ -84,13 +86,15 @@ function PreferenceRow({
         flexDirection: "row",
         gap: 12,
         minHeight: 56,
-        opacity: pressed || disabled ? 0.65 : 1,
+        opacity: pressed || disabled ? 0.65 : muted ? 0.55 : 1,
         paddingHorizontal: 14,
         paddingVertical: 12,
       })}
     >
       <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="body">{label}</AppText>
+        <AppText tone={muted ? "muted" : "ink"} variant="body">
+          {label}
+        </AppText>
         <AppText tone="muted" variant="caption">
           {detail}
         </AppText>
@@ -197,15 +201,20 @@ export default function NotificationsScreen() {
               size={18}
               style={{ marginTop: 2 }}
             />
-            <AppText style={{ flex: 1 }} variant="small">
-              Notifications are off for ChipIn.
-            </AppText>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="small">
+                Notifications are off for ChipIn on this phone
+              </AppText>
+              <AppText tone="muted" variant="caption">
+                The app cannot send anything until you allow it.
+              </AppText>
+            </View>
           </View>
           <Button
             label={
               permission === "undetermined"
                 ? "Turn on notifications"
-                : "Open Settings"
+                : "Open phone settings"
             }
             onPress={() => {
               if (permission === "undetermined") {
@@ -249,6 +258,7 @@ export default function NotificationsScreen() {
                 detail={row.detail}
                 disabled={savePreferences.isPending}
                 key={row.key}
+                muted={permission !== "granted"}
                 label={row.label}
                 onChange={(value) => void toggle(row.key, value)}
                 testID={`notification-switch-${row.key}`}
@@ -262,7 +272,7 @@ export default function NotificationsScreen() {
               tone="muted"
               variant="small"
             >
-              These apply once notifications are on.
+              Saved. We will use these once notifications are on.
             </AppText>
           ) : null}
         </View>

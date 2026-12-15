@@ -1,12 +1,20 @@
 import type { MeResponseBody } from "@chipin/core/generated/model"
+import {
+  DISCARD_PROFILE_CONFIRM,
+  DISCARD_PROFILE_DESCRIPTION,
+  DISCARD_PROFILE_KEEP_EDITING,
+  DISCARD_PROFILE_TITLE,
+} from "@chipin/core/profile-discard"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
-import type { ReactNode } from "react"
-import { useState } from "react"
-import { View } from "react-native"
+import { usePreventRemove } from "expo-router"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { BackHandler, View } from "react-native"
 import { Button, ButtonSkeleton } from "@/components/button"
+import { ConfirmSheet } from "@/components/confirm-sheet"
 import { CurrencyPicker } from "@/components/currency-picker"
 import { FormFooter } from "@/components/form-footer"
+import { ScreenHeader } from "@/components/header"
 import { Notice } from "@/components/notice"
 import { Screen } from "@/components/screen"
 import { SkeletonText } from "@/components/skeleton"
@@ -27,12 +35,12 @@ import { useTheme } from "@/theme/use-theme"
 import { SettingsBlock, SettingsGroup } from "./rows"
 
 export function ProfileForm({
-  header,
   me,
+  onBack,
   refresh,
 }: {
-  header: ReactNode
   me: MeResponseBody
+  onBack: () => void
   refresh: PullToRefresh
 }) {
   const queryClient = useQueryClient()
@@ -48,6 +56,46 @@ export function ProfileForm({
     { currency, name },
     { currency: me.default_currency, name: me.name }
   )
+
+  const [discardOpen, setDiscardOpen] = useState(false)
+  const pendingDiscard = useRef<(() => void) | null>(null)
+
+  const askDiscard = useCallback((onDiscard: () => void) => {
+    pendingDiscard.current = onDiscard
+    setDiscardOpen(true)
+  }, [])
+
+  const disablePrevention = usePreventRemove(isDirty, ({ repeat }) => {
+    askDiscard(repeat)
+  })
+
+  const requestBack = () => {
+    if (!isDirty) {
+      onBack()
+      return
+    }
+    askDiscard(() => {
+      disablePrevention()
+      onBack()
+    })
+  }
+
+  useEffect(() => {
+    if (!isDirty) {
+      return undefined
+    }
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        askDiscard(() => {
+          disablePrevention()
+          onBack()
+        })
+        return true
+      }
+    )
+    return () => subscription.remove()
+  }, [askDiscard, disablePrevention, isDirty, onBack])
 
   const save = async () => {
     const error = validateProfileName(name)
@@ -111,7 +159,7 @@ export function ProfileForm({
 
   return (
     <Screen footer={footer} refresh={refresh}>
-      {header}
+      <ScreenHeader onBack={requestBack} title="Profile" />
 
       <SettingsGroup>
         <SettingsBlock>
@@ -137,6 +185,12 @@ export function ProfileForm({
             }}
             value={currency}
           />
+
+          {currency !== me.default_currency ? (
+            <AppText tone="muted" variant="caption">
+              Not saved yet. Tap Save changes to apply.
+            </AppText>
+          ) : null}
 
           <View style={{ gap: 6 }}>
             <AppText tone="muted" variant="small">
@@ -169,6 +223,22 @@ export function ProfileForm({
       </SettingsGroup>
 
       {message ? <Notice message={message} tone="error" /> : null}
+
+      <ConfirmSheet
+        cancelLabel={DISCARD_PROFILE_KEEP_EDITING}
+        confirmLabel={DISCARD_PROFILE_CONFIRM}
+        destructive
+        message={DISCARD_PROFILE_DESCRIPTION}
+        onCancel={() => setDiscardOpen(false)}
+        onConfirm={() => {
+          const run = pendingDiscard.current
+          pendingDiscard.current = null
+          setDiscardOpen(false)
+          run?.()
+        }}
+        title={DISCARD_PROFILE_TITLE}
+        visible={discardOpen}
+      />
     </Screen>
   )
 }
