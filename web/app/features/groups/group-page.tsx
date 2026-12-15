@@ -7,6 +7,8 @@ import {
   GROUP_UNAVAILABLE_BODY,
   GROUP_UNAVAILABLE_TITLE,
 } from "@chipin/core/group-unavailable"
+import type { SectionState } from "@chipin/core/section-error"
+import { sectionState } from "@chipin/core/section-error"
 import { ArrowLeft } from "lucide-react"
 import { Link, useOutletContext } from "react-router"
 import { EmptyState } from "~/components/empty-state"
@@ -25,8 +27,10 @@ export type GroupPageContext = AppShellContext & {
   groupId: string
 }
 
+export type BalancesSection = SectionState<GroupBalancesResponseBody>
+
 export type GroupPageData = {
-  balances: GroupBalancesResponseBody | null
+  balances: BalancesSection
   group: GroupBody | null
   groupFailed: boolean
   groupId: string
@@ -45,9 +49,16 @@ export const useGroupPage = (): GroupPageData => {
   const groupQuery = useGetV1GroupsByGroupId(groupId)
   const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId)
 
+  const balancesData =
+    balancesQuery.data?.status === 200 ? balancesQuery.data.data : null
+
   return {
-    balances:
-      balancesQuery.data?.status === 200 ? balancesQuery.data.data : null,
+    balances: sectionState({
+      data: balancesData,
+      isPending: balancesQuery.isPending,
+      retry: () => void balancesQuery.refetch(),
+      retrying: balancesQuery.isFetching,
+    }),
     group:
       groupQuery.data?.status === 200 && !isNotFound(groupQuery.error)
         ? groupQuery.data.data
@@ -58,7 +69,7 @@ export const useGroupPage = (): GroupPageData => {
       !isNotFound(groupQuery.error),
     groupId,
     groupRetrying: groupQuery.isFetching,
-    isLoading: groupQuery.isLoading || balancesQuery.isLoading,
+    isLoading: groupQuery.isLoading,
     me: shell.me,
     retryGroup: () => {
       void groupQuery.refetch()

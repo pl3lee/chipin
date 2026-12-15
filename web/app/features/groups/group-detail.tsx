@@ -4,12 +4,14 @@ import { useMemo, useState } from "react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { ExpenseList, type ListExpensesParams } from "~/components/expense-list"
+import { SectionError } from "~/components/section-error"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "~/components/ui/input-group"
+import { Skeleton } from "~/components/ui/skeleton"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import { useSettleUp } from "~/features/settle-up/settle-up-context"
 import { useDebouncedValue } from "~/hooks/use-debounced-value"
@@ -126,11 +128,21 @@ export function GroupDetail() {
         </div>
       ) : null}
 
-      <GroupPosition
-        debts={toDebtLines(balances?.debts)}
-        groupId={groupId}
-        meId={me.id}
-      />
+      {balances.state === "loading" ? (
+        <Skeleton className="h-24 w-full" />
+      ) : balances.state === "failed" ? (
+        <SectionError
+          onRetry={balances.retry}
+          retrying={balances.retrying}
+          section="balances"
+        />
+      ) : (
+        <GroupPosition
+          debts={toDebtLines(balances.data.debts)}
+          groupId={groupId}
+          meId={me.id}
+        />
+      )}
 
       <div className="mt-6 flex justify-end">
         <InputGroup className="w-full sm:max-w-xs">

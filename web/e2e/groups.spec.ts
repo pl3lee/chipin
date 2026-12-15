@@ -154,7 +154,10 @@ test.describe("groups", () => {
     ).toBeVisible()
     await page.getByRole("button", { name: "All time" }).click()
     await expect(page.getByText(/Spent \$/)).toBeVisible()
-    await expect(page.getByText(/your share \$/)).toBeVisible()
+    await expect(page.getByText(/Your share \$/)).toBeVisible()
+    await expect(
+      page.getByRole("button", { name: "Last 3 months" })
+    ).toBeVisible()
     await expect(
       page.getByRole("heading", { name: "Your share by category" })
     ).toBeVisible()
@@ -163,6 +166,67 @@ test.describe("groups", () => {
       page.getByRole("heading", { name: "Your share by month" })
     ).toBeVisible()
     await expect(page.getByText("I paid")).toBeVisible()
+  })
+
+  test("retries unavailable balances and totals independently", async ({
+    page,
+  }) => {
+    const path = await groupPath("Maple Street")
+    const groupId = path.split("/").at(-1)
+    const balances = `**/v1/groups/${groupId}/balances`
+    const totals = `**/v1/groups/${groupId}/totals*`
+    await page.route(balances, (route) => route.fulfill({ status: 503 }))
+    await page.route(totals, (route) => route.fulfill({ status: 503 }))
+
+    await openApp(page, `${path}/balances`)
+    const retryButtons = page.getByRole("button", { name: "Retry" })
+    const retryBalances = retryButtons.first()
+    const retryTotals = retryButtons.last()
+    await expect(retryBalances).toBeEnabled()
+    await expect(retryTotals).toBeEnabled()
+    await expect(page.getByText("Nobody owes anybody.")).toHaveCount(0)
+    await expect(page.getByText("Your balances are unchanged.")).toBeVisible()
+    await expect(page.getByText("No spending in this range")).toHaveCount(0)
+
+    await page.unroute(balances)
+    await retryBalances.click()
+    await expect(
+      page.getByRole("button", { name: "Settle up with Alex Chen" })
+    ).toBeVisible()
+    await expect(retryTotals).toBeEnabled()
+
+    await page.unroute(totals)
+    await retryTotals.click()
+    await expect(retryButtons).toHaveCount(0)
+    await expect(
+      page.getByText(/No spending in this range|Spent \$/)
+    ).toBeVisible()
+    await page.getByRole("button", { name: "All time", exact: true }).click()
+    await expect(page.getByText(/Spent \$/)).toBeVisible()
+    await expect(retryButtons).toHaveCount(0)
+  })
+
+  test("settings shows member balances, blocked removal, and a simplify preview", async ({
+    page,
+  }) => {
+    await openApp(page, `${await groupPath("Sunday suppers")}/settings`)
+
+    await expect(page.getByText(/Sam Rivera is owed/)).toBeVisible()
+    await expect(
+      page.getByRole("button", { name: "Remove Sam Rivera" })
+    ).toBeDisabled()
+    await expect(
+      page.getByRole("button", { name: "Leave group" })
+    ).toBeDisabled()
+    await expect(page.getByText("Changes 10 balances.")).toBeVisible()
+
+    await page.getByRole("button", { name: "Preview" }).click()
+    await expect(page.getByText("Debts after this change")).toBeVisible()
+    await expect(
+      page.getByRole("button", { name: "Keep every pair" })
+    ).toBeVisible()
+    await page.getByRole("button", { name: "Cancel" }).click()
+    await expect(page.getByText("Debts after this change")).toHaveCount(0)
   })
 
   test("archives a group and unarchives it again", async ({ page }) => {

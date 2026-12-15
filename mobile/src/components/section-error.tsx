@@ -1,4 +1,5 @@
-import { type LoadSection, sectionLoadError } from "@chipin/core/section-error"
+import type { LoadSection } from "@chipin/core/section-error"
+import { sectionLoadError } from "@chipin/core/section-error"
 import { View } from "react-native"
 
 import { radii } from "@/theme/tokens"
@@ -12,31 +13,27 @@ export function SectionError({
   retrying,
   section,
 }: {
-  section: LoadSection
   onRetry: () => void
   retrying: boolean
+  section: LoadSection
 }) {
   const { colors } = useTheme()
   const { body, title } = sectionLoadError(section)
 
   return (
     <View
-      accessibilityLiveRegion="polite"
       style={{
-        alignItems: "center",
         backgroundColor: colors.card,
         borderColor: colors.border,
         borderRadius: radii.card,
         borderWidth: 1,
         gap: 6,
-        padding: 16,
+        padding: 14,
       }}
     >
-      <AppText style={{ textAlign: "center" }} variant="heading">
-        {title}
-      </AppText>
+      <AppText variant="heading">{title}</AppText>
       {body ? (
-        <AppText style={{ textAlign: "center" }} tone="muted" variant="small">
+        <AppText tone="muted" variant="small">
           {body}
         </AppText>
       ) : null}
@@ -44,7 +41,7 @@ export function SectionError({
         disabled={retrying}
         label={retrying ? "Retrying…" : "Retry"}
         onPress={onRetry}
-        style={{ marginTop: 6, minWidth: 120 }}
+        style={{ alignSelf: "flex-start", marginTop: 6 }}
         variant="secondary"
       />
     </View>

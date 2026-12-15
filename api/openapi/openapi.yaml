@@ -1366,6 +1366,10 @@ components:
         paid_minor:
           format: int64
           type: integer
+        rates_date:
+          type:
+            - string
+            - "null"
         top_expenses:
           items:
             $ref: "#/components/schemas/Expense"
@@ -1375,6 +1379,7 @@ components:
       required:
         - currency
         - approximate
+        - rates_date
         - left_out_currencies
         - my_share_minor
         - paid_minor
@@ -4348,6 +4353,14 @@ paths:
           name: groupId
           required: true
           schema:
+            type: string
+        - explode: false
+          in: query
+          name: simplify
+          schema:
+            enum:
+              - "true"
+              - "false"
             type: string
       responses:
         "200":

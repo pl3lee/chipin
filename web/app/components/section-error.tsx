@@ -1,4 +1,5 @@
-import { type LoadSection, sectionLoadError } from "@chipin/core/section-error"
+import type { LoadSection } from "@chipin/core/section-error"
+import { sectionLoadError } from "@chipin/core/section-error"
 
 import { Button } from "~/components/ui/button"
 
@@ -7,15 +8,15 @@ export function SectionError({
   retrying,
   section,
 }: {
-  section: LoadSection
   onRetry: () => void
   retrying: boolean
+  section: LoadSection
 }) {
   const { body, title } = sectionLoadError(section)
 
   return (
-    <div className="rounded-[10px] border border-border bg-card px-4 py-6 text-center">
-      <p className="font-heading font-semibold text-base">{title}</p>
+    <div className="rounded-[10px] border border-border bg-card px-5 py-4">
+      <p className="font-heading font-semibold text-sm">{title}</p>
       {body ? (
         <p className="mt-1 text-muted-foreground text-sm">{body}</p>
       ) : null}

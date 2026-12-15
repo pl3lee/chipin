@@ -249,6 +249,32 @@ func TestGetGroupBalancesKeepsPairwiseDebtsWhenNotSimplified(t *testing.T) {
 	require.Empty(t, cmp.Diff(expected, output))
 }
 
+func TestGetGroupBalancesSimplifyOverride(t *testing.T) {
+	t.Parallel()
+
+	service, repository, _ := newTestService(t)
+	group := groupFixture()[1]
+	group.SimplifyDebts = false
+	repository.EXPECT().GetGroup(mock.Anything, lisbonID).Return(group, nil)
+	repository.EXPECT().ListEntriesByGroup(mock.Anything, lisbonID).Return([]domainbalance.Entry{
+		testEntry("0195df03-b401-7000-8000-000000030023", lisbonID, domainexpense.KindExpense, "EUR", testDate,
+			[]split.Payer{payer(beaID, 2000)}, []split.Share{share(meID, 2000)}),
+		testEntry("0195df03-b401-7000-8000-000000030024", lisbonID, domainexpense.KindExpense, "EUR", testDate,
+			[]split.Payer{payer(cyID, 2000)}, []split.Share{share(beaID, 2000)}),
+	}, nil)
+	repository.EXPECT().ListGroupMembers(mock.Anything, lisbonID).Return([]domainuser.User{
+		testUser(meID, "Alex"), testUser(beaID, "Bea"), testUser(cyID, "Cy"),
+	}, nil)
+
+	simplify := true
+	output, err := service.GetGroupBalances(context.Background(), GroupBalancesInput{GroupID: lisbonID, ViewerID: meID, DefaultCurrency: "EUR", SimplifyDebts: &simplify})
+	require.NoError(t, err)
+	require.True(t, output.Simplified)
+	require.Empty(t, cmp.Diff([]Debt{
+		{From: testUser(meID, "Alex"), To: testUser(cyID, "Cy"), Currency: "EUR", AmountMinor: 2000},
+	}, output.Debts))
+}
+
 func TestGetGroupBalancesHidesGroupsTheViewerIsNotIn(t *testing.T) {
 	t.Parallel()
 

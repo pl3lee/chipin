@@ -10,6 +10,7 @@ import {
   nextPageFailureKey,
   nextPageState,
 } from "@chipin/core/list-state"
+import { sectionState } from "@chipin/core/section-error"
 import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query"
 import * as Clipboard from "expo-clipboard"
 import { useLocalSearchParams, useRouter } from "expo-router"
@@ -74,7 +75,7 @@ export default function GroupDetailScreen() {
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const { group, query: groupQuery, unavailable } = useGroup(groupId)
-  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, {
+  const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, undefined, {
     query: { subscribed },
   })
   const listParams = { group_id: groupId, prioritize_item_claims: true }
@@ -107,6 +108,12 @@ export default function GroupDetailScreen() {
   const meId = me?.id ?? ""
   const { setArchived } = useGroupArchive(group ?? { id: groupId, name: "" })
   const groupBalances = successData(balancesQuery.data?.data)
+  const balancesSection = sectionState({
+    data: groupBalances,
+    isPending: balancesQuery.isPending,
+    retry: () => void balancesQuery.refetch(),
+    retrying: balancesQuery.isFetching,
+  })
   const expenses = (expensesQuery.data?.pages ?? []).flatMap(
     (page) => page.expenses ?? []
   )
@@ -120,7 +127,7 @@ export default function GroupDetailScreen() {
     tone: "error" | "info" | "success"
   } | null>(null)
 
-  const error = groupQuery.error ?? balancesQuery.error ?? meQuery.error
+  const error = groupQuery.error ?? meQuery.error
 
   const refresh = usePullToRefresh([
     groupQuery.refetch,
@@ -221,7 +228,6 @@ export default function GroupDetailScreen() {
       ]
     : []
 
-  const isLoading = groupQuery.isLoading || balancesQuery.isLoading
   const loadingMore = expensesQuery.isFetchingNextPage
   const expenseState = listState({
     count: expenses.length,
@@ -369,7 +375,7 @@ export default function GroupDetailScreen() {
               </View>
             ) : null}
 
-            {isLoading && !group ? (
+            {groupQuery.isLoading && !group ? (
               <View style={{ gap: 20 }}>
                 <View
                   style={{
@@ -412,11 +418,17 @@ export default function GroupDetailScreen() {
 
             {group ? (
               <>
-                {balancesQuery.isLoading ? (
+                {balancesSection.state === "loading" ? (
                   <GroupPositionSkeleton />
+                ) : balancesSection.state === "failed" ? (
+                  <SectionError
+                    onRetry={balancesSection.retry}
+                    retrying={balancesSection.retrying}
+                    section="balances"
+                  />
                 ) : (
                   <GroupPosition
-                    debts={groupDebts(groupBalances?.debts)}
+                    debts={groupDebts(balancesSection.data.debts)}
                     meId={meId}
                     onShowAll={() => router.push(`/group/${group.id}/balances`)}
                   />

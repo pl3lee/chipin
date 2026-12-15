@@ -70,23 +70,34 @@ tags: [groups]
     visible: "Default split weights saved[.]"
     timeout: 20000
 
-# Simplify debts is a switch with the rule explained under it.
+# Simplify debts counts what it will change and previews the debts first.
 - runFlow:
     file: ../subflows/top.yaml
     env:
       TARGET: "Simplify debts"
+- extendedWaitUntil:
+    visible: "Changes 10 balances[.]"
+    timeout: 20000
+- tapOn: "Preview"
+- extendedWaitUntil:
+    visible: "Debts after this change"
+    timeout: 20000
+- assertVisible: "Keep every pair"
+- tapOn: "Cancel"
 - tapOn:
     text: "Simplify debts"
     rightOf: "(On|Off)"
 - extendedWaitUntil:
-    visible: "Each expense creates a debt back to whoever paid it, so you may see more, smaller transfers[.]"
+    visible: "Changes 10 balances[.]"
     timeout: 20000
+- assertVisible: "Off"
 - tapOn:
     text: "Simplify debts"
     rightOf: "(On|Off)"
 - extendedWaitUntil:
-    visible: "ChipIn nets everyone.s balances across the group, so the debts list shows the fewest payments that settle everyone[.]"
+    visible: "Changes 10 balances[.]"
     timeout: 20000
+- assertVisible: "On"
 
 # Members: a person can be added from here.
 - runFlow:

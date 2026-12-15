@@ -58,6 +58,7 @@ import type {
   GetV1ExpensesParams,
   GetV1ExportExpensesCsvParams,
   GetV1FxRatesParams,
+  GetV1GroupsByGroupIdBalancesParams,
   GetV1GroupsByGroupIdTotalsParams,
   GetV1GroupsParams,
   GetV1InsightsParams,
@@ -5228,20 +5229,29 @@ export type getV1GroupsByGroupIdBalancesResponseError = (getV1GroupsByGroupIdBal
 
 export type getV1GroupsByGroupIdBalancesResponse = (getV1GroupsByGroupIdBalancesResponseSuccess | getV1GroupsByGroupIdBalancesResponseError)
 
-export const getGetV1GroupsByGroupIdBalancesUrl = (groupId: string,) => {
+export const getGetV1GroupsByGroupIdBalancesUrl = (groupId: string,
+    params?: GetV1GroupsByGroupIdBalancesParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/v1/groups/${groupId}/balances`
+  return stringifiedParams.length > 0 ? `/v1/groups/${groupId}/balances?${stringifiedParams}` : `/v1/groups/${groupId}/balances`
 }
 
 /**
  * @summary Get v1 groups by group ID balances
  */
-export const getV1GroupsByGroupIdBalances = async (groupId: string, options?: Parameters<typeof customFetch>[1]): Promise<getV1GroupsByGroupIdBalancesResponse> => {
+export const getV1GroupsByGroupIdBalances = async (groupId: string,
+    params?: GetV1GroupsByGroupIdBalancesParams, options?: Parameters<typeof customFetch>[1]): Promise<getV1GroupsByGroupIdBalancesResponse> => {
 
-  return customFetch<getV1GroupsByGroupIdBalancesResponse>(getGetV1GroupsByGroupIdBalancesUrl(groupId),
+  return customFetch<getV1GroupsByGroupIdBalancesResponse>(getGetV1GroupsByGroupIdBalancesUrl(groupId,params),
   {
     ...options,
     method: 'GET'
@@ -5254,24 +5264,26 @@ export const getV1GroupsByGroupIdBalances = async (groupId: string, options?: Pa
 
 
 
-export const getGetV1GroupsByGroupIdBalancesQueryKey = (groupId: string,) => {
+export const getGetV1GroupsByGroupIdBalancesQueryKey = (groupId: string,
+    params?: GetV1GroupsByGroupIdBalancesParams,) => {
     const queryKey = [
-    `/v1/groups/${groupId}/balances`
+    `/v1/groups/${groupId}/balances`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, ErrorType<ErrorModel>>;
     }
 
 
-export const getGetV1GroupsByGroupIdBalancesQueryOptions = <TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError = ErrorType<ErrorModel>>(groupId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetV1GroupsByGroupIdBalancesQueryOptions = <TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError = ErrorType<ErrorModel>>(groupId: string,
+    params?: GetV1GroupsByGroupIdBalancesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetV1GroupsByGroupIdBalancesQueryKey(groupId);
+  const queryKey =  queryOptions?.queryKey ?? getGetV1GroupsByGroupIdBalancesQueryKey(groupId,params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>> = ({ signal }) => getV1GroupsByGroupIdBalances(groupId, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>> = ({ signal }) => getV1GroupsByGroupIdBalances(groupId,params, { signal, ...requestOptions });
 
 
 
@@ -5286,7 +5298,8 @@ export type GetV1GroupsByGroupIdBalancesQueryError = ErrorType<ErrorModel>
 
 /** @summary Get v1 groups by group ID balances */
 export function useGetV1GroupsByGroupIdBalances<TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError = ErrorType<ErrorModel>>(
- groupId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError, TData>> & Pick<
+ groupId: string,
+    params: undefined |  GetV1GroupsByGroupIdBalancesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>,
           TError,
@@ -5297,7 +5310,8 @@ export function useGetV1GroupsByGroupIdBalances<TData = Awaited<ReturnType<typeo
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError> }
 /** @summary Get v1 groups by group ID balances */
 export function useGetV1GroupsByGroupIdBalances<TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError = ErrorType<ErrorModel>>(
- groupId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError, TData>> & Pick<
+ groupId: string,
+    params?: GetV1GroupsByGroupIdBalancesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>,
           TError,
@@ -5308,16 +5322,18 @@ export function useGetV1GroupsByGroupIdBalances<TData = Awaited<ReturnType<typeo
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError> }
 /** @summary Get v1 groups by group ID balances */
 export function useGetV1GroupsByGroupIdBalances<TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError = ErrorType<ErrorModel>>(
- groupId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ groupId: string,
+    params?: GetV1GroupsByGroupIdBalancesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError> }
 /** @summary Get v1 groups by group ID balances */
 export function useGetV1GroupsByGroupIdBalances<TData = Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError = ErrorType<ErrorModel>>(
- groupId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ groupId: string,
+    params?: GetV1GroupsByGroupIdBalancesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError> } {
 
-  const queryOptions = getGetV1GroupsByGroupIdBalancesQueryOptions(groupId,options)
+  const queryOptions = getGetV1GroupsByGroupIdBalancesQueryOptions(groupId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1GroupsByGroupIdBalances>>, TError> };
 

@@ -20,6 +20,7 @@ type MonthAmountBody struct {
 type InsightsResponseBody struct {
 	Currency          string                     `json:"currency"`
 	Approximate       bool                       `json:"approximate"`
+	RatesDate         *string                    `json:"rates_date"`
 	LeftOutCurrencies []string                   `json:"left_out_currencies"`
 	MyShareMinor      int64                      `json:"my_share_minor"`
 	PaidMinor         int64                      `json:"paid_minor"`
@@ -66,9 +67,15 @@ func newInsightsResponseBody(output insightservice.InsightsOutput) InsightsRespo
 		leftOutCurrencies = append(leftOutCurrencies, currency.String())
 	}
 
+	var ratesDate *string
+	if output.RatesDate != "" {
+		ratesDate = &output.RatesDate
+	}
+
 	return InsightsResponseBody{
 		Currency:          output.Currency.String(),
 		Approximate:       output.Approximate,
+		RatesDate:         ratesDate,
 		LeftOutCurrencies: leftOutCurrencies,
 		MyShareMinor:      output.MyShareMinor,
 		PaidMinor:         output.PaidMinor,

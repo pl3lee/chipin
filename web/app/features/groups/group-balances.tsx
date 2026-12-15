@@ -24,7 +24,7 @@ import {
 } from "./group-balance"
 
 export type GroupBalancesProps = {
-  balances: GroupBalancesResponseBody | null
+  balances: GroupBalancesResponseBody
   defaultCurrency: string
   groupId: string
   groupName: string
@@ -167,9 +167,9 @@ export function GroupBalances({
   const remindMutation = usePostV1Reminders()
   const [remindingId, setRemindingId] = useState<string | null>(null)
   const [convertOpen, setConvertOpen] = useState(false)
-  const members = balances?.members ?? []
-  const debts = toDebtLines(balances?.debts)
-  const simplified = balances?.simplified ?? true
+  const members = balances.members ?? []
+  const debts = toDebtLines(balances.debts)
+  const simplified = balances.simplified
 
   const remind = async (personId: string, name: string) => {
     setRemindingId(personId)
