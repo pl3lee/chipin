@@ -15,6 +15,14 @@ const DefaultCurrency = "USD"
 // look at DeletedAt to say it.
 const DeletedPersonName = "Deleted user"
 
+// NewPlaceholder constructs a group member who has not signed in yet.
+func NewPlaceholder(id uuid.UUID, name string, createdBy uuid.UUID, now time.Time) User {
+	return User{
+		ID: id, Name: strings.TrimSpace(name), DefaultCurrency: DefaultCurrency,
+		CreatedByUserID: createdBy, CreatedAt: now, UpdatedAt: now,
+	}
+}
+
 type User struct {
 	ID uuid.UUID
 	// HasIdentity reports whether a sign-in identity points at this person.

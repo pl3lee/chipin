@@ -34,6 +34,7 @@ import { Notice } from "@/components/notice"
 import { contentColumn } from "@/components/screen"
 import { SectionError } from "@/components/section-error"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
+import { exportExpensesCsv, shareCsv } from "@/components/settings/import-api"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
@@ -117,9 +118,10 @@ export default function GroupDetailScreen() {
   const inviteUrl = useGroupInviteUrl(group?.invite_url ?? "")
 
   const [menuOpen, setMenuOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [message, setMessage] = useState<{
     text: string
-    tone: "error" | "success"
+    tone: "error" | "info" | "success"
   } | null>(null)
 
   const error = groupQuery.error ?? expensesQuery.error ?? meQuery.error
@@ -163,6 +165,30 @@ export default function GroupDetailScreen() {
     }
   }
 
+  const exportCsv = async () => {
+    if (!group || exporting) {
+      return
+    }
+    setExporting(true)
+    setMessage({ text: "Preparing CSV…", tone: "info" })
+    let failed = false
+    try {
+      const { fileName, text } = await exportExpensesCsv(group.id)
+      await shareCsv(fileName, text)
+    } catch (error) {
+      failed = true
+      setMessage({
+        text: describeError(error, "Could not export the CSV."),
+        tone: "error",
+      })
+    } finally {
+      setExporting(false)
+      if (!failed) {
+        setMessage(null)
+      }
+    }
+  }
+
   const setArchived = async (archived: boolean) => {
     if (!group) {
       return
@@ -199,10 +225,7 @@ export default function GroupDetailScreen() {
         { label: "Share invite link", onPress: () => void shareInvite() },
         {
           label: "Export CSV",
-          onPress: () =>
-            router.push(
-              `/settings/import-export?groupId=${encodeURIComponent(group.id)}`
-            ),
+          onPress: () => void exportCsv(),
         },
         {
           label: "Import CSV",

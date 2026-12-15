@@ -22,6 +22,8 @@ import (
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
+	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
+	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
 	testpostgres "github.com/pl3lee/chipin/api/internal/testutil/postgres"
 	"github.com/stretchr/testify/require"
 )
@@ -44,7 +46,7 @@ func newFixture(t *testing.T) *fixture {
 	queries := sqlc.New(pool)
 	transactor := repositorydb.NewPgxTransactor(pool)
 	activities := activityrepo.NewActivityRepository(queries, transactor)
-	repository := expenserepo.NewExpenseRepository(queries, transactor, activities)
+	repository := expenserepo.NewExpenseRepository(queries, transactor, activities, peoplerepo.NewPeopleRepository(queries, transactor), grouprepo.NewGroupRepository(queries, transactor, activities))
 	now := time.Date(2026, time.November, 20, 10, 0, 0, 0, time.UTC)
 
 	alex := createUser(t, queries, "Alex Rivera", "alex@example.com", now)

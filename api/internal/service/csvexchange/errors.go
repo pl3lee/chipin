@@ -21,7 +21,7 @@ type RowError struct {
 }
 
 func (e *RowError) Error() string {
-	return fmt.Sprintf("line %d: %s", e.Line, e.Reason)
+	return fmt.Sprintf("Row %d: %s", e.Line, e.Reason)
 }
 
 func (e *RowError) Is(target error) bool {

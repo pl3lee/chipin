@@ -19,62 +19,29 @@ tags: [settings]
     timeout: 20000
 - tapOn: "Choose a CSV file"
 
-# The document picker of the platform.
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - extendedWaitUntil:
-          visible: "(Show roots|splitwise[.]csv)"
-          timeout: 30000
-      - runFlow:
-          when:
-            notVisible: "splitwise[.]csv"
-          commands:
-            - tapOn: "Show roots"
-            - tapOn: "Downloads"
-      - extendedWaitUntil:
-          visible: "splitwise[.]csv"
-          timeout: 20000
-      - tapOn: "splitwise[.]csv"
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - extendedWaitUntil:
-          visible: "(Browse|On My iPhone|splitwise(, .*|[.]csv.*)?)"
-          timeout: 30000
-      - runFlow:
-          when:
-            notVisible: "splitwise(, .*|[.]csv.*)?"
-          commands:
-            - tapOn: "Browse"
-      - runFlow:
-          when:
-            notVisible: "splitwise(, .*|[.]csv.*)?"
-          commands:
-            - tapOn: "On My iPhone"
-      - extendedWaitUntil:
-          visible: "splitwise(, .*|[.]csv.*)?"
-          timeout: 20000
-      - waitForAnimationToEnd
-      - tapOn:
-          id: "splitwise, csv"
-
-# The preview matches columns to members by name. One column has another name,
-# and one person is new.
+- runFlow: ../subflows/pick-splitwise-csv.yaml
 - extendedWaitUntil:
-    visible: "2 rows · USD"
+    visible: "Import preview"
     timeout: 30000
-- assertVisible: "splitwise[.]csv"
+- assertVisible: "First rows"
+- tapOn: "Change"
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 20000
+- assertVisible: "Done"
+- tapOn: "Sunday suppers"
+- tapOn: "Choose a CSV file"
+
+- runFlow: ../subflows/pick-splitwise-csv.yaml
+- extendedWaitUntil:
+    visible: "Import preview"
+    timeout: 30000
 - runFlow:
     file: ../subflows/down.yaml
     env:
       TARGET: "Who is Sam R[.]"
 - tapOn: "Who is Sam R[.]"
-- extendedWaitUntil:
-    visible: "Who is \"Sam R[.]\"[?]"
-    timeout: 20000
+- waitForAnimationToEnd
 - tapOn: "Sam Rivera [(]placeholder[)]"
 - runFlow:
     file: ../subflows/down.yaml
@@ -83,12 +50,12 @@ tags: [settings]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Import"
-- tapOn: "Import"
+      TARGET: "Import 2 expenses"
+- tapOn: "Import 2 expenses"
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "Imported 2 entries[.] Balances and the activity feed are updated[.]"
+      TARGET: "Imported 2 expenses"
 
 # Farm shop: $60 paid by you, $12 each. Cinema: $25 paid by Sam, $5 each.
 # $386.21 owed, less $48 lent, plus $5 borrowed.

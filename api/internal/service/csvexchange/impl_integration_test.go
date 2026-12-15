@@ -7,11 +7,18 @@ import (
 	"bytes"
 	"context"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
+	"slices"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	"github.com/pl3lee/chipin/api/internal/domain/category"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	"github.com/pl3lee/chipin/api/internal/domain/fx"
@@ -39,10 +46,13 @@ import (
 )
 
 type roundTrip struct {
+	pool              *pgxpool.Pool
 	ctx               context.Context
 	dev               domainuser.User
 	groupService      *groupservice.GroupServiceImpl
 	expenseService    *expenseservice.ExpenseServiceImpl
+	expenseRepository *expenserepo.ExpenseRepositoryImpl
+	peopleRepository  *peoplerepo.PeopleRepositoryImpl
 	conversionService *conversionservice.ConversionServiceImpl
 	balanceService    *balanceservice.BalanceServiceImpl
 	exchange          *csvexchangeservice.ExchangeServiceImpl
@@ -75,21 +85,306 @@ func newRoundTrip(t *testing.T) *roundTrip {
 	balanceService := balanceservice.NewBalanceService(ledgerEntries, nil)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activities)
 	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, domainanalytics.Noop{})
-	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities)
+	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities, peopleRepository, groupRepository)
 	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptstore.NewReceiptStore(t.TempDir()), nil, domainanalytics.Noop{})
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activities, ledgerEntries)
 	conversionService := conversionservice.NewConversionService(ledgerEntries, conversionRepository, conversionGateway{})
 
 	return &roundTrip{
+		pool:              pool,
 		ctx:               context.Background(),
 		dev:               dev,
 		groupService:      groupService,
 		expenseService:    expenseService,
+		expenseRepository: expenseRepository,
+		peopleRepository:  peopleRepository,
 		conversionService: conversionService,
 		balanceService:    balanceService,
 		exchange:          csvexchangeservice.NewExchangeService(expenseRepository, groupService),
 		people:            map[string]uuid.UUID{dev.Name: dev.ID},
 	}
+}
+
+func slicesSortUUIDs(ids []uuid.UUID) {
+	slices.SortFunc(ids, func(a, b uuid.UUID) int {
+		return strings.Compare(a.String(), b.String())
+	})
+}
+
+func pgUUID(id uuid.UUID) pgtype.UUID {
+	return pgtype.UUID{Bytes: id, Valid: true}
+}
+
+// The import locks the group row, then share-locks the membership rows. Account
+// deletion locks the person row, then the group rows. Holding both first locks
+// at once must block, not deadlock: the import never locks the user row.
+func TestImportLocksDoNotDeadlockWithAccountDeletion(t *testing.T) {
+	t.Parallel()
+
+	trip := newRoundTrip(t)
+	group, err := trip.groupService.CreateGroup(trip.ctx, groupservice.CreateGroupInput{
+		User: trip.dev, Name: "Lock order", Kind: "trip", DefaultCurrency: "EUR",
+		Members: []groupservice.MemberSpec{{Name: "Sam Rivera"}},
+	})
+	require.NoError(t, err)
+	samID := trip.people["Sam Rivera"]
+	if samID == uuid.Nil {
+		for _, member := range group.Group.Members {
+			if member.User.Name == "Sam Rivera" {
+				samID = member.User.ID
+			}
+		}
+	}
+	require.NotEqual(t, uuid.Nil, samID)
+
+	ctx, cancel := context.WithTimeout(trip.ctx, 30*time.Second)
+	defer cancel()
+	queries := sqlc.New(trip.pool)
+	groupLocked := make(chan struct{})
+	importPeople := make(chan struct{})
+	var importPeopleOnce sync.Once
+	releaseImport := func() { importPeopleOnce.Do(func() { close(importPeople) }) }
+	defer releaseImport()
+	imported := make(chan error, 1)
+	go func() {
+		importTx, beginErr := trip.pool.Begin(ctx)
+		if beginErr != nil {
+			imported <- beginErr
+			return
+		}
+		defer func() { _ = importTx.Rollback(ctx) }()
+		importQueries := queries.WithTx(importTx)
+		if _, lockErr := importQueries.LockGroup(ctx, pgUUID(group.Group.ID)); lockErr != nil {
+			imported <- lockErr
+			return
+		}
+		close(groupLocked)
+		<-importPeople
+		if _, lockErr := importQueries.LockGroupImportPeople(ctx, sqlc.LockGroupImportPeopleParams{
+			GroupID:   pgUUID(group.Group.ID),
+			PersonIds: []pgtype.UUID{pgUUID(trip.dev.ID), pgUUID(samID)},
+		}); lockErr != nil {
+			imported <- lockErr
+			return
+		}
+		imported <- importTx.Commit(ctx)
+	}()
+
+	waitLocked := func(locked <-chan struct{}, other <-chan error, what string) {
+		select {
+		case <-locked:
+		case err := <-other:
+			t.Fatalf("%s failed before taking its first lock: %v", what, err)
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%s did not take its first lock", what)
+		}
+	}
+	waitLocked(groupLocked, imported, "import")
+
+	deletionLocked := make(chan struct{})
+	deletePID := make(chan int32, 1)
+	deleted := make(chan error, 1)
+	go func() {
+		deleteTx, beginErr := trip.pool.Begin(ctx)
+		if beginErr != nil {
+			deleted <- beginErr
+			return
+		}
+		defer func() { _ = deleteTx.Rollback(ctx) }()
+		var pid int32
+		if pidErr := deleteTx.QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&pid); pidErr != nil {
+			deleted <- pidErr
+			return
+		}
+		deletePID <- pid
+		deleteQueries := queries.WithTx(deleteTx)
+		if _, lockErr := deleteQueries.LockAccount(ctx, pgUUID(trip.dev.ID)); lockErr != nil {
+			deleted <- lockErr
+			return
+		}
+		close(deletionLocked)
+		_, lockErr := deleteQueries.LockMemberGroups(ctx, pgUUID(trip.dev.ID))
+		deleted <- lockErr
+	}()
+
+	waitLocked(deletionLocked, deleted, "deletion")
+	pid := <-deletePID
+
+	blocked := false
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) && !blocked {
+		select {
+		case err := <-deleted:
+			t.Fatalf("deletion finished before the import took its second lock: %v", err)
+		case err := <-imported:
+			t.Fatalf("import finished before the deletion blocked: %v", err)
+		default:
+		}
+		var waiting int
+		require.NoError(t, trip.pool.QueryRow(ctx,
+			"SELECT count(*) FROM pg_locks WHERE pid = $1 AND NOT granted", pid).Scan(&waiting))
+		blocked = waiting > 0
+		if !blocked {
+			time.Sleep(25 * time.Millisecond)
+		}
+	}
+	require.True(t, blocked, "deletion is not waiting on the group lock")
+
+	releaseImport()
+	select {
+	case err := <-imported:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("import did not finish after the deletion blocked")
+	}
+	select {
+	case err := <-deleted:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("deletion did not finish after the import committed")
+	}
+}
+
+func TestImportRejectsAnInvalidFinalRowWithoutAddingPlaceholders(t *testing.T) {
+	t.Parallel()
+	trip := newRoundTrip(t)
+	group, err := trip.groupService.CreateGroup(trip.ctx, groupservice.CreateGroupInput{
+		User: trip.dev, Name: "Invalid import", Kind: "trip", DefaultCurrency: "EUR",
+	})
+	require.NoError(t, err)
+
+	_, err = trip.exchange.Import(trip.ctx, csvexchangeservice.ImportInput{
+		Actor:   trip.dev,
+		GroupID: group.Group.ID,
+		File: strings.NewReader("Date,Description,Category,Cost,Currency,You,Jamie\n" +
+			"2026-09-01,Valid row,Dining out,10.00,EUR,5.00,-5.00\n" +
+			"2026-09-02,Invalid row,Dining out,10.00,EUR,5.00,-6.00\n"),
+		Mapping: []csvexchangeservice.ColumnMapping{
+			{Column: "You", PersonID: trip.dev.ID},
+			{Column: "Jamie", CreatePlaceholderName: "Jamie"},
+		},
+	})
+	require.ErrorIs(t, err, csvexchangeservice.ErrInvalidRow)
+	current, err := trip.groupService.GetGroup(trip.ctx, groupservice.GetGroupInput{
+		UserID: trip.dev.ID, GroupID: group.Group.ID,
+	})
+	require.NoError(t, err)
+	require.Empty(t, cmp.Diff([]uuid.UUID{trip.dev.ID}, current.Group.MemberIDs()))
+	expenses, err := trip.expenseService.ListExpenses(trip.ctx, expenseservice.ListExpensesInput{
+		Actor: trip.dev, Query: domainexpense.ListQuery{GroupID: group.Group.ID},
+	})
+	require.NoError(t, err)
+	require.Empty(t, expenses.Expenses)
+}
+
+func TestImportRollsBackPeopleAndExpensesAfterAWriteFails(t *testing.T) {
+	t.Parallel()
+	trip := newRoundTrip(t)
+	group, err := trip.groupService.CreateGroup(trip.ctx, groupservice.CreateGroupInput{
+		User: trip.dev, Name: "Failed import commit", Kind: "trip", DefaultCurrency: "EUR",
+	})
+	require.NoError(t, err)
+	existing, err := trip.expenseService.CreateExpense(trip.ctx, expenseservice.CreateExpenseInput{
+		Actor: trip.dev,
+		Expense: domainexpense.Input{
+			Kind: domainexpense.KindExpense, GroupID: group.Group.ID, Description: "Original",
+			Category: category.Dining, Currency: "EUR", TotalMinor: 1000,
+			Date:   time.Date(2026, time.September, 1, 0, 0, 0, 0, time.UTC),
+			Payers: []domainexpense.Payer{{Person: trip.dev, PaidMinor: 1000}},
+			Split: domainexpense.SplitInput{Method: split.MethodEqual, Participants: []domainexpense.Participant{
+				{PersonID: trip.dev.ID},
+			}},
+		},
+	})
+	require.NoError(t, err)
+	// The duplicate ID fails after the placeholder and the first expense were written.
+	first := existing
+	first.ID = uuid.Must(uuid.NewV7())
+	placeholderID := uuid.Must(uuid.NewV7())
+	now := time.Now().UTC()
+	err = trip.expenseRepository.ImportExpenses(trip.ctx, []domainexpense.Expense{first, existing}, domainactivity.NewActivity{
+		ID: uuid.Must(uuid.NewV7()), ActorUserID: trip.dev.ID, GroupID: group.Group.ID,
+		Kind: domainactivity.KindExpenseCreated, CreatedAt: now,
+	}, domainexpense.ImportPeople{
+		ExistingIDs: []uuid.UUID{trip.dev.ID},
+		Placeholders: []domainuser.User{{
+			ID: placeholderID, Name: "Jamie", CreatedByUserID: trip.dev.ID,
+			DefaultCurrency: domainuser.DefaultCurrency, CreatedAt: now, UpdatedAt: now,
+		}},
+	})
+	var dbError *pgconn.PgError
+	require.ErrorAs(t, err, &dbError)
+	require.Equal(t, "23505", dbError.Code)
+	_, err = trip.peopleRepository.GetPerson(trip.ctx, placeholderID)
+	require.ErrorIs(t, err, domainuser.ErrUserNotFound)
+	_, err = trip.expenseRepository.GetExpense(trip.ctx, domainexpense.GetInput{
+		ActorUserID: trip.dev.ID, ExpenseID: first.ID,
+	})
+	require.ErrorIs(t, err, domainexpense.ErrExpenseNotFound)
+}
+
+func TestImportActivityRecipientsComeFromTheTransactionRoster(t *testing.T) {
+	t.Parallel()
+
+	trip := newRoundTrip(t)
+	group, err := trip.groupService.CreateGroup(trip.ctx, groupservice.CreateGroupInput{
+		User: trip.dev, Name: "Recipient roster", Kind: "trip", DefaultCurrency: "EUR",
+		Members: []groupservice.MemberSpec{{Name: "Sam Rivera"}},
+	})
+	require.NoError(t, err)
+	var samID uuid.UUID
+	for _, member := range group.Group.Members {
+		if member.User.Name == "Sam Rivera" {
+			samID = member.User.ID
+		}
+	}
+	require.NotEqual(t, uuid.Nil, samID)
+
+	existing, err := trip.expenseService.CreateExpense(trip.ctx, expenseservice.CreateExpenseInput{
+		Actor: trip.dev,
+		Expense: domainexpense.Input{
+			Kind: domainexpense.KindExpense, GroupID: group.Group.ID, Description: "Original",
+			Category: category.Dining, Currency: "EUR", TotalMinor: 1000,
+			Date:   time.Date(2026, time.September, 1, 0, 0, 0, 0, time.UTC),
+			Payers: []domainexpense.Payer{{Person: trip.dev, PaidMinor: 1000}},
+			Split: domainexpense.SplitInput{Method: split.MethodEqual, Participants: []domainexpense.Participant{
+				{PersonID: trip.dev.ID},
+			}},
+		},
+	})
+	require.NoError(t, err)
+	first := existing
+	first.ID = uuid.Must(uuid.NewV7())
+	placeholderID := uuid.Must(uuid.NewV7())
+	activityID := uuid.Must(uuid.NewV7())
+	now := time.Now().UTC()
+	err = trip.expenseRepository.ImportExpenses(trip.ctx, []domainexpense.Expense{first}, domainactivity.NewActivity{
+		ID: activityID, ActorUserID: trip.dev.ID, GroupID: group.Group.ID,
+		Kind: domainactivity.KindExpenseCreated, CreatedAt: now,
+		Recipients: []uuid.UUID{trip.dev.ID},
+	}, domainexpense.ImportPeople{
+		ExistingIDs: []uuid.UUID{trip.dev.ID},
+		Placeholders: []domainuser.User{{
+			ID: placeholderID, Name: "Jamie", CreatedByUserID: trip.dev.ID,
+			DefaultCurrency: domainuser.DefaultCurrency, CreatedAt: now, UpdatedAt: now,
+		}},
+	})
+	require.NoError(t, err)
+
+	rows, err := trip.pool.Query(trip.ctx,
+		"SELECT user_id FROM activity_recipients WHERE activity_id = $1 ORDER BY user_id", activityID)
+	require.NoError(t, err)
+	defer rows.Close()
+	recipients := []uuid.UUID{}
+	for rows.Next() {
+		var recipient uuid.UUID
+		require.NoError(t, rows.Scan(&recipient))
+		recipients = append(recipients, recipient)
+	}
+	require.NoError(t, rows.Err())
+	want := []uuid.UUID{trip.dev.ID, samID, placeholderID}
+	slicesSortUUIDs(want)
+	require.Equal(t, want, recipients)
 }
 
 func TestImportRoundTripKeepsGroupNets(t *testing.T) {

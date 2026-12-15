@@ -584,6 +584,43 @@ func (q *Queries) LockGroup(ctx context.Context, id pgtype.UUID) (pgtype.UUID, e
 	return id_2, err
 }
 
+const lockGroupImportPeople = `-- name: LockGroupImportPeople :many
+SELECT gm.user_id
+FROM group_members gm
+JOIN users u ON u.id = gm.user_id
+WHERE gm.group_id = $1::uuid
+  AND gm.user_id = ANY($2::uuid[])
+  AND gm.removed_at IS NULL
+  AND u.deleted_at IS NULL
+ORDER BY gm.user_id
+FOR SHARE OF gm
+`
+
+type LockGroupImportPeopleParams struct {
+	GroupID   pgtype.UUID   `json:"group_id"`
+	PersonIds []pgtype.UUID `json:"person_ids"`
+}
+
+func (q *Queries) LockGroupImportPeople(ctx context.Context, arg LockGroupImportPeopleParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockGroupImportPeople, arg.GroupID, arg.PersonIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var user_id pgtype.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const moveActivityRecipients = `-- name: MoveActivityRecipients :exec
 DELETE FROM activity_recipients ar
 WHERE ar.user_id = $1::uuid
