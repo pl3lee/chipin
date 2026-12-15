@@ -274,8 +274,10 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 ### Friend `/app/friends/:id`
 
 - Header: avatar, name, the balance as a sentence ("Alex owes you €127.73 and you owe Alex
-  $780.31"), actions **Settle up** (primary), `⋯` (Add expense with Alex, Remind when they
-  owe you, Edit details for placeholders, Remove friend).
+  $780.31"), actions **Settle up** (primary), `⋯` (Add expense with Alex, Edit details for
+  placeholders, Remove friend). When they owe you in at least one currency, a **Remind Alex
+  about $45.00** row sits under the action buttons, with a bell icon and each amount they owe
+  you joined with "and"; a settled friend has no such row.
 - "Why" breakdown: up to one muted line per group/direct under the header ("Maple Street: you
   owe $780.31 · Lisbon trip: owes you €127.73"), not a card.
 - The shared expense list.
@@ -285,8 +287,9 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 - Group friends into **Owes you**, **You owe**, and **Settled** sections. Classify from the
   per-currency balances without netting currencies; when both directions are present, show the
   person under **Owes you** and keep each amount visible.
-- Closing a changed Add friend form asks before discarding. After saving, confirm that expenses
-  can now be added with that person.
+- Closing a changed Add friend form asks "Discard this friend?" (**Discard** destructive,
+  **Keep editing**); an unchanged form closes at once. After saving, "<name> is on your list.
+  Add an expense with them, or share an invite so they can sign in."
 
 ### Activity `/app/activity`
 

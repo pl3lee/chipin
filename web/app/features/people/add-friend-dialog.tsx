@@ -2,12 +2,23 @@ import {
   addFriendBody,
   type FriendFormErrors,
   type FriendInput,
+  friendAddedMessage,
   validateFriendInput,
 } from "@chipin/core/friend-form"
 import { useQueryClient } from "@tanstack/react-query"
 import { UserPlus } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
 import {
   Dialog,
@@ -40,22 +51,25 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
   const [input, setInput] = useState<FriendInput>(emptyInput)
   const [errors, setErrors] = useState<FriendFormErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
+  const [discardOpen, setDiscardOpen] = useState(false)
   const createFriend = usePostV1Friends()
 
-  const close = (discard = false) => {
-    const hasUnsavedFriend =
-      input.name.trim() !== "" || input.email.trim() !== ""
-    if (
-      !discard &&
-      hasUnsavedFriend &&
-      !window.confirm("Discard this friend? Your changes will be lost.")
-    ) {
-      return
-    }
+  const finishClose = () => {
+    setDiscardOpen(false)
     onOpenChange(false)
     setInput(emptyInput)
     setErrors({})
     setFormError(null)
+  }
+
+  const close = (discard = false) => {
+    const hasUnsavedFriend =
+      input.name.trim() !== "" || input.email.trim() !== ""
+    if (!discard && hasUnsavedFriend) {
+      setDiscardOpen(true)
+      return
+    }
+    finishClose()
   }
 
   const submit = async () => {
@@ -72,9 +86,7 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
       })
       const person = successData(created.data)
       await queryClient.invalidateQueries()
-      toast.success(
-        `Friend added. You can now add expenses with ${person?.name ?? input.name.trim()}.`
-      )
+      toast.success(friendAddedMessage(person?.name ?? input.name.trim()))
       close(true)
     } catch (error) {
       setFormError(errorMessage(error))
@@ -175,7 +187,7 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
           )}
 
           <DialogFooter className="-mx-6 mt-1 -mb-4">
-            <Button onClick={close} type="button" variant="outline">
+            <Button onClick={() => close()} type="button" variant="outline">
               Cancel
             </Button>
             <Button disabled={createFriend.isPending} type="submit">
@@ -184,6 +196,25 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
           </DialogFooter>
         </form>
       </DialogContent>
+      <AlertDialog onOpenChange={setDiscardOpen} open={discardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard this friend?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your changes will be lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => close(true)}
+              variant="destructive"
+            >
+              Discard
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   )
 }

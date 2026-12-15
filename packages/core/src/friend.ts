@@ -1,5 +1,6 @@
 import { type ConvertedAmount, toConvertedAmount } from "./conversion"
 import type { FriendBalanceResponseBody, MoneyBody } from "./generated/model"
+import { formatMoney } from "./money"
 
 export type FriendBalanceLine = {
   balances: MoneyBody[]
@@ -68,6 +69,39 @@ export const friendBalanceDirection = (
 export const friendOwesMe = (
   balances: readonly MoneyBody[] | null | undefined
 ): boolean => friendBalanceDirection(balances) === "owed"
+
+export type FriendRemindAmount = {
+  amountMinor: number
+  currency: string
+}
+
+export const friendRemindAmounts = (
+  balances: readonly MoneyBody[] | null | undefined
+): FriendRemindAmount[] =>
+  friendBalanceClaims(balances)
+    .filter((claim) => claim.direction === "owed")
+    .map((claim) => ({
+      amountMinor: claim.amountMinor,
+      currency: claim.currency,
+    }))
+
+export const friendRemindLabel = (
+  name: string,
+  balances: readonly MoneyBody[] | null | undefined
+): string | null => {
+  const amounts = friendRemindAmounts(balances)
+  if (amounts.length === 0) {
+    return null
+  }
+  const formatted = amounts.map((amount) =>
+    formatMoney(amount.amountMinor, amount.currency)
+  )
+  const joined =
+    formatted.length === 1
+      ? formatted[0]
+      : `${formatted.slice(0, -1).join(", ")} and ${formatted[formatted.length - 1]}`
+  return `Remind ${name} about ${joined}`
+}
 
 export const friendBalanceLines = (
   body: FriendBalanceResponseBody

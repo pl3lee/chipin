@@ -8,7 +8,6 @@ tags: [people]
     visible: "Add friend"
     timeout: 45000
 - assertVisible: "Owes you"
-- assertVisible: "You owe"
 - assertVisible: "Settled"
 - runFlow:
     file: ../subflows/row.yaml
@@ -85,7 +84,7 @@ tags: [people]
 - extendedWaitUntil:
     visible: "Friend added"
     timeout: 20000
-- assertVisible: "You can now add expenses with Quinn Park[.]"
+- assertVisible: "Quinn Park is on your list[.] Add an expense with them, or share an invite so they can sign in[.]"
 - tapOn: "OK"
 - runFlow:
     file: ../subflows/row.yaml
@@ -130,13 +129,10 @@ tags: [people]
     visible: "No expenses with Quinn yet[.]"
     timeout: 20000
 - assertVisible: "You.re all settled up with Quinn[.]"
-- waitForAnimationToEnd
-- tapOn: "More actions"
-- assertNotVisible: "([\\uE000-\\uF8FF], )?Remind"
-- tapOn: "Close"
+- assertNotVisible: "Remind Quinn about.*"
 - runFlow: ../subflows/back.yaml
 
-# Reminders go through the friend's menu.
+# Reminders are a row under Settle up.
 - extendedWaitUntil:
     visible: "Add friend"
     timeout: 20000
@@ -150,8 +146,7 @@ tags: [people]
     visible: "Sam owes you THB.600[.]00 and you owe Sam [$]386[.]21"
     timeout: 20000
 - waitForAnimationToEnd
-- tapOn: "More actions"
-- tapOn: "([\\uE000-\\uF8FF], )?Remind"
+- tapOn: "Remind Sam about .*600[.]00"
 - extendedWaitUntil:
     visible: "Reminder sent"
     timeout: 20000

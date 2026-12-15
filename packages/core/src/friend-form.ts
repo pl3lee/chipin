@@ -30,6 +30,9 @@ export const validateFriendInput = (input: FriendInput): FriendFormErrors => {
   return errors
 }
 
+export const friendAddedMessage = (name: string): string =>
+  `${name.trim()} is on your list. Add an expense with them, or share an invite so they can sign in.`
+
 export const addFriendBody = (input: FriendInput): AddFriendRequestBody => {
   const email = input.email.trim()
 

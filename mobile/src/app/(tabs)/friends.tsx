@@ -14,8 +14,8 @@ import { HeaderAction } from "@/components/header-action"
 import { ListCard } from "@/components/list-card"
 import { FriendFormSheet } from "@/components/people/friend-form-sheet"
 import { PersonRow, PersonRowSkeleton } from "@/components/people/person-row"
-import { AppText } from "@/components/text"
 import { Screen } from "@/components/screen"
+import { AppText } from "@/components/text"
 import { useGetV1Balances, useGetV1Friends } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
@@ -96,31 +96,29 @@ export default function FriendsScreen() {
             />
           ) : null}
 
-          {friends.length > 0 ? (
-            friendGroups
-              .filter((group) => group.friends.length > 0)
-              .map((group) => (
-                <View key={group.title} style={{ gap: 8 }}>
-                  <AppText variant="heading">{group.title}</AppText>
-                  <ListCard>
-                    {group.friends.map((friend) => (
-                      <PersonRow
-                        balances={outstandingBalances(
-                          balancesByPerson.get(friend.id)?.balances
-                        )}
-                        converted={
-                          balancesByPerson.get(friend.id)?.converted
-                        }
-                        email={friend.email}
-                        key={friend.id}
-                        onPress={() => router.push(`/friend/${friend.id}`)}
-                        person={friend}
-                      />
-                    ))}
-                  </ListCard>
-                </View>
-              ))
-          ) : null}
+          {friends.length > 0
+            ? friendGroups
+                .filter((group) => group.friends.length > 0)
+                .map((group) => (
+                  <View key={group.title} style={{ gap: 8 }}>
+                    <AppText variant="heading">{group.title}</AppText>
+                    <ListCard>
+                      {group.friends.map((friend) => (
+                        <PersonRow
+                          balances={outstandingBalances(
+                            balancesByPerson.get(friend.id)?.balances
+                          )}
+                          converted={balancesByPerson.get(friend.id)?.converted}
+                          email={friend.email}
+                          key={friend.id}
+                          onPress={() => router.push(`/friend/${friend.id}`)}
+                          person={friend}
+                        />
+                      ))}
+                    </ListCard>
+                  </View>
+                ))
+            : null}
         </>
       )}
 

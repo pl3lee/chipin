@@ -4,6 +4,8 @@ import {
   friendBalanceDirection,
   friendBalanceLines,
   friendOwesMe,
+  friendRemindAmounts,
+  friendRemindLabel,
   friendShortName,
   outstandingBalances,
 } from "./friend"
@@ -70,13 +72,45 @@ describe("friendBalanceDirection", () => {
       ])
     ).toBe("owed")
     expect(friendOwesMe([{ amount_minor: 12773, currency: "EUR" }])).toBe(true)
-    expect(friendBalanceDirection([{ amount_minor: -1, currency: "USD" }])).toBe(
-      "owe"
-    )
+    expect(
+      friendBalanceDirection([{ amount_minor: -1, currency: "USD" }])
+    ).toBe("owe")
     expect(friendBalanceDirection([{ amount_minor: 0, currency: "USD" }])).toBe(
       "settled"
     )
     expect(friendOwesMe(null)).toBe(false)
+  })
+})
+
+describe("friendRemindLabel", () => {
+  it("names only what they owe me, in every currency they owe", () => {
+    expect(
+      friendRemindAmounts([
+        { amount_minor: -78031, currency: "USD" },
+        { amount_minor: 4500, currency: "USD" },
+        { amount_minor: 2000, currency: "EUR" },
+      ])
+    ).toEqual([
+      { amountMinor: 4500, currency: "USD" },
+      { amountMinor: 2000, currency: "EUR" },
+    ])
+    expect(
+      friendRemindLabel("Sam", [
+        { amount_minor: 4500, currency: "USD" },
+        { amount_minor: 2000, currency: "EUR" },
+      ])
+    ).toBe("Remind Sam about $45.00 and \u20AC20.00")
+    expect(
+      friendRemindLabel("Sam", [{ amount_minor: 4500, currency: "USD" }])
+    ).toBe("Remind Sam about $45.00")
+  })
+
+  it("has no label when they owe nothing", () => {
+    expect(
+      friendRemindLabel("Sam", [{ amount_minor: -100, currency: "USD" }])
+    ).toBeNull()
+    expect(friendRemindLabel("Sam", [])).toBeNull()
+    expect(friendRemindAmounts(null)).toEqual([])
   })
 })
 

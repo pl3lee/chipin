@@ -2,6 +2,7 @@ import {
   addFriendBody,
   type FriendFormErrors,
   type FriendInput,
+  friendAddedMessage,
   validateFriendInput,
 } from "@chipin/core/friend-form"
 import type { Person } from "@chipin/core/generated/model"
@@ -58,10 +59,10 @@ export function FriendFormSheet({
     const hasUnsavedFriend =
       !editing && (input.name.trim() !== "" || input.email.trim() !== "")
     if (!discard && hasUnsavedFriend) {
-        Alert.alert("Discard this friend?", "Your changes will be lost.", [
-          { text: "Keep editing", style: "cancel" },
-          { text: "Discard", style: "destructive", onPress: finishClose },
-        ])
+      Alert.alert("Discard this friend?", "Your changes will be lost.", [
+        { text: "Keep editing", style: "cancel" },
+        { text: "Discard", style: "destructive", onPress: finishClose },
+      ])
       return
     }
     finishClose()
@@ -94,7 +95,7 @@ export function FriendFormSheet({
         await queryClient.invalidateQueries()
         Alert.alert(
           "Friend added",
-          `You can now add expenses with ${createdPerson?.name ?? input.name.trim()}.`
+          friendAddedMessage(createdPerson?.name ?? input.name.trim())
         )
       }
       close(true)

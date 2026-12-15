@@ -118,7 +118,7 @@ export function FriendsPage() {
                           <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
                             {active.length === 0 ? (
                               <span className="text-muted-foreground text-sm">
-                                settled up
+                                Settled up
                               </span>
                             ) : (
                               active.map((balance) => (

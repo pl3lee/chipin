@@ -1,8 +1,10 @@
 import { toConvertedAmount } from "@chipin/core/conversion"
 import {
   friendBalanceClaims,
-  friendOwesMe,
   friendBalanceLines,
+  friendOwesMe,
+  friendRemindAmounts,
+  friendRemindLabel,
   friendShortName,
 } from "@chipin/core/friend"
 import { DEFAULT_CURRENCY } from "@chipin/core/money"
@@ -53,6 +55,7 @@ export default function FriendScreen() {
   const router = useRouter()
   const queryClient = useQueryClient()
   const stacked = useStackedRows()
+  const { colors } = useTheme()
   const params = useLocalSearchParams<{ id: string }>()
   const personId = typeof params.id === "string" ? params.id : ""
 
@@ -296,6 +299,57 @@ export default function FriendScreen() {
               })
             }
           />
+          {canRemind(person) && friendOwesMe(body?.balances) ? (
+            <Pressable
+              accessibilityLabel={
+                friendRemindLabel(firstName, body?.balances) ?? undefined
+              }
+              accessibilityRole="button"
+              accessibilityState={{ disabled: remindMutation.isPending }}
+              disabled={remindMutation.isPending}
+              onPress={() => void remind()}
+              style={({ pressed }) => ({
+                alignItems: "center",
+                flexDirection: "row",
+                gap: 8,
+                minHeight: 44,
+                opacity: pressed || remindMutation.isPending ? 0.6 : 1,
+                paddingHorizontal: 4,
+              })}
+            >
+              <Ionicons
+                color={colors.muted}
+                name="notifications-outline"
+                size={20}
+              />
+              <AppText variant="body">
+                {remindMutation.isPending ? (
+                  "Sending\u2026"
+                ) : (
+                  <>
+                    {"Remind "}
+                    {firstName}
+                    {" about "}
+                    {friendRemindAmounts(body?.balances).map(
+                      (amount, index, amounts) => (
+                        <AppText key={amount.currency} variant="body">
+                          {index > 0
+                            ? index === amounts.length - 1
+                              ? " and "
+                              : ", "
+                            : null}
+                          <Money
+                            amountMinor={amount.amountMinor}
+                            currency={amount.currency}
+                          />
+                        </AppText>
+                      )
+                    )}
+                  </>
+                )}
+              </AppText>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
@@ -356,14 +410,6 @@ export default function FriendScreen() {
                     params: { personId: person.id },
                   })
                 }
-              />
-            ) : null}
-            {canRemind(person) && friendOwesMe(body?.balances) ? (
-              <FriendSheetRow
-                disabled={remindMutation.isPending}
-                icon="notifications-outline"
-                label={remindMutation.isPending ? "Sending…" : "Remind"}
-                onPress={() => void remind()}
               />
             ) : null}
             {person.is_placeholder ? (

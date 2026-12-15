@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { addFriendBody, validateFriendInput } from "./friend-form"
+import {
+  addFriendBody,
+  friendAddedMessage,
+  validateFriendInput,
+} from "./friend-form"
 
 describe("validateFriendInput", () => {
   it("requires a name", () => {
@@ -22,6 +26,14 @@ describe("validateFriendInput", () => {
     expect(
       validateFriendInput({ email: "sam@example.com", name: "Sam" })
     ).toEqual({})
+  })
+})
+
+describe("friendAddedMessage", () => {
+  it("gives the next step after adding a friend", () => {
+    expect(friendAddedMessage("Sam Rivera")).toBe(
+      "Sam Rivera is on your list. Add an expense with them, or share an invite so they can sign in."
+    )
   })
 })
 
