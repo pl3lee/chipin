@@ -2,6 +2,8 @@ import type {
   GroupBalancesResponseBody,
   GroupBody,
 } from "@chipin/core/generated/model"
+import type { SectionState } from "@chipin/core/section-error"
+import { sectionState } from "@chipin/core/section-error"
 import { ArrowLeft } from "lucide-react"
 import { Link, useOutletContext } from "react-router"
 import { EmptyState } from "~/components/empty-state"
@@ -18,12 +20,7 @@ export type GroupPageContext = AppShellContext & {
   groupId: string
 }
 
-export type BalancesSection = {
-  data: GroupBalancesResponseBody | null
-  retry: () => void
-  retrying: boolean
-  state: "failed" | "loading" | "ready"
-}
+export type BalancesSection = SectionState<GroupBalancesResponseBody>
 
 export type GroupPageData = {
   balances: BalancesSection
@@ -42,16 +39,13 @@ export const useGroupPage = (): GroupPageData => {
     balancesQuery.data?.status === 200 ? balancesQuery.data.data : null
 
   return {
-    balances: {
+    balances: sectionState({
       data: balancesData,
+      error: balancesQuery.error,
+      isPending: balancesQuery.isPending,
       retry: () => void balancesQuery.refetch(),
       retrying: balancesQuery.isFetching,
-      state: balancesData
-        ? "ready"
-        : balancesQuery.isLoading
-          ? "loading"
-          : "failed",
-    },
+    }),
     group: groupQuery.data?.status === 200 ? groupQuery.data.data : null,
     groupId,
     isLoading: groupQuery.isLoading,

@@ -1,4 +1,5 @@
 import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
+import { sectionState } from "@chipin/core/section-error"
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -103,6 +104,13 @@ export default function GroupDetailScreen() {
   const meId = me?.id ?? ""
   const group = successData(groupQuery.data?.data)
   const groupBalances = successData(balancesQuery.data?.data)
+  const balancesSection = sectionState({
+    data: groupBalances,
+    error: balancesQuery.error,
+    isPending: balancesQuery.isPending,
+    retry: () => void balancesQuery.refetch(),
+    retrying: balancesQuery.isFetching,
+  })
   const expenses = (expensesQuery.data?.pages ?? []).flatMap(
     (page) => page.expenses ?? []
   )
@@ -340,19 +348,19 @@ export default function GroupDetailScreen() {
 
             {group ? (
               <>
-                {groupBalances ? (
+                {balancesSection.state === "loading" ? (
+                  <GroupPositionSkeleton />
+                ) : balancesSection.state === "failed" ? (
+                  <SectionError
+                    onRetry={balancesSection.retry}
+                    retrying={balancesSection.retrying}
+                    section="balances"
+                  />
+                ) : (
                   <GroupPosition
-                    debts={groupDebts(groupBalances.debts)}
+                    debts={groupDebts(balancesSection.data.debts)}
                     meId={meId}
                     onShowAll={() => router.push(`/group/${group.id}/balances`)}
-                  />
-                ) : balancesQuery.isLoading ? (
-                  <GroupPositionSkeleton />
-                ) : (
-                  <SectionError
-                    onRetry={() => void balancesQuery.refetch()}
-                    retrying={balancesQuery.isFetching}
-                    section="balances"
                   />
                 )}
 

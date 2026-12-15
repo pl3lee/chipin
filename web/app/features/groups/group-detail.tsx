@@ -85,7 +85,7 @@ export function GroupDetail() {
 
       {balances.state === "loading" ? (
         <Skeleton className="h-24 w-full" />
-      ) : balances.state === "failed" || !balances.data ? (
+      ) : balances.state === "failed" ? (
         <SectionError
           onRetry={balances.retry}
           retrying={balances.retrying}

@@ -1,3 +1,4 @@
+import { sectionState } from "@chipin/core/section-error"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { View } from "react-native"
 
@@ -55,6 +56,13 @@ export default function GroupSettingsScreen() {
   const me = successData(meQuery.data?.data)
   const group = successData(groupQuery.data?.data)
   const balances = successData(balancesQuery.data?.data)
+  const balancesSection = sectionState({
+    data: balances,
+    error: balancesQuery.error,
+    isPending: balancesQuery.isPending,
+    retry: () => void balancesQuery.refetch(),
+    retrying: balancesQuery.isFetching,
+  })
   const error = groupQuery.error ?? meQuery.error
 
   const refresh = usePullToRefresh([
@@ -116,12 +124,12 @@ export default function GroupSettingsScreen() {
 
           <GroupSettingsDetails key={group.id} group={group} />
           <GroupSettingsSplit
-            balances={balances}
+            balances={balancesSection}
             group={group}
             meId={me?.id ?? ""}
           />
           <GroupSettingsMembers
-            balances={balances}
+            balances={balancesSection}
             group={group}
             meId={me?.id ?? ""}
             onLeft={() => router.replace("/(tabs)/groups")}
@@ -132,6 +140,7 @@ export default function GroupSettingsScreen() {
                   : `/settle-up?groupId=${encodeURIComponent(group.id)}`
               )
             }
+            onOpenBalances={() => router.push(`/group/${group.id}/balances`)}
           />
           <GroupSettingsInvite group={group} />
           <GroupSettingsDanger

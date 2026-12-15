@@ -178,9 +178,7 @@ test.describe("groups", () => {
     await expect(retryBalances).toBeEnabled()
     await expect(retryTotals).toBeEnabled()
     await expect(page.getByText("Nobody owes anybody.")).toHaveCount(0)
-    await expect(
-      page.getByText("Your balances are unchanged.")
-    ).toBeVisible()
+    await expect(page.getByText("Your balances are unchanged.")).toBeVisible()
     await expect(page.getByText("No spending in this range")).toHaveCount(0)
 
     await page.unroute(balances)
@@ -192,7 +190,11 @@ test.describe("groups", () => {
 
     await page.unroute(totals)
     await retryTotals.click()
-    await page.getByRole("button", { name: "All time" }).click()
+    await expect(retryButtons).toHaveCount(0)
+    await expect(
+      page.getByText(/No spending in this range|Spent \$/)
+    ).toBeVisible()
+    await page.getByRole("button", { name: "All time", exact: true }).click()
     await expect(page.getByText(/Spent \$/)).toBeVisible()
     await expect(retryButtons).toHaveCount(0)
   })

@@ -90,12 +90,14 @@ tags: [groups]
 - extendedWaitUntil:
     visible: "Changes [0-9]+ balances[.]"
     timeout: 20000
+- assertVisible: "Off"
 - tapOn:
     text: "Simplify debts"
     rightOf: "(On|Off)"
 - extendedWaitUntil:
     visible: "Changes [0-9]+ balances[.]"
     timeout: 20000
+- assertVisible: "On"
 
 # Members: a person can be added from here.
 - runFlow:

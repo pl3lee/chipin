@@ -1,3 +1,4 @@
+import { sectionState } from "@chipin/core/section-error"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { View } from "react-native"
 
@@ -44,6 +45,13 @@ export default function GroupBalancesScreen() {
   const me = successData(meQuery.data?.data)
   const group = successData(groupQuery.data?.data)
   const balances = successData(balancesQuery.data?.data)
+  const balancesSection = sectionState({
+    data: balances,
+    error: balancesQuery.error,
+    isPending: balancesQuery.isPending,
+    retry: () => void balancesQuery.refetch(),
+    retrying: balancesQuery.isFetching,
+  })
   const pageError = groupQuery.error ?? meQuery.error
 
   const refresh = usePullToRefresh([
@@ -55,9 +63,11 @@ export default function GroupBalancesScreen() {
   const isLoading = groupQuery.isLoading || balancesQuery.isLoading
   const canConvert =
     group !== null &&
-    balances !== null &&
+    balancesSection.state === "ready" &&
     shouldOfferConversion(
-      (balances?.members ?? []).flatMap((member) => member.balances ?? []),
+      (balancesSection.data.members ?? []).flatMap(
+        (member) => member.balances ?? []
+      ),
       group.default_currency
     )
 
@@ -97,9 +107,17 @@ export default function GroupBalancesScreen() {
 
       {group ? (
         <>
-          {balances ? (
+          {balancesSection.state === "loading" ? (
+            <GroupBalancesSkeleton />
+          ) : balancesSection.state === "failed" ? (
+            <SectionError
+              onRetry={balancesSection.retry}
+              retrying={balancesSection.retrying}
+              section="balances"
+            />
+          ) : (
             <GroupBalances
-              balances={balances}
+              balances={balancesSection.data}
               groupId={groupId}
               meId={me?.id ?? ""}
               onRecordPayment={(personId) =>
@@ -107,14 +125,6 @@ export default function GroupBalancesScreen() {
                   `/settle-up?groupId=${encodeURIComponent(groupId)}&personId=${encodeURIComponent(personId)}`
                 )
               }
-            />
-          ) : balancesQuery.isLoading ? (
-            <GroupBalancesSkeleton />
-          ) : (
-            <SectionError
-              onRetry={() => void balancesQuery.refetch()}
-              retrying={balancesQuery.isFetching}
-              section="balances"
             />
           )}
 

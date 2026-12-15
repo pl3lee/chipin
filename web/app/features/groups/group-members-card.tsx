@@ -3,14 +3,20 @@ import type {
   GroupBody,
   GroupMemberBody,
 } from "@chipin/core/generated/model"
-import { canRemoveMember, memberBalanceLine } from "@chipin/core/member-balance"
+import {
+  canRemoveMember,
+  memberBalanceParts,
+} from "@chipin/core/member-balance"
 import { displayName } from "@chipin/core/person"
+import type { SectionState } from "@chipin/core/section-error"
 import { useQueryClient } from "@tanstack/react-query"
 import { LogOut, Plus, TriangleAlert, UserMinus } from "lucide-react"
 import { useState } from "react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
+import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
+import { SectionError } from "~/components/section-error"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import {
   AlertDialog,
@@ -47,7 +53,7 @@ import { pluralize } from "~/lib/plural"
 import { PersonSearch } from "./person-search"
 
 export type GroupMembersCardProps = {
-  balances: GroupBalancesResponseBody | null
+  balances: SectionState<GroupBalancesResponseBody>
   group: GroupBody
   meId: string
 }
@@ -64,6 +70,10 @@ export function GroupMembersCard({
   const removeMember = useDeleteV1GroupsByGroupIdMembersByPersonId()
   const members = group.members ?? []
   const me = members.find((member) => member.id === meId)
+  const balancesData = balances.state === "ready" ? balances.data : null
+  const myBalances = balancesData?.members?.find(
+    (entry) => entry.person.id === meId
+  )?.balances
 
   const [removing, setRemoving] = useState<GroupMemberBody | null>(null)
   const [removeError, setRemoveError] = useState<string | null>(null)
@@ -146,13 +156,26 @@ export function GroupMembersCard({
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
+        {balances.state === "failed" ? (
+          <SectionError
+            onRetry={balances.retry}
+            retrying={balances.retrying}
+            section="balances"
+          />
+        ) : null}
         <ul className="divide-y divide-dashed divide-border">
           {members.map((member) => {
             const isMe = member.id === meId
-            const memberBalances =
-              balances?.members?.find((entry) => entry.person.id === member.id)
-                ?.balances ?? null
-            const canRemove = !balances || canRemoveMember(memberBalances)
+            const memberEntry = balancesData?.members?.find(
+              (entry) => entry.person.id === member.id
+            )
+            const memberBalances = memberEntry?.balances
+            const canRemove = canRemoveMember(memberBalances)
+            const debtInvolvesMe = (balancesData?.debts ?? []).some(
+              (debt) =>
+                (debt.from.id === meId && debt.to.id === member.id) ||
+                (debt.to.id === meId && debt.from.id === member.id)
+            )
 
             return (
               <li
@@ -174,21 +197,38 @@ export function GroupMembersCard({
                         (member.is_placeholder ? " · placeholder" : "")
                       : "Placeholder · not signed in yet"}
                   </p>
-                  {balances ? (
+                  {balancesData ? (
                     <p className="mt-0.5 text-muted-foreground text-xs">
-                      {memberBalanceLine(member, memberBalances, meId)}
+                      {memberBalanceParts(member, memberBalances, meId).map(
+                        (part) =>
+                          part.type === "money" ? (
+                            <Money
+                              amountMinor={part.amountMinor}
+                              currency={part.currency}
+                              key={part.currency}
+                              tone={part.tone}
+                            />
+                          ) : (
+                            part.value
+                          )
+                      )}
                     </p>
                   ) : null}
-                  {balances && !canRemove ? (
+                  {balancesData && memberEntry && !canRemove ? (
                     <button
                       className="mt-0.5 text-accent-foreground text-xs underline underline-offset-4 hover:text-foreground"
-                      onClick={() =>
-                        settleUp.open(
-                          isMe
-                            ? { groupId: group.id }
-                            : { groupId: group.id, personId: member.id }
-                        )
-                      }
+                      onClick={() => {
+                        if (isMe) {
+                          settleUp.open({ groupId: group.id })
+                        } else if (debtInvolvesMe) {
+                          settleUp.open({
+                            groupId: group.id,
+                            personId: member.id,
+                          })
+                        } else {
+                          navigate(`/app/groups/${group.id}/balances`)
+                        }
+                      }}
                       type="button"
                     >
                       Settle up
@@ -318,13 +358,7 @@ export function GroupMembersCard({
             </p>
           </div>
           <Button
-            disabled={
-              balances !== null &&
-              !canRemoveMember(
-                balances.members?.find((entry) => entry.person.id === meId)
-                  ?.balances ?? null
-              )
-            }
+            disabled={!canRemoveMember(myBalances)}
             onClick={() => {
               setLeaveError(null)
               setLeavingOpen(true)

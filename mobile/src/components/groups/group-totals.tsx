@@ -1,5 +1,12 @@
 import { shortDateLabel } from "@chipin/core/date"
+import {
+  rangeFilters,
+  TOTALS_PRESETS,
+  type TotalsPreset,
+  totalsRange,
+} from "@chipin/core/group-totals"
 import { leftOutCurrenciesNote } from "@chipin/core/rate-hint"
+import { sectionState } from "@chipin/core/section-error"
 import { useMemo, useState } from "react"
 import { View } from "react-native"
 
@@ -16,13 +23,7 @@ import {
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { percentOf } from "@/lib/group-debts"
-import {
-  rangeFilters,
-  spentByCurrency,
-  TOTALS_PRESETS,
-  type TotalsPreset,
-  totalsRange,
-} from "@/lib/group-totals"
+import { spentByCurrency } from "@/lib/group-totals"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { radii } from "@/theme/tokens"
 
@@ -110,29 +111,31 @@ export function GroupTotals({
     : []
   const leftOutNote = leftOutCurrenciesNote(insights?.left_out_currencies)
 
-  const isReady = insights !== null && totals !== null
-  const isLoading =
-    !isReady && (insightsQuery.isLoading || totalsQuery.isLoading)
+  const totalsSection = sectionState({
+    data: insights !== null && totals !== null ? { insights, totals } : null,
+    error: insightsQuery.error ?? totalsQuery.error,
+    isPending: insightsQuery.isPending || totalsQuery.isPending,
+    retry: () => {
+      void insightsQuery.refetch()
+      void totalsQuery.refetch()
+    },
+    retrying: insightsQuery.isFetching || totalsQuery.isFetching,
+  })
+  const isReady =
+    totalsSection.state === "ready" && insights !== null && totals !== null
+  const isLoading = totalsSection.state === "loading"
   const isEmpty = spent.length === 0 && categoryData.length === 0
 
   return (
     <View style={{ gap: TOTALS_GAP }}>
-      <Segmented
-        equal
-        onChange={setPreset}
-        options={TOTALS_PRESETS}
-        value={preset}
-      />
+      <Segmented onChange={setPreset} options={TOTALS_PRESETS} value={preset} />
 
       {isLoading ? <GroupTotalsSkeleton compact={compact} /> : null}
 
-      {!isLoading && !isReady ? (
+      {totalsSection.state === "failed" ? (
         <SectionError
-          onRetry={() => {
-            void insightsQuery.refetch()
-            void totalsQuery.refetch()
-          }}
-          retrying={insightsQuery.isFetching || totalsQuery.isFetching}
+          onRetry={totalsSection.retry}
+          retrying={totalsSection.retrying}
           section="totals"
         />
       ) : null}
@@ -167,7 +170,7 @@ export function GroupTotals({
               }}
             >
               <AppText tone="muted" variant="small">
-                Your share {insights.approximate ? "≈ " : ""}
+                Your share {insights.rates_date ? "≈ " : ""}
                 <Money
                   amountMinor={insights.my_share_minor}
                   currency={insights.currency}

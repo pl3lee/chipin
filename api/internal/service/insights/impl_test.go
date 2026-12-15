@@ -153,6 +153,30 @@ func TestGetInsightsConvertsForeignCurrencies(t *testing.T) {
 	require.Empty(t, cmp.Diff([]domainexpense.Expense{{ID: euroID}, {ID: dollarID}}, output.TopExpenses))
 }
 
+func TestGetInsightsRatesDateOnlyFromMyShare(t *testing.T) {
+	t.Parallel()
+
+	service, repository, gateway := newTestService(t)
+	euroPaidID := uuid.MustParse("0195df03-b401-7000-8000-000000030051")
+	dollarShareID := uuid.MustParse("0195df03-b401-7000-8000-000000030052")
+	repository.EXPECT().ListEntriesForPerson(mock.Anything, meID).Return([]domainbalance.Entry{
+		testEntry(euroPaidID.String(), flatID, domainexpense.KindExpense, category.General, "EUR", november,
+			[]split.Payer{payer(meID, 5000)}, []split.Share{share(beaID, 5000)}),
+		testEntry(dollarShareID.String(), uuid.Nil, domainexpense.KindExpense, category.General, "USD", october,
+			[]split.Payer{payer(beaID, 1000)}, []split.Share{share(meID, 1000)}),
+	}, nil)
+	gateway.EXPECT().GetRates(mock.Anything, money.Currency("EUR")).Return(domainfx.Rates{
+		Base: "EUR", Date: "2026-11-19", Quotes: map[money.Currency]string{"USD": "1.2"},
+	}, nil)
+	repository.EXPECT().ListExpenseRecords(mock.Anything, mock.Anything).Return([]domainexpense.Expense{{ID: dollarShareID}}, nil)
+
+	output, err := service.GetInsights(context.Background(), InsightsInput{Me: meID, DefaultCurrency: "USD"})
+	require.NoError(t, err)
+	require.Equal(t, int64(1000), output.MyShareMinor)
+	require.Equal(t, int64(6000), output.PaidMinor)
+	require.Empty(t, output.RatesDate)
+}
+
 func TestGetInsightsLeavesOutUnconvertibleCurrencies(t *testing.T) {
 	t.Parallel()
 

@@ -7,6 +7,7 @@ import {
 } from "@chipin/core/group-totals"
 import { minorExponent } from "@chipin/core/money"
 import { leftOutCurrenciesNote } from "@chipin/core/rate-hint"
+import { sectionState } from "@chipin/core/section-error"
 import { ChartPie } from "lucide-react"
 import { useMemo, useState } from "react"
 import type { TooltipContentProps } from "recharts"
@@ -152,10 +153,21 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
       ? (totalsQuery.data.data.totals ?? [])
       : null
   const totals = totalsData ?? []
-  const hasData = insights !== null && totalsData !== null
-  const isLoading =
-    !hasData && (insightsQuery.isLoading || totalsQuery.isLoading)
-  const loadFailed = !hasData && !isLoading
+  const totalsSection = sectionState({
+    data:
+      insights !== null && totalsData !== null
+        ? { insights, totals: totalsData }
+        : null,
+    error: insightsQuery.error ?? totalsQuery.error,
+    isPending: insightsQuery.isPending || totalsQuery.isPending,
+    retry: () => {
+      void insightsQuery.refetch()
+      void totalsQuery.refetch()
+    },
+    retrying: insightsQuery.isFetching || totalsQuery.isFetching,
+  })
+  const isLoading = totalsSection.state === "loading"
+  const loadFailed = totalsSection.state === "failed"
 
   const spent = spentByCurrency(totals)
   const hasSpend = spent.some((total) => total.amountMinor > 0)
@@ -215,11 +227,8 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
         <TotalsSkeleton />
       ) : loadFailed ? (
         <SectionError
-          onRetry={() => {
-            void insightsQuery.refetch()
-            void totalsQuery.refetch()
-          }}
-          retrying={insightsQuery.isFetching || totalsQuery.isFetching}
+          onRetry={totalsSection.retry}
+          retrying={totalsSection.retrying}
           section="totals"
         />
       ) : !hasSpend && categoryData.length === 0 ? (
@@ -251,7 +260,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
             ))}
             <div className="flex items-baseline justify-between gap-3">
               <p>
-                Your share {insights.approximate ? "≈ " : ""}
+                Your share {insights.rates_date ? "≈ " : ""}
                 <Money
                   amountMinor={insights.my_share_minor}
                   className="font-medium text-foreground"

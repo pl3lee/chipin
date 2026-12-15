@@ -4,7 +4,8 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
+import type { GetV1GroupsByGroupIdBalancesSimplify } from './getV1GroupsByGroupIdBalancesSimplify';
 
 export type GetV1GroupsByGroupIdBalancesParams = {
-  simplify?: string;
+  simplify?: GetV1GroupsByGroupIdBalancesSimplify;
 };

@@ -14,7 +14,7 @@ export function GroupBalancesPage() {
   const { balances, group, groupId, isLoading, me } = useGroupPage()
   const settleUp = useSettleUp()
 
-  if (isLoading && !group) {
+  if (isLoading) {
     return <GroupPageSkeleton />
   }
 
@@ -28,7 +28,7 @@ export function GroupBalancesPage() {
       <div className="mt-6 grid gap-8">
         {balances.state === "loading" ? (
           <Skeleton className="h-24 w-full" />
-        ) : balances.state === "failed" || !balances.data ? (
+        ) : balances.state === "failed" ? (
           <SectionError
             onRetry={balances.retry}
             retrying={balances.retrying}

@@ -5,8 +5,19 @@ type SimplifyDebt = {
   to: { id: string }
 }
 
-const debtKey = (debt: SimplifyDebt): string =>
-  `${debt.from.id}\u0000${debt.to.id}\u0000${debt.currency}`
+const debtPair = (debt: SimplifyDebt) => {
+  const first = debt.from.id <= debt.to.id ? debt.from.id : debt.to.id
+  const second = debt.from.id <= debt.to.id ? debt.to.id : debt.from.id
+  return {
+    amount: debt.from.id === first ? debt.amount_minor : -debt.amount_minor,
+    key:
+      first +
+      String.fromCharCode(0) +
+      second +
+      String.fromCharCode(0) +
+      debt.currency,
+  }
+}
 
 export const simplifyChangeCount = (
   current: readonly SimplifyDebt[] | null | undefined,
@@ -15,7 +26,8 @@ export const simplifyChangeCount = (
   const amounts = (debts: readonly SimplifyDebt[] | null | undefined) => {
     const byKey = new Map<string, number>()
     for (const debt of debts ?? []) {
-      byKey.set(debtKey(debt), debt.amount_minor)
+      const pair = debtPair(debt)
+      byKey.set(pair.key, pair.amount)
     }
     return byKey
   }

@@ -20,7 +20,7 @@ export function Segmented<T extends string>({
   /** Split one row into equal segments instead of a wrapping row of pills. */
   equal?: boolean
   onChange: (next: T) => void
-  options: readonly { id: T; label: string; short?: string }[]
+  options: readonly { id: T; label: string }[]
   value: T
 }) {
   const { colors } = useTheme()
@@ -63,7 +63,7 @@ export function Segmented<T extends string>({
               tone={selected ? "accent" : "ink"}
               variant="small"
             >
-              {equal ? (option.short ?? option.label) : option.label}
+              {option.label}
             </AppText>
           </Pressable>
         )

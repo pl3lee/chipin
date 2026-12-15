@@ -38,7 +38,7 @@ type ListBalancesOutput struct {
 type GroupBalancesInput struct {
 	Authorization string `header:"Authorization"`
 	GroupID       string `path:"groupId" apicheck:"required,uuid_not_nil"`
-	Simplify      string `query:"simplify"`
+	Simplify      string `query:"simplify" enum:"true,false"`
 }
 
 type GroupBalancesOutput struct {

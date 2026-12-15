@@ -3,8 +3,12 @@ import type {
   GroupBody,
   GroupMemberBody,
 } from "@chipin/core/generated/model"
-import { canRemoveMember, memberBalanceLine } from "@chipin/core/member-balance"
+import {
+  canRemoveMember,
+  memberBalanceParts,
+} from "@chipin/core/member-balance"
 import { displayName } from "@chipin/core/person"
+import type { SectionState } from "@chipin/core/section-error"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
@@ -12,6 +16,8 @@ import { Alert, Pressable, View } from "react-native"
 import { Avatar } from "@/components/avatar"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { Divider } from "@/components/divider"
+import { Money } from "@/components/money"
+import { SectionError } from "@/components/section-error"
 import {
   SkeletonBlock,
   SkeletonCircle,
@@ -50,12 +56,14 @@ export function GroupSettingsMembers({
   group,
   meId,
   onLeft,
+  onOpenBalances,
   onSettleUp,
 }: {
-  balances: GroupBalancesResponseBody | null
+  balances: SectionState<GroupBalancesResponseBody>
   group: GroupBody
   meId: string
   onLeft: () => void
+  onOpenBalances: () => void
   onSettleUp: (personId: string | null) => void
 }) {
   const { colors } = useTheme()
@@ -64,10 +72,11 @@ export function GroupSettingsMembers({
   const removeMember = useDeleteV1GroupsByGroupIdMembersByPersonId()
   const members = group.members ?? []
   const me = members.find((member) => member.id === meId)
-  const myBalances =
-    balances?.members?.find((entry) => entry.person.id === meId)?.balances ??
-    null
-  const canLeave = !balances || canRemoveMember(myBalances)
+  const balancesData = balances.state === "ready" ? balances.data : null
+  const myBalances = balancesData?.members?.find(
+    (entry) => entry.person.id === meId
+  )?.balances
+  const canLeave = canRemoveMember(myBalances)
 
   const [newPerson, setNewPerson] = useState<NewPerson | null>(null)
   const [searchKey, setSearchKey] = useState(0)
@@ -163,12 +172,25 @@ export function GroupSettingsMembers({
       description="A member leaves or is removed only when their balance in every currency is zero."
       title="Members"
     >
+      {balances.state === "failed" ? (
+        <SectionError
+          onRetry={balances.retry}
+          retrying={balances.retrying}
+          section="balances"
+        />
+      ) : null}
       {members.map((member, index) => {
         const isMe = member.id === meId
-        const memberBalances =
-          balances?.members?.find((entry) => entry.person.id === member.id)
-            ?.balances ?? null
-        const canRemove = !balances || canRemoveMember(memberBalances)
+        const memberEntry = balancesData?.members?.find(
+          (entry) => entry.person.id === member.id
+        )
+        const memberBalances = memberEntry?.balances
+        const canRemove = canRemoveMember(memberBalances)
+        const debtInvolvesMe = (balancesData?.debts ?? []).some(
+          (debt) =>
+            (debt.from.id === meId && debt.to.id === member.id) ||
+            (debt.to.id === meId && debt.from.id === member.id)
+        )
 
         return (
           <View key={member.id}>
@@ -190,16 +212,35 @@ export function GroupSettingsMembers({
                       (member.is_placeholder ? " · placeholder" : "")
                     : "Placeholder · not signed in yet"}
                 </AppText>
-                {balances ? (
+                {balancesData ? (
                   <AppText tone="muted" variant="caption">
-                    {memberBalanceLine(member, memberBalances, meId)}
+                    {memberBalanceParts(member, memberBalances, meId).map(
+                      (part) =>
+                        part.type === "money" ? (
+                          <Money
+                            amountMinor={part.amountMinor}
+                            currency={part.currency}
+                            key={part.currency}
+                            tone={part.tone}
+                            variant="caption"
+                          />
+                        ) : (
+                          part.value
+                        )
+                    )}
                   </AppText>
                 ) : null}
-                {balances && !canRemove ? (
+                {balancesData && memberEntry && !canRemove ? (
                   <Pressable
                     accessibilityRole="button"
                     hitSlop={8}
-                    onPress={() => onSettleUp(isMe ? null : member.id)}
+                    onPress={() =>
+                      isMe
+                        ? onSettleUp(null)
+                        : debtInvolvesMe
+                          ? onSettleUp(member.id)
+                          : onOpenBalances()
+                    }
                     style={({ pressed }) => ({
                       alignSelf: "flex-start",
                       justifyContent: "center",

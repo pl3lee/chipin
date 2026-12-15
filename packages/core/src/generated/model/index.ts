@@ -54,6 +54,7 @@ export * from './getV1ExpensesParams';
 export * from './getV1ExportExpensesCsvParams';
 export * from './getV1FxRatesParams';
 export * from './getV1GroupsByGroupIdBalancesParams';
+export * from './getV1GroupsByGroupIdBalancesSimplify';
 export * from './getV1GroupsByGroupIdTotalsParams';
 export * from './getV1GroupsParams';
 export * from './getV1InsightsParams';

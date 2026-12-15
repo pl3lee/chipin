@@ -805,8 +805,9 @@ lines is read from its items. Rules:
 - `POST /v1/reminders` `{ person_id, group_id? }` → 204, records `reminder_sent`.
 - `GET /v1/insights?group_id&date_from&date_to` → my share in my default currency (other
   currencies converted, `approximate: true` when any were): `{ currency, approximate,
-  rates_date (string date or null: the latest quote date the conversion used, null when
-  nothing was converted), left_out_currencies: [string], my_share_minor, paid_minor,
+  rates_date (string date or null: the latest quote date used converting my share, null
+  when my share needed no conversion), left_out_currencies: [string], my_share_minor,
+  paid_minor,
   by_category: [{ category, amount_minor }], by_month: [{ month: "2026-11", my_share_minor,
   paid_minor }], top_expenses: [Expense] }`. Amounts in a currency that has no rate, or all foreign amounts
   while rates are unavailable, are left out of every figure instead of failing the read, and their

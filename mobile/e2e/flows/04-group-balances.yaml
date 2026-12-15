@@ -24,7 +24,7 @@ tags: [groups]
     visible: "Spent €1,810[.]40 [(]in EUR[)]"
     timeout: 20000
 - assertVisible: "Your share ≈ [$]462[.]21"
-- assertVisible: "at Jan 15 rates"
+- assertVisible: "at Jan 15(, 2026)? rates"
 
 # Balances and totals: every member, the debts note and the charts.
 - runFlow:

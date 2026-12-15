@@ -101,18 +101,18 @@ func (s *InsightsServiceImpl) GetInsights(ctx context.Context, input InsightsInp
 	}
 
 	converter := insightConverter{cache: rates.NewCache(s.fxGateway), target: input.DefaultCurrency, leftOut: make(map[money.Currency]struct{})}
-	myShareTotal, err := converter.sum(ctx, myShareByCurrency)
+	myShareTotal, err := converter.sum(ctx, myShareByCurrency, true)
 	if err != nil {
 		return InsightsOutput{}, fmt.Errorf("convert insights: %w", err)
 	}
-	paidTotal, err := converter.sum(ctx, paidByCurrency)
+	paidTotal, err := converter.sum(ctx, paidByCurrency, false)
 	if err != nil {
 		return InsightsOutput{}, fmt.Errorf("convert insights: %w", err)
 	}
 
 	byCategory := make([]CategoryAmount, 0, len(shareByCategory))
 	for categoryID, amounts := range shareByCategory {
-		amount, convertErr := converter.sum(ctx, amounts)
+		amount, convertErr := converter.sum(ctx, amounts, true)
 		if convertErr != nil {
 			return InsightsOutput{}, fmt.Errorf("convert category insights: %w", convertErr)
 		}
@@ -131,11 +131,11 @@ func (s *InsightsServiceImpl) GetInsights(ctx context.Context, input InsightsInp
 	months := monthSpan(start, end)
 	byMonth := make([]MonthAmount, 0, len(months))
 	for _, month := range months {
-		myShare, convertErr := converter.sum(ctx, shareByMonth[month])
+		myShare, convertErr := converter.sum(ctx, shareByMonth[month], true)
 		if convertErr != nil {
 			return InsightsOutput{}, fmt.Errorf("convert month insights: %w", convertErr)
 		}
-		paid, convertErr := converter.sum(ctx, paidByMonth[month])
+		paid, convertErr := converter.sum(ctx, paidByMonth[month], false)
 		if convertErr != nil {
 			return InsightsOutput{}, fmt.Errorf("convert month insights: %w", convertErr)
 		}
@@ -144,7 +144,7 @@ func (s *InsightsServiceImpl) GetInsights(ctx context.Context, input InsightsInp
 
 	kept := candidates[:0]
 	for _, candidate := range candidates {
-		convertedShare, included, convertErr := converter.convert(ctx, candidate.myShare, candidate.currency)
+		convertedShare, included, convertErr := converter.convert(ctx, candidate.myShare, candidate.currency, true)
 		if convertErr != nil {
 			return InsightsOutput{}, fmt.Errorf("convert top expense share: %w", convertErr)
 		}
@@ -183,7 +183,7 @@ func (s *InsightsServiceImpl) GetInsights(ctx context.Context, input InsightsInp
 		Currency:          input.DefaultCurrency,
 		LeftOutCurrencies: converter.leftOutCurrencies(),
 		Approximate:       converter.approximate,
-		RatesDate:         converter.ratesDate,
+		RatesDate:         converter.shareRatesDate,
 		MyShareMinor:      myShareTotal,
 		PaidMinor:         paidTotal,
 		ByCategory:        byCategory,
@@ -380,14 +380,14 @@ func containsPerson(people []domainuser.User, personID uuid.UUID) bool {
 }
 
 type insightConverter struct {
-	cache       *rates.Cache
-	target      money.Currency
-	leftOut     map[money.Currency]struct{}
-	approximate bool
-	ratesDate   string
+	cache          *rates.Cache
+	target         money.Currency
+	leftOut        map[money.Currency]struct{}
+	approximate    bool
+	shareRatesDate string
 }
 
-func (c *insightConverter) convert(ctx context.Context, amount int64, currency money.Currency) (int64, bool, error) {
+func (c *insightConverter) convert(ctx context.Context, amount int64, currency money.Currency, isMyShare bool) (int64, bool, error) {
 	if currency == c.target || amount == 0 {
 		return amount, true, nil
 	}
@@ -400,17 +400,17 @@ func (c *insightConverter) convert(ctx context.Context, amount int64, currency m
 		return 0, false, err
 	}
 	c.approximate = true
-	if converted.RatesDate > c.ratesDate {
-		c.ratesDate = converted.RatesDate
+	if isMyShare && converted.RatesDate > c.shareRatesDate {
+		c.shareRatesDate = converted.RatesDate
 	}
 
 	return converted.AmountMinor, true, nil
 }
 
-func (c *insightConverter) sum(ctx context.Context, amounts map[money.Currency]int64) (int64, error) {
+func (c *insightConverter) sum(ctx context.Context, amounts map[money.Currency]int64, isMyShare bool) (int64, error) {
 	var total int64
 	for currency, amount := range amounts {
-		converted, included, err := c.convert(ctx, amount, currency)
+		converted, included, err := c.convert(ctx, amount, currency, isMyShare)
 		if err != nil {
 			return 0, err
 		}

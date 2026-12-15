@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { sectionLoadError } from "./section-error"
+import { sectionLoadError, sectionState } from "./section-error"
 
 describe("sectionLoadError", () => {
   it("names each section that failed to load", () => {
@@ -18,5 +18,45 @@ describe("sectionLoadError", () => {
       title: "Couldn't load balances.",
       body: "Your balances are unchanged.",
     })
+  })
+})
+
+describe("sectionState", () => {
+  const retry = () => {}
+
+  it("is ready with data even when the latest refetch failed", () => {
+    expect(
+      sectionState<string>({
+        data: "rows",
+        error: new Error("x"),
+        isPending: false,
+        retry,
+        retrying: false,
+      })
+    ).toEqual({ data: "rows", state: "ready" })
+  })
+
+  it("is loading only while the first read is pending", () => {
+    expect(
+      sectionState<string>({
+        data: null,
+        error: null,
+        isPending: true,
+        retry,
+        retrying: true,
+      })
+    ).toEqual({ state: "loading" })
+  })
+
+  it("is failed with its retry once the read settled without data", () => {
+    expect(
+      sectionState<string>({
+        data: null,
+        error: new Error("x"),
+        isPending: false,
+        retry,
+        retrying: false,
+      })
+    ).toEqual({ retry, retrying: false, state: "failed" })
   })
 })

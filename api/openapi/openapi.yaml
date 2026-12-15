@@ -4316,6 +4316,9 @@ paths:
           in: query
           name: simplify
           schema:
+            enum:
+              - "true"
+              - "false"
             type: string
       responses:
         "200":

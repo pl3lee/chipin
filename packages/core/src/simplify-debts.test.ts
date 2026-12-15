@@ -32,6 +32,15 @@ describe("simplifyChangeCount", () => {
     expect(simplifyChangeCount(null, [])).toBe(0)
   })
 
+  it("counts a reversed pair once, by signed amount", () => {
+    expect(
+      simplifyChangeCount([debt("a", "b", 100)], [debt("b", "a", 100)])
+    ).toBe(1)
+    expect(
+      simplifyChangeCount([debt("a", "b", 100)], [debt("a", "b", 100)])
+    ).toBe(0)
+  })
+
   it("keeps currencies apart", () => {
     expect(
       simplifyChangeCount(

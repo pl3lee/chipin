@@ -11,6 +11,7 @@ import type {
   GroupBody,
 } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
+import type { SectionState } from "@chipin/core/section-error"
 import {
   simplifyChangeCount,
   simplifyChangeLine,
@@ -81,7 +82,7 @@ import { useGroupArchive } from "./use-group-archive"
 import { useGroupInviteUrl } from "./use-invite-url"
 
 export type GroupSettingsProps = {
-  balances: GroupBalancesResponseBody | null
+  balances: SectionState<GroupBalancesResponseBody>
   group: GroupBody
   meId: string
 }
@@ -247,27 +248,42 @@ function SimplifyDebtsCard({
   group,
   meId,
 }: {
-  balances: GroupBalancesResponseBody | null
+  balances: SectionState<GroupBalancesResponseBody>
   group: GroupBody
   meId: string
 }) {
   const queryClient = useQueryClient()
   const update = usePatchV1GroupsByGroupId()
   const [formError, setFormError] = useState<string | null>(null)
+  const [previewError, setPreviewError] = useState<string | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
   const alternateQuery = useGetV1GroupsByGroupIdBalances(group.id, {
     simplify: group.simplify_debts ? "false" : "true",
   })
   const alternate =
     alternateQuery.data?.status === 200 ? alternateQuery.data.data : null
-  const changeCount =
-    balances && alternate
-      ? simplifyChangeCount(balances.debts ?? [], alternate.debts ?? [])
+  const current =
+    balances.state === "ready" &&
+    balances.data.simplified === group.simplify_debts
+      ? balances.data
       : null
-  const previewDebts = toDebtLines(alternate?.debts)
+  const previewData =
+    alternate !== null && alternate.simplified === !group.simplify_debts
+      ? alternate
+      : null
+  const canPreview = current !== null && previewData !== null
+  const changeCount =
+    current && previewData
+      ? simplifyChangeCount(current.debts ?? [], previewData.debts ?? [])
+      : null
+  const previewDebts = toDebtLines(previewData?.debts)
 
-  const toggle = async (checked: boolean): Promise<boolean> => {
+  const toggle = async (
+    checked: boolean,
+    fromPreview = false
+  ): Promise<boolean> => {
     setFormError(null)
+    setPreviewError(null)
     try {
       await update.mutateAsync({
         data: { simplify_debts: checked },
@@ -279,7 +295,11 @@ function SimplifyDebtsCard({
       )
       return true
     } catch (error) {
-      setFormError(errorMessage(error))
+      if (fromPreview) {
+        setPreviewError(errorMessage(error))
+      } else {
+        setFormError(errorMessage(error))
+      }
       return false
     }
   }
@@ -294,7 +314,7 @@ function SimplifyDebtsCard({
           <Switch
             aria-label="Simplify debts"
             checked={group.simplify_debts}
-            disabled={update.isPending}
+            disabled={update.isPending || !canPreview}
             onCheckedChange={(checked) => {
               void toggle(checked)
             }}
@@ -312,7 +332,10 @@ function SimplifyDebtsCard({
               {" "}
               <button
                 className="text-foreground underline underline-offset-4 hover:text-accent-foreground"
-                onClick={() => setPreviewOpen(true)}
+                onClick={() => {
+                  setPreviewError(null)
+                  setPreviewOpen(true)
+                }}
                 type="button"
               >
                 Preview
@@ -327,7 +350,15 @@ function SimplifyDebtsCard({
         </Alert>
       ) : null}
 
-      <Dialog onOpenChange={setPreviewOpen} open={previewOpen}>
+      <Dialog
+        onOpenChange={(open) => {
+          setPreviewOpen(open)
+          if (!open) {
+            setPreviewError(null)
+          }
+        }}
+        open={previewOpen}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Debts after this change</DialogTitle>
@@ -362,12 +393,20 @@ function SimplifyDebtsCard({
                       amountMinor={debt.amountMinor}
                       className="shrink-0 font-medium"
                       currency={debt.currency}
+                      tone={iOwe ? "owe" : owesMe ? "owed" : "muted"}
                     />
                   </li>
                 )
               })}
             </ul>
           )}
+          {previewError ? (
+            <div className="px-6">
+              <Alert variant="destructive">
+                <AlertDescription>{previewError}</AlertDescription>
+              </Alert>
+            </div>
+          ) : null}
           <DialogFooter>
             <Button onClick={() => setPreviewOpen(false)} variant="ghost">
               Cancel
@@ -375,7 +414,7 @@ function SimplifyDebtsCard({
             <Button
               disabled={update.isPending}
               onClick={() => {
-                void toggle(!group.simplify_debts).then((done) => {
+                void toggle(!group.simplify_debts, true).then((done) => {
                   if (done) {
                     setPreviewOpen(false)
                   }

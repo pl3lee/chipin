@@ -179,7 +179,21 @@ func TestBalancesRoutes_GroupBalancesPassesSimplifyQuery(t *testing.T) {
 	var body balancesapi.GroupBalancesResponseBody
 	resp := apitest.DoJSON(t, handler, http.MethodGet, "/v1/groups/"+groupID.String()+"/balances?simplify=false", nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.False(t, body.Simplified)
+	require.Empty(t, cmp.Diff(balancesapi.GroupBalancesResponseBody{
+		Members:    []balancesapi.MemberBalancesBody{},
+		Debts:      []balancesapi.DebtBody{},
+		Simplified: false,
+	}, body))
+}
+
+func TestBalancesRoutes_GroupBalancesRejectsBadSimplifyValue(t *testing.T) {
+	t.Parallel()
+
+	authSvc := sharedapi.NewAuthServiceMock(t)
+	service := balancesapi.NewServiceMock(t)
+	handler := newBalancesHandler(t, service, authSvc)
+
+	apitest.AssertStatus(t, apitest.DoJSON(t, handler, http.MethodGet, "/v1/groups/"+groupID.String()+"/balances?simplify=yes", nil, nil, apitest.WithHeader("Authorization", "Bearer unit-token")), http.StatusUnprocessableEntity)
 }
 
 func TestBalancesRoutes_GroupBalancesHidesUnknownGroups(t *testing.T) {

@@ -22,7 +22,7 @@ export function GroupSettingsPage() {
       <GroupSubPageHeader group={group} title="Settings" />
       <div className="mt-6">
         <GroupSettings
-          balances={balances.data}
+          balances={balances}
           key={group.id}
           group={group}
           meId={me.id}

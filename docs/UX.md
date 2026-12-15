@@ -261,8 +261,19 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 - **Balances & totals** (`/app/groups/:id/balances`): everyone's balance, the debts list with a
   one-line note about simplified debts, and the spending charts (my share is never an invented
   amount; when some currencies had no rate, one muted line under my share names them: "Leaves
-  out amounts in XYZ: no exchange rate."). **Settings**
-  (`/app/groups/:id/settings`): as before. No tab bar on the group page.
+  out amounts in XYZ: no exchange rate."). Periods are named in words ("This month", "Last 3
+  months", "This year", "All time"). Each currency's spend reads "Spent $412.00 (in USD)". My
+  share reads "Your share $230.00", or "Your share \u2248 $230.00" with "at Dec 12 rates" at the
+  right when my share was converted; the \u2248 and the rate date describe my share only. No tab
+  bar on the group page.
+- **Settings** (`/app/groups/:id/settings`): each member row carries its balance line under the
+  name ("Zoe is owed \u20ac20.00.", "Settled up in this group.", "You owe $45.00."). Remove and
+  Leave group stay disabled while a member's balance is open in any currency, with a "Settle up"
+  link under the line. The Simplify debts card states "Fewer transfers settle the whole group.",
+  then how many balances the change would change ("Changes 3 balances.") with a Preview link;
+  the preview lists the debts after the change and its primary button applies the setting. When
+  balances cannot load, the members card shows the balances section error with its own retry and
+  Remove and Leave stay disabled.
 - A section that fails to load replaces only itself, with its own retry ("Couldn't load
   balances.", "Couldn't load totals."); the other sections stay usable. When a section already
   shows data, a failed refresh keeps showing that data instead of the error. The empty state
