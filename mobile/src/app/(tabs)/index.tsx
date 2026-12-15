@@ -210,12 +210,13 @@ function ConversionLine({
         accessibilityRole="button"
         onPress={onOpen}
         style={({ pressed }) => ({
-          alignItems: "center",
+          alignItems: "flex-start",
           flexDirection: "row",
           gap: 6,
           minHeight: 44,
           opacity: pressed ? 0.65 : 1,
           paddingHorizontal: 12,
+          paddingVertical: 12,
         })}
       >
         <Ionicons
@@ -224,6 +225,7 @@ function ConversionLine({
           size={18}
         />
         <AppText
+          numberOfLines={undefined}
           style={{ flex: 1, flexShrink: 1 }}
           tone="muted"
           variant="small"

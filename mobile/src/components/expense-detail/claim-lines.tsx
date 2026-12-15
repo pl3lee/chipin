@@ -81,17 +81,13 @@ export function ClaimLines({
   const [mineSession, setMineSession] = useState(0)
 
   const openPicker = () => {
-    setPickerOpen(false)
-    setMineOpen(false)
     setPickerSession((session) => session + 1)
-    requestAnimationFrame(() => setPickerOpen(true))
+    setPickerOpen(true)
   }
 
   const openMine = () => {
-    setPickerOpen(false)
-    setMineOpen(false)
     setMineSession((session) => session + 1)
-    requestAnimationFrame(() => setMineOpen(true))
+    setMineOpen(true)
   }
 
   return (
@@ -141,7 +137,6 @@ export function ClaimLines({
         expense={expense}
         key={`picker-${pickerSession}`}
         onClose={() => setPickerOpen(false)}
-        onDismissed={() => setPickerOpen(false)}
         onPick={onLongPress}
         visible={pickerOpen}
       />
@@ -154,7 +149,6 @@ export function ClaimLines({
             setMineOpen(false)
           }
         }}
-        onDismissed={() => setMineOpen(false)}
         onSave={onSaveMyClaims}
         onSaved={() => setMineOpen(false)}
         saving={savingMine}
@@ -167,13 +161,11 @@ export function ClaimLines({
 function ClaimLinePickerSheet({
   expense,
   onClose,
-  onDismissed,
   onPick,
   visible,
 }: {
   expense: Expense
   onClose: () => void
-  onDismissed: () => void
   onPick: (item: Item) => void
   visible: boolean
 }) {
@@ -181,11 +173,7 @@ function ClaimLinePickerSheet({
   const { height } = useWindowDimensions()
 
   return (
-    <BottomSheetModal
-      onClose={onClose}
-      onDismissed={onDismissed}
-      visible={visible}
-    >
+    <BottomSheetModal onClose={onClose} visible={visible}>
       <SafeAreaView
         edges={["bottom", "left", "right"]}
         style={{
@@ -260,7 +248,6 @@ function ClaimMineSheet({
   expense,
   meId,
   onClose,
-  onDismissed,
   onSave,
   onSaved,
   saving,
@@ -269,7 +256,6 @@ function ClaimMineSheet({
   expense: Expense
   meId: string
   onClose: () => void
-  onDismissed: () => void
   onSave: (changes: readonly ClaimChange<Item>[]) => Promise<boolean>
   onSaved: () => void
   saving: boolean
@@ -312,11 +298,7 @@ function ClaimMineSheet({
   }
 
   return (
-    <BottomSheetModal
-      onClose={onClose}
-      onDismissed={onDismissed}
-      visible={visible}
-    >
+    <BottomSheetModal onClose={onClose} visible={visible}>
       <SafeAreaView
         edges={["bottom", "left", "right"]}
         style={{
@@ -561,7 +543,6 @@ export function ClaimForSheet({
   loading,
   meId,
   onClose,
-  onDismissed,
   onSetClaim,
   onSplitAmongEveryone,
   people,
@@ -571,7 +552,6 @@ export function ClaimForSheet({
   loading: boolean
   meId: string
   onClose: () => void
-  onDismissed?: () => void
   onSetClaim: (personId: string, claimed: boolean) => void
   onSplitAmongEveryone: () => void
   people: readonly ClaimablePerson[]
@@ -595,11 +575,7 @@ export function ClaimForSheet({
   } as const
 
   return (
-    <BottomSheetModal
-      onClose={onClose}
-      onDismissed={onDismissed}
-      visible={item !== null}
-    >
+    <BottomSheetModal onClose={onClose} visible={item !== null}>
       <SafeAreaView
         edges={["bottom", "left", "right"]}
         style={{

@@ -274,16 +274,20 @@ export function GroupSettingsSplit({
             <AppText tone="muted" variant="caption">
               {group.simplify_debts ? "On" : "Off"}
             </AppText>
-            <Switch
-              accessible={false}
-              disabled={anySavePending}
-              importantForAccessibility="no"
-              ios_backgroundColor={colors.cardAlt}
-              pointerEvents="none"
-              thumbColor={group.simplify_debts ? colors.accent : colors.card}
-              trackColor={{ false: colors.cardAlt, true: colors.accentSoft }}
-              value={group.simplify_debts}
-            />
+            <View pointerEvents="none">
+              <Switch
+                accessible={false}
+                disabled={anySavePending}
+                importantForAccessibility="no"
+                ios_backgroundColor={colors.cardAlt}
+                thumbColor={group.simplify_debts ? colors.accent : colors.card}
+                trackColor={{
+                  false: colors.cardAlt,
+                  true: colors.accentSoft,
+                }}
+                value={group.simplify_debts}
+              />
+            </View>
           </Pressable>
         }
         description="Fewer transfers settle the whole group."

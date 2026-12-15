@@ -136,6 +136,7 @@ export default function ExpenseDetailScreen() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [pendingComments, setPendingComments] = useState<CommentBody[]>([])
   const [claimSheetItemId, setClaimSheetItemId] = useState<string | null>(null)
+  const [claimSheetSession, setClaimSheetSession] = useState(0)
   const [pendingClaimItemId, setPendingClaimItemId] = useState<string | null>(
     null
   )
@@ -546,7 +547,10 @@ export default function ExpenseDetailScreen() {
                           confirmItemClaims.mutate({ expenseId: expense.id })
                         }
                       }}
-                      onLongPress={(item) => setClaimSheetItemId(item.id)}
+                      onLongPress={(item) => {
+                        setClaimSheetSession((session) => session + 1)
+                        setClaimSheetItemId(item.id)
+                      }}
                       onToggle={(item) =>
                         void setClaim(item, {
                           personId: meId,
@@ -668,10 +672,10 @@ export default function ExpenseDetailScreen() {
 
         <ClaimForSheet
           item={claimSheetItem}
+          key={`claimfor-${claimSheetSession}`}
           loading={groupQuery.isLoading}
           meId={meId}
           onClose={() => setClaimSheetItemId(null)}
-          onDismissed={() => setClaimSheetItemId(null)}
           onSetClaim={(personId, claimed) => {
             if (claimSheetItem) {
               void setClaim(claimSheetItem, { personId, claimed })

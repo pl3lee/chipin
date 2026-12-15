@@ -265,7 +265,7 @@ export default function FriendScreen() {
               </AppText>
               <ConvertedAmount
                 converted={toConvertedAmount(body?.converted)}
-                direction="sentence"
+                direction="fragment"
               />
               {person.is_deleted ? (
                 <AppText tone="muted" variant="caption">
