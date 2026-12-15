@@ -71,21 +71,24 @@ export default function SettingsRoute() {
         }}
         value={activeTab}
       >
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:inline-flex sm:h-9 sm:w-fit">
+        <TabsList className="w-full justify-start sm:w-fit">
           <TabsTrigger value="profile">
-            <UserRound />
+            <UserRound className="hidden min-[480px]:block" />
             Profile
           </TabsTrigger>
           <TabsTrigger value="agents">
-            <Bot />
+            <Bot className="hidden min-[480px]:block" />
             Agents
           </TabsTrigger>
           <TabsTrigger value="import">
-            <ArrowLeftRight />
-            Import &amp; export
+            <ArrowLeftRight className="hidden min-[480px]:block" />
+            <span className="min-[480px]:hidden">Import</span>
+            <span className="hidden min-[480px]:inline">
+              Import &amp; export
+            </span>
           </TabsTrigger>
           <TabsTrigger value="recurring">
-            <Repeat />
+            <Repeat className="hidden min-[480px]:block" />
             Recurring
           </TabsTrigger>
         </TabsList>
@@ -104,7 +107,7 @@ export default function SettingsRoute() {
         </TabsContent>
       </Tabs>
 
-      <DeleteAccountSection />
+      {activeTab === "profile" ? <DeleteAccountSection /> : null}
 
       <footer className="mt-10 border-border border-t pt-4">
         <LegalLinks />

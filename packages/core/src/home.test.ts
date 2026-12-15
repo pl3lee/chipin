@@ -7,14 +7,23 @@ import type {
 } from "./generated/model"
 
 import {
+  HOME_SUMMARY_LABELS,
   type HomeBalances,
+  homeConversionBreakdown,
   homeConversionLine,
   homeConversionParts,
+  homeConversionSourceCurrencies,
   homeFigures,
+  homeNetGroups,
   homePeople,
+  homePersonApproxLine,
+  homePersonApproxParts,
+  homePersonBalanceLine,
+  homePersonBalanceParts,
   homePersonSourcesLine,
   homeStanding,
   homeSummary,
+  homeSummaryGroups,
 } from "./home"
 
 const person = (id: string, name: string): Person => ({
@@ -366,11 +375,11 @@ describe("homeConversionLine", () => {
       { amountMinor: 4821, currency: "EUR", direction: "owed" },
     ])
     expect(homeConversionLine(figures)).toBe(
-      "Includes €48.21 converted at today's rate"
+      "Includes €48.21, converted at today's rate."
     )
   })
 
-  it("joins several converted currencies with and", () => {
+  it("joins several converted currencies with commas, a final and and the rate clause", () => {
     const figures = homeFigures(
       balances({
         totals: [
@@ -382,7 +391,7 @@ describe("homeConversionLine", () => {
     )
 
     expect(homeConversionLine(figures)).toBe(
-      "Includes €40.00 and £10.00 converted at today's rate"
+      "Includes €40.00 and £10.00, converted at today's rate."
     )
   })
 
@@ -398,7 +407,24 @@ describe("homeConversionLine", () => {
       { amountMinor: 4000, currency: "EUR", direction: "owe" },
     ])
     expect(homeConversionLine(figures)).toBe(
-      "Includes €40.00 owed to you and €40.00 you owe converted at today's rate"
+      "Includes €40.00 owed to you and €40.00 you owe, converted at today's rate."
+    )
+  })
+
+  it("joins three or more currencies with an Oxford comma", () => {
+    const figures = homeFigures(
+      balances({
+        totals: [
+          total("USD", 0, 1000, -1000),
+          total("CAD", 20000, 0, 20000),
+          total("EUR", 12773, 0, 12773),
+          total("JPY", 2400, 0, 2400),
+        ],
+      })
+    )
+
+    expect(homeConversionLine(figures)).toBe(
+      "Includes CA$200.00, €127.73, and ¥2,400, converted at today's rate."
     )
   })
 
@@ -415,6 +441,178 @@ describe("homeConversionLine", () => {
 
     expect(homeConversionLine(onlyTarget)).toBeNull()
     expect(homeConversionLine(notConverted)).toBeNull()
+  })
+})
+
+describe("homePersonBalance", () => {
+  it("merges same-direction currencies in the row phrase", () => {
+    const alex = homePeople([
+      {
+        balances: [
+          { amount_minor: 20000, currency: "CAD" },
+          { amount_minor: 60000, currency: "THB" },
+          { amount_minor: -78031, currency: "USD" },
+        ],
+        person: person("f1", "Alex Chen"),
+      },
+    ]).active[0]
+    if (!alex) {
+      throw new Error("Alex row missing")
+    }
+    expect(homePersonBalanceLine(alex)).toBe(
+      "owes you CA$200.00 and ฿600.00, and you owe $780.31"
+    )
+    expect(homePersonBalanceParts(alex)).toEqual([
+      { kind: "text", text: "owes you " },
+      { amountMinor: 20000, currency: "CAD", direction: "owed", kind: "money" },
+      { kind: "text", text: " and " },
+      { amountMinor: 60000, currency: "THB", direction: "owed", kind: "money" },
+      { kind: "text", text: ", and you owe " },
+      { amountMinor: 78031, currency: "USD", direction: "owe", kind: "money" },
+    ])
+  })
+})
+
+describe("HOME_SUMMARY_LABELS", () => {
+  it("uses the same sentence-case phrase as the balance sentence", () => {
+    expect(HOME_SUMMARY_LABELS).toEqual({
+      owe: "you owe",
+      owed: "you are owed",
+    })
+  })
+})
+
+describe("homeSummaryGroups and homeNetGroups", () => {
+  it("groups amounts by direction so a direction is named once", () => {
+    const figures = homeFigures(
+      balances({
+        converted: null,
+        totals: [
+          total("USD", 0, 500, -500),
+          total("EUR", 0, 400, -400),
+          total("CAD", 900, 0, 900),
+        ],
+      })
+    )
+    expect(homeSummaryGroups(figures)).toEqual([
+      {
+        amounts: [
+          { amountMinor: 500, currency: "USD" },
+          { amountMinor: 400, currency: "EUR" },
+        ],
+        direction: "owe",
+      },
+      {
+        amounts: [{ amountMinor: 900, currency: "CAD" }],
+        direction: "owed",
+      },
+    ])
+    expect(homeNetGroups(figures)).toEqual([
+      {
+        amounts: [
+          { amountMinor: 500, currency: "USD" },
+          { amountMinor: 400, currency: "EUR" },
+        ],
+        direction: "owe",
+      },
+      {
+        amounts: [{ amountMinor: 900, currency: "CAD" }],
+        direction: "owed",
+      },
+    ])
+  })
+})
+
+describe("homePersonApprox", () => {
+  it("keeps the direction words on the approximate net", () => {
+    const alex = homePeople([
+      {
+        balances: [
+          { amount_minor: 20000, currency: "CAD" },
+          { amount_minor: -78031, currency: "USD" },
+        ],
+        converted: {
+          amount_minor: -46065,
+          currency: "USD",
+          rates_date: "2026-01-15",
+        },
+        person: person("f1", "Alex Chen"),
+      },
+    ]).active[0]
+    if (!alex) {
+      throw new Error("Alex row missing")
+    }
+    expect(homePersonApproxLine(alex)).toBe("≈ you owe $460.65")
+    expect(homePersonApproxParts(alex)).toEqual([
+      { kind: "text", text: "≈ you owe " },
+      { amountMinor: 46065, currency: "USD", direction: "owe", kind: "money" },
+    ])
+  })
+})
+
+describe("homeConversionBreakdown", () => {
+  it("turns each converted part into its target amount with the rate date", () => {
+    const figures = homeFigures(
+      balances({
+        converted: {
+          currency: "USD",
+          i_owe_minor: 0,
+          net_minor: 0,
+          owed_to_me_minor: 0,
+          rates_date: "2026-11-26",
+        },
+        totals: [
+          total("USD", 0, 0, 0),
+          total("EUR", 4000, 0, 4000),
+          total("THB", 60000, 0, 60000),
+        ],
+      })
+    )
+    expect(homeConversionSourceCurrencies(figures)).toEqual(["EUR", "THB"])
+    expect(
+      homeConversionBreakdown(figures, (source, target) =>
+        source === "EUR"
+          ? "1.25"
+          : source === "THB" && target === "USD"
+            ? "0.03"
+            : null
+      )
+    ).toEqual({
+      currency: "USD",
+      ratesDate: "2026-11-26",
+      rows: [
+        {
+          amountMinor: 4000,
+          convertedAmountMinor: 5000,
+          currency: "EUR",
+          direction: "owed",
+        },
+        {
+          amountMinor: 60000,
+          convertedAmountMinor: 1800,
+          currency: "THB",
+          direction: "owed",
+        },
+      ],
+    })
+  })
+
+  it("leaves a missing rate unset and is absent without a conversion", () => {
+    const figures = homeFigures(
+      balances({
+        totals: [total("USD", 0, 0, 0), total("EUR", 4000, 0, 4000)],
+      })
+    )
+    expect(
+      homeConversionBreakdown(figures, () => null)?.rows[0]
+        ?.convertedAmountMinor
+    ).toBeNull()
+    expect(
+      homeConversionBreakdown(
+        homeFigures(balances({ converted: null, totals: [] })),
+        () => "1"
+      )
+    ).toBeNull()
   })
 })
 

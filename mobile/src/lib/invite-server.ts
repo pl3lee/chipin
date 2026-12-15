@@ -185,6 +185,32 @@ export const parseInviteServerParams = (params: {
   }
 }
 
+export const inviteServerTargetFromUrl = (
+  url: string | null
+): InviteServerTarget | null => {
+  if (url === null) {
+    return null
+  }
+
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return null
+  }
+
+  const origin =
+    parsed.searchParams.get("origin") ?? parsed.searchParams.get("server")
+  const token =
+    parsed.searchParams.get("token") ?? inviteTokenFromUrl(url) ?? null
+
+  if (origin === null || token === null) {
+    return null
+  }
+
+  return parseInviteServerParams({ origin, token })
+}
+
 export type AccessibleHome = "/" | "/connect" | "/sign-in"
 
 export const accessibleHome = (session: InviteLinkSession): AccessibleHome => {

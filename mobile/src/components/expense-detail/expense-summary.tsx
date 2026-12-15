@@ -6,7 +6,7 @@ import { CategoryIcon } from "@/components/category-icon"
 import { Money } from "@/components/money"
 import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { convertedExpenseLine } from "@/lib/conversion"
+import { convertedExpenseLine, formatRatesDate } from "@/lib/conversion"
 import { addedByLine, expenseSubtitle } from "@/lib/expense-detail"
 import { radii } from "@/theme/tokens"
 
@@ -95,9 +95,31 @@ export function ExpenseSummary({
       </View>
 
       {!payment && expense.converted ? (
-        <AppText tone="muted" variant="caption">
-          {convertedExpenseLine(expense.converted)}
-        </AppText>
+        <View style={{ gap: 2 }}>
+          <AppText
+            accessibilityLabel={convertedExpenseLine(expense.converted)}
+            tone="muted"
+            variant="caption"
+          >
+            {"≈ "}
+            <Money
+              amountMinor={expense.converted.total_minor}
+              currency={expense.converted.currency}
+              tone="muted"
+              variant="caption"
+            />
+            {" · your share ≈ "}
+            <Money
+              amountMinor={expense.converted.my_share_minor}
+              currency={expense.converted.currency}
+              tone="muted"
+              variant="caption"
+            />
+          </AppText>
+          <AppText tone="muted" variant="caption">
+            {`Rates of ${formatRatesDate(expense.converted.rates_date)}`}
+          </AppText>
+        </View>
       ) : null}
 
       {deleted ? (

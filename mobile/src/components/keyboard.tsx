@@ -1,36 +1,56 @@
-import type { ComponentRef } from "react"
-import { useCallback, useEffect, useRef, useState } from "react"
+import type { ComponentRef, ReactNode } from "react"
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react"
 import type { LayoutChangeEvent } from "react-native"
-import { Keyboard, Platform, type ScrollView } from "react-native"
+import { Keyboard, Platform, type ScrollView, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { contentOffset, type ScrollLayout } from "@/lib/scroll-offset"
 import { nextScrollTarget, type ScrollTarget } from "@/lib/scroll-target"
 
-/**
- * How many dp the on-screen keyboard covers at the bottom of the window.
- *
- * Edge-to-edge Android paints the keyboard over the app instead of resizing the
- * window, and React Native's KeyboardAvoidingView still measures against a frame
- * that no longer matches, so it leaves the last row of a screen under the keys.
- * Screens pad by the height reported here instead.
- *
- * Android reports the keyboard from the bottom of the navigation inset it
- * covers, while the app window runs under that inset, so the inset is added
- * back. iOS already reports the full covered height.
- */
-export function useKeyboardHeight(): number {
+const KeyboardFrameContext = createContext(0)
+
+export function KeyboardFrameRoot({ children }: { children: ReactNode }) {
   const [height, setHeight] = useState(0)
-  const insets = useSafeAreaInsets()
+
+  return (
+    <KeyboardFrameContext.Provider value={height}>
+      <View
+        onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
+        style={{ flex: 1 }}
+      >
+        {children}
+      </View>
+    </KeyboardFrameContext.Provider>
+  )
+}
+
+type KeyboardMetrics = { height: number; screenY: number }
+
+export function useKeyboardMetrics(): KeyboardMetrics {
+  const [metrics, setMetrics] = useState<KeyboardMetrics>({
+    height: 0,
+    screenY: 0,
+  })
 
   useEffect(() => {
     const show = Keyboard.addListener(
       Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
-      (event) => setHeight(Math.round(event.endCoordinates.height))
+      (event) =>
+        setMetrics({
+          height: Math.round(event.endCoordinates.height),
+          screenY: Math.round(event.endCoordinates.screenY),
+        })
     )
     const hide = Keyboard.addListener(
       Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
-      () => setHeight(0)
+      () => setMetrics({ height: 0, screenY: 0 })
     )
 
     return () => {
@@ -39,11 +59,49 @@ export function useKeyboardHeight(): number {
     }
   }, [])
 
-  if (height === 0) {
+  return metrics
+}
+
+export function keyboardOverlap(input: {
+  height: number
+  rootHeight: number
+  screenY: number
+}): number {
+  if (input.height === 0) {
     return 0
   }
+  if (input.rootHeight > 0 && input.screenY > 0) {
+    return Math.max(0, Math.round(input.rootHeight - input.screenY))
+  }
+  return input.height
+}
 
-  return Platform.OS === "android" ? height + insets.bottom : height
+/**
+ * How many dp the on-screen keyboard actually covers of the app window.
+ *
+ * The window may resize under the keyboard, as Android does, or the keyboard
+ * may paint over it, as on iOS. Comparing the measured root height with the
+ * keyboard's top edge gives the part still covered in either case.
+ */
+export function useKeyboardHeight(): number {
+  const metrics = useKeyboardMetrics()
+  const rootHeight = useContext(KeyboardFrameContext)
+  const insets = useSafeAreaInsets()
+
+  if (metrics.height === 0) {
+    return 0
+  }
+  if (rootHeight > 0 && metrics.screenY > 0) {
+    return keyboardOverlap({ ...metrics, rootHeight })
+  }
+
+  return Platform.OS === "android"
+    ? metrics.height + insets.bottom
+    : metrics.height
+}
+
+export function useKeyboardVisible(): boolean {
+  return useKeyboardMetrics().height > 0
 }
 
 /**
@@ -68,9 +126,11 @@ export function useScrollToFocused(height = 0) {
   const layouts = useRef<Record<string, ScrollLayout>>({})
   const [target, setTarget] = useState<ScrollTarget | null>(null)
   const keyboardOpen = useRef(false)
+  const metrics = useKeyboardMetrics()
+  const keyboardHeight = Math.max(height, metrics.height)
 
   useEffect(() => {
-    const open = height > 0
+    const open = keyboardHeight > 0
     const wasOpen = keyboardOpen.current
     keyboardOpen.current = open
     if (wasOpen && !open) {
@@ -78,10 +138,10 @@ export function useScrollToFocused(height = 0) {
         nextScrollTarget(current, { kind: "keyboardHidden" })
       )
     }
-  }, [height])
+  }, [keyboardHeight])
 
   useEffect(() => {
-    if (!target || height === 0) {
+    if (!target || keyboardHeight === 0) {
       return
     }
     const scroll = () =>
@@ -97,7 +157,7 @@ export function useScrollToFocused(height = 0) {
       cancelAnimationFrame(frame)
       clearTimeout(timer)
     }
-  }, [target, height])
+  }, [target, keyboardHeight])
 
   // `parent` is the key of the container the view sits in. Leave it out for a
   // view that is already a child of the scroll content.

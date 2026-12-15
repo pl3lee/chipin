@@ -22,6 +22,7 @@ import {
   myShareMinor,
   unclaimedSummary,
 } from "~/features/expenses/item-claims"
+import { errorMessage } from "~/features/shell/error-message"
 import {
   useGetV1Groups,
   usePostV1ExpensesByExpenseIdItemClaimsConfirm,
@@ -55,7 +56,7 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
   const confirm = usePostV1ExpensesByExpenseIdItemClaimsConfirm({
     mutation: {
       onSuccess: () => queryClient.invalidateQueries(),
-      onError: (error) => toast.error(error.message),
+      onError: (error) => toast.error(errorMessage(error)),
     },
   })
 
@@ -84,7 +85,8 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
     directory[member.id] = member
   }
 
-  const summary = unclaimedSummary(expense, meId)
+  const summary = unclaimedSummary(expense, meId)?.split(" · ")[0]
+  const iClaimed = items.some((item) => itemPeople(item).includes(meId))
 
   return (
     <section className="space-y-2">
@@ -118,18 +120,18 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
       {summary ? (
         <p className="text-muted-foreground text-xs">{summary}</p>
       ) : null}
-      {expense.let_people_claim_items && !readOnly ? (
-        expense.needs_item_claim_confirmation ? (
-          <Button
-            disabled={pending !== null || confirm.isPending}
-            onClick={() => confirm.mutate({ expenseId: expense.id })}
-            size="sm"
-          >
-            Done claiming
-          </Button>
-        ) : (
-          <p className="text-muted-foreground text-xs">Claims confirmed</p>
-        )
+      {expense.let_people_claim_items &&
+      !readOnly &&
+      expense.needs_item_claim_confirmation ? (
+        <Button
+          className="min-h-11 sm:h-8"
+          disabled={pending !== null || confirm.isPending}
+          onClick={() => confirm.mutate({ expenseId: expense.id })}
+          size="sm"
+          variant={iClaimed ? "default" : "outline"}
+        >
+          Done claiming
+        </Button>
       ) : null}
       {expense.extras_minor > 0 ? (
         <div className="flex items-center justify-between border-border border-t pt-2 text-sm">
@@ -179,11 +181,12 @@ function ClaimLine({
   const mine = people.includes(meId)
 
   return (
-    <li className="flex min-h-6 items-center gap-2 text-sm">
+    <li className="flex min-h-11 items-center gap-2 text-sm sm:min-h-6">
       {readOnly ? null : (
         <Checkbox
           aria-label="I had this"
           checked={mine}
+          className="size-5"
           disabled={busy}
           onCheckedChange={() =>
             onChange({ claim: !mine, itemId: item.id, personId: meId })
@@ -209,6 +212,7 @@ function ClaimLine({
             render={
               <Button
                 aria-label={`Claim options for ${item.name}`}
+                className="size-11 sm:size-7"
                 disabled={busy}
                 size="icon-xs"
                 type="button"

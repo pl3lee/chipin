@@ -2,7 +2,6 @@ import type { ReactNode } from "react"
 import { View } from "react-native"
 
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
-import { AppText } from "@/components/text"
 
 export function DetailSection({
   children,
@@ -15,21 +14,7 @@ export function DetailSection({
 }) {
   return (
     <View>
-      <View
-        style={{
-          alignItems: "baseline",
-          flexDirection: "row",
-          flexWrap: "wrap",
-          gap: 6,
-        }}
-      >
-        <SectionLabel>{title}</SectionLabel>
-        {detail ? (
-          <AppText tone="muted" variant="small">
-            {detail}
-          </AppText>
-        ) : null}
-      </View>
+      <SectionLabel>{detail ? `${title} ${detail}` : title}</SectionLabel>
       <View style={{ gap: 10 }}>{children}</View>
     </View>
   )

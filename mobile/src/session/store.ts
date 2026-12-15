@@ -1,3 +1,4 @@
+import { friendlyErrorMessage } from "@chipin/core/errors"
 import type { Telemetry } from "@chipin/core/telemetry"
 import * as SecureStore from "expo-secure-store"
 import {
@@ -17,6 +18,7 @@ const MODE_KEY = "chipin.signInMode"
 const SIGNUP_KEY = "chipin.signupMode"
 const PROVIDERS_KEY = "chipin.authProviders"
 const PENDING_INVITE_KEY = "chipin.pendingInvite"
+const DISMISSED_INVITES_KEY = "chipin.dismissedInvites"
 const PENDING_PUSH_PATH_KEY = "chipin.pendingPushPath"
 const ONBOARDING_DONE_KEY = "chipin.onboardingDone"
 const SETUP_RECORDS_KEY = "chipin.setupRecords"
@@ -28,6 +30,7 @@ const LEGACY_PENDING_INVITE_PASTED_KEY = "chipin.pendingInvitePasted"
 export type SessionPhase = "loading" | "ready" | "needs-sign-in"
 
 export type SessionState = {
+  dismissedInvites: string[]
   telemetry: Telemetry | null
   authProviders: string[]
   message: string | null
@@ -45,6 +48,7 @@ export type SessionState = {
 }
 
 let state: SessionState = {
+  dismissedInvites: [],
   telemetry: null,
   authProviders: [],
   message: null,
@@ -96,10 +100,7 @@ export const describeSessionError = (error: unknown): string => {
   if (error instanceof DiscoveryError) {
     return error.message
   }
-  if (error instanceof Error && error.message !== "") {
-    return error.message
-  }
-  return "Something went wrong. Try again."
+  return friendlyErrorMessage(error)
 }
 
 // sessionGeneration changes only when a session starts or ends, never on a
@@ -128,8 +129,16 @@ export const clearToken = async (): Promise<void> => {
   sessionGeneration += 1
   resetOpenedPushPaths()
   clearOnboardingDone()
-  await SecureStore.deleteItemAsync(TOKEN_KEY)
-  update({ pendingSetupSkip: false, telemetry: null, token: null })
+  await Promise.all([
+    SecureStore.deleteItemAsync(TOKEN_KEY),
+    SecureStore.deleteItemAsync(PENDING_INVITE_KEY),
+  ])
+  update({
+    pendingInvite: null,
+    pendingSetupSkip: false,
+    telemetry: null,
+    token: null,
+  })
 }
 
 /** Records that this phone finished the flow for this person on this server. */
@@ -244,6 +253,39 @@ export const keepPendingInvite = (invite: PendingInvite): void => {
     () => undefined
   )
 }
+
+const dismissalKey = (origin: string, token: string): string =>
+  `${origin}|${token}`
+
+const persistDismissedInvites = (keys: readonly string[]): void => {
+  SecureStore.setItemAsync(DISMISSED_INVITES_KEY, JSON.stringify(keys)).catch(
+    () => undefined
+  )
+}
+
+/** Remembers a cross-server invite the person cancelled, on this device only: sign-out, account deletion and server changes keep the record, so the launching link cannot reopen the confirmation on a later cold start. */
+export const dismissInviteLink = (origin: string, token: string): void => {
+  const key = dismissalKey(origin, token)
+  if (state.dismissedInvites.includes(key)) {
+    return
+  }
+  const next = [...state.dismissedInvites, key]
+  update({ dismissedInvites: next })
+  persistDismissedInvites(next)
+}
+
+export const undismissInviteLink = (origin: string, token: string): void => {
+  const key = dismissalKey(origin, token)
+  if (!state.dismissedInvites.includes(key)) {
+    return
+  }
+  const next = state.dismissedInvites.filter((entry) => entry !== key)
+  update({ dismissedInvites: next })
+  persistDismissedInvites(next)
+}
+
+export const isInviteLinkDismissed = (origin: string, token: string): boolean =>
+  state.dismissedInvites.includes(dismissalKey(origin, token))
 
 export const clearPendingInvite = async (): Promise<void> => {
   update({ pendingInvite: null })
@@ -373,10 +415,14 @@ export const markReady = (patch: Partial<SessionState> = {}) => {
 export const markAccountDeleted = async (notice: string): Promise<void> => {
   sessionGeneration += 1
   clearOnboardingDone()
-  await SecureStore.deleteItemAsync(TOKEN_KEY)
+  await Promise.all([
+    SecureStore.deleteItemAsync(TOKEN_KEY),
+    SecureStore.deleteItemAsync(PENDING_INVITE_KEY),
+  ])
   update({
     message: null,
     notice,
+    pendingInvite: null,
     pendingSetupSkip: false,
     phase: "needs-sign-in",
     telemetry: null,
@@ -397,6 +443,7 @@ let hydratePromise: Promise<void> | null = null
 
 type StoredSession = {
   authProviders: string[] | null
+  dismissedInvites: string[]
   mode: DiscoveryMode | null
   onboardingDone: OnboardingDone | null
   origin: string | null
@@ -509,6 +556,22 @@ const readStoredPushPath = (value: string | null): PendingPushPath | null => {
   return { path: value, storedAt: 0 }
 }
 
+const readStoredDismissedInvites = (value: string | null): string[] => {
+  if (value === null) {
+    return []
+  }
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (entry): entry is string => typeof entry === "string" && entry !== ""
+        )
+      : []
+  } catch {
+    return []
+  }
+}
+
 const readStoredSession = async (): Promise<StoredSession> => {
   const [
     origin,
@@ -520,6 +583,7 @@ const readStoredSession = async (): Promise<StoredSession> => {
     storedPushPath,
     onboardingDone,
     setupRecords,
+    dismissedInvites,
   ] = await Promise.all([
     SecureStore.getItemAsync(ORIGIN_KEY),
     SecureStore.getItemAsync(TOKEN_KEY),
@@ -530,10 +594,12 @@ const readStoredSession = async (): Promise<StoredSession> => {
     SecureStore.getItemAsync(PENDING_PUSH_PATH_KEY),
     SecureStore.getItemAsync(ONBOARDING_DONE_KEY),
     SecureStore.getItemAsync(SETUP_RECORDS_KEY),
+    SecureStore.getItemAsync(DISMISSED_INVITES_KEY),
   ])
 
   return {
     authProviders: readStoredProviders(providers),
+    dismissedInvites: readStoredDismissedInvites(dismissedInvites),
     mode: mode === "google" || mode === "local-bypass" ? mode : null,
     onboardingDone: readStoredOnboardingDone(onboardingDone),
     setupRecords: readStoredSetupRecords(setupRecords),
@@ -607,7 +673,10 @@ const hydrate = async (): Promise<void> => {
   }
 
   if (!stored.origin) {
-    update({ setupRecords: stored.setupRecords })
+    update({
+      dismissedInvites: stored.dismissedInvites,
+      setupRecords: stored.setupRecords,
+    })
     markReady()
     return
   }
@@ -620,6 +689,7 @@ const hydrate = async (): Promise<void> => {
         ? stored.onboardingDone
         : null,
     setupRecords: stored.setupRecords,
+    dismissedInvites: stored.dismissedInvites,
     origin: stored.origin,
     pendingInvite: state.pendingInvite ?? stored.pendingInvite,
     pendingPushPath: state.pendingPushPath ?? stored.pendingPushPath,

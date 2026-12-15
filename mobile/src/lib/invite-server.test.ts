@@ -11,6 +11,7 @@ import {
   decideInviteLink,
   inviteLinkTarget,
   inviteServerHref,
+  inviteServerTargetFromUrl,
   parseInviteServerParams,
   pastedInvite,
 } from "./invite-server"
@@ -318,6 +319,28 @@ describe("the confirmation route", () => {
         token: query.get("token") ?? undefined,
       })
     ).toEqual(otherServer)
+  })
+
+  it.each([
+    {
+      name: "reads an Expo Go route URL",
+      url: "exp://10.0.2.2:8083/--/invite-server?origin=http://10.0.2.2:29481&token=abc123",
+    },
+    {
+      name: "reads a percent-encoded route URL",
+      url: "exp://10.0.2.2:8083/--/invite-server?origin=http%3A%2F%2F10.0.2.2%3A29481&token=abc123",
+    },
+    {
+      name: "reads a server parameter",
+      url: "chipin://join/abc123?server=http%3A%2F%2F10.0.2.2%3A29481",
+    },
+  ])("$name", ({ url }) => {
+    expect(inviteServerTargetFromUrl(url)).toEqual({
+      origin: "http://10.0.2.2:29481",
+      token: "abc123",
+    })
+    expect(inviteServerTargetFromUrl(null)).toBeNull()
+    expect(inviteServerTargetFromUrl("not a url")).toBeNull()
   })
 
   it("returns nothing for missing or invalid parameters", () => {

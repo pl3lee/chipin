@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons"
 import { CameraView, useCameraPermissions } from "expo-camera"
 import * as Linking from "expo-linking"
 import { useEffect, useRef, useState } from "react"
-import { Modal, Pressable, View } from "react-native"
+import { AppState, Modal, Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
 import { Button } from "@/components/button"
@@ -10,7 +10,7 @@ import { AppText } from "@/components/text"
 import { userCodeFromLink } from "@/lib/device-approval"
 import { useTheme } from "@/theme/use-theme"
 
-const SCAN_HINT = "Point the camera at the QR code your agent shows."
+const SCAN_HINT = "Hold the code inside the frame."
 const MISSED_HINT =
   "That is not a ChipIn sign-in code. Point the camera at the code your agent shows."
 
@@ -24,7 +24,7 @@ export function DeviceCodeScanner({
   visible: boolean
 }) {
   const { colors } = useTheme()
-  const [permission, requestPermission] = useCameraPermissions()
+  const [permission, requestPermission, getPermission] = useCameraPermissions()
   const [hint, setHint] = useState(SCAN_HINT)
   const lastScan = useRef<string | null>(null)
 
@@ -41,6 +41,18 @@ export function DeviceCodeScanner({
       void requestPermission()
     }
   }, [permission, requestPermission, visible])
+
+  useEffect(() => {
+    if (!visible) {
+      return
+    }
+    const subscription = AppState.addEventListener("change", (status) => {
+      if (status === "active") {
+        void getPermission()
+      }
+    })
+    return () => subscription.remove()
+  }, [getPermission, visible])
 
   const read = (data: string) => {
     if (lastScan.current === data) {
@@ -87,14 +99,14 @@ export function DeviceCodeScanner({
             hitSlop={8}
             onPress={onClose}
             style={({ pressed }) => ({
+              alignItems: "center",
+              height: 44,
               justifyContent: "center",
-              minHeight: 44,
               opacity: pressed ? 0.6 : 1,
+              width: 44,
             })}
           >
-            <AppText tone="accent" variant="heading">
-              Done
-            </AppText>
+            <Ionicons color={colors.muted} name="close" size={24} />
           </Pressable>
         </View>
 
@@ -112,6 +124,22 @@ export function DeviceCodeScanner({
                 barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
                 onBarcodeScanned={({ data }) => read(data)}
                 style={{ flex: 1 }}
+              />
+              <View
+                pointerEvents="none"
+                style={{
+                  alignSelf: "center",
+                  borderColor: colors.card,
+                  borderRadius: 12,
+                  borderWidth: 3,
+                  height: 240,
+                  left: "50%",
+                  marginLeft: -120,
+                  marginTop: -120,
+                  position: "absolute",
+                  top: "50%",
+                  width: 240,
+                }}
               />
             </View>
           ) : (
@@ -145,12 +173,23 @@ export function DeviceCodeScanner({
                   variant="secondary"
                 />
               ) : null}
+              <Button
+                label="Enter code instead"
+                onPress={onClose}
+                variant="secondary"
+              />
             </View>
           )}
 
-          <AppText style={{ textAlign: "center" }} tone="muted" variant="small">
-            {hint}
-          </AppText>
+          {granted ? (
+            <AppText
+              style={{ textAlign: "center" }}
+              tone="muted"
+              variant="small"
+            >
+              {hint}
+            </AppText>
+          ) : null}
         </View>
       </SafeAreaView>
     </Modal>

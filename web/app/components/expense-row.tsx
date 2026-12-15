@@ -1,7 +1,6 @@
 import { expenseEffect } from "@chipin/core/expense-effect"
 import { deletedExpenseLabel } from "@chipin/core/expense-search"
 import type { Expense } from "@chipin/core/generated/model"
-import { formatMoney } from "@chipin/core/money"
 import { displayName, midSentenceName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftRight, HandCoins, Repeat, RotateCcw } from "lucide-react"
@@ -16,6 +15,7 @@ import { ApproxAmount } from "~/features/conversion/approx-amount"
 import { expenseConvertedAmount } from "~/features/conversion/conversion"
 import { useExpenseHighlight } from "~/features/expense-editor/use-expense-highlight"
 import { claimPillLabel, unclaimedCount } from "~/features/expenses/item-claims"
+import { errorMessage } from "~/features/shell/error-message"
 import {
   usePostV1ConversionsByConversionIdRestore,
   usePostV1ExpensesByExpenseIdRestore,
@@ -72,9 +72,10 @@ function Restore({ target }: { target: RestoreTarget }) {
   const callbacks = {
     onError: (error: Error) =>
       toast.error(
-        error.message !== ""
-          ? error.message
-          : `ChipIn couldn't restore that ${conversion ? "conversion" : "expense"}.`
+        errorMessage(
+          error,
+          `ChipIn couldn't restore that ${conversion ? "conversion" : "expense"}.`
+        )
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries()
@@ -130,6 +131,10 @@ export function ExpenseRow({
     .join(" · ")
 
   if (expense.kind === "conversion") {
+    const rowConverted = deleted
+      ? null
+      : expenseConvertedAmount(expense.converted)
+
     return (
       <RowFrame
         deleted={deleted}
@@ -150,9 +155,18 @@ export function ExpenseRow({
           <span className="block truncate font-medium text-sm">
             {expense.description}
           </span>
-          <span className="block truncate text-muted-foreground text-xs">
-            {context}
-          </span>
+          <span className="block text-muted-foreground text-xs">{context}</span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="block text-muted-foreground text-xs">Converted</span>
+          <Money
+            amountMinor={
+              rowConverted ? rowConverted.amountMinor : expense.total_minor
+            }
+            className={cn("font-medium text-sm", deleted && "line-through")}
+            currency={rowConverted ? rowConverted.currency : expense.currency}
+            tone={deleted ? "muted" : "ink"}
+          />
         </span>
       </RowFrame>
     )
@@ -163,6 +177,7 @@ export function ExpenseRow({
   if (expense.kind === "payment") {
     const [from, to] = expense.payers ?? []
     const receiver = expense.shares?.[0]
+    const paymentEffect = expenseEffect(expense, meId)
 
     return (
       <RowFrame
@@ -172,20 +187,36 @@ export function ExpenseRow({
           <Restore target={{ expenseId: expense.id, kind: "expense" }} />
         }
       >
-        <HandCoins className="size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate text-sm">
-          <span className="font-medium">{displayName(from?.person, meId)}</span>{" "}
-          paid{" "}
-          <span className="font-medium">
-            {midSentenceName(receiver?.person ?? to?.person, meId)}
-          </span>{" "}
-          <span className={cn("font-mono", deleted && "line-through")}>
-            {formatMoney(expense.total_minor, expense.currency)}
+        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-muted text-muted-foreground">
+          <HandCoins className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm">
+            <span className="font-medium">
+              {displayName(from?.person, meId)}
+            </span>{" "}
+            paid{" "}
+            <span className="font-medium">
+              {midSentenceName(receiver?.person ?? to?.person, meId)}
+            </span>
           </span>
+          <span className="block text-muted-foreground text-xs">{context}</span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="block text-muted-foreground text-xs">
+            {paymentEffect?.label ?? "Paid"}
+          </span>
+          <Money
+            amountMinor={expense.total_minor}
+            className={cn("font-medium text-sm", deleted && "line-through")}
+            currency={expense.currency}
+            tone={deleted ? "muted" : "ink"}
+          />
           {converted ? (
-            <ApproxAmount className="ml-1" converted={converted} />
+            <span className="block">
+              <ApproxAmount converted={converted} />
+            </span>
           ) : null}
-          <span className="text-muted-foreground"> · {context}</span>
         </span>
       </RowFrame>
     )
@@ -220,11 +251,14 @@ export function ExpenseRow({
             <Badge className="text-[10px]">Confirm items</Badge>
           ) : null}
         </span>
-        <span className="block truncate text-muted-foreground text-xs">
+        <span className="block min-w-0 text-muted-foreground text-xs">
           {payerNames(expense, meId)} paid{" "}
-          <span className={deleted ? "line-through" : undefined}>
-            {formatMoney(expense.total_minor, expense.currency)}
-          </span>
+          <Money
+            amountMinor={expense.total_minor}
+            className={deleted ? "line-through" : undefined}
+            currency={expense.currency}
+            tone="ink"
+          />
           {converted ? (
             <ApproxAmount className="ml-1" converted={converted} />
           ) : null}

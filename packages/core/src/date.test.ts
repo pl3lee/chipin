@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { localDateISO, shortDateLabel, todayISO } from "./date"
+import {
+  localDateISO,
+  longDateLabel,
+  ratesDateLabel,
+  shortDateLabel,
+  todayISO,
+} from "./date"
 
 describe("todayISO", () => {
   it("formats today as a date input value", () => {
@@ -14,6 +20,21 @@ describe("shortDateLabel", () => {
     expect(shortDateLabel("2026-01-15", now)).toBe("Jan 15")
     expect(shortDateLabel("2025-01-15", now)).toBe("Jan 15, 2025")
     expect(shortDateLabel("not a date", now)).toBe("not a date")
+  })
+})
+
+describe("longDateLabel", () => {
+  it("writes the long date with the year", () => {
+    expect(longDateLabel("2026-01-15")).toBe("January 15, 2026")
+    expect(longDateLabel("2026-12-03")).toBe("December 3, 2026")
+    expect(longDateLabel("today")).toBe("today")
+  })
+})
+
+describe("ratesDateLabel", () => {
+  it("always writes the full date with the year", () => {
+    expect(ratesDateLabel("2026-01-15")).toBe("January 15, 2026")
+    expect(ratesDateLabel("today")).toBe("today")
   })
 })
 

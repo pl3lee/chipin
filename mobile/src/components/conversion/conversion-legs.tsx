@@ -52,6 +52,10 @@ export function ConversionLegs({
 }) {
   const { colors } = useTheme()
   const visibleLegs = visibleConversionLegs(legs, meId, scope)
+  const directOther =
+    scope.kind === "direct"
+      ? legs.find((leg) => leg.person.id !== meId)?.person
+      : undefined
 
   return (
     <View style={{ gap: CARD_GAP }}>
@@ -75,9 +79,9 @@ export function ConversionLegs({
               style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
             >
               <Avatar
-                id={leg.person.id}
-                isPlaceholder={leg.person.is_placeholder}
-                name={leg.person.name}
+                id={(directOther ?? leg.person).id}
+                isPlaceholder={(directOther ?? leg.person).is_placeholder}
+                name={(directOther ?? leg.person).name}
                 size={AVATAR_SIZE}
               />
               <AppText numberOfLines={1} variant="heading">
@@ -100,9 +104,11 @@ export function ConversionLegs({
                     key={part.currency}
                     style={{ flexDirection: "row", gap: 6 }}
                   >
-                    <AppText tone="muted" variant="small">
-                      {conversionDirectionLabels[part.direction]}
-                    </AppText>
+                    {detail ? (
+                      <AppText tone="muted" variant="small">
+                        {conversionDirectionLabels[part.direction]}
+                      </AppText>
+                    ) : null}
                     <LegAmount mine={mine} part={part} />
                   </View>
                 ))}
@@ -117,18 +123,29 @@ export function ConversionLegs({
                 <AppText tone="muted" variant="caption">
                   {detail ? "After" : "After converting"}
                 </AppText>
-                <LegAmount mine={mine} part={text.after} />
+                <View style={{ flexDirection: "row", gap: 6 }}>
+                  {detail ? (
+                    <AppText tone="muted" variant="small">
+                      {conversionDirectionLabels[text.after.direction]}
+                    </AppText>
+                  ) : null}
+                  <LegAmount mine={mine} part={text.after} />
+                </View>
               </View>
             </View>
-            <View
-              style={{
-                backgroundColor: colors.border,
-                height: 1,
-              }}
-            />
-            <AppText tone="muted" variant="small">
-              {text.explanation}
-            </AppText>
+            {detail ? (
+              <>
+                <View
+                  style={{
+                    backgroundColor: colors.border,
+                    height: 1,
+                  }}
+                />
+                <AppText tone="muted" variant="small">
+                  {text.explanation}
+                </AppText>
+              </>
+            ) : null}
           </View>
         )
       })}
@@ -142,7 +159,7 @@ export function ConversionLegsSkeleton({ legs = 2 }: { legs?: number }) {
       {Array.from({ length: legs }, (_, line) => line).map((line) => (
         <SkeletonBlock
           height={118}
-          key={"conversion-leg-skeleton-" + String(line)}
+          key={`conversion-leg-skeleton-${String(line)}`}
           radius={radii.card}
         />
       ))}

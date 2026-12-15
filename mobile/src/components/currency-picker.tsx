@@ -5,7 +5,7 @@ import {
 } from "@chipin/core/currencies"
 import { Ionicons } from "@expo/vector-icons"
 import { useMemo, useState } from "react"
-import { Pressable, View } from "react-native"
+import { Keyboard, Pressable, View } from "react-native"
 import { Sheet } from "@/components/people/sheet"
 import { SkeletonBlock } from "@/components/skeleton"
 import { AppText } from "@/components/text"
@@ -53,7 +53,10 @@ export function CurrencyPicker({
         accessibilityRole="button"
         accessibilityState={{ disabled }}
         disabled={disabled}
-        onPress={() => setOpen(true)}
+        onPress={() => {
+          Keyboard.dismiss()
+          setOpen(true)
+        }}
         style={({ pressed }) => ({
           alignItems: "center",
           backgroundColor: colors.card,

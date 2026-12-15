@@ -8,7 +8,6 @@ import {
   validateFriendInput,
 } from "@chipin/core/friend-form"
 import { useQueryClient } from "@tanstack/react-query"
-import { UserPlus } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
@@ -24,6 +23,7 @@ import {
 import { Button } from "~/components/ui/button"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -126,102 +126,93 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
         open={open}
       >
         <DialogContent>
-          <DialogHeader>
-            <span className="mb-2 inline-flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <UserPlus className="size-5" />
-            </span>
+          <DialogHeader className="shrink-0">
             <DialogTitle>Add a friend</DialogTitle>
             <DialogDescription>
-              Add someone you share costs with. People without a ChipIn account
-              become placeholders now and claim their history when they sign up
-              with that email.
+              Add someone you split costs with.
             </DialogDescription>
           </DialogHeader>
 
           <form
-            className="flex flex-col gap-4 px-6 pb-4"
+            className="flex min-h-0 flex-1 flex-col"
             onSubmit={(event) => {
               event.preventDefault()
               void submit()
             }}
           >
-            <Field data-invalid={Boolean(errors.name)}>
-              <FieldLabel htmlFor="add-friend-name">Name</FieldLabel>
-              <Input
-                aria-invalid={Boolean(errors.name)}
-                autoFocus
-                disabled={saving}
-                id="add-friend-name"
-                maxLength={80}
-                onChange={(event) => {
-                  setInput((current) => ({
-                    ...current,
-                    name: event.target.value,
-                  }))
-                  setErrors((current) => ({ ...current, name: undefined }))
-                }}
-                placeholder="Sam Rivera"
-                value={input.name}
-              />
-              {errors.name ? (
-                <FieldError>{errors.name}</FieldError>
-              ) : (
-                <FieldDescription>
-                  This is the name on their expenses and balances.
-                </FieldDescription>
-              )}
-            </Field>
+            <DialogBody className="px-6 pb-4">
+              <div className="flex flex-col gap-4">
+                <Field data-invalid={Boolean(errors.name)}>
+                  <FieldLabel htmlFor="add-friend-name">Name</FieldLabel>
+                  <Input
+                    aria-invalid={Boolean(errors.name)}
+                    autoFocus
+                    disabled={saving}
+                    id="add-friend-name"
+                    maxLength={80}
+                    onChange={(event) => {
+                      setInput((current) => ({
+                        ...current,
+                        name: event.target.value,
+                      }))
+                      setErrors((current) => ({ ...current, name: undefined }))
+                    }}
+                    placeholder="Sam Rivera"
+                    value={input.name}
+                  />
+                  {errors.name ? <FieldError>{errors.name}</FieldError> : null}
+                </Field>
 
-            <Field data-invalid={Boolean(errors.email)}>
-              <FieldLabel htmlFor="add-friend-email">
-                Email (optional)
-              </FieldLabel>
-              <Input
-                aria-invalid={Boolean(errors.email)}
-                autoComplete="email"
-                disabled={saving}
-                id="add-friend-email"
-                onChange={(event) => {
-                  setInput((current) => ({
-                    ...current,
-                    email: event.target.value,
-                  }))
-                  setErrors((current) => ({ ...current, email: undefined }))
-                }}
-                placeholder="sam@example.com"
-                type="email"
-                value={input.email}
-              />
-              {errors.email ? (
-                <FieldError>{errors.email}</FieldError>
-              ) : (
-                <FieldDescription>
-                  With an email, an existing ChipIn member is added straight to
-                  your friends.
-                </FieldDescription>
-              )}
-            </Field>
+                <Field data-invalid={Boolean(errors.email)}>
+                  <FieldLabel htmlFor="add-friend-email">
+                    Email (optional)
+                  </FieldLabel>
+                  <Input
+                    aria-invalid={Boolean(errors.email)}
+                    autoComplete="email"
+                    disabled={saving}
+                    id="add-friend-email"
+                    onChange={(event) => {
+                      setInput((current) => ({
+                        ...current,
+                        email: event.target.value,
+                      }))
+                      setErrors((current) => ({ ...current, email: undefined }))
+                    }}
+                    placeholder="sam@example.com"
+                    type="email"
+                    value={input.email}
+                  />
+                  {errors.email ? (
+                    <FieldError>{errors.email}</FieldError>
+                  ) : (
+                    <FieldDescription>
+                      With an email, they can sign in and claim their history.
+                    </FieldDescription>
+                  )}
+                </Field>
 
-            {formError && (
-              <p
-                className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-destructive text-sm"
-                role="alert"
-              >
-                {formError}
-              </p>
-            )}
-
-            <DialogFooter className="-mx-6 mt-1 -mb-4">
+                {formError && (
+                  <p
+                    className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-destructive text-sm"
+                    role="alert"
+                  >
+                    {formError}
+                  </p>
+                )}
+              </div>
+            </DialogBody>
+            <DialogFooter className="flex-row items-center justify-end">
               <Button
                 disabled={saving}
                 onClick={requestClose}
                 type="button"
-                variant="outline"
+                variant="ghost"
               >
                 Cancel
               </Button>
               <Button disabled={createFriend.isPending} type="submit">
-                {createFriend.isPending ? "Adding..." : "Add friend"}
+                {createFriend.isPending ? "Adding..." : "Add a friend"}
               </Button>
             </DialogFooter>
           </form>

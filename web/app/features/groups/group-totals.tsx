@@ -1,6 +1,10 @@
-import { shortDateLabel } from "@chipin/core/date"
+import { ratesDateLabel } from "@chipin/core/date"
 import {
   rangeFilters,
+  TOTALS_LEGEND_I_PAID,
+  TOTALS_LEGEND_MY_SHARE,
+  TOTALS_NO_EXPENSES_TITLE,
+  TOTALS_NO_SPENDING_TITLE,
   TOTALS_PRESETS,
   type TotalsPreset,
   totalsRange,
@@ -66,6 +70,28 @@ const compactMoney = (amountMinor: number, currency: string) => {
     notation: "compact",
     style: "currency",
   }).format(amountMinor / 10 ** exponent)
+}
+
+const niceTicks = (maxValue: number): number[] => {
+  if (maxValue <= 0) {
+    return [0]
+  }
+  const rough = maxValue / 4
+  const magnitude = 10 ** Math.floor(Math.log10(rough))
+  const normalized = rough / magnitude
+  const stepFactor =
+    normalized <= 1
+      ? 1
+      : normalized <= 2
+        ? 2
+        : normalized <= 2.5
+          ? 2.5
+          : normalized <= 5
+            ? 5
+            : 10
+  const step = stepFactor * magnitude
+  const count = Math.ceil(maxValue / step)
+  return Array.from({ length: count + 1 }, (_, index) => index * step)
 }
 
 const monthLabel = (month: string) => {
@@ -145,6 +171,14 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
 
   const insightsQuery = useGetV1Insights({ group_id: groupId, ...range })
   const totalsQuery = useGetV1GroupsByGroupIdTotals(groupId, range)
+  const allTimeQuery = useGetV1GroupsByGroupIdTotals(groupId, {})
+  const allTimeTotals =
+    allTimeQuery.data?.status === 200
+      ? (allTimeQuery.data.data.totals ?? [])
+      : []
+  const allTimeHasSpend = spentByCurrency(allTimeTotals).some(
+    (total) => total.amountMinor > 0
+  )
 
   const rawInsights =
     insightsQuery.data?.status === 200 ? insightsQuery.data.data : null
@@ -196,13 +230,13 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
   const leftOutNote = leftOutCurrenciesNote(insights?.left_out_currencies)
 
   return (
-    <section>
+    <section className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-heading font-semibold text-lg tracking-tight">
           Totals
         </h2>
         <ToggleGroup
-          className="grid w-full grid-cols-2 gap-1 sm:w-fit sm:grid-cols-4"
+          className="grid w-full grid-cols-2 gap-1 sm:flex sm:w-fit"
           onValueChange={(value) => {
             const next = value[0]
             if (next) {
@@ -213,7 +247,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
         >
           {TOTALS_PRESETS.map((entry) => (
             <ToggleGroupItem
-              className="px-2.5 text-xs"
+              className="min-h-11 w-full min-w-0 justify-center px-3 text-sm sm:min-h-8 sm:w-auto sm:shrink-0"
               key={entry.id}
               value={entry.id}
             >
@@ -234,15 +268,23 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
       ) : !hasSpend && categoryData.length === 0 ? (
         <EmptyState
           action={
-            preset === "all-time" ? undefined : (
+            allTimeHasSpend && preset !== "all-time" ? (
               <Button onClick={() => setPreset("all-time")} variant="outline">
                 Show all time
               </Button>
-            )
+            ) : undefined
           }
-          description="Totals show up once this group adds expenses."
+          description={
+            allTimeHasSpend
+              ? undefined
+              : "Totals show up once this group adds expenses."
+          }
           icon={ChartPie}
-          title="No spending in this range"
+          title={
+            allTimeHasSpend
+              ? TOTALS_NO_SPENDING_TITLE
+              : TOTALS_NO_EXPENSES_TITLE
+          }
         />
       ) : (
         <>
@@ -258,7 +300,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                 (in {total.currency})
               </p>
             ))}
-            <div className="flex items-baseline justify-between gap-3">
+            <div>
               <p>
                 Your share {totalsSection.data.insights.rates_date ? "≈ " : ""}
                 <Money
@@ -268,10 +310,10 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                 />
               </p>
               {totalsSection.data.insights.rates_date ? (
-                <span className="shrink-0 text-xs">
-                  at {shortDateLabel(totalsSection.data.insights.rates_date)}{" "}
+                <p className="text-xs">
+                  At {ratesDateLabel(totalsSection.data.insights.rates_date)}{" "}
                   rates
-                </span>
+                </p>
               ) : null}
             </div>
           </div>
@@ -280,8 +322,8 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
             <p className="mt-1 text-muted-foreground text-xs">{leftOutNote}</p>
           ) : null}
 
-          <div className="mt-5 grid gap-8 lg:grid-cols-2">
-            <section>
+          <div className="mt-5 grid min-w-0 gap-8 md:grid-cols-2">
+            <section className="min-w-0">
               <h3 className="font-medium text-sm">Your share by category</h3>
               {categoryData.length === 0 ? (
                 <p className="mt-2 text-muted-foreground text-sm">
@@ -296,6 +338,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                           data={categoryData}
                           dataKey="amountMinor"
                           innerRadius={48}
+                          isAnimationActive={false}
                           nameKey="label"
                           outerRadius={78}
                           paddingAngle={2}
@@ -343,7 +386,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
               )}
             </section>
 
-            <section>
+            <section className="min-w-0">
               <h3 className="font-medium text-sm">Your share by month</h3>
               {monthData.length === 0 ? (
                 <p className="mt-2 text-muted-foreground text-sm">
@@ -354,14 +397,14 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                   <div className="mt-2 mb-2 flex items-center gap-3 text-muted-foreground text-xs">
                     <span className="inline-flex items-center gap-1.5">
                       <span className="size-2 rounded-sm bg-[var(--chart-1)]" />
-                      my share
+                      {TOTALS_LEGEND_MY_SHARE}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="size-2 rounded-sm bg-[var(--chart-2)]" />
-                      I paid
+                      {TOTALS_LEGEND_I_PAID}
                     </span>
                   </div>
-                  <div className="h-[200px]">
+                  <div className="h-[200px] font-mono [&_.recharts-cartesian-axis-tick-value]:fill-muted-foreground [&_.recharts-cartesian-axis-tick-value]:text-xs">
                     <ResponsiveContainer height="100%" width="100%">
                       <BarChart
                         accessibilityLayer
@@ -381,12 +424,22 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                         />
                         <YAxis
                           axisLine={false}
+                          domain={[0, "dataMax"]}
                           tickFormatter={(value) =>
                             compactMoney(
                               Number(value),
                               totalsSection.data.insights.currency
                             )
                           }
+                          ticks={niceTicks(
+                            Math.max(
+                              ...monthData.flatMap((entry) => [
+                                entry.my_share_minor,
+                                entry.paid_minor,
+                              ]),
+                              0
+                            )
+                          )}
                           tickLine={false}
                           tickMargin={6}
                           width={56}
@@ -406,12 +459,14 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                         <Bar
                           dataKey="my_share_minor"
                           fill="var(--chart-1)"
+                          isAnimationActive={false}
                           name="My share"
                           radius={[4, 4, 0, 0]}
                         />
                         <Bar
                           dataKey="paid_minor"
                           fill="var(--chart-2)"
+                          isAnimationActive={false}
                           name="I paid"
                           radius={[4, 4, 0, 0]}
                         />

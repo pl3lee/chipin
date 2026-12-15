@@ -138,7 +138,7 @@ export function ExpenseSearchList({
         actionLabel="Add expense"
         body="Add the first one and ChipIn keeps the balances straight."
         onAction={onAddExpense}
-        title="No expenses yet."
+        title="No expenses yet"
       />
     )
   }
@@ -172,7 +172,13 @@ export function ExpenseSearchList({
         <ExpenseRow expense={item} meId={meId} showGroup />
       )}
       renderSectionHeader={({ section }) => (
-        <View style={{ backgroundColor: colors.page, paddingVertical: 8 }}>
+        <View
+          style={{
+            backgroundColor: colors.page,
+            paddingBottom: 8,
+            paddingTop: sections.indexOf(section) === 0 ? 24 : 8,
+          }}
+        >
           <AppText tone="muted" variant="caption">
             {section.title.toUpperCase()}
           </AppText>

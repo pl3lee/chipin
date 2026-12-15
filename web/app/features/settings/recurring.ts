@@ -36,4 +36,4 @@ export const formatScheduleDate = (value: string) => {
 }
 
 export const scheduleCadence = (frequency: string, nextDate: string) =>
-  `${frequencyLabel(frequency).toLowerCase()} · next on ${formatScheduleDate(nextDate)}`
+  `${frequencyLabel(frequency)} · next on ${formatScheduleDate(nextDate)}`

@@ -7,7 +7,9 @@ export const ACTIVITY_LABELS = {
   fromOthers: "From others",
   markAllRead: "Mark all read",
   newSinceVisit: "New since your last visit",
-  nothingFromOthers: "Nothing from others yet.",
+  nothingFromOthers: "Nothing from others yet",
+  nothingYet: "Nothing has happened yet",
+  showAllActivity: "Show all activity",
 } as const
 
 export const ACTIVITY_READ_CAP = 200
@@ -23,7 +25,7 @@ export type KeyedActivitySegment = ActivitySegment & {
 
 export type ActivityContext = "expenseHistory" | "feed"
 
-// amountMinor is already signed for display; sign is null when no sign shows.
+// amountMinor is the unsigned magnitude; sign is null for the ledger pattern.
 export type ActivityAmountLabel = {
   amountMinor: number
   currency: string
@@ -91,14 +93,22 @@ const paymentAmount = (activity: ActivityBody): string | null => {
 const actorSegments = (activity: ActivityBody, meId: string) =>
   isMe(activity, meId) ? plain("You") : strong(actorName(activity, meId))
 
-const conversionScope = (activity: ActivityBody): ActivitySegment[] => {
+const conversionScope = (
+  activity: ActivityBody,
+  meId: string
+): ActivitySegment[] => {
   const group = groupName(activity)
   const target = activity.payload.currency
 
+  if (group) {
+    return [
+      strong(group),
+      plain(" balances"),
+      ...(target ? [plain(" to "), strong(target)] : []),
+    ]
+  }
   return [
-    ...(group
-      ? [strong(group), plain(" balances")]
-      : [strong("the direct balance")]),
+    plain(isMe(activity, meId) ? "your balance" : "a direct balance"),
     ...(target ? [plain(" to "), strong(target)] : []),
   ]
 }
@@ -256,19 +266,46 @@ const activitySegments = (
         context
       )
     case "currency_converted":
-      return [actor, plain(" converted "), ...conversionScope(activity)]
+      return [actor, plain(" converted "), ...conversionScope(activity, meId)]
     case "conversion_deleted":
-      return [
-        actor,
-        plain(" undid the conversion of "),
-        ...conversionScope(activity),
-      ]
-    case "conversion_restored":
-      return [
-        actor,
-        plain(" restored the conversion of "),
-        ...conversionScope(activity),
-      ]
+    case "conversion_restored": {
+      const target = activity.payload.currency
+      const group = groupName(activity)
+      const verb =
+        activity.kind === "conversion_deleted" ? " undid " : " restored "
+      if (group) {
+        return [
+          actor,
+          plain(verb),
+          plain("the "),
+          strong(group),
+          plain(" conversion"),
+          ...(target ? [plain(" to "), strong(target)] : []),
+        ]
+      }
+      const subject = activity.payload.subject_person
+      if (subject && subject.id !== activity.actor?.id) {
+        return [
+          actor,
+          plain(verb),
+          plain("the "),
+          ...(target
+            ? [strong(target), plain(" conversion")]
+            : [plain("conversion")]),
+          plain(" with "),
+          strong(subjectName(activity, meId)),
+        ]
+      }
+      return target
+        ? [
+            actor,
+            plain(verb),
+            plain("a "),
+            strong(target),
+            plain(" conversion"),
+          ]
+        : [actor, plain(verb), plain("a conversion")]
+    }
     case "item_claimed":
       return claimSegments(activity, meId, context, "claimed")
     case "item_unclaimed":
@@ -338,11 +375,11 @@ export const activityAmountLabel = (
     const pair = recordedPair(activity)
     const subject = activity.subject_expense
     return pair
-      ? neutralLabel(pair, "removed")
+      ? neutralLabel(pair, "Removed")
       : subject
         ? neutralLabel(
             { currency: subject.currency, totalMinor: subject.total_minor },
-            "removed"
+            "Removed"
           )
         : null
   }
@@ -351,7 +388,7 @@ export const activityAmountLabel = (
     return pair
       ? neutralLabel(
           pair,
-          activity.kind === "item_claimed" ? "claimed" : "unclaimed"
+          activity.kind === "item_claimed" ? "Claimed" : "Unclaimed"
         )
       : null
   }
@@ -365,7 +402,7 @@ export const activityAmountLabel = (
   const subject = activity.subject_expense
   if (!subject) {
     const pair = recordedPair(activity)
-    return pair ? neutralLabel(pair, "total") : null
+    return pair ? neutralLabel(pair, "Total") : null
   }
 
   const currency =
@@ -376,38 +413,38 @@ export const activityAmountLabel = (
 
   if (asPayment) {
     // A payment's effect runs the other way to its cash: receiving lowers the
-    // balance the activity reports, so the signed amount follows the cash.
+    // balance the activity reports, so the word follows the cash.
     if (activity.my_effect_minor < 0) {
       return {
         amountMinor: -activity.my_effect_minor,
         currency,
-        sign: "+",
-        tone: "owed",
-        word: "received",
+        sign: null,
+        tone: "muted",
+        word: "You received",
       }
     }
     if (activity.my_effect_minor > 0) {
       return {
-        amountMinor: -activity.my_effect_minor,
+        amountMinor: activity.my_effect_minor,
         currency,
-        sign: "-",
-        tone: "owe",
-        word: "paid",
+        sign: null,
+        tone: "muted",
+        word: "You paid",
       }
     }
-    return neutralLabel(subjectPair, "total")
+    return neutralLabel(subjectPair, "Total")
   }
 
   if (activity.my_effect_minor === 0) {
-    return neutralLabel(subjectPair, "total")
+    return neutralLabel(subjectPair, "Total")
   }
   const positive = activity.my_effect_minor > 0
   return {
-    amountMinor: activity.my_effect_minor,
+    amountMinor: Math.abs(activity.my_effect_minor),
     currency,
-    sign: positive ? "+" : "-",
+    sign: null,
     tone: positive ? "owed" : "owe",
-    word: positive ? "lent" : "borrowed",
+    word: positive ? "You lent" : "You borrowed",
   }
 }
 

@@ -241,3 +241,48 @@
     }
   }
 }
+
+select,
+input[type="date"] {
+  color-scheme: light;
+}
+
+.dark select,
+.dark input[type="date"] {
+  color-scheme: dark;
+}
+
+select:not(.native-control),
+.native-control:is(select) {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23786f67' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.7rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+}
+
+.dark select:not(.native-control),
+.dark .native-control:is(select) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b3aba2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+select:focus-visible,
+input[type="date"]:focus-visible {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 45%, transparent);
+}
+
+select:disabled,
+input[type="date"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+body [data-sonner-toast][data-styled="true"] [data-button] {
+  min-height: 2.75rem;
+  background: transparent;
+  color: var(--ink-accent);
+  font-weight: 600;
+}

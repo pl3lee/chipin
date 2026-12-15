@@ -11,11 +11,15 @@ import {
   expenseSearchEmptyActions,
   expenseSearchHasFilters,
   expenseSearchIsFiltered,
-  expenseSearchPeopleFilterLabel,
-  expenseSearchPeopleHint,
-  expenseSearchPlaceholder,
+  expenseSearchShortPlaceholder,
   isExpenseKind,
 } from "@chipin/core/expense-search"
+import type {
+  CategoryBody,
+  GroupBody,
+  MeResponseBody,
+  Person,
+} from "@chipin/core/generated/model"
 import {
   Download,
   MoreHorizontal,
@@ -23,7 +27,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useState, useSyncExternalStore } from "react"
 import { useSearchParams } from "react-router"
 
 import { ExpenseList } from "~/components/expense-list"
@@ -36,11 +40,20 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
 import { Input } from "~/components/ui/input"
+import { nativeControlClassName } from "~/components/ui/native-field"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "~/components/ui/popover"
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "~/components/ui/sheet"
 import {
   activeExpenseFilterChips,
   csvExportHref,
@@ -58,9 +71,6 @@ import {
 } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
 
-const selectClassName =
-  "h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
-
 const KIND_LABELS: Record<Exclude<ExpenseKind, "">, string> = {
   conversion: "Conversions",
   expense: "Expenses",
@@ -74,6 +84,156 @@ const KINDS: { label: string; value: ExpenseKind }[] = [
 
 const filterLabelClassName = "block text-muted-foreground text-xs"
 
+const PHONE_QUERY = "(max-width: 639px)"
+
+const subscribePhone = (onChange: () => void) => {
+  const media = window.matchMedia(PHONE_QUERY)
+  media.addEventListener("change", onChange)
+  return () => media.removeEventListener("change", onChange)
+}
+
+const phoneSnapshot = () =>
+  typeof window !== "undefined" && window.matchMedia(PHONE_QUERY).matches
+
+const useIsPhone = () =>
+  useSyncExternalStore(subscribePhone, phoneSnapshot, () => false)
+
+type OnFilterChange = (patch: Partial<ExpenseSearchFilters>) => void
+
+function FilterFields({
+  categories,
+  dateError,
+  filters,
+  friends,
+  groups,
+  me,
+  stacked,
+  update,
+}: {
+  categories: readonly CategoryBody[]
+  dateError: string | null
+  filters: ExpenseSearchFilters
+  friends: readonly Person[]
+  groups: readonly GroupBody[]
+  me: MeResponseBody | null | undefined
+  stacked: boolean
+  update: OnFilterChange
+}) {
+  return (
+    <div className={stacked ? "space-y-3" : "space-y-2"}>
+      <label className="block space-y-1">
+        <span className={filterLabelClassName}>Group</span>
+        <select
+          className={nativeControlClassName}
+          onChange={(event) => update({ groupId: event.target.value })}
+          value={filters.groupId}
+        >
+          <option value="">All groups</option>
+          {groups.map((group) => (
+            <option key={group.id} value={group.id}>
+              {group.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="block space-y-1">
+        <span className={filterLabelClassName}>Person</span>
+        <select
+          className={nativeControlClassName}
+          onChange={(event) => update({ personId: event.target.value })}
+          value={filters.personId}
+        >
+          <option value="">Anyone</option>
+          {me ? <option value={me.id}>You</option> : null}
+          {friends.map((friend) => (
+            <option key={friend.id} value={friend.id}>
+              {friend.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <div className={stacked ? "grid gap-3" : "grid grid-cols-2 gap-2"}>
+        <label className="block space-y-1">
+          <span className={filterLabelClassName}>Category</span>
+          <select
+            className={nativeControlClassName}
+            onChange={(event) => update({ category: event.target.value })}
+            value={filters.category}
+          >
+            <option value="">Every category</option>
+            {expenseCategories(categories).map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block space-y-1">
+          <span className={filterLabelClassName}>Kind</span>
+          <select
+            className={nativeControlClassName}
+            onChange={(event) => {
+              const value = event.target.value
+              update({
+                kind: value === "" || isExpenseKind(value) ? value : "",
+              })
+            }}
+            value={filters.kind}
+          >
+            {KINDS.map((kind) => (
+              <option key={kind.value} value={kind.value}>
+                {kind.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className={stacked ? "grid gap-3" : "grid grid-cols-2 gap-2"}>
+        <label className="block space-y-1">
+          <span className={filterLabelClassName}>From</span>
+          <input
+            aria-label="From date"
+            className={nativeControlClassName}
+            onChange={(event) => update({ dateFrom: event.target.value })}
+            type="date"
+            value={filters.dateFrom}
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className={filterLabelClassName}>To</span>
+          <input
+            aria-label="To date"
+            className={nativeControlClassName}
+            onChange={(event) => update({ dateTo: event.target.value })}
+            type="date"
+            value={filters.dateTo}
+          />
+        </label>
+      </div>
+      {dateError ? (
+        <p className="text-destructive text-sm" role="alert">
+          {dateError}
+        </p>
+      ) : null}
+
+      <span className="flex min-h-11 items-center gap-2 pt-1 text-sm">
+        <Checkbox
+          aria-label="Include deleted"
+          checked={filters.includeDeleted}
+          onCheckedChange={(checked) =>
+            update({ includeDeleted: checked === true })
+          }
+        />
+        Include deleted
+      </span>
+    </div>
+  )
+}
+
 export default function AllExpensesRoute() {
   const [searchParams, setSearchParams] = useSearchParams()
   const filters = useMemo(
@@ -81,15 +241,7 @@ export default function AllExpensesRoute() {
     [searchParams]
   )
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [focusPersonFilter, setFocusPersonFilter] = useState(false)
-  const personSelectRef = useRef<HTMLSelectElement | null>(null)
-
-  useEffect(() => {
-    if (filtersOpen && focusPersonFilter) {
-      personSelectRef.current?.focus()
-      setFocusPersonFilter(false)
-    }
-  }, [filtersOpen, focusPersonFilter])
+  const isPhone = useIsPhone()
 
   const groupsQuery = useGetV1Groups({ include_archived: false })
   const friendsQuery = useGetV1Friends()
@@ -140,11 +292,10 @@ export default function AllExpensesRoute() {
         All expenses
       </h1>
 
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            aria-describedby="expense-search-hint"
             aria-label="Search expenses"
             className="h-11 pl-9"
             data-search-input
@@ -154,216 +305,157 @@ export default function AllExpensesRoute() {
                 event.currentTarget.blur()
               }
             }}
-            placeholder={expenseSearchPlaceholder}
+            placeholder={expenseSearchShortPlaceholder}
             value={filters.q}
           />
         </div>
 
-        <Popover onOpenChange={setFiltersOpen} open={filtersOpen}>
-          <PopoverTrigger
-            render={
+        <div className="flex items-center gap-2">
+          {isPhone ? (
+            <Sheet onOpenChange={setFiltersOpen} open={filtersOpen}>
               <Button
                 aria-expanded={filtersOpen}
-                className="h-11"
+                className="h-11 flex-1"
+                onClick={() => setFiltersOpen(true)}
                 type="button"
                 variant="outline"
-              />
-            }
-          >
-            <SlidersHorizontal />
-            Filters
-            {chips.length > 0 ? (
-              <span className="inline-flex size-5 items-center justify-center rounded-full bg-primary font-medium text-[11px] text-primary-foreground">
-                {chips.length}
-              </span>
-            ) : null}
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-80">
-            <div className="space-y-2">
-              <label className="block space-y-1">
-                <span className={filterLabelClassName}>Group</span>
-                <select
-                  className={selectClassName}
-                  onChange={(event) => update({ groupId: event.target.value })}
-                  value={filters.groupId}
-                >
-                  <option value="">All groups</option>
-                  {groups.map((group) => (
-                    <option key={group.id} value={group.id}>
-                      {group.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="block space-y-1">
-                <span className={filterLabelClassName}>Person</span>
-                <select
-                  className={selectClassName}
-                  onChange={(event) => update({ personId: event.target.value })}
-                  ref={personSelectRef}
-                  value={filters.personId}
-                >
-                  <option value="">Anyone</option>
-                  {me ? <option value={me.id}>You</option> : null}
-                  {friends.map((friend) => (
-                    <option key={friend.id} value={friend.id}>
-                      {friend.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <div className="grid grid-cols-2 gap-2">
-                <label className="block space-y-1">
-                  <span className={filterLabelClassName}>Category</span>
-                  <select
-                    className={selectClassName}
-                    onChange={(event) =>
-                      update({ category: event.target.value })
-                    }
-                    value={filters.category}
-                  >
-                    <option value="">Every category</option>
-                    {expenseCategories(categories).map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="block space-y-1">
-                  <span className={filterLabelClassName}>Kind</span>
-                  <select
-                    className={selectClassName}
-                    onChange={(event) => {
-                      const value = event.target.value
-                      update({
-                        kind: value === "" || isExpenseKind(value) ? value : "",
-                      })
-                    }}
-                    value={filters.kind}
-                  >
-                    {KINDS.map((kind) => (
-                      <option key={kind.value} value={kind.value}>
-                        {kind.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <label className="block space-y-1">
-                  <span className={filterLabelClassName}>From</span>
-                  <input
-                    aria-label="From date"
-                    className={selectClassName}
-                    onChange={(event) =>
-                      update({ dateFrom: event.target.value })
-                    }
-                    type="date"
-                    value={filters.dateFrom}
+              >
+                <SlidersHorizontal />
+                Filters
+                {chips.length > 0 ? (
+                  <span className="inline-flex size-5 items-center justify-center rounded-full bg-primary font-medium text-[11px] text-primary-foreground">
+                    {chips.length}
+                  </span>
+                ) : null}
+              </Button>
+              <SheetContent className="max-h-[85svh]" side="bottom">
+                <SheetHeader className="shrink-0">
+                  <SheetTitle>Filters</SheetTitle>
+                </SheetHeader>
+                <SheetBody className="px-6">
+                  <FilterFields
+                    categories={categories}
+                    dateError={dateError}
+                    filters={filters}
+                    friends={friends}
+                    groups={groups}
+                    me={me}
+                    stacked
+                    update={update}
                   />
-                </label>
-                <label className="block space-y-1">
-                  <span className={filterLabelClassName}>To</span>
-                  <input
-                    aria-label="To date"
-                    className={selectClassName}
-                    onChange={(event) => update({ dateTo: event.target.value })}
-                    type="date"
-                    value={filters.dateTo}
+                </SheetBody>
+                <SheetFooter className="flex-row gap-2 border-border border-t px-6">
+                  <Button
+                    className="flex-1 text-foreground"
+                    disabled={!expenseSearchHasFilters(filters)}
+                    onClick={clearFilters}
+                    type="button"
+                    variant="ghost"
+                  >
+                    {expenseSearchClearFiltersLabel}
+                  </Button>
+                  <Button
+                    className="flex-1"
+                    onClick={() => setFiltersOpen(false)}
+                    type="button"
+                  >
+                    Show results
+                  </Button>
+                </SheetFooter>
+              </SheetContent>
+            </Sheet>
+          ) : (
+            <Popover onOpenChange={setFiltersOpen} open={filtersOpen}>
+              <PopoverTrigger
+                render={
+                  <Button
+                    aria-expanded={filtersOpen}
+                    className="h-11"
+                    type="button"
+                    variant="outline"
                   />
-                </label>
-              </div>
+                }
+              >
+                <SlidersHorizontal />
+                Filters
+                {chips.length > 0 ? (
+                  <span className="inline-flex size-5 items-center justify-center rounded-full bg-primary font-medium text-[11px] text-primary-foreground">
+                    {chips.length}
+                  </span>
+                ) : null}
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-80">
+                <FilterFields
+                  categories={categories}
+                  dateError={dateError}
+                  filters={filters}
+                  friends={friends}
+                  groups={groups}
+                  me={me}
+                  stacked={false}
+                  update={update}
+                />
+                <div className="mt-2 border-border border-t pt-2">
+                  <Button
+                    className="w-full text-foreground"
+                    disabled={!expenseSearchHasFilters(filters)}
+                    onClick={clearFilters}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                  >
+                    {expenseSearchClearFiltersLabel}
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+          )}
+
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  aria-label="More actions"
+                  className="h-11"
+                  size="icon"
+                  type="button"
+                  variant="outline"
+                />
+              }
+            >
+              <MoreHorizontal />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
               {dateError ? (
-                <p className="text-destructive text-sm" role="alert">
-                  {dateError}
-                </p>
-              ) : null}
-
-              <span className="flex items-center gap-2 pt-1 text-sm">
-                <Checkbox
-                  aria-label="Include deleted"
-                  checked={filters.includeDeleted}
-                  onCheckedChange={(checked) =>
-                    update({ includeDeleted: checked === true })
+                <DropdownMenuItem disabled>
+                  <Download />
+                  Export CSV
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem
+                  render={
+                    <a download href={csvExportHref(filters)} rel="noreferrer">
+                      <Download />
+                      Export CSV
+                    </a>
                   }
                 />
-                Include deleted
-              </span>
-              <Button
-                disabled={!expenseSearchHasFilters(filters)}
-                onClick={clearFilters}
-                type="button"
-                variant="ghost"
-              >
-                {expenseSearchClearFiltersLabel}
-              </Button>
-            </div>
-          </PopoverContent>
-        </Popover>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                aria-label="More actions"
-                className="h-11"
-                size="icon"
-                type="button"
-                variant="outline"
-              />
-            }
-          >
-            <MoreHorizontal />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {dateError ? (
-              <DropdownMenuItem disabled>
-                <Download />
-                Export CSV
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem
-                render={
-                  <a download href={csvExportHref(filters)} rel="noreferrer">
-                    <Download />
-                    Export CSV
-                  </a>
-                }
-              />
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
-      <p className="text-muted-foreground text-xs" id="expense-search-hint">
-        {expenseSearchPeopleHint}{" "}
-        <button
-          className="font-medium text-primary underline underline-offset-2 hover:opacity-80"
-          onClick={() => {
-            setFocusPersonFilter(true)
-            setFiltersOpen(true)
-          }}
-          type="button"
-        >
-          {expenseSearchPeopleFilterLabel}
-        </button>
-      </p>
-
       {chips.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
           {chips.map((chip) => (
             <span
-              className="inline-flex h-7 items-center gap-1 rounded-full bg-secondary py-0 pr-1 pl-2.5 text-secondary-foreground text-xs"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full bg-secondary py-0 pr-1 pl-2.5 text-secondary-foreground text-xs sm:min-h-7"
               key={chip.key}
             >
               {chip.label}
               <button
                 aria-label={`Remove ${chip.label} filter`}
-                className="flex size-5 items-center justify-center rounded-full hover:bg-background/60"
+                className="flex size-9 items-center justify-center rounded-full hover:bg-background/60 sm:size-5"
                 onClick={() => update(removeExpenseFilter(filters, chip.key))}
                 type="button"
               >
@@ -372,6 +464,7 @@ export default function AllExpensesRoute() {
             </span>
           ))}
           <Button
+            className="min-h-11 text-foreground sm:h-7"
             onClick={clearFilters}
             size="xs"
             type="button"
@@ -389,28 +482,30 @@ export default function AllExpensesRoute() {
           </p>
         )
       ) : (
-        <ExpenseList
-          filtered={expenseSearchIsFiltered(filters)}
-          filteredEmptyAction={
-            <div className="flex flex-wrap justify-center gap-2">
-              {emptyActions.clearSearch ? (
-                <Button
-                  onClick={() => update(clearExpenseSearchText(filters))}
-                  variant="outline"
-                >
-                  {expenseSearchClearSearchLabel}
-                </Button>
-              ) : null}
-              {emptyActions.clearFilters ? (
-                <Button onClick={clearFilters} variant="outline">
-                  {expenseSearchClearFiltersLabel}
-                </Button>
-              ) : null}
-            </div>
-          }
-          filters={listFilters}
-          showGroup
-        />
+        <div>
+          <ExpenseList
+            filtered={expenseSearchIsFiltered(filters)}
+            filteredEmptyAction={
+              <div className="flex flex-wrap justify-center gap-2">
+                {emptyActions.clearSearch ? (
+                  <Button
+                    onClick={() => update(clearExpenseSearchText(filters))}
+                    variant="outline"
+                  >
+                    {expenseSearchClearSearchLabel}
+                  </Button>
+                ) : null}
+                {emptyActions.clearFilters ? (
+                  <Button onClick={clearFilters} variant="outline">
+                    {expenseSearchClearFiltersLabel}
+                  </Button>
+                ) : null}
+              </div>
+            }
+            filters={listFilters}
+            showGroup
+          />
+        </div>
       )}
     </div>
   )

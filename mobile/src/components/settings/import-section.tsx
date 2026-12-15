@@ -254,7 +254,6 @@ export function ImportSection({
                 : (file?.name ?? "Choose a CSV file")
             }
             onPress={() => void chooseFile()}
-            variant="secondary"
           />
           <AppText tone="muted" variant="caption">
             {groupId === ""

@@ -51,7 +51,6 @@ export function AvatarStack({
           isPlaceholder={person.isPlaceholder}
           key={person.id}
           name={person.name}
-          singleInitial
           size={size}
         />
       ))}

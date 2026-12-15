@@ -1,6 +1,6 @@
 import { evaluateAmountExpression } from "@chipin/core/amount-expression"
 import { CURRENCY_OPTIONS } from "@chipin/core/currencies"
-import { todayISO } from "@chipin/core/date"
+import { shortDateLabel, todayISO } from "@chipin/core/date"
 import { offsetDateISO } from "@chipin/core/expense-editor"
 import type { Person, SuggestionBody } from "@chipin/core/generated/model"
 import { currencySymbol, formatMoney, fromMinor } from "@chipin/core/money"
@@ -28,7 +28,13 @@ import {
 } from "@chipin/core/payment-draft"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, Loader2, TriangleAlert } from "lucide-react"
+import {
+  ArrowRight,
+  ChevronRight,
+  Loader2,
+  Plus,
+  TriangleAlert,
+} from "lucide-react"
 import { type ReactNode, useMemo, useState } from "react"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -52,6 +58,7 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog"
 import { Input } from "~/components/ui/input"
+import { nativeControlClassName } from "~/components/ui/native-field"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
 import { errorMessage } from "~/features/shell/error-message"
@@ -137,7 +144,7 @@ function PersonSelect({
     <label className="block space-y-1">
       <span className="text-muted-foreground text-xs">{label}</span>
       <select
-        className="h-10 w-full rounded-md border border-input bg-card px-2 text-sm"
+        className={nativeControlClassName}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
         value={value}
@@ -408,10 +415,18 @@ export function SettleUpDialog({
     })
   }
 
+  const contextSuggestion = options.personId
+    ? visibleSuggestions[0]
+    : suggestions[0]
+
   const startManual = () => {
     runOrAsk(() => {
       const manualGroupId = options.groupId ?? null
       const manualGroup = groups.find((group) => group.id === manualGroupId)
+      const currency =
+        contextSuggestion?.currency ??
+        manualGroup?.default_currency ??
+        me?.default_currency
       setManual(true)
       setSelected(null)
       setThirdParty(false)
@@ -419,10 +434,10 @@ export function SettleUpDialog({
       setDirectionPicked(false)
       setState(
         manualDraft({
-          groupCurrency: manualGroup?.default_currency,
+          groupCurrency: currency,
           groupId: manualGroupId,
           meId,
-          myCurrency: me?.default_currency,
+          myCurrency: currency,
           personId: options.personId ?? null,
           suggestions,
           today,
@@ -432,7 +447,26 @@ export function SettleUpDialog({
     })
   }
 
+  const changeSuggestion = () => {
+    runOrAsk(() => {
+      setSelected(null)
+      setManual(false)
+      setThirdParty(false)
+      setPersonal(null)
+      setDirectionPicked(false)
+      setState(blankDraft({ groupId: options.groupId ?? null, today }))
+      setError(null)
+    })
+  }
+
   const check = validatePaymentDraft(draft, paymentGroupId, meId || undefined)
+  const amountCheckMessage =
+    !check.ok &&
+    draft.fromId !== "" &&
+    draft.toId !== "" &&
+    draft.fromId !== draft.toId
+      ? check.message
+      : null
   const canSubmit = formVisible && check.ok
 
   const save = async () => {
@@ -498,7 +532,7 @@ export function SettleUpDialog({
         open={open}
       >
         <DialogContent
-          className="ph-no-capture flex max-h-[min(92svh,760px)] w-[calc(100vw-2rem)] max-w-lg flex-col gap-0 overflow-hidden p-0 max-sm:h-svh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
+          className="ph-no-capture flex max-h-[min(92svh,760px)] w-[calc(100vw-2rem)] max-w-lg flex-col gap-0 overflow-hidden p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-h-[85svh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0"
           onKeyDown={stopHotkeyPropagation}
         >
           <DialogHeader className="shrink-0 border-border border-b px-5 py-4">
@@ -511,7 +545,7 @@ export function SettleUpDialog({
           </DialogHeader>
 
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-            {!editing ? (
+            {!editing && !formVisible ? (
               <div className="space-y-2">
                 {setupError ? (
                   <SetupError
@@ -520,12 +554,13 @@ export function SettleUpDialog({
                   />
                 ) : null}
                 {rowsReady || visibleSuggestions.length > 0 ? (
-                  visibleSuggestions.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">
-                      Nothing outstanding right now.
-                    </p>
-                  ) : (
-                    visibleSuggestions.map((suggestion) => {
+                  <div className="divide-y divide-border/70 overflow-hidden rounded-[10px] border border-border bg-card">
+                    {visibleSuggestions.length === 0 ? (
+                      <p className="px-3 py-2.5 text-muted-foreground text-sm">
+                        Nothing outstanding right now.
+                      </p>
+                    ) : null}
+                    {visibleSuggestions.map((suggestion) => {
                       const line = suggestionLine(suggestion, me?.id ?? "")
                       const active = isSelected(suggestion)
                       return (
@@ -533,8 +568,8 @@ export function SettleUpDialog({
                           aria-pressed={active}
                           disabled={saving}
                           className={cn(
-                            "flex w-full items-center gap-2.5 rounded-lg border border-border px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
-                            active && "border-primary/40 bg-accent/50"
+                            "flex min-h-11 w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted",
+                            active && "bg-accent/50"
                           )}
                           key={`${suggestion.from.id}-${suggestion.to.id}-${suggestion.currency}-${suggestion.group_id ?? "direct"}`}
                           onClick={() => applySuggestion(suggestion)}
@@ -560,35 +595,53 @@ export function SettleUpDialog({
                                 tone={line.iOwe ? "owe" : "owed"}
                               />
                             </span>
-                            <span className="block text-muted-foreground text-xs">
-                              {suggestion.group_id
-                                ? (groups.find(
-                                    (group) => group.id === suggestion.group_id
-                                  )?.name ?? "Group")
-                                : "Direct"}
-                            </span>
+                            {suggestion.group_id &&
+                            suggestion.group_id !== options.groupId ? (
+                              <span className="block text-muted-foreground text-xs">
+                                {groups.find(
+                                  (group) => group.id === suggestion.group_id
+                                )?.name ?? "Group"}
+                              </span>
+                            ) : !suggestion.group_id && options.groupId ? (
+                              <span className="block text-muted-foreground text-xs">
+                                Direct
+                              </span>
+                            ) : null}
                           </span>
                           <ArrowRight className="size-4 text-muted-foreground" />
                         </button>
                       )
-                    })
-                  )
+                    })}
+                    <button
+                      className="flex min-h-11 w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
+                      disabled={!setupReady || saving}
+                      onClick={startManual}
+                      type="button"
+                    >
+                      <Plus className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 flex-1 font-medium">
+                        Other payment
+                      </span>
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                    </button>
+                  </div>
                 ) : rowsPending ? (
                   <div className="space-y-2">
                     <Skeleton className="h-12 w-full rounded-md" />
                     <Skeleton className="h-12 w-full rounded-md" />
                   </div>
                 ) : null}
-                <Button
-                  disabled={!setupReady || saving}
-                  onClick={startManual}
-                  size="sm"
-                  type="button"
-                  variant={manual ? "secondary" : "ghost"}
-                >
-                  Other payment
-                </Button>
               </div>
+            ) : null}
+
+            {!editing && formVisible && (selected !== null || manual) ? (
+              <button
+                className="min-h-11 text-primary text-sm underline-offset-4 hover:underline"
+                onClick={changeSuggestion}
+                type="button"
+              >
+                Change suggestion
+              </button>
             ) : null}
 
             {formVisible && identityBlocked ? (
@@ -704,7 +757,13 @@ export function SettleUpDialog({
                             tone={balanceLine.iOwe ? "owe" : "owed"}
                           />
                         </span>
-                        {canUseBalance ? (
+                        {canUseBalance &&
+                        !(
+                          amountResult.ok &&
+                          amountResult.amountMinor ===
+                            balanceDebt.amount_minor &&
+                          currency === balanceDebt.currency
+                        ) ? (
                           <button
                             className="inline-flex min-h-11 shrink-0 items-center text-primary text-sm underline underline-offset-2 hover:text-foreground"
                             disabled={saving}
@@ -719,10 +778,12 @@ export function SettleUpDialog({
                             type="button"
                           >
                             Use{" "}
-                            {formatMoney(
-                              balanceDebt.amount_minor,
-                              balanceDebt.currency
-                            )}
+                            <span className="font-mono">
+                              {formatMoney(
+                                balanceDebt.amount_minor,
+                                balanceDebt.currency
+                              )}
+                            </span>
                           </button>
                         ) : null}
                       </div>
@@ -748,22 +809,17 @@ export function SettleUpDialog({
                       Amount
                     </span>
                     <div className="relative">
-                      {amount === "" ? null : (
-                        <span
-                          aria-hidden
-                          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-mono text-muted-foreground text-sm"
-                        >
-                          {currencySymbol(currency)}
-                        </span>
-                      )}
+                      <span
+                        aria-hidden
+                        className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-mono text-muted-foreground text-sm"
+                      >
+                        {currencySymbol(currency)}
+                      </span>
                       <Input
                         aria-label="Amount"
                         className={cn(
                           "h-10 font-mono",
-                          amount !== "" &&
-                            (currencySymbol(currency).length > 2
-                              ? "pl-12"
-                              : "pl-8")
+                          currencySymbol(currency).length > 2 ? "pl-12" : "pl-8"
                         )}
                         disabled={saving}
                         inputMode="decimal"
@@ -775,7 +831,7 @@ export function SettleUpDialog({
                   </div>
                   <select
                     aria-label="Currency"
-                    className="h-10 w-full rounded-md border border-input bg-card px-2 font-mono text-sm"
+                    className={cn(nativeControlClassName, "font-mono")}
                     disabled={saving}
                     onChange={(event) => setCurrency(event.target.value)}
                     value={currency}
@@ -787,6 +843,15 @@ export function SettleUpDialog({
                     ))}
                   </select>
                 </div>
+                {amountCheckMessage ? (
+                  <p
+                    className="text-destructive text-xs"
+                    id="settle-up-validation"
+                    role="status"
+                  >
+                    {amountCheckMessage}
+                  </p>
+                ) : null}
                 {showEvaluated && amountResult.ok ? (
                   <p className="text-muted-foreground text-xs">
                     = {formatMoney(amountResult.amountMinor, currency)}
@@ -806,39 +871,52 @@ export function SettleUpDialog({
                   >
                     Date
                   </label>
-                  <div className="flex flex-wrap items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Button
+                      className="min-h-11 sm:h-8"
+                      disabled={saving}
+                      onClick={() => setDate(today)}
+                      size="sm"
+                      type="button"
+                      variant={date === today ? "secondary" : "ghost"}
+                    >
+                      Today
+                    </Button>
+                    <Button
+                      className="min-h-11 sm:h-8"
+                      disabled={saving}
+                      onClick={() => setDate(offsetDateISO(-1))}
+                      size="sm"
+                      type="button"
+                      variant={
+                        date === offsetDateISO(-1) ? "secondary" : "ghost"
+                      }
+                    >
+                      Yesterday
+                    </Button>
+                  </div>
+                  <label
+                    className={cn(
+                      "relative inline-flex min-h-11 cursor-pointer items-center rounded-md border px-3 text-sm transition-colors sm:min-h-9",
+                      date !== today && date !== offsetDateISO(-1)
+                        ? "border-primary/40 bg-secondary text-secondary-foreground"
+                        : "border-input bg-card text-foreground hover:bg-muted"
+                    )}
+                  >
+                    {date !== today && date !== offsetDateISO(-1)
+                      ? shortDateLabel(date)
+                      : "Pick a date"}
                     <input
                       aria-label="Payment date"
-                      className="h-10 min-w-0 flex-1 basis-36 appearance-none rounded-md border border-input bg-card px-2 text-sm"
+                      className="absolute inset-0 size-full cursor-pointer opacity-0"
                       disabled={saving}
-                      id="settle-up-date"
                       onChange={(event) => setDate(event.target.value)}
                       type="date"
-                      value={date}
+                      value={
+                        date !== today && date !== offsetDateISO(-1) ? date : ""
+                      }
                     />
-                    <div className="flex shrink-0 gap-1">
-                      <Button
-                        disabled={saving}
-                        onClick={() => setDate(today)}
-                        size="xs"
-                        type="button"
-                        variant={date === today ? "secondary" : "ghost"}
-                      >
-                        Today
-                      </Button>
-                      <Button
-                        disabled={saving}
-                        onClick={() => setDate(offsetDateISO(-1))}
-                        size="xs"
-                        type="button"
-                        variant={
-                          date === offsetDateISO(-1) ? "secondary" : "ghost"
-                        }
-                      >
-                        Yesterday
-                      </Button>
-                    </div>
-                  </div>
+                  </label>
                   {warnings.date ? (
                     <PaymentWarning>{warnings.date}</PaymentWarning>
                   ) : null}
@@ -860,6 +938,15 @@ export function SettleUpDialog({
           </div>
 
           <DialogFooter className="shrink-0 flex-col items-stretch gap-2 border-border border-t px-5 py-3 sm:flex-row sm:flex-wrap sm:justify-end">
+            {formVisible && !check.ok && amountCheckMessage === null ? (
+              <p
+                className="w-full text-left text-muted-foreground text-sm"
+                id="settle-up-validation"
+                role="status"
+              >
+                {check.message}
+              </p>
+            ) : null}
             <div className="flex justify-end gap-2">
               <Button
                 disabled={saving}
@@ -879,23 +966,22 @@ export function SettleUpDialog({
                   type="button"
                 >
                   {saving ? <Loader2 className="animate-spin" /> : null}
-                  {editing
-                    ? "Save payment"
-                    : check.ok && amountResult.ok
-                      ? `Record ${formatMoney(amountResult.amountMinor, currency)} payment`
-                      : "Record payment"}
+                  {editing ? (
+                    "Save payment"
+                  ) : check.ok && amountResult.ok ? (
+                    <>
+                      Record{" "}
+                      <span className="font-mono">
+                        {formatMoney(amountResult.amountMinor, currency)}
+                      </span>{" "}
+                      payment
+                    </>
+                  ) : (
+                    "Record payment"
+                  )}
                 </Button>
               ) : null}
             </div>
-            {formVisible && !check.ok ? (
-              <p
-                className="w-full text-center text-muted-foreground text-sm"
-                id="settle-up-validation"
-                role="status"
-              >
-                {check.message}
-              </p>
-            ) : null}
           </DialogFooter>
         </DialogContent>
       </Dialog>

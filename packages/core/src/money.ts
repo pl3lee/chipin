@@ -89,6 +89,57 @@ export type FormatMoneyOptions = {
   signDisplay?: Intl.NumberFormatOptions["signDisplay"]
 }
 
+// Hermes lacks Intl narrowSymbol data for some currencies, so the form each
+// currency draws with is spelled out here and used for every symbol display.
+const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = {
+  AED: "AED",
+  ARS: "ARS",
+  AUD: "A$",
+  BGN: "BGN",
+  BHD: "BHD",
+  BRL: "R$",
+  CAD: "CA$",
+  CHF: "CHF",
+  CLP: "CLP",
+  CNY: "¥",
+  COP: "COP",
+  CZK: "Kč",
+  DKK: "kr",
+  EGP: "E£",
+  EUR: "€",
+  GBP: "£",
+  HKD: "HK$",
+  HUF: "Ft",
+  IDR: "Rp",
+  ILS: "₪",
+  INR: "₹",
+  JOD: "JOD",
+  JPY: "¥",
+  KES: "KES",
+  KRW: "₩",
+  KWD: "KWD",
+  MXN: "MX$",
+  MYR: "RM",
+  NGN: "₦",
+  NOK: "kr",
+  NZD: "NZ$",
+  OMR: "OMR",
+  PEN: "PEN",
+  PHP: "₱",
+  PLN: "zł",
+  RON: "lei",
+  SAR: "SAR",
+  SEK: "kr",
+  SGD: "SGD",
+  THB: "฿",
+  TND: "TND",
+  TRY: "₺",
+  TWD: "NT$",
+  USD: "$",
+  VND: "₫",
+  ZAR: "R",
+}
+
 type CurrencyDisplay = "narrowSymbol" | "symbol"
 
 type CurrencyDisplayOption = NonNullable<
@@ -171,8 +222,49 @@ const defaultCurrencyDisplay = (currencyCode: string): CurrencyDisplay => {
 
 export const currencySymbol = (currency: string): string => {
   const currencyCode = normalizeCurrency(currency)
-  return currencyPart(currencyCode, defaultCurrencyDisplay(currencyCode))
+  const known = CURRENCY_SYMBOLS[currencyCode]
+  return (
+    known ?? currencyPart(currencyCode, defaultCurrencyDisplay(currencyCode))
+  )
 }
+
+type DecimalFormatterKey = {
+  exponent: number
+  locale: string
+  signDisplay: SignDisplayOption
+}
+
+const decimalFormatters = new Map<string, Intl.NumberFormat>()
+
+const decimalFormatter = (key: DecimalFormatterKey): Intl.NumberFormat => {
+  const id = [key.locale, key.signDisplay, key.exponent].join("\u0000")
+  const cached = decimalFormatters.get(id)
+  if (cached) {
+    return cached
+  }
+
+  const formatter = new Intl.NumberFormat(key.locale, {
+    maximumFractionDigits: key.exponent,
+    minimumFractionDigits: key.exponent,
+    signDisplay: key.signDisplay,
+    style: "decimal",
+  })
+  decimalFormatters.set(id, formatter)
+
+  return formatter
+}
+
+const SYMBOL_NEEDS_SPACE = /[\p{L}\p{N}]$/u
+
+const withCurrencySymbol = (number: string, symbol: string): string => {
+  const sign = number.startsWith("-") || number.startsWith("+") ? number[0] : ""
+  const digits = sign === "" ? number : number.slice(1)
+  const gap = SYMBOL_NEEDS_SPACE.test(symbol) ? "\u00a0" : ""
+  return sign + symbol + gap + digits
+}
+
+const usesSymbolDisplay = (display: CurrencyDisplayOption): boolean =>
+  display === "symbol" || display === "narrowSymbol"
 
 export const formatMoney = (
   amountMinor: number,
@@ -181,13 +273,29 @@ export const formatMoney = (
 ): string => {
   const exponent = minorExponent(currency)
   const currencyCode = normalizeCurrency(currency)
+  const locale = options.locale ?? "en-US"
+  const signDisplay = options.signDisplay ?? "auto"
+  const display =
+    options.currencyDisplay ?? defaultCurrencyDisplay(currencyCode)
+  const value = amountMinor / 10 ** exponent
+
+  if (usesSymbolDisplay(display)) {
+    return withCurrencySymbol(
+      decimalFormatter({ exponent, locale, signDisplay }).format(value),
+      currencySymbol(currencyCode)
+    )
+  }
 
   return currencyFormatter({
     currencyCode,
-    currencyDisplay:
-      options.currencyDisplay ?? defaultCurrencyDisplay(currencyCode),
+    currencyDisplay: display,
     exponent,
-    locale: options.locale ?? "en-US",
-    signDisplay: options.signDisplay ?? "auto",
-  }).format(amountMinor / 10 ** exponent)
+    locale,
+    signDisplay,
+  }).format(value)
 }
+
+export const formatApproximateMoney = (
+  amountMinor: number,
+  currency: string
+): string => `≈ ${formatMoney(amountMinor, currency)}`

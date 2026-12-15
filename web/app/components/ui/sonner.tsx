@@ -6,14 +6,34 @@ import {
   OctagonXIcon,
   TriangleAlertIcon,
 } from "lucide-react"
-import type { CSSProperties } from "react"
+import { type CSSProperties, useSyncExternalStore } from "react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
+
+const DESKTOP_QUERY = "(min-width: 1024px)"
+const PHONE_OFFSET = { bottom: "calc(8.75rem + env(safe-area-inset-bottom))" }
+
+const subscribeDesktop = (onChange: () => void) => {
+  const query = window.matchMedia(DESKTOP_QUERY)
+  query.addEventListener("change", onChange)
+  return () => query.removeEventListener("change", onChange)
+}
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
+  const isDesktop = useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(DESKTOP_QUERY).matches,
+    () => false
+  )
 
   return (
     <Sonner
+      {...props}
+      closeButton={false}
+      duration={5000}
+      mobileOffset={PHONE_OFFSET}
+      offset={isDesktop ? { bottom: "1.5rem" } : PHONE_OFFSET}
+      position="bottom-right"
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
       icons={{
@@ -36,7 +56,6 @@ const Toaster = ({ ...props }: ToasterProps) => {
           toast: "cn-toast",
         },
       }}
-      {...props}
     />
   )
 }

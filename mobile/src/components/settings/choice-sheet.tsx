@@ -57,18 +57,19 @@ export function ChoiceSheet({
               {title}
             </AppText>
             <Pressable
+              accessibilityLabel="Close"
               accessibilityRole="button"
-              hitSlop={10}
+              hitSlop={8}
               onPress={onClose}
               style={({ pressed }) => ({
+                alignItems: "center",
+                height: 44,
                 justifyContent: "center",
-                minHeight: 44,
                 opacity: pressed ? 0.6 : 1,
+                width: 44,
               })}
             >
-              <AppText tone="accent" variant="heading">
-                Done
-              </AppText>
+              <Ionicons color={colors.muted} name="close" size={24} />
             </Pressable>
           </View>
 

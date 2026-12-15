@@ -15,6 +15,7 @@ const TOGGLE_ROW: ViewStyle = {
   alignSelf: "flex-start",
   flexDirection: "row",
   gap: 6,
+  minHeight: 44,
 }
 const CHEVRON_SIZE = 16
 
@@ -42,11 +43,11 @@ export function HistorySection({
         onPress={() => setOpen((current) => !current)}
         style={({ pressed }) => [TOGGLE_ROW, { opacity: pressed ? 0.6 : 1 }]}
       >
-        <AppText tone="accent" variant="heading">
+        <AppText tone="muted" variant="small">
           {open ? "Hide history" : "Show history"}
         </AppText>
         <Ionicons
-          color={colors.accent}
+          color={colors.muted}
           name={open ? "chevron-up" : "chevron-down"}
           size={CHEVRON_SIZE}
         />
@@ -118,7 +119,7 @@ export function HistorySection({
 export function HistorySectionSkeleton() {
   return (
     <View style={TOGGLE_ROW}>
-      <SkeletonText variant="heading" width={110} />
+      <SkeletonText variant="small" width={110} />
       <SkeletonBlock
         height={CHEVRON_SIZE}
         radius={CHEVRON_SIZE / 2}

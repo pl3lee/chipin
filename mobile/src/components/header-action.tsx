@@ -38,12 +38,18 @@ export function HeaderAction(props: IconHeaderAction | TextHeaderAction) {
         alignItems: "center",
         height: 44,
         justifyContent: "center",
+        minWidth: 44,
         opacity: props.disabled ? 0.4 : pressed ? 0.6 : 1,
+        paddingHorizontal: props.name === undefined ? 4 : 0,
         width: props.name === undefined ? undefined : 44,
       })}
     >
       {props.name === undefined ? (
-        <AppText tone={props.disabled ? "muted" : "accent"} variant="body">
+        <AppText
+          numberOfLines={1}
+          tone={props.disabled ? "muted" : "accent"}
+          variant="body"
+        >
           {props.label}
         </AppText>
       ) : (

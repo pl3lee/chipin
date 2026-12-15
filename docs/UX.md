@@ -309,9 +309,10 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 
 ### Friend `/app/friends/:id`
 
-- Header: avatar, name, the balance as a sentence ("Alex owes you €127.73 and you owe Alex
+- Header: avatar, name, the balance as a sentence ("Alex owes you €127.73, and you owe Alex
   $780.31"), actions **Settle up** (primary) and **Add expense** (secondary, next to it;
-  hidden for a deleted person), `⋯` (Edit details for placeholders, Remove friend). When
+  hidden for a deleted person). When the balance is settled in every currency, **Settle up**
+  is hidden and **Add expense** is primary. Then `⋯` (Edit details for placeholders, Remove friend). When
   they owe you in at least one currency, a **Remind Alex
   about $45.00** row sits under the action buttons, with a bell icon and each amount they owe
   you joined with "and"; a settled friend has no such row.

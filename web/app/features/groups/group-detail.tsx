@@ -15,7 +15,7 @@ import { Skeleton } from "~/components/ui/skeleton"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import { useSettleUp } from "~/features/settle-up/settle-up-context"
 import { useDebouncedValue } from "~/hooks/use-debounced-value"
-import { toDebtLines } from "./group-balance"
+import { debtInvolving, toDebtLines } from "./group-balance"
 import { GroupHeader } from "./group-header"
 import { GroupInviteCard } from "./group-invite-card"
 import { copyToClipboard } from "./group-links"
@@ -97,6 +97,10 @@ export function GroupDetail() {
     return <GroupPageUnavailable />
   }
 
+  const debts =
+    balances.state === "ready" ? toDebtLines(balances.data.debts) : []
+  const hasMyDebt = debtInvolving(debts, me.id).length > 0
+
   return (
     <div className="py-5 lg:py-8">
       <GroupHeader
@@ -113,6 +117,7 @@ export function GroupDetail() {
         onUnarchive={() => {
           void setArchived(false)
         }}
+        showSettleUp={hasMyDebt}
       />
 
       {searchParams.get("invite") === "1" ? (
@@ -129,7 +134,7 @@ export function GroupDetail() {
       ) : null}
 
       {balances.state === "loading" ? (
-        <Skeleton className="h-24 w-full" />
+        <Skeleton className="mt-4 h-6 w-64" />
       ) : balances.state === "failed" ? (
         <SectionError
           onRetry={balances.retry}
@@ -137,15 +142,11 @@ export function GroupDetail() {
           section="balances"
         />
       ) : (
-        <GroupPosition
-          debts={toDebtLines(balances.data.debts)}
-          groupId={groupId}
-          meId={me.id}
-        />
+        <GroupPosition debts={debts} groupId={groupId} meId={me.id} />
       )}
 
-      <div className="mt-6 flex justify-end">
-        <InputGroup className="w-full sm:max-w-xs">
+      <div className="mt-6">
+        <InputGroup className="w-full">
           <InputGroupAddon>
             <Search />
           </InputGroupAddon>
@@ -171,7 +172,7 @@ export function GroupDetail() {
       </div>
 
       <div className="mt-3">
-        <ExpenseList filters={filters} />
+        <ExpenseList canAdd={false} filters={filters} />
       </div>
     </div>
   )

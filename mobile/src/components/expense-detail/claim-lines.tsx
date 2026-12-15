@@ -13,6 +13,7 @@ import {
 } from "@/components/bottom-sheet-modal"
 import { Button } from "@/components/button"
 import { Money } from "@/components/money"
+import { SheetHeader } from "@/components/sheet-header"
 import { AppText } from "@/components/text"
 import {
   type ClaimablePerson,
@@ -28,8 +29,8 @@ import { DetailSection } from "./section"
 
 const CHECK_SIZE = 22
 const FACE_SIZE = 22
-const FACE_OVERLAP = -7
-const FACES_SHOWN = 4
+const FACE_OVERLAP = -8
+const FACES_SHOWN = 2
 const CAPTION_LINE_HEIGHT = 16
 
 export type { ClaimablePerson }
@@ -76,6 +77,18 @@ export function ClaimLines({
   const busy = claimBusy
   const [pickerOpen, setPickerOpen] = useState(false)
   const [mineOpen, setMineOpen] = useState(false)
+  const [pickerSession, setPickerSession] = useState(0)
+  const [mineSession, setMineSession] = useState(0)
+
+  const openPicker = () => {
+    setPickerSession((session) => session + 1)
+    setPickerOpen(true)
+  }
+
+  const openMine = () => {
+    setMineSession((session) => session + 1)
+    setMineOpen(true)
+  }
 
   return (
     <>
@@ -97,15 +110,11 @@ export function ClaimLines({
           <ItemsExtrasLine expense={expense} />
         </View>
         <View style={{ gap: 10 }}>
+          <Button disabled={busy} label="Claim my items" onPress={openMine} />
           <Button
             disabled={busy}
             label="Claim for someone else"
-            onPress={() => setPickerOpen(true)}
-          />
-          <Button
-            disabled={busy}
-            label="Claim my items"
-            onPress={() => setMineOpen(true)}
+            onPress={openPicker}
             variant="secondary"
           />
         </View>
@@ -126,12 +135,14 @@ export function ClaimLines({
       </DetailSection>
       <ClaimLinePickerSheet
         expense={expense}
+        key={`picker-${pickerSession}`}
         onClose={() => setPickerOpen(false)}
         onPick={onLongPress}
         visible={pickerOpen}
       />
       <ClaimMineSheet
         expense={expense}
+        key={`mine-${mineSession}`}
         meId={meId}
         onClose={() => {
           if (!savingMine) {
@@ -175,8 +186,15 @@ function ClaimLinePickerSheet({
           width: "100%",
         }}
       >
-        <View style={{ gap: 8, padding: 20 }}>
-          <AppText variant="title">Claim for someone else</AppText>
+        <SheetHeader onClose={onClose} title="Claim for someone else" />
+        <View
+          style={{
+            gap: 8,
+            paddingBottom: 20,
+            paddingHorizontal: 20,
+            paddingTop: 4,
+          }}
+        >
           <AppText tone="muted" variant="small">
             Choose a line.
           </AppText>
@@ -293,8 +311,15 @@ function ClaimMineSheet({
           width: "100%",
         }}
       >
-        <View style={{ gap: 12, padding: 20 }}>
-          <AppText variant="title">Claim my items</AppText>
+        <SheetHeader onClose={onClose} title="Claim my items" />
+        <View
+          style={{
+            gap: 12,
+            paddingBottom: 20,
+            paddingHorizontal: 20,
+            paddingTop: 4,
+          }}
+        >
           <AppText tone="muted" variant="small">
             Tick the lines you had.
           </AppText>
@@ -442,7 +467,12 @@ function ClaimLine({
               return (
                 <View
                   key={personId}
-                  style={{ marginLeft: index === 0 ? 0 : FACE_OVERLAP }}
+                  style={{
+                    borderColor: colors.page,
+                    borderRadius: FACE_SIZE / 2,
+                    borderWidth: 2,
+                    marginLeft: index === 0 ? 0 : FACE_OVERLAP,
+                  }}
                 >
                   <Avatar
                     id={personId}
@@ -558,38 +588,20 @@ export function ClaimForSheet({
           width: "100%",
         }}
       >
-        <View style={{ gap: 12, padding: 20 }}>
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: 8,
-              justifyContent: "space-between",
-            }}
-          >
-            <View style={{ flex: 1, gap: 2 }}>
-              <AppText variant="title">Claim for…</AppText>
-              {item ? (
-                <AppText tone="muted" variant="small">
-                  {item.name}
-                </AppText>
-              ) : null}
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={10}
-              onPress={onClose}
-              style={({ pressed }) => ({
-                justifyContent: "center",
-                minHeight: 44,
-                opacity: pressed ? 0.6 : 1,
-              })}
-            >
-              <AppText tone="accent" variant="heading">
-                Done
-              </AppText>
-            </Pressable>
-          </View>
+        <SheetHeader onClose={onClose} title="Claim for…" />
+        <View
+          style={{
+            gap: 12,
+            paddingBottom: 20,
+            paddingHorizontal: 20,
+            paddingTop: 4,
+          }}
+        >
+          {item ? (
+            <AppText tone="muted" variant="small">
+              {item.name}
+            </AppText>
+          ) : null}
 
           <ScrollView contentContainerStyle={{ paddingBottom: 8 }}>
             <View

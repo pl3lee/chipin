@@ -89,7 +89,13 @@ export function PersonSearch({
             accessibilityRole="button"
             hitSlop={8}
             onPress={reset}
-            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            style={({ pressed }) => ({
+              alignItems: "center",
+              height: 44,
+              justifyContent: "center",
+              opacity: pressed ? 0.6 : 1,
+              width: 44,
+            })}
           >
             <Ionicons color={colors.muted} name="close-circle" size={18} />
           </Pressable>

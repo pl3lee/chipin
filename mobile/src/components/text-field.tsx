@@ -96,7 +96,7 @@ export function TextField({
           <AppText
             style={{
               fontFamily: fonts.mono,
-              marginRight: 6,
+              marginRight: mono ? 0 : 6,
               ...(mono ? { fontSize: 20 } : null),
             }}
             tone="muted"

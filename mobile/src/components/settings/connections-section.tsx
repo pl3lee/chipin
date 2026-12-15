@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import {
   getListV1OauthConnectionsQueryKey,
   useDeleteV1OauthConnectionsConnectionId,
@@ -104,6 +105,7 @@ export function ConnectionsSection({
   onRetry: () => void
 }) {
   const queryClient = useQueryClient()
+  const toast = useToast()
   const disconnect = useDeleteV1OauthConnectionsConnectionId()
 
   const remove = async (connection: ConnectionResponseBody) => {
@@ -112,8 +114,9 @@ export function ConnectionsSection({
       await queryClient.invalidateQueries({
         queryKey: getListV1OauthConnectionsQueryKey(),
       })
+      toast.show({ message: `Disconnected ${connection.client.name}.` })
     } catch (caught) {
-      Alert.alert("Could not disconnect", describeError(caught))
+      toast.show({ message: describeError(caught) })
     }
   }
 
@@ -128,7 +131,8 @@ export function ConnectionsSection({
           style: "destructive",
           text: "Disconnect",
         },
-      ]
+      ],
+      { cancelable: true }
     )
   }
 
@@ -137,7 +141,7 @@ export function ConnectionsSection({
       {isLoading && connections.length === 0 ? <ConnectionsSkeleton /> : null}
 
       {!isLoading && error === null && connections.length === 0 ? (
-        <EmptyState title="No agents connected yet." />
+        <EmptyState title="No agents connected yet" />
       ) : null}
 
       {connections.length > 0 ? (

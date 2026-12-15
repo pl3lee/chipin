@@ -194,6 +194,16 @@ export function ExpenseFilterSheet({
     setDateField(field)
   }
 
+  const handleBack = () => {
+    if (picker !== null || dateField !== null) {
+      setPicker(null)
+      setDateField(null)
+      setPendingDate(null)
+      return
+    }
+    close()
+  }
+
   const applyChoice = (kind: PickerKind, id: string) => {
     switch (kind) {
       case "category":
@@ -241,7 +251,7 @@ export function ExpenseFilterSheet({
   return (
     <BottomSheetModal
       backdropLabel="Close filters"
-      onClose={close}
+      onClose={handleBack}
       statusBarTranslucent
       visible={visible}
     >
@@ -268,14 +278,17 @@ export function ExpenseFilterSheet({
               accessible
               accessibilityLabel="Back"
               accessibilityRole="button"
-              hitSlop={8}
               onPress={() => {
                 setPicker(null)
                 setDateField(null)
                 setPendingDate(null)
               }}
               style={({ pressed }) => ({
+                alignItems: "center",
+                height: 44,
+                justifyContent: "center",
                 opacity: pressed ? 0.6 : 1,
+                width: 44,
               })}
             >
               <Ionicons color={colors.ink} name="chevron-back" size={22} />
@@ -286,15 +299,18 @@ export function ExpenseFilterSheet({
           </AppText>
           <Pressable
             accessible
-            accessibilityLabel="Done"
+            accessibilityLabel="Close"
             accessibilityRole="button"
-            hitSlop={8}
             onPress={close}
-            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            style={({ pressed }) => ({
+              alignItems: "center",
+              height: 44,
+              justifyContent: "center",
+              opacity: pressed ? 0.6 : 1,
+              width: 44,
+            })}
           >
-            <AppText tone="accent" variant="heading">
-              Done
-            </AppText>
+            <Ionicons color={colors.muted} name="close" size={24} />
           </Pressable>
         </View>
         <Divider />
@@ -438,7 +454,12 @@ export function ExpenseFilterSheet({
                   {dateError}
                 </AppText>
               ) : null}
-              <View
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityState={{ checked: filters.includeDeleted }}
+                onPress={() =>
+                  update({ includeDeleted: !filters.includeDeleted })
+                }
                 style={{
                   alignItems: "center",
                   flexDirection: "row",
@@ -450,8 +471,9 @@ export function ExpenseFilterSheet({
                   Include deleted
                 </AppText>
                 <Switch
-                  accessibilityLabel="Include deleted"
-                  onValueChange={(value) => update({ includeDeleted: value })}
+                  accessible={false}
+                  importantForAccessibility="no"
+                  pointerEvents="none"
                   thumbColor={colors.card}
                   trackColor={{
                     false: colors.cardAlt,
@@ -459,13 +481,15 @@ export function ExpenseFilterSheet({
                   }}
                   value={filters.includeDeleted}
                 />
-              </View>
+              </Pressable>
               <Button
                 disabled={!expenseSearchHasFilters(filters)}
                 label={expenseSearchClearFiltersLabel}
                 onPress={() => onChange(clearExpenseSearchFilters(filters))}
                 style={{ marginTop: 10 }}
-                variant="ghost"
+                variant={
+                  expenseSearchHasFilters(filters) ? "secondary" : "ghost"
+                }
               />
             </View>
           )}

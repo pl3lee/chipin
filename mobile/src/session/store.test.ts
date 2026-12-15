@@ -257,6 +257,28 @@ describe("session-scoped telemetry", () => {
   })
 })
 
+describe("pending invite clearing", () => {
+  it("clears a kept invite when the token is cleared on sign-out", async () => {
+    const store = await loadStore()
+    store.keepPendingInvite({ pasted: null, token: "abc123" })
+
+    await store.clearToken()
+
+    expect(store.getSession().pendingInvite).toBeNull()
+    expect(secure.has("chipin.pendingInvite")).toBe(false)
+  })
+
+  it("clears a kept invite when the account is deleted", async () => {
+    const store = await loadStore()
+    store.keepPendingInvite({ pasted: null, token: "abc123" })
+
+    await store.markAccountDeleted("Account deleted.")
+
+    expect(store.getSession().pendingInvite).toBeNull()
+    expect(secure.has("chipin.pendingInvite")).toBe(false)
+  })
+})
+
 describe("pending push path", () => {
   it("stores a tapped notification path durably and clears it once opened", async () => {
     const store = await loadStore()

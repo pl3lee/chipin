@@ -36,6 +36,8 @@ export const isSignInMethodsUnavailable = (error: unknown): boolean => {
   )
 }
 
+export const PLACEHOLDER_STATUS_LABEL = "Placeholder · not signed up yet"
+
 /** The server refuses a reminder for a deleted person. */
 export const canRemind = (person: { is_deleted: boolean }): boolean =>
   !person.is_deleted

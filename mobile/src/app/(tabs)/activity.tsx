@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query"
 import { useNavigation, useRouter } from "expo-router"
 import { useEffect, useRef, useState } from "react"
-import { Alert, AppState, FlatList, Pressable, View } from "react-native"
+import { AppState, FlatList, Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import {
   ActivityRow,
@@ -21,6 +21,7 @@ import { ListCard } from "@/components/list-card"
 import { contentColumn } from "@/components/screen"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import {
   getGetV1ActivityQueryKey,
   type getV1ActivityResponse,
@@ -48,6 +49,7 @@ const SKELETON_DAYS = [
   { id: "yesterday", lines: [0, 1] },
 ] as const
 const DAY_LABEL_WIDTH = 90
+
 function ActivityFeedSkeleton() {
   return (
     <View style={{ gap: 18 }}>
@@ -70,6 +72,7 @@ function ActivityFeedSkeleton() {
 export default function ActivityScreen() {
   const router = useRouter()
   const queryClient = useQueryClient()
+  const toast = useToast()
   const { colors } = useTheme()
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
@@ -183,7 +186,9 @@ export default function ActivityScreen() {
     void reads
       .markAll()
       .catch((caught: unknown) =>
-        Alert.alert("Could not mark the activity read", describeError(caught))
+        toast.show({
+          message: `Could not mark the activity read. ${describeError(caught)}`,
+        })
       )
       .finally(() => setMarkAllPending(false))
   }
@@ -244,15 +249,17 @@ export default function ActivityScreen() {
               onRetry={refresh.retry}
             />
           ) : fromOthers ? (
-            <AppText tone="muted" variant="small">
-              {ACTIVITY_LABELS.nothingFromOthers}
-            </AppText>
+            <EmptyState
+              actionLabel={ACTIVITY_LABELS.showAllActivity}
+              onAction={() => setFromOthers(false)}
+              title={ACTIVITY_LABELS.nothingFromOthers}
+            />
           ) : (
             <EmptyState
               actionLabel="Add an expense"
               body="Add an expense or record a payment and everything that happens will land here."
               onAction={() => router.push("/expense/new")}
-              title="Nothing has happened yet"
+              title={ACTIVITY_LABELS.nothingYet}
             />
           )
         }
@@ -266,6 +273,8 @@ export default function ActivityScreen() {
                 hitSlop={8}
                 onPress={() => void activityQuery.fetchNextPage()}
                 style={({ pressed }) => ({
+                  justifyContent: "center",
+                  minHeight: 44,
                   opacity: pressed || loadingMore ? 0.6 : 1,
                 })}
               >
@@ -301,28 +310,27 @@ export default function ActivityScreen() {
                   selected={fromOthers}
                 />
               </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{
-                  disabled: unreadCount === 0 || markAllPending,
-                }}
-                disabled={unreadCount === 0 || markAllPending}
-                hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
-                onPress={() => void markAllRead()}
-                style={({ pressed }) => ({
-                  justifyContent: "center",
-                  minHeight: 44,
-                  opacity:
-                    pressed || markAllPending || unreadCount === 0 ? 0.6 : 1,
-                  paddingHorizontal: 8,
-                })}
-              >
-                <AppText tone="accent" variant="small">
-                  {markAllPending
-                    ? "Marking read…"
-                    : ACTIVITY_LABELS.markAllRead}
-                </AppText>
-              </Pressable>
+              {unreadCount > 0 || markAllPending ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: markAllPending }}
+                  disabled={markAllPending}
+                  hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+                  onPress={() => void markAllRead()}
+                  style={({ pressed }) => ({
+                    justifyContent: "center",
+                    minHeight: 44,
+                    opacity: pressed || markAllPending ? 0.6 : 1,
+                    paddingHorizontal: 8,
+                  })}
+                >
+                  <AppText tone="ink" variant="small">
+                    {markAllPending
+                      ? "Marking read…"
+                      : ACTIVITY_LABELS.markAllRead}
+                  </AppText>
+                </Pressable>
+              ) : null}
             </View>
           </View>
         }

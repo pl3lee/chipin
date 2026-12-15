@@ -2,8 +2,7 @@ import { ADD_FRIEND_PARAM, addFriendRequested } from "@chipin/core/first-run"
 import { friendSections, outstandingBalances } from "@chipin/core/friend"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
-import { View } from "react-native"
-import { Divider } from "@/components/divider"
+import { StyleSheet, View } from "react-native"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
@@ -18,10 +17,12 @@ import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { useTheme } from "@/theme/use-theme"
 
 const SKELETON_ROWS = [0, 1, 2] as const
 
 export default function FriendsScreen() {
+  const { colors } = useTheme()
   const router = useRouter()
   const { addFriend } = useLocalSearchParams<{ addFriend?: string }>()
   const [addOpen, setAddOpen] = useState(false)
@@ -73,22 +74,26 @@ export default function FriendsScreen() {
               actionLabel="Add your first friend"
               body="Add the people you split rent, trips and dinners with. They do not need an account yet."
               onAction={() => setAddOpen(true)}
-              title="No friends yet."
+              title="No friends yet"
             />
           ) : null}
 
           {!error && friends.length > 0 ? (
-            <ListCard>
-              <View>
-                {sections.map((group, groupIndex) => (
-                  <View key={group.title}>
-                    {groupIndex > 0 ? <Divider /> : null}
-                    <View style={{ paddingHorizontal: 14, paddingTop: 12 }}>
-                      <SectionLabel>{group.title}</SectionLabel>
-                    </View>
+            <View style={{ gap: 18 }}>
+              {sections.map((group) => (
+                <View key={group.title} style={{ gap: 8 }}>
+                  <SectionLabel>{group.title}</SectionLabel>
+                  <ListCard>
                     {group.rows.map(({ balanceLine, friend }, rowIndex) => (
                       <View key={friend.id}>
-                        {rowIndex > 0 ? <Divider /> : null}
+                        {rowIndex > 0 ? (
+                          <View
+                            style={{
+                              backgroundColor: colors.border,
+                              height: StyleSheet.hairlineWidth,
+                            }}
+                          />
+                        ) : null}
                         <PersonRow
                           balances={outstandingBalances(balanceLine?.balances)}
                           converted={balanceLine?.converted}
@@ -98,10 +103,10 @@ export default function FriendsScreen() {
                         />
                       </View>
                     ))}
-                  </View>
-                ))}
-              </View>
-            </ListCard>
+                  </ListCard>
+                </View>
+              ))}
+            </View>
           ) : null}
         </>
       )}

@@ -87,7 +87,7 @@ export function ReplayConsentSection({
   }
 
   return (
-    <section className="mt-6 max-w-2xl border-border border-t pt-6">
+    <section className="mt-6 border-border border-t pt-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="font-medium">Share masked session replays</h2>

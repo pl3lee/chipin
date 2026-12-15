@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest"
 import {
+  BALANCE_OWES_YOU,
+  BALANCE_SETTLED,
+  BALANCE_YOU_OWE,
+  friendBalanceApproxParts,
+  friendBalanceApproxSentence,
   friendBalanceClaims,
   friendBalanceDirection,
   friendBalanceLines,
+  friendBalanceRow,
+  friendBalanceRowParts,
+  friendBalanceSentence,
+  friendBalanceSentenceParts,
   friendHistoryHasMore,
   friendRemindAmounts,
   friendRemindLabel,
@@ -68,8 +77,104 @@ describe("friendBalanceClaims", () => {
   })
 })
 
+describe("friendBalanceSentence", () => {
+  it("merges same-direction currencies under one name and verb", () => {
+    expect(
+      friendBalanceSentenceParts("Alex", [
+        { amount_minor: 20000, currency: "CAD" },
+        { amount_minor: 60000, currency: "THB" },
+      ])
+    ).toEqual([
+      { kind: "text", text: "Alex owes you " },
+      { amountMinor: 20000, currency: "CAD", direction: "owed", kind: "money" },
+      { kind: "text", text: " and " },
+      { amountMinor: 60000, currency: "THB", direction: "owed", kind: "money" },
+    ])
+    expect(
+      friendBalanceSentence("Alex", [
+        { amount_minor: 20000, currency: "CAD" },
+        { amount_minor: 60000, currency: "THB" },
+      ])
+    ).toBe("Alex owes you CA$200.00 and ฿600.00")
+  })
+
+  it("joins the two directions with a comma and and, keeping claims order", () => {
+    expect(
+      friendBalanceSentence("Alex", [
+        { amount_minor: -78031, currency: "USD" },
+        { amount_minor: 12773, currency: "EUR" },
+        { amount_minor: 20000, currency: "CAD" },
+      ])
+    ).toBe("Alex owes you €127.73 and CA$200.00, and you owe Alex $780.31")
+  })
+
+  it("speaks as you when only you owe", () => {
+    expect(
+      friendBalanceSentence("Sam", [{ amount_minor: -38621, currency: "USD" }])
+    ).toBe("You owe Sam $386.21")
+    expect(
+      friendBalanceSentenceParts("Sam", [
+        { amount_minor: -38621, currency: "USD" },
+      ])
+    ).toEqual([
+      { kind: "text", text: "You owe Sam " },
+      { amountMinor: 38621, currency: "USD", direction: "owe", kind: "money" },
+    ])
+  })
+
+  it("names a settled friend without repeating a claim", () => {
+    expect(friendBalanceSentence("Sam", [])).toBe(
+      "You are all settled up with Sam."
+    )
+    expect(friendBalanceSentence("Sam", [], "Sam Rivera")).toBe(
+      "You are all settled up with Sam Rivera."
+    )
+    expect(
+      friendBalanceSentence("", [{ amount_minor: 0, currency: "USD" }])
+    ).toBe("You are all settled up.")
+  })
+})
+
+describe("friendBalanceRow", () => {
+  it("merges same-direction currencies into a sentence-case status line", () => {
+    expect(
+      friendBalanceRow([
+        { amount_minor: 20000, currency: "CAD" },
+        { amount_minor: 60000, currency: "THB" },
+      ])
+    ).toBe("You are owed CA$200.00 and ฿600.00")
+    expect(
+      friendBalanceRow([
+        { amount_minor: -78031, currency: "USD" },
+        { amount_minor: 12773, currency: "EUR" },
+      ])
+    ).toBe("You are owed €127.73, and you owe $780.31")
+  })
+
+  it("drops the leading capital for a fragment after a name", () => {
+    expect(
+      friendBalanceRow(
+        [
+          { amount_minor: 12773, currency: "EUR" },
+          { amount_minor: -78031, currency: "USD" },
+        ],
+        "fragment"
+      )
+    ).toBe("owes you €127.73, and you owe $780.31")
+    expect(
+      friendBalanceRow([{ amount_minor: -100, currency: "USD" }], "fragment")
+    ).toBe("you owe $1.00")
+  })
+
+  it("shows settled up for no claims", () => {
+    expect(
+      friendBalanceRowParts([{ amount_minor: 0, currency: "USD" }])
+    ).toEqual([{ kind: "text", text: "Settled up" }])
+  })
+})
+
 describe("friendBalanceDirection", () => {
-  it("groups by owed, owe, or settled without netting currencies", () => {
+  it("classifies from the per-currency balances without netting currencies", () => {
     expect(
       friendBalanceDirection([
         { amount_minor: -78031, currency: "USD" },
@@ -82,6 +187,42 @@ describe("friendBalanceDirection", () => {
     expect(friendBalanceDirection([{ amount_minor: 0, currency: "USD" }])).toBe(
       "settled"
     )
+  })
+})
+
+describe("friendBalanceApproxParts", () => {
+  const converted = {
+    amountMinor: -46065,
+    currency: "USD",
+    ratesDate: "2026-01-15",
+  }
+
+  it("keeps the direction words on the approximate net", () => {
+    expect(friendBalanceApproxParts(converted)).toEqual([
+      { kind: "text", text: "≈ you owe " },
+      { amountMinor: 46065, currency: "USD", direction: "owe", kind: "money" },
+    ])
+    expect(friendBalanceApproxSentence(converted)).toBe("≈ you owe $460.65")
+  })
+
+  it("uses the sentence-case status for a sentence and omits a zero net", () => {
+    expect(
+      friendBalanceApproxParts(
+        { amountMinor: 3000, currency: "USD", ratesDate: "2026-01-15" },
+        "sentence"
+      )
+    ).toEqual([
+      { kind: "text", text: "≈ you are owed " },
+      { amountMinor: 3000, currency: "USD", direction: "owed", kind: "money" },
+    ])
+    expect(
+      friendBalanceApproxParts({
+        amountMinor: 0,
+        currency: "USD",
+        ratesDate: "2026-01-15",
+      })
+    ).toEqual([])
+    expect(friendBalanceApproxParts(null)).toEqual([])
   })
 })
 
@@ -140,13 +281,15 @@ describe("friendRemindLabelParts", () => {
 describe("friendSections", () => {
   const line = (
     id: string,
-    balances: FriendBalanceBody["balances"]
+    balances: FriendBalanceBody["balances"],
+    converted?: FriendBalanceBody["converted"]
   ): FriendBalanceBody => ({
     balances,
+    converted,
     person: { ...person, id, name: id },
   })
 
-  it("orders sections, hides empty ones and puts a mixed friend in Owes you once", () => {
+  it("orders sections, hides empty ones and files a mixed friend under Owes you", () => {
     const friends = [
       { id: "mixed" },
       { id: "owe" },
@@ -154,12 +297,25 @@ describe("friendSections", () => {
       { id: "ghost" },
     ]
     const sections = friendSections(friends, [
-      line("mixed", [
-        { amount_minor: 500, currency: "EUR" },
-        { amount_minor: -700, currency: "USD" },
-      ]),
+      line(
+        "mixed",
+        [
+          { amount_minor: 500, currency: "EUR" },
+          { amount_minor: -700, currency: "USD" },
+        ],
+        {
+          amount_minor: -46065,
+          currency: "USD",
+          rates_date: "2026-01-15",
+        }
+      ),
       line("owe", [{ amount_minor: -300, currency: "USD" }]),
       line("even", [{ amount_minor: 0, currency: "USD" }]),
+    ])
+    expect(sections.map((section) => section.title)).toEqual([
+      BALANCE_OWES_YOU,
+      BALANCE_YOU_OWE,
+      BALANCE_SETTLED,
     ])
     expect(sections.map((section) => section.title)).toEqual([
       "Owes you",
@@ -171,6 +327,28 @@ describe("friendSections", () => {
     ).toEqual([["mixed"], ["owe"], ["even", "ghost"]])
     expect(sections[0]?.rows[0]?.balanceLine?.person.id).toBe("mixed")
     expect(sections[2]?.rows[1]?.balanceLine).toBeUndefined()
+  })
+
+  it("titles the owed section Owes you and does not net currencies", () => {
+    const sections = friendSections(
+      [{ id: "owed" }, { id: "stillOwed" }],
+      [
+        line("owed", [{ amount_minor: 300, currency: "USD" }]),
+        line(
+          "stillOwed",
+          [
+            { amount_minor: 500, currency: "EUR" },
+            { amount_minor: -700, currency: "USD" },
+          ],
+          { amount_minor: -1200, currency: "USD", rates_date: "2026-01-15" }
+        ),
+      ]
+    )
+    expect(sections.map((section) => section.title)).toEqual(["Owes you"])
+    expect(sections[0]?.rows.map((row) => row.friend.id)).toEqual([
+      "owed",
+      "stillOwed",
+    ])
   })
 
   it("omits the You owe section when nobody is only owed by me", () => {

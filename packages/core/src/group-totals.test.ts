@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest"
-import { rangeFilters, TOTALS_PRESETS, totalsRange } from "./group-totals"
+import {
+  rangeFilters,
+  TOTALS_LEGEND_I_PAID,
+  TOTALS_LEGEND_MY_SHARE,
+  TOTALS_NO_EXPENSES_TITLE,
+  TOTALS_NO_SPENDING_TITLE,
+  TOTALS_PRESETS,
+  totalsRange,
+} from "./group-totals"
 
 const today = new Date(2026, 10, 26)
 
@@ -11,6 +19,15 @@ describe("TOTALS_PRESETS", () => {
       "This year",
       "All time",
     ])
+  })
+})
+
+describe("totals copy", () => {
+  it("keeps the legend in sentence case and separates the two empties", () => {
+    expect(TOTALS_LEGEND_MY_SHARE).toBe("My share")
+    expect(TOTALS_LEGEND_I_PAID).toBe("I paid")
+    expect(TOTALS_NO_EXPENSES_TITLE).toBe("No expenses yet")
+    expect(TOTALS_NO_SPENDING_TITLE).toBe("No spending in this range")
   })
 })
 

@@ -7,11 +7,7 @@ import {
   weightPreview,
   weightsDiffer,
 } from "@chipin/core/default-split"
-import type {
-  DebtBody,
-  GroupBalancesResponseBody,
-  GroupBody,
-} from "@chipin/core/generated/model"
+import type { DebtBody, GroupBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import type { SimplifyRead } from "@chipin/core/simplify-debts"
 import {
@@ -43,12 +39,13 @@ import {
   SkeletonText,
 } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
+import { useToast } from "@/components/toast"
 import { usePatchV1GroupsByGroupId } from "@/generated/api/client"
 import { describeError } from "@/lib/errors"
-import type { ThemeColors } from "@/theme/tokens"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
+import { Segmented } from "./segmented"
 import { SettingsSection, SettingsSectionSkeleton } from "./settings-section"
 
 const WEIGHT_ROW: ViewStyle = {
@@ -58,7 +55,7 @@ const WEIGHT_ROW: ViewStyle = {
   paddingVertical: 8,
 }
 const WEIGHT_AVATAR_SIZE = 30
-const WEIGHT_INPUT_HEIGHT = 40
+const WEIGHT_INPUT_HEIGHT = 44
 const WEIGHT_INPUT_WIDTH = 56
 const WEIGHT_ROWS = 2
 const SWITCH_WIDTH = 51
@@ -69,15 +66,6 @@ const SWITCH_ROW: ViewStyle = {
   gap: 8,
 }
 const SWITCH_CAPTION_WIDTH = 18
-const EQUAL_LABEL_WIDTH = 34
-
-const equalFrame = (colors: ThemeColors): ViewStyle => ({
-  borderColor: colors.border,
-  borderRadius: radii.control,
-  borderWidth: 1,
-  paddingHorizontal: 12,
-  paddingVertical: 6,
-})
 
 type Message = { text: string; tone: TextTone }
 
@@ -130,10 +118,19 @@ export function GroupSettingsSplit({
 }) {
   const { colors } = useTheme()
   const queryClient = useQueryClient()
+  const toast = useToast()
   const simplifyUpdate = usePatchV1GroupsByGroupId()
   const weightsUpdate = usePatchV1GroupsByGroupId()
   const anySavePending = simplifyUpdate.isPending || weightsUpdate.isPending
   const members = group.members ?? []
+  const rows = defaultWeightRows(members)
+  const savedWeights = rows.map((row) => ({
+    personId: row.member.id,
+    weight: row.weight,
+  }))
+  const [mode, setMode] = useState<"equal" | "weighted">(() =>
+    isEqualSplit(savedWeights) ? "equal" : "weighted"
+  )
   const [draft, setDraft] = useState<Record<string, string> | null>(null)
   const [simplifyMessage, setSimplifyMessage] = useState<Message | null>(null)
   const [weightsMessage, setWeightsMessage] = useState<Message | null>(null)
@@ -150,16 +147,14 @@ export function GroupSettingsSplit({
     savedMode: group.simplify_debts,
   })
 
-  const rows = defaultWeightRows(members)
-  const savedWeights = rows.map((row) => ({
-    personId: row.member.id,
-    weight: row.weight,
-  }))
   const weights = savedWeights.map((entry) => ({
     personId: entry.personId,
-    weight: parseWeight(draft?.[entry.personId] ?? String(entry.weight)),
+    weight: parseWeight(
+      draft?.[entry.personId] ?? (mode === "equal" ? "1" : String(entry.weight))
+    ),
   }))
-  const invalid = weights.some((entry) => entry.weight === null)
+  const invalid =
+    mode === "weighted" && weights.some((entry) => entry.weight === null)
   const parsed: MemberWeight[] = weights.map((entry) => ({
     personId: entry.personId,
     weight: entry.weight ?? 0,
@@ -185,6 +180,13 @@ export function GroupSettingsSplit({
         setSnapshot(null)
       }
       void queryClient.invalidateQueries()
+      if (
+        !fromPreview &&
+        previewState.state === "ready" &&
+        previewState.count === 0
+      ) {
+        toast.show({ message: simplifyChangeLine(previewState.count) })
+      }
       return true
     } catch (error) {
       if (fromPreview) {
@@ -196,13 +198,23 @@ export function GroupSettingsSplit({
     }
   }
 
+  const chooseMode = (next: "equal" | "weighted") => {
+    setMode(next)
+    setWeightsMessage(null)
+    if (next === "equal") {
+      setDraft(Object.fromEntries(rows.map(({ member }) => [member.id, "1"])))
+    } else {
+      setDraft(null)
+    }
+  }
+
   const saveWeights = async () => {
     if (invalid) {
       return
     }
 
     setWeightsMessage(null)
-    const equal = isEqualSplit(parsed)
+    const equal = mode === "equal" || isEqualSplit(parsed)
     try {
       await weightsUpdate.mutateAsync({
         data: {
@@ -217,6 +229,7 @@ export function GroupSettingsSplit({
       })
       void queryClient.invalidateQueries()
       setDraft(null)
+      setMode(equal ? "equal" : "weighted")
       setWeightsMessage({
         text: equal
           ? "Default split is equal."
@@ -243,22 +256,45 @@ export function GroupSettingsSplit({
     <>
       <SettingsSection
         action={
-          <View style={SWITCH_ROW}>
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityState={{
+              checked: group.simplify_debts,
+              disabled: anySavePending,
+            }}
+            disabled={anySavePending}
+            onPress={() => void toggleSimplified(!group.simplify_debts)}
+            style={{
+              ...SWITCH_ROW,
+              justifyContent: "flex-end",
+              minHeight: 44,
+              minWidth: 44,
+            }}
+          >
             <AppText tone="muted" variant="caption">
               {group.simplify_debts ? "On" : "Off"}
             </AppText>
-            <Switch
-              accessibilityLabel="Simplify debts"
-              disabled={anySavePending}
-              ios_backgroundColor={colors.cardAlt}
-              onValueChange={(checked) => void toggleSimplified(checked)}
-              thumbColor={group.simplify_debts ? colors.accent : colors.card}
-              trackColor={{ false: colors.cardAlt, true: colors.accentSoft }}
-              value={group.simplify_debts}
-            />
-          </View>
+            <View pointerEvents="none">
+              <Switch
+                accessible={false}
+                disabled={anySavePending}
+                importantForAccessibility="no"
+                ios_backgroundColor={colors.cardAlt}
+                thumbColor={group.simplify_debts ? colors.accent : colors.card}
+                trackColor={{
+                  false: colors.cardAlt,
+                  true: colors.accentSoft,
+                }}
+                value={group.simplify_debts}
+              />
+            </View>
+          </Pressable>
         }
-        description="Fewer transfers settle the whole group."
+        description={
+          previewState.state === "ready" && previewState.count === 0
+            ? undefined
+            : "Fewer transfers settle the whole group."
+        }
         title="Simplify debts"
       >
         {previewState.state === "ready" ? (
@@ -380,32 +416,16 @@ export function GroupSettingsSplit({
         </SafeAreaView>
       </BottomSheetModal>
 
-      <SettingsSection
-        action={
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={() => {
-              setDraft(
-                Object.fromEntries(
-                  savedWeights.map((entry) => [entry.personId, "1"])
-                )
-              )
-              setWeightsMessage(null)
-            }}
-            style={({ pressed }) => ({
-              ...equalFrame(colors),
-              opacity: pressed ? 0.6 : 1,
-            })}
-          >
-            <AppText tone="accent" variant="small">
-              Equal
-            </AppText>
-          </Pressable>
-        }
-        description="New expenses in this group start with these shares. Everyone at 1 is an equal split."
-        title="Default split"
-      >
+      <SettingsSection title="Default split">
+        <Segmented
+          equal
+          onChange={chooseMode}
+          options={[
+            { id: "equal", label: "Equal" },
+            { id: "weighted", label: "Weighted" },
+          ]}
+          value={mode}
+        />
         {rows.map(({ member, weight }, index) => (
           <View key={member.id}>
             {index > 0 ? <Divider /> : null}
@@ -426,18 +446,20 @@ export function GroupSettingsSplit({
                 accessibilityLabel={`Default weight for ${displayName(member, meId)}`}
                 keyboardType="number-pad"
                 maxLength={3}
-                onChangeText={(value) =>
+                onChangeText={(value) => {
+                  setMode("weighted")
+                  setWeightsMessage(null)
                   setDraft((current) => ({
                     ...(current ??
                       Object.fromEntries(
                         savedWeights.map((saved) => [
                           saved.personId,
-                          String(saved.weight),
+                          mode === "equal" ? "1" : String(saved.weight),
                         ])
                       )),
                     [member.id]: value,
                   }))
-                }
+                }}
                 selectionColor={colors.accent}
                 style={{
                   backgroundColor: colors.cardAlt,
@@ -475,7 +497,7 @@ export function GroupSettingsSplit({
             disabled={invalid || !isDirty || anySavePending}
             label={weightsUpdate.isPending ? "Saving…" : "Save weights"}
             onPress={() => void saveWeights()}
-            variant="secondary"
+            variant={isDirty ? "primary" : "secondary"}
           />
           {isDirty ? (
             <Pressable
@@ -484,6 +506,7 @@ export function GroupSettingsSplit({
               onPress={() => {
                 setDraft(null)
                 setWeightsMessage(null)
+                setMode(isEqualSplit(savedWeights) ? "equal" : "weighted")
               }}
               style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
             >
@@ -491,13 +514,7 @@ export function GroupSettingsSplit({
                 Reset
               </AppText>
             </Pressable>
-          ) : (
-            <AppText tone="muted" variant="caption">
-              {isEqualSplit(savedWeights)
-                ? "Equal split"
-                : "Weighted split saved"}
-            </AppText>
-          )}
+          ) : null}
         </View>
       </SettingsSection>
     </>
@@ -505,8 +522,6 @@ export function GroupSettingsSplit({
 }
 
 export function GroupSettingsSplitSkeleton() {
-  const { colors } = useTheme()
-
   return (
     <>
       <SettingsSectionSkeleton
@@ -525,13 +540,8 @@ export function GroupSettingsSplitSkeleton() {
         <SkeletonText variant="caption" width="70%" />
       </SettingsSectionSkeleton>
 
-      <SettingsSectionSkeleton
-        action={
-          <View style={equalFrame(colors)}>
-            <SkeletonText variant="small" width={EQUAL_LABEL_WIDTH} />
-          </View>
-        }
-      >
+      <SettingsSectionSkeleton>
+        <SkeletonBlock height={44} radius={radii.pill} width="100%" />
         {Array.from({ length: WEIGHT_ROWS }, (_, line) => line).map((line) => (
           <View key={`weight-skeleton-${line}`}>
             {line > 0 ? <Divider /> : null}

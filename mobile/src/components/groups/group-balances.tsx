@@ -12,7 +12,6 @@ import { Avatar } from "@/components/avatar"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { Divider } from "@/components/divider"
 import { Money } from "@/components/money"
-import { Notice } from "@/components/notice"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
 import {
   SkeletonBlock,
@@ -20,6 +19,7 @@ import {
   SkeletonText,
 } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import { usePostV1Reminders } from "@/generated/api/client"
 import { type CurrencyAmount, outstandingBalances } from "@/lib/balance"
 import { describeError } from "@/lib/errors"
@@ -30,16 +30,22 @@ import { useTheme } from "@/theme/use-theme"
 
 const SECTIONS_GAP = 24
 const MEMBER_ROW: ViewStyle = {
-  alignItems: "center",
+  alignItems: "flex-start",
   flexDirection: "row",
   gap: 12,
   paddingVertical: 10,
 }
 const MEMBER_AVATAR_SIZE = 30
 const TRAILING_GAP = 2
-const DEBT_ROW: ViewStyle = { gap: 6, paddingVertical: 10 }
+const DEBT_ROW: ViewStyle = {
+  alignItems: "center",
+  flexDirection: "row",
+  gap: 8,
+  paddingVertical: 10,
+}
 const DEBT_LINE: ViewStyle = {
   alignItems: "baseline",
+  flex: 1,
   flexDirection: "row",
   gap: 8,
 }
@@ -97,7 +103,19 @@ function MemberBalances({
           </AppText>
         )
       })}
-      <ConvertedAmount converted={toConvertedAmount(converted)} />
+      <ConvertedAmount
+        converted={toConvertedAmount(converted)}
+        direction={isMe ? "sentence" : undefined}
+        directionWords={
+          isMe
+            ? undefined
+            : converted && converted.amount_minor !== 0
+              ? converted.amount_minor > 0
+                ? "is owed"
+                : "owes"
+              : undefined
+        }
+      />
     </View>
   )
 }
@@ -115,12 +133,9 @@ export function GroupBalances({
 }) {
   const { colors } = useTheme()
   const queryClient = useQueryClient()
+  const toast = useToast()
   const remind = usePostV1Reminders()
   const [remindingId, setRemindingId] = useState<string | null>(null)
-  const [message, setMessage] = useState<{
-    text: string
-    tone: "error" | "success"
-  } | null>(null)
 
   const members = balances.members ?? []
   const debts = groupDebts(balances.debts)
@@ -128,16 +143,15 @@ export function GroupBalances({
 
   const sendReminder = async (personId: string, name: string) => {
     setRemindingId(personId)
-    setMessage(null)
     try {
       await remind.mutateAsync({
         data: { group_id: groupId, person_id: personId },
       })
       void queryClient.invalidateQueries()
       void askPushPermission()
-      setMessage({ text: `Reminder sent to ${name}.`, tone: "success" })
+      toast.show({ check: true, message: `Reminder sent to ${name}.` })
     } catch (error) {
-      setMessage({ text: describeError(error), tone: "error" })
+      toast.show({ message: describeError(error) })
     } finally {
       setRemindingId(null)
     }
@@ -190,11 +204,11 @@ export function GroupBalances({
 
       <View>
         <SectionLabel>Debts</SectionLabel>
-        <AppText tone="muted" variant="small">
-          {simplified
-            ? "Netted across the group, so the fewest payments settle everyone."
-            : "Each expense creates a debt back to whoever paid it."}
-        </AppText>
+        {simplified ? (
+          <AppText tone="muted" variant="small">
+            Netted across the group, so the fewest payments settle everyone.
+          </AppText>
+        ) : null}
 
         {debts.length === 0 ? (
           <AppText tone="muted" variant="small">
@@ -312,8 +326,6 @@ export function GroupBalances({
             )
           })
         )}
-
-        {message ? <Notice message={message.text} tone={message.tone} /> : null}
       </View>
     </View>
   )

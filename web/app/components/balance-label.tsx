@@ -1,3 +1,9 @@
+import {
+  BALANCE_STATUS_SETTLED_UP,
+  BALANCE_STATUS_YOU_ARE_OWED,
+  BALANCE_STATUS_YOU_OWE,
+} from "@chipin/core/friend"
+
 import { Money } from "~/components/money"
 import { cn } from "~/lib/utils"
 
@@ -15,7 +21,7 @@ export function BalanceLabel({
   if (amountMinor === 0) {
     return (
       <span className={cn("text-muted-foreground text-sm", className)}>
-        settled up
+        {BALANCE_STATUS_SETTLED_UP}
       </span>
     )
   }
@@ -30,7 +36,7 @@ export function BalanceLabel({
         className
       )}
     >
-      {isOwed ? "you are owed" : "you owe"}
+      {isOwed ? BALANCE_STATUS_YOU_ARE_OWED : BALANCE_STATUS_YOU_OWE}
       <Money
         amountMinor={Math.abs(amountMinor)}
         className="font-medium"

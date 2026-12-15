@@ -25,6 +25,7 @@ import {
   stateFromExpense,
   unclaimedLinesError,
   validateExpenseEditor,
+  validateExpenseEditorErrors,
 } from "./expense-editor"
 import type { Expense, Person } from "./generated/model"
 
@@ -1482,6 +1483,25 @@ describe("validateExpenseEditor", () => {
     expect(validateExpenseEditor(state)).toEqual({
       field: "split",
       message: "Add at least one item.",
+    })
+  })
+
+  it("lists every field error at once while keeping the first for one-at-a-time callers", () => {
+    const state = {
+      ...valid(),
+      amount: "",
+      description: " ",
+      peopleIds: [],
+    }
+
+    expect(validateExpenseEditorErrors(state)).toEqual([
+      { field: "description", message: "Add a description." },
+      { field: "with", message: "Add at least one person." },
+      { field: "amount", message: "Enter an amount." },
+    ])
+    expect(validateExpenseEditor(state)).toEqual({
+      field: "description",
+      message: "Add a description.",
     })
   })
 })

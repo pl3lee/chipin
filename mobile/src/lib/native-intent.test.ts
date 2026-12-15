@@ -99,6 +99,48 @@ beforeEach(() => {
   secure.clear()
 })
 
+describe("dismissed invite links", () => {
+  const otherOrigin = "https://other.example.com"
+  const dismissedPath =
+    "chipin://join/abc123?server=https%3A%2F%2Fother.example.com"
+
+  it("sends a cancelled invite redelivered on a cold start home", async () => {
+    const { intent, store } = await loadIntent()
+    await store.adoptServer(ownOrigin, discovery, "session-token")
+    store.dismissInviteLink(otherOrigin, "abc123")
+
+    expect(
+      intent.redirectSystemPath({ initial: true, path: dismissedPath })
+    ).toBe("/")
+  })
+
+  it("shows a cancelled invite again when the link is tapped while running", async () => {
+    const { intent, store } = await loadIntent()
+    await store.adoptServer(ownOrigin, discovery, "session-token")
+    store.dismissInviteLink(otherOrigin, "abc123")
+
+    expect(
+      intent.redirectSystemPath({ initial: false, path: dismissedPath })
+    ).toBe("/invite-server?origin=https%3A%2F%2Fother.example.com&token=abc123")
+    expect(store.isInviteLinkDismissed(otherOrigin, "abc123")).toBe(false)
+  })
+
+  it("keeps a dismissal across sign-out, account deletion and server change", async () => {
+    const { store } = await loadIntent()
+    await store.adoptServer(ownOrigin, discovery, "session-token")
+    store.dismissInviteLink(otherOrigin, "abc123")
+
+    await store.clearToken()
+    await store.markAccountDeleted("Account deleted.")
+    await store.clearServer()
+
+    expect(store.isInviteLinkDismissed(otherOrigin, "abc123")).toBe(true)
+    expect(JSON.parse(secure.get("chipin.dismissedInvites") ?? "[]")).toEqual([
+      `${otherOrigin}|abc123`,
+    ])
+  })
+})
+
 describe("redirectSystemPath", () => {
   it.each(rows)("$name", async ({ expected, path, pendingInvite, session }) => {
     const { intent, store } = await loadIntent()

@@ -1,5 +1,6 @@
 import { TOAST_MS } from "@chipin/core/toast"
 import { Ionicons } from "@expo/vector-icons"
+import { usePathname } from "expo-router"
 import type { ComponentProps, ReactNode } from "react"
 import {
   createContext,
@@ -12,6 +13,7 @@ import {
 } from "react"
 import { AccessibilityInfo, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { isTabRoute, TAB_BAR_HEIGHT } from "@/components/screen"
 import { subscribeToModeration } from "@/lib/moderation-notice"
 import { palettes, radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -60,6 +62,8 @@ const checkOnInk = (scheme: "dark" | "light"): string =>
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { colors, scheme } = useTheme()
   const insets = useSafeAreaInsets()
+  const pathname = usePathname()
+  const onTabs = isTabRoute(pathname)
   const [visible, setVisible] = useState<VisibleToast | null>(null)
   const [moderationNotice, setModerationNotice] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -118,6 +122,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const api = useMemo<ToastApi>(() => ({ dismiss, show }), [dismiss, show])
+  const bottom = insets.bottom + 12 + (onTabs ? TAB_BAR_HEIGHT : 0)
 
   return (
     <ToastContext.Provider value={api}>
@@ -127,7 +132,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <View
             pointerEvents="box-none"
             style={{
-              bottom: insets.bottom + 12,
+              alignItems: "center",
+              bottom,
               left: 0,
               paddingHorizontal: 20,
               position: "absolute",
@@ -143,8 +149,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   borderRadius: radii.card,
                   flexDirection: "row",
                   gap: 12,
+                  maxWidth: 640,
                   paddingHorizontal: 14,
                   paddingVertical: 6,
+                  width: "100%",
                 }}
                 testID="toast"
               >
@@ -156,7 +164,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   />
                 ) : null}
                 <AppText
-                  style={{ flex: 1, paddingVertical: 8 }}
+                  style={{ flex: 1, lineHeight: 20, paddingVertical: 8 }}
                   tone="inverse"
                   variant="small"
                 >
@@ -210,6 +218,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   backgroundColor: colors.ink,
                   borderRadius: radii.card,
                   marginTop: 6,
+                  maxWidth: 640,
+                  width: "100%",
                   paddingHorizontal: 14,
                   paddingVertical: 10,
                 }}

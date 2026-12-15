@@ -24,15 +24,14 @@ import {
 import { Button } from "~/components/ui/button"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog"
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -220,16 +219,12 @@ export function CreateGroupDialog({
   return (
     <Dialog onOpenChange={handleOpenChange} open={open ?? false}>
       <DialogContent className="max-w-xl">
-        <DialogHeader>
+        <DialogHeader className="shrink-0 px-5 py-4 sm:px-6">
           <DialogTitle>New group</DialogTitle>
-          <DialogDescription>
-            A group holds the expenses you share with the same people, like a
-            home or a trip.
-          </DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-5">
-          <FieldGroup>
+        <DialogBody className="px-5 pb-5 sm:px-6">
+          <FieldGroup className="gap-4">
             <Field data-invalid={Boolean(nameError)}>
               <FieldLabel htmlFor="create-group-name">Name</FieldLabel>
               <Input
@@ -251,7 +246,7 @@ export function CreateGroupDialog({
             <Field>
               <FieldLabel>Kind</FieldLabel>
               <ToggleGroup
-                className="grid w-full grid-cols-2 gap-1 sm:grid-cols-4"
+                className="grid w-full grid-cols-2 gap-1 sm:flex sm:w-fit"
                 disabled={locked}
                 onValueChange={(value) => {
                   const next = value[0]
@@ -263,7 +258,7 @@ export function CreateGroupDialog({
               >
                 {GROUP_KINDS.map((entry) => (
                   <ToggleGroupItem
-                    className="h-auto flex-col gap-1.5 px-2 py-2.5 text-xs"
+                    className="min-h-12 w-full min-w-0 justify-center gap-1.5 px-3 text-xs sm:min-h-11 sm:w-auto sm:flex-none sm:shrink-0 sm:text-sm"
                     key={entry.id}
                     value={entry.id}
                   >
@@ -272,9 +267,6 @@ export function CreateGroupDialog({
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
-              <FieldDescription>
-                {GROUP_KINDS.find((entry) => entry.id === kind)?.hint}
-              </FieldDescription>
             </Field>
 
             <Field>
@@ -366,12 +358,8 @@ export function CreateGroupDialog({
                         ]
                   )
                 }}
-                placeholder="Search people, or add someone by name"
+                placeholder="Search or add people"
               />
-              <FieldDescription>
-                You are always a member. New people become placeholders you can
-                invite later.
-              </FieldDescription>
             </Field>
 
             {newPeople.length > 0 ? (
@@ -413,10 +401,6 @@ export function CreateGroupDialog({
                     </div>
                   ))}
                 </div>
-                <FieldDescription>
-                  A matching Google sign-in claims the placeholder, with every
-                  expense kept.
-                </FieldDescription>
               </Field>
             ) : null}
 
@@ -427,9 +411,6 @@ export function CreateGroupDialog({
                 onChange={setSelectedCurrency}
                 value={selectedCurrency}
               />
-              <FieldDescription>
-                New expenses start in this currency. It can be changed later.
-              </FieldDescription>
             </Field>
           </FieldGroup>
 
@@ -438,14 +419,14 @@ export function CreateGroupDialog({
               <AlertDescription>{formError}</AlertDescription>
             </Alert>
           ) : null}
-        </div>
+        </DialogBody>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0 flex-row items-center justify-end">
           <Button
             disabled={locked}
             onClick={() => handleOpenChange(false)}
             type="button"
-            variant="outline"
+            variant="ghost"
           >
             Cancel
           </Button>

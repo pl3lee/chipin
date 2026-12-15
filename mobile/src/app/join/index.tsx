@@ -5,10 +5,12 @@ import { View } from "react-native"
 
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
+import { FormFooter } from "@/components/form-footer"
 import { GroupKindIcon } from "@/components/groups/group-kind-icon"
 import { useDebouncedValue } from "@/components/groups/use-debounced-value"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
+import { useKeyboardHeight, useScrollToFocused } from "@/components/keyboard"
 import { Screen } from "@/components/screen"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
@@ -23,6 +25,7 @@ import {
 } from "@/lib/invite-server"
 import { serverHost } from "@/lib/server-url"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { undismissInviteLink } from "@/session/store"
 import { useSession } from "@/session/use-session"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -39,6 +42,9 @@ export default function JoinGroupScreen() {
   const invite = pastedInvite(value)
   const debouncedInvite = pastedInvite(debouncedValue)
   const typed = value.trim().length > 0
+  const keyboardHeight = useKeyboardHeight()
+  const { releaseOnBlur, remember, revealOnFocus, scrollRef } =
+    useScrollToFocused(keyboardHeight)
 
   const target = invite?.origin
     ? { origin: invite.origin, token: invite.token }
@@ -101,6 +107,7 @@ export default function JoinGroupScreen() {
       return
     }
     if (target !== null && decision?.kind === "confirm") {
+      undismissInviteLink(target.origin, target.token)
       router.push(inviteServerHref(target, value.trim()))
       return
     }
@@ -132,8 +139,23 @@ export default function JoinGroupScreen() {
     padding: 12,
   } as const
 
+  const fieldError =
+    pasteError ??
+    (typed && !invite ? "That is not an invite link or token." : null)
+
   return (
-    <Screen>
+    <Screen
+      footer={
+        <FormFooter>
+          <Button
+            disabled={continueDisabled}
+            label={continueLabel}
+            onPress={proceed}
+          />
+        </FormFooter>
+      }
+      scrollRef={scrollRef}
+    >
       <ScreenHeader
         right={
           <HeaderAction
@@ -150,40 +172,45 @@ export default function JoinGroupScreen() {
       />
 
       <View style={{ gap: 6 }}>
-        <TextField
-          autoCapitalize="none"
-          autoComplete="off"
-          autoCorrect={false}
-          autoFocus
-          keyboardType="url"
-          label="Invite link"
-          onChangeText={(text) => {
-            setValue(text)
-            setPasteError(null)
+        <View onLayout={remember("invite")}>
+          <TextField
+            autoCapitalize="none"
+            autoComplete="off"
+            autoCorrect={false}
+            autoFocus
+            error={fieldError}
+            keyboardType="url"
+            label="Invite link"
+            onBlur={releaseOnBlur("invite")}
+            onChangeText={(text) => {
+              setValue(text)
+              setPasteError(null)
+            }}
+            onFocus={revealOnFocus("invite")}
+            onSubmitEditing={proceed}
+            placeholder="Paste invite link"
+            returnKeyType="go"
+            value={value}
+          />
+        </View>
+        <View
+          style={{
+            alignItems: "center",
+            flexDirection: "row",
+            gap: 12,
           }}
-          onSubmitEditing={proceed}
-          placeholder="https://chipin.example.com/join/…"
-          returnKeyType="go"
-          trailing={
-            <Button
-              label="Paste"
-              onPress={() => void paste()}
-              style={{ height: 44, minHeight: 44, paddingHorizontal: 12 }}
-              variant="secondary"
-            />
-          }
-          value={value}
-        />
-        <AppText tone="muted" variant="small">
-          Paste the invite link. It works whether or not you are signed in.
-        </AppText>
+        >
+          <AppText style={{ flex: 1 }} tone="muted" variant="small">
+            It works whether or not you are signed in.
+          </AppText>
+          <Button
+            label="Paste"
+            onPress={() => void paste()}
+            style={{ height: 44, minHeight: 44, paddingHorizontal: 16 }}
+            variant="secondary"
+          />
+        </View>
       </View>
-
-      {pasteError || (typed && !invite) ? (
-        <AppText tone="owe" variant="small">
-          {pasteError ?? "That is not an invite link or token."}
-        </AppText>
-      ) : null}
 
       {invite && !invalidLink && !lookupError ? (
         <View style={{ ...cardStyle, flexDirection: "row", gap: 12 }}>
@@ -226,9 +253,7 @@ export default function JoinGroupScreen() {
       ) : null}
 
       {invalidLink ? (
-        <AppText tone="owe" variant="small">
-          This invite link is not valid.
-        </AppText>
+        <ErrorNotice message="This invite link is not valid." />
       ) : null}
 
       {lookupError ? (
@@ -240,12 +265,6 @@ export default function JoinGroupScreen() {
           onRetry={() => void inviteQuery.refetch()}
         />
       ) : null}
-
-      <Button
-        disabled={continueDisabled}
-        label={continueLabel}
-        onPress={proceed}
-      />
     </Screen>
   )
 }

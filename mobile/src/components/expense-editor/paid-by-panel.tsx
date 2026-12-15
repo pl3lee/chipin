@@ -48,14 +48,7 @@ export function PaidByPanel({
     personId === meId ? "You" : (directory[personId]?.name ?? "Unknown")
 
   return (
-    <View
-      style={{
-        backgroundColor: colors.cardAlt,
-        borderRadius: radii.card,
-        gap: 10,
-        padding: 12,
-      }}
-    >
+    <View style={{ gap: 10 }}>
       <Segmented
         onChange={(value) =>
           dispatch({
@@ -169,7 +162,7 @@ export function PaidByPanel({
                 onPress={() => dispatch({ type: "setPayer", personId })}
                 style={({ pressed }) => ({
                   alignItems: "center",
-                  backgroundColor: selected ? colors.card : "transparent",
+                  backgroundColor: selected ? colors.accentSoft : "transparent",
                   borderRadius: radii.control,
                   flexDirection: "row",
                   gap: 10,
@@ -221,7 +214,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     fontSize: 15,
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 10,
     paddingVertical: 8,
     textAlign: "right",

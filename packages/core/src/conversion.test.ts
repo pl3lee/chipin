@@ -168,7 +168,7 @@ describe("conversionLegText", () => {
     })
   })
 
-  it("lists an existing target balance last in now and keeps it out of the explanation", () => {
+  it("lists an existing target balance last in now and says only when it is already held", () => {
     expect(
       conversionLegText(
         leg(
@@ -181,10 +181,56 @@ describe("conversionLegText", () => {
       )
     ).toEqual({
       after: amount("USD", 82031, "owe"),
-      explanation: "You will owe in US dollars instead of euros.",
+      explanation: "You will owe in US dollars only.",
       now: [amount("EUR", 2000, "owe"), amount("USD", 78031, "owe")],
       title: "You owe",
     })
+  })
+
+  it("says only for the other directions and names in the direct phrasing", () => {
+    const holdings = [money("CAD", -5000), money("USD", 9000)]
+    expect(
+      conversionLegText(leg(me, holdings, money("USD", 5000)), meId, group)
+        .explanation
+    ).toBe(
+      "Your balances in Canadian dollars become one balance in US dollars."
+    )
+    expect(
+      conversionLegText(
+        leg(
+          zoe,
+          [money("CAD", -5000), money("USD", -9000)],
+          money("USD", -14000)
+        ),
+        meId,
+        group
+      ).explanation
+    ).toBe("Zoe will owe in US dollars only.")
+    expect(
+      conversionLegText(
+        leg(zoe, [money("CAD", 5000), money("USD", 9000)], money("USD", 14000)),
+        meId,
+        group
+      ).explanation
+    ).toBe("Zoe will be owed in US dollars only.")
+    expect(
+      conversionLegText(
+        leg(
+          me,
+          [money("CAD", -5000), money("USD", -9000)],
+          money("USD", -14000)
+        ),
+        meId,
+        directWithZoe
+      ).explanation
+    ).toBe("You will owe Zoe in US dollars only.")
+    expect(
+      conversionLegText(
+        leg(zoe, [money("CAD", -5000), money("USD", -9000)], money("USD", 0)),
+        meId,
+        group
+      ).explanation
+    ).toBe("Zoe will be settled up in US dollars only.")
   })
 
   it("titles from the net result and labels each now part in words", () => {
@@ -229,7 +275,7 @@ describe("conversionLegText", () => {
     )
     expect(mixedSettled.title).toBe("You are settled up")
     expect(mixedSettled.explanation).toBe(
-      "You will be settled up in US dollars instead of Canadian dollars."
+      "You will be settled up in US dollars only."
     )
   })
 })
@@ -312,7 +358,7 @@ describe("conversionRateLine", () => {
         { currency: "CAD", date: "2026-01-15", rate: "0.8" },
         "USD"
       )
-    ).toMatch(/^1 CAD = 0\.8 USD \u00b7 Jan 15/)
+    ).toMatch(/^1 CAD = 0\.8 USD \u00b7 January 15, 2026/)
     expect(conversionRateLine({ currency: "CAD", rate: "0.8" }, "USD")).toBe(
       "1 CAD = 0.8 USD"
     )

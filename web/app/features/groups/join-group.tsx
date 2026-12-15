@@ -14,10 +14,11 @@ import {
   NEW_INVITE_MEMBER,
 } from "@chipin/core/group-invite"
 import { useQueryClient } from "@tanstack/react-query"
-import { HandCoins, Info, TriangleAlert, UserPlus } from "lucide-react"
+import { Info, TriangleAlert, UserPlus } from "lucide-react"
 import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
+import { BrandLogo } from "~/components/brand-mark"
 import { EmptyState } from "~/components/empty-state"
 import { OpenInAppCard } from "~/components/open-in-app-card"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -123,14 +124,7 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
     return (
       <main className="min-h-svh bg-background">
         <div className="mx-auto flex min-h-svh w-full max-w-lg flex-col justify-center px-4 py-12">
-          <Link className="mb-8 flex items-center gap-2.5" to="/">
-            <span className="flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-foreground">
-              <HandCoins className="size-4" />
-            </span>
-            <span className="font-heading font-semibold text-[1.35rem] tracking-tight">
-              ChipIn
-            </span>
-          </Link>
+          <BrandLogo className="mb-8" />
 
           <EmptyState
             action={
@@ -207,14 +201,7 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
   return (
     <main className="min-h-svh bg-background">
       <div className="mx-auto flex min-h-svh w-full max-w-lg flex-col justify-center px-4 py-10 sm:py-12">
-        <Link className="mb-8 flex items-center gap-2.5" to="/">
-          <span className="flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-foreground">
-            <HandCoins className="size-4" />
-          </span>
-          <span className="font-heading font-semibold text-[1.35rem] tracking-tight">
-            ChipIn
-          </span>
-        </Link>
+        <BrandLogo className="mb-8" />
 
         {claimLayout ? (
           <>
@@ -241,7 +228,7 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
             <GroupKindIcon kind={group.kind} size="lg" />
             <div className="min-w-0">
               <h1 className="truncate font-heading font-semibold text-3xl tracking-tight">
-                Join {group.name}
+                {alreadyMember ? group.name : `Join ${group.name}`}
               </h1>
               <p className="text-muted-foreground text-sm">
                 {pluralize(group.member_count, "person", "people")}
@@ -280,7 +267,14 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
                       {INVITE_NEW_PERSON_LABEL}
                     </span>
                     <span className="block text-muted-foreground text-xs">
-                      {inviteNewPersonDescription(signedInAs ?? "yourself")}
+                      {
+                        inviteNewPersonDescription(
+                          signedInAs ?? "yourself"
+                        ).split(": ")[0]
+                      }
+                    </span>
+                    <span className="block break-all font-mono text-muted-foreground text-xs">
+                      {signedInAs ?? "yourself"}
                     </span>
                   </span>
                 </label>
@@ -305,13 +299,10 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
           <Card className="mt-5">
             <CardContent className="grid gap-4">
               {alreadyMember ? (
-                <Alert>
-                  <UserPlus />
-                  <AlertTitle>You are already a member</AlertTitle>
-                  <AlertDescription>
-                    You do not need to accept this invite again.
-                  </AlertDescription>
-                </Alert>
+                <p className="text-muted-foreground text-sm">
+                  You are already a member. You do not need to accept this
+                  invite again.
+                </p>
               ) : (
                 <p className="text-muted-foreground text-sm">
                   You will join as {signedInAs ?? "yourself"}.
@@ -322,7 +313,7 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
             </CardContent>
 
             {alreadyMember ? (
-              <CardFooter className="border-border border-t border-dashed">
+              <CardFooter className="border-border border-t">
                 <Button
                   className="w-full"
                   nativeButton={false}
@@ -335,12 +326,17 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
           </Card>
         )}
 
-        <p className="mt-5 text-center text-muted-foreground text-xs">
-          Signed in as {signedInAs ?? "your ChipIn account"} ·{" "}
-          <Link className="underline-offset-4 hover:underline" to="/app">
+        <div className="mt-5 flex flex-col items-center gap-1 text-center text-muted-foreground text-xs">
+          {alreadyMember ? (
+            <p>Signed in as {signedInAs ?? "your ChipIn account"}</p>
+          ) : null}
+          <Link
+            className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+            to="/app"
+          >
             Go to ChipIn
           </Link>
-        </p>
+        </div>
       </div>
     </main>
   )

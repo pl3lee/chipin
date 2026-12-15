@@ -14,6 +14,7 @@ import { queryClient } from "@/api/query-client"
 import { startQueryEnvironment } from "@/api/query-environment"
 import { TelemetryProvider } from "@/telemetry/telemetry"
 import "@/lib/build-commit"
+import { KeyboardFrameRoot } from "@/components/keyboard"
 import { FirstRunGate } from "@/components/onboarding/first-run-gate"
 import { LoadingScreen } from "@/components/skeleton"
 import { ToastProvider } from "@/components/toast"
@@ -50,7 +51,9 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
         <ToastProvider>
-          <RootNavigator />
+          <KeyboardFrameRoot>
+            <RootNavigator />
+          </KeyboardFrameRoot>
         </ToastProvider>
       </SessionProvider>
     </QueryClientProvider>

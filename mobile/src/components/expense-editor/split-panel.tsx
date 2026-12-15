@@ -73,14 +73,7 @@ export function SplitPanel({
   const unclaimedLines = hasUnclaimedLines(state)
 
   return (
-    <View
-      style={{
-        backgroundColor: colors.cardAlt,
-        borderRadius: radii.card,
-        gap: 12,
-        padding: 12,
-      }}
-    >
+    <View style={{ gap: 12 }}>
       <Segmented
         columns={3}
         onChange={(method) => dispatch({ type: "setSplitMethod", method })}
@@ -130,8 +123,11 @@ export function SplitPanel({
                     dispatch({ type: "toggleParticipant", personId })
                   }
                   style={({ pressed }) => ({
+                    alignItems: "center",
+                    height: 44,
+                    justifyContent: "center",
                     opacity: pressed ? 0.5 : 1,
-                    padding: 4,
+                    width: 44,
                   })}
                 >
                   <Ionicons
@@ -205,6 +201,7 @@ export function SplitPanel({
                     <Money
                       amountMinor={share}
                       currency={currency}
+                      tone="ink"
                       variant="money"
                     />
                   )}
@@ -222,7 +219,9 @@ export function SplitPanel({
               key={item.key}
               style={{
                 backgroundColor: colors.card,
+                borderColor: colors.border,
                 borderRadius: radii.control,
+                borderWidth: 1,
                 gap: 8,
                 padding: 8,
               }}
@@ -283,8 +282,11 @@ export function SplitPanel({
                     dispatch({ type: "removeItem", key: item.key })
                   }
                   style={({ pressed }) => ({
+                    alignItems: "center",
+                    height: 44,
+                    justifyContent: "center",
                     opacity: pressed ? 0.5 : 1,
-                    padding: 6,
+                    width: 44,
                   })}
                 >
                   <Ionicons color={colors.muted} name="close" size={18} />
@@ -322,7 +324,7 @@ export function SplitPanel({
                           borderWidth: 1,
                           flexDirection: "row",
                           gap: 6,
-                          minHeight: 32,
+                          minHeight: 44,
                           opacity: pressed ? 0.6 : 1,
                           paddingLeft: 4,
                           paddingRight: 10,
@@ -453,6 +455,7 @@ export function SplitPanel({
               <Money
                 amountMinor={total}
                 currency={currency}
+                tone="ink"
                 variant="caption"
               />
             </AppText>
@@ -520,6 +523,7 @@ const remainingLabel = (state: ExpenseEditorState<EditorReceipt>) => {
             <Money
               amountMinor={remaining.remainingMinor}
               currency={state.currency}
+              tone="ink"
               variant="caption"
             />{" "}
             split equally, adjustments on top
@@ -573,7 +577,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     fontSize: 15,
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 10,
     paddingVertical: 8,
     textAlign: "right",
@@ -584,7 +588,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     flex: 1,
     fontSize: 15,
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 10,
     paddingVertical: 8,
   },

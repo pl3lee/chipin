@@ -4,6 +4,8 @@ import { BackHandler, View } from "react-native"
 
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
+import { FormFooter } from "@/components/form-footer"
+import { useKeyboardHeight, useScrollToFocused } from "@/components/keyboard"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
@@ -30,6 +32,9 @@ export default function ConnectScreen() {
   const [error, setError] = useState<ConnectFailure | null>(null)
   const typed = describeServerAddress(address, { release: isReleaseBuild })
   const showOfficial = officialOrigin !== null && !ownServer
+  const keyboardHeight = useKeyboardHeight()
+  const { releaseOnBlur, remember, revealOnFocus, scrollRef } =
+    useScrollToFocused(keyboardHeight)
 
   const run = async (input: string, kind: Exclude<Busy, null>) => {
     if (busy !== null) {
@@ -86,45 +91,71 @@ export default function ConnectScreen() {
   }, [ownServer])
 
   return (
-    <Screen contentStyle={{ justifyContent: "center" }}>
-      <View style={{ gap: 10 }}>
-        <AppText variant="display">Connect to your server</AppText>
-        <AppText tone="muted">
-          {showOfficial
-            ? "ChipIn runs on the official server. Continue, or connect to your own."
-            : "ChipIn runs on your own server. Enter its address."}
-        </AppText>
-      </View>
-
+    <Screen
+      header={
+        <View style={{ gap: 10 }}>
+          <AppText variant="display">Connect to your server</AppText>
+          <AppText tone="muted">
+            {showOfficial
+              ? "ChipIn runs on the official server. Continue, or connect to your own."
+              : "ChipIn runs on your own server. Enter its address."}
+          </AppText>
+        </View>
+      }
+      footer={
+        showOfficial ? (
+          <FormFooter>
+            <Button
+              label="Continue"
+              loading={busy === "official"}
+              onPress={continueToOfficial}
+            />
+            <Button
+              disabled={busy !== null}
+              label="Use my own server"
+              onPress={useOwnServer}
+              variant="ghost"
+            />
+          </FormFooter>
+        ) : (
+          <FormFooter>
+            <Button
+              disabled={address.trim() === "" || typed.httpsError !== null}
+              label="Connect"
+              loading={busy === "custom"}
+              onPress={submitAddress}
+            />
+            {officialOrigin !== null ? (
+              <Button
+                disabled={busy !== null}
+                label="Use the official server"
+                onPress={useOfficialServer}
+                variant="ghost"
+              />
+            ) : null}
+          </FormFooter>
+        )
+      }
+      scrollRef={scrollRef}
+    >
       {showOfficial && officialOrigin !== null ? (
-        <View style={{ gap: 14 }}>
-          <View style={{ gap: 4 }}>
-            <AppText variant="heading">{serverHost(officialOrigin)}</AppText>
-            <AppText tone="muted" variant="small">
-              Official ChipIn server
-            </AppText>
-          </View>
-          <Button
-            label="Continue"
-            loading={busy === "official"}
-            onPress={continueToOfficial}
-          />
-          <Button
-            disabled={busy !== null}
-            label="Use my own server"
-            onPress={useOwnServer}
-            variant="ghost"
-          />
+        <View style={{ gap: 4 }}>
+          <AppText variant="heading">{serverHost(officialOrigin)}</AppText>
+          <AppText tone="muted" variant="small">
+            Official ChipIn server
+          </AppText>
         </View>
       ) : (
-        <View style={{ gap: 14 }}>
+        <View onLayout={remember("address")} style={{ gap: 14 }}>
           <TextField
             autoFocus
             error={typed.httpsError}
             hint="For example chipin.example.com"
             keyboardType="url"
             label="Server address"
+            onBlur={releaseOnBlur("address")}
             onChangeText={changeAddress}
+            onFocus={revealOnFocus("address")}
             onSubmitEditing={submitAddress}
             placeholder="chipin.example.com"
             returnKeyType="go"
@@ -135,24 +166,21 @@ export default function ConnectScreen() {
               Traffic to this server is not encrypted.
             </AppText>
           ) : null}
-          <Button
-            disabled={address.trim() === "" || typed.httpsError !== null}
-            label="Connect"
-            loading={busy === "custom"}
-            onPress={submitAddress}
-          />
-          {officialOrigin !== null ? (
-            <Button
-              disabled={busy !== null}
-              label="Use the official server"
-              onPress={useOfficialServer}
-              variant="ghost"
+          {error ? (
+            <ErrorNotice
+              message={error.message}
+              onRetry={error.retryable ? continueToOfficial : undefined}
+              retryLabel="Retry"
             />
           ) : null}
+          <AppText tone="muted" variant="caption">
+            Your server address is saved on this device, and you can change it
+            later.
+          </AppText>
         </View>
       )}
 
-      {error ? (
+      {error && showOfficial ? (
         <ErrorNotice
           message={error.message}
           onRetry={error.retryable ? continueToOfficial : undefined}
@@ -160,10 +188,12 @@ export default function ConnectScreen() {
         />
       ) : null}
 
-      <AppText tone="muted" variant="caption">
-        Your server address is saved on this device, and you can change it
-        later.
-      </AppText>
+      {showOfficial ? (
+        <AppText tone="muted" variant="caption">
+          Your server address is saved on this device, and you can change it
+          later.
+        </AppText>
+      ) : null}
     </Screen>
   )
 }

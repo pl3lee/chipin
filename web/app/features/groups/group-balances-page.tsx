@@ -44,7 +44,7 @@ export function GroupBalancesPage() {
   return (
     <div className="py-5 lg:py-8">
       <GroupSubPageHeader group={group} title="Balances & totals" />
-      <div className="mt-6 grid gap-8">
+      <div className="mt-6 grid min-w-0 gap-8">
         {balances.state === "loading" ? (
           <Skeleton className="h-24 w-full" />
         ) : balances.state === "failed" ? (

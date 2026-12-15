@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   currencySymbol,
+  formatApproximateMoney,
   formatMoney,
   fromMinor,
   MoneyError,
@@ -139,6 +140,41 @@ describe("formatMoney", () => {
     } finally {
       prototype.formatToParts = formatToParts
     }
+  })
+
+  it("draws a baht amount with its symbol without narrowSymbol data", () => {
+    const Original = Intl.NumberFormat
+    class CodeOnly extends Original {
+      constructor(
+        locale?: Intl.LocalesArgument,
+        options?: Intl.NumberFormatOptions
+      ) {
+        super(
+          locale,
+          options?.style === "currency"
+            ? { ...options, currencyDisplay: "code" }
+            : options
+        )
+      }
+    }
+    Intl.NumberFormat = CodeOnly as typeof Intl.NumberFormat
+    try {
+      expect(formatMoney(60000, "THB")).toBe("฿600.00")
+      expect(formatMoney(123456, "THB")).toBe("฿1,234.56")
+      expect(formatMoney(-60000, "THB")).toBe("-฿600.00")
+      expect(formatMoney(60000, "THB", { signDisplay: "always" })).toBe(
+        "+฿600.00"
+      )
+    } finally {
+      Intl.NumberFormat = Original
+    }
+  })
+
+  it("keeps the minus on an approximate amount without adding a plus", () => {
+    expect(formatApproximateMoney(-46065, "USD")).toBe("≈ -$460.65")
+    expect(formatApproximateMoney(46065, "USD")).toBe("≈ $460.65")
+    expect(formatApproximateMoney(60000, "THB")).toBe("≈ ฿600.00")
+    expect(formatApproximateMoney(0, "USD")).toBe("≈ $0.00")
   })
 })
 

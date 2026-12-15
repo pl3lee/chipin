@@ -8,18 +8,19 @@ import type { MeResponseBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { useFocusEffect, useLocalSearchParams } from "expo-router"
 import { useCallback, useState } from "react"
-import type { ViewStyle } from "react-native"
-import { ScrollView, Switch, View } from "react-native"
-import { SafeAreaView } from "react-native-safe-area-context"
+import { Switch, View } from "react-native"
+
 import { Button, ButtonSkeleton } from "@/components/button"
 import { CurrencyPicker } from "@/components/currency-picker"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
-import { useKeyboardHeight } from "@/components/keyboard"
+import { ScreenHeader } from "@/components/header"
+import { HeaderAction } from "@/components/header-action"
+import { useKeyboardHeight, useScrollToFocused } from "@/components/keyboard"
 import { Notice } from "@/components/notice"
 import { FlowBack } from "@/components/onboarding/flow-back"
 import { useTarget } from "@/components/onboarding/target"
-import { contentColumn } from "@/components/screen"
+import { Screen } from "@/components/screen"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextField, TextFieldSkeleton } from "@/components/text-field"
@@ -57,13 +58,6 @@ const FORM_GAP = 20
 const FIELD_GAP = 6
 const NAME_LABEL_WIDTH = 40
 const CURRENCY_LABEL_WIDTH = 104
-const SKIP_BUTTON_WIDTH = 68
-
-const buttonRow: ViewStyle = {
-  alignItems: "center",
-  flexDirection: "row",
-  gap: 12,
-}
 
 export default function AboutScreen() {
   const params = useLocalSearchParams<{
@@ -80,62 +74,54 @@ export default function AboutScreen() {
       ? params.pasted
       : null
   const standalone = params.standalone === "1"
-  const { colors } = useTheme()
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const me = successData(meQuery.data?.data)
   const target = useTarget()
-  const keyboardHeight = useKeyboardHeight()
+
+  if (meQuery.isLoading) {
+    return (
+      <Screen>
+        <FlowBack onPress={() => target({ kind: "back" })} />
+        <AboutFormSkeleton />
+      </Screen>
+    )
+  }
+
+  if (meQuery.error) {
+    return (
+      <Screen>
+        <FlowBack onPress={() => target({ kind: "back" })} />
+        <ErrorNotice
+          message={describeError(meQuery.error)}
+          onRetry={() => void meQuery.refetch()}
+        />
+      </Screen>
+    )
+  }
+
+  if (me) {
+    return (
+      <AboutForm
+        invite={invite}
+        key={me.id}
+        me={me}
+        pasted={pasted}
+        standalone={standalone}
+      />
+    )
+  }
 
   return (
-    <SafeAreaView
-      edges={["top", "left", "right"]}
-      style={{ backgroundColor: colors.page, flex: 1 }}
-    >
-      <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
-        <ScrollView
-          contentContainerStyle={{
-            ...contentColumn,
-            flexGrow: 1,
-            gap: 20,
-            paddingBottom: 32,
-            paddingHorizontal: 20,
-            paddingTop: 8,
-          }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <FlowBack onPress={() => target({ kind: "back" })} />
-
-          {meQuery.isLoading ? <AboutFormSkeleton /> : null}
-
-          {!meQuery.isLoading && meQuery.error ? (
-            <ErrorNotice
-              message={describeError(meQuery.error)}
-              onRetry={() => void meQuery.refetch()}
-            />
-          ) : null}
-
-          {me ? (
-            <AboutForm
-              invite={invite}
-              pasted={pasted}
-              key={me.id}
-              me={me}
-              standalone={standalone}
-            />
-          ) : null}
-
-          {!meQuery.isLoading && me === null && !meQuery.error ? (
-            <EmptyState
-              actionLabel="Go back"
-              body="Sign in again to finish setting up your account."
-              onAction={() => target({ kind: "back" })}
-              title="Your details are not available"
-            />
-          ) : null}
-        </ScrollView>
-      </View>
-    </SafeAreaView>
+    <Screen>
+      <FlowBack onPress={() => target({ kind: "back" })} />
+      <EmptyState
+        actionLabel="Go back"
+        body="Sign in again to finish setting up your account."
+        onAction={() => target({ kind: "back" })}
+        title="Your details are not available"
+      />
+    </Screen>
   )
 }
 
@@ -155,6 +141,9 @@ function AboutForm({
   const updateMe = usePatchV1Me()
   const finish = useFinishOnboarding()
   const target = useTarget()
+  const keyboardHeight = useKeyboardHeight()
+  const { releaseOnBlur, remember, revealOnFocus, scrollRef } =
+    useScrollToFocused(keyboardHeight)
   const [prefill] = useState(() => aboutPrefill(me, deviceCurrency()))
   const [name, setName] = useState(prefill.name)
   const [currency, setCurrency] = useState(prefill.currency)
@@ -220,85 +209,93 @@ function AboutForm({
   }
 
   return (
-    <View style={{ gap: FORM_GAP }}>
-      <AboutHeader />
+    <Screen scrollRef={scrollRef}>
+      <ScreenHeader
+        onBack={() => target({ kind: "back" })}
+        right={
+          <HeaderAction accessibilityLabel="Skip" label="Skip" onPress={skip} />
+        }
+      />
 
-      <View
-        style={{
-          backgroundColor: colors.card,
-          borderColor: colors.border,
-          borderRadius: radii.card,
-          borderWidth: 1,
-          gap: 16,
-          padding: 16,
-        }}
-      >
-        <TextField
-          autoCapitalize="words"
-          error={nameError}
-          label="Name"
-          maxLength={MAX_PROFILE_NAME_LENGTH}
-          onChangeText={(value) => {
-            setName(value)
-            setNameError(null)
+      <View style={{ gap: FORM_GAP }}>
+        <AboutHeader />
+
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderColor: colors.border,
+            borderRadius: radii.card,
+            borderWidth: 1,
+            gap: 16,
+            padding: 16,
           }}
-          placeholder="Ada Lovelace"
-          value={name}
-        />
-
-        <CurrencyPicker
-          disabled={saving}
-          onChange={setCurrency}
-          value={currency}
-        />
-
-        {invite === null && permission === "undetermined" ? (
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: 12,
-              minHeight: 44,
-            }}
-          >
-            <AppText style={{ flex: 1 }} variant="body">
-              {NOTIFY_EXPENSE_LABEL}
-            </AppText>
-            <Switch
-              accessibilityLabel={NOTIFY_EXPENSE_LABEL}
-              disabled={saving}
-              ios_backgroundColor={colors.cardAlt}
-              onValueChange={setNotify}
-              thumbColor={notify ? colors.accent : colors.card}
-              trackColor={{ false: colors.cardAlt, true: colors.accentSoft }}
-              value={notify}
+        >
+          <View onLayout={remember("name")}>
+            <TextField
+              autoCapitalize="words"
+              error={nameError}
+              label="Name"
+              maxLength={MAX_PROFILE_NAME_LENGTH}
+              onBlur={releaseOnBlur("name")}
+              onChangeText={(value) => {
+                setName(value)
+                setNameError(null)
+              }}
+              onFocus={revealOnFocus("name")}
+              placeholder="Ada Lovelace"
+              value={name}
             />
           </View>
-        ) : null}
-      </View>
 
-      {notice ? <Notice message={notice} tone="error" /> : null}
+          <CurrencyPicker
+            disabled={saving}
+            onChange={setCurrency}
+            value={currency}
+          />
 
-      <View style={{ gap: 8 }}>
-        <View style={buttonRow}>
+          {invite === null && permission === "undetermined" ? (
+            <View
+              style={{
+                alignItems: "center",
+                flexDirection: "row",
+                gap: 12,
+                minHeight: 44,
+              }}
+            >
+              <AppText style={{ flex: 1 }} variant="body">
+                {NOTIFY_EXPENSE_LABEL}
+              </AppText>
+              <Switch
+                accessibilityLabel={NOTIFY_EXPENSE_LABEL}
+                disabled={saving}
+                ios_backgroundColor={colors.cardAlt}
+                onValueChange={setNotify}
+                thumbColor={notify ? colors.accent : colors.card}
+                trackColor={{ false: colors.cardAlt, true: colors.accentSoft }}
+                value={notify}
+              />
+            </View>
+          ) : null}
+        </View>
+
+        {notice ? <Notice message={notice} tone="error" /> : null}
+
+        <View style={{ gap: 8 }}>
           <Button
             label={saving ? "Saving…" : "Continue"}
             loading={saving}
             onPress={() => void save()}
-            style={{ flex: 1 }}
           />
-          <Button
-            disabled={saving}
-            label="Skip"
-            onPress={skip}
-            variant="ghost"
-          />
+          <AppText
+            style={{ textAlign: "center" }}
+            tone="muted"
+            variant="caption"
+          >
+            {ABOUT_YOU_FOOTER}
+          </AppText>
         </View>
-        <AppText tone="muted" variant="caption">
-          {ABOUT_YOU_FOOTER}
-        </AppText>
       </View>
-    </View>
+    </Screen>
   )
 }
 
@@ -325,12 +322,7 @@ function AboutFormSkeleton() {
         <SkeletonText variant="caption" width="65%" />
       </View>
 
-      <View style={buttonRow}>
-        <View style={{ flex: 1 }}>
-          <ButtonSkeleton />
-        </View>
-        <ButtonSkeleton width={SKIP_BUTTON_WIDTH} />
-      </View>
+      <ButtonSkeleton />
     </View>
   )
 }

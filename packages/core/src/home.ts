@@ -1,5 +1,14 @@
 import { type ConvertedAmount, toConvertedAmount } from "./conversion"
-import { outstandingBalances } from "./friend"
+import {
+  BALANCE_SUMMARY_YOU_ARE_OWED,
+  BALANCE_SUMMARY_YOU_OWE,
+  type BalanceSentencePart,
+  friendBalanceApproxParts,
+  friendBalanceApproxSentence,
+  friendBalanceRow,
+  friendBalanceRowParts,
+  outstandingBalances,
+} from "./friend"
 import type {
   ConvertedTotalBody,
   CurrencyTotalBody,
@@ -7,6 +16,7 @@ import type {
   Person,
 } from "./generated/model"
 import { formatMoney } from "./money"
+import { convertMinorUnits } from "./rate-hint"
 
 export type HomeFigure = {
   currency: string
@@ -111,11 +121,142 @@ export const homeSummary = (figures: HomeFigures): HomeSummaryEntry[] => {
   ])
 }
 
+export type HomeAmountGroup = {
+  amounts: HomeMoney[]
+  direction: "owe" | "owed"
+}
+
+export const HOME_SUMMARY_LABELS: Record<HomeAmountGroup["direction"], string> =
+  {
+    owe: BALANCE_SUMMARY_YOU_OWE,
+    owed: BALANCE_SUMMARY_YOU_ARE_OWED,
+  }
+
+const groupAmounts = (
+  entries: readonly HomeSummaryEntry[]
+): HomeAmountGroup[] => {
+  const groups = new Map<HomeSummaryEntry["direction"], HomeMoney[]>()
+  for (const entry of entries) {
+    const amounts = groups.get(entry.direction) ?? []
+    amounts.push({
+      amountMinor: entry.amountMinor,
+      currency: entry.currency,
+    })
+    groups.set(entry.direction, amounts)
+  }
+  return [...groups].map(([direction, amounts]) => ({ amounts, direction }))
+}
+
+export const homeSummaryGroups = (figures: HomeFigures): HomeAmountGroup[] =>
+  groupAmounts(homeSummary(figures))
+
+export const homeNetGroups = (figures: HomeFigures): HomeAmountGroup[] => {
+  const sources = figures.converted ? [figures.converted] : figures.rows
+  const entries = sources.flatMap((row) =>
+    row.netMinor === 0
+      ? []
+      : [
+          {
+            amountMinor: Math.abs(row.netMinor),
+            currency: row.currency,
+            direction: row.netMinor > 0 ? ("owed" as const) : ("owe" as const),
+          },
+        ]
+  )
+  return groupAmounts(entries)
+}
+
+const rowBalances = (entry: HomePerson) =>
+  entry.balances.map((balance) => ({
+    amount_minor: balance.amountMinor,
+    currency: balance.currency,
+  }))
+
+export const homePersonBalanceParts = (
+  entry: HomePerson
+): BalanceSentencePart[] =>
+  friendBalanceRowParts(rowBalances(entry), "fragment")
+
+export const homePersonBalanceLine = (entry: HomePerson): string =>
+  friendBalanceRow(rowBalances(entry), "fragment")
+
+export const homePersonApproxParts = (
+  entry: HomePerson
+): BalanceSentencePart[] =>
+  friendBalanceApproxParts(entry.converted, "fragment")
+
+export const homePersonApproxLine = (entry: HomePerson): string =>
+  friendBalanceApproxSentence(entry.converted, "fragment")
+
+export type HomeConversionRateLookup = (
+  sourceCurrency: string,
+  targetCurrency: string
+) => string | null | undefined
+
+export type HomeConversionBreakdownRow = HomeConversionPart & {
+  convertedAmountMinor: number | null
+}
+
+export type HomeConversionBreakdown = {
+  currency: string
+  ratesDate: string
+  rows: HomeConversionBreakdownRow[]
+}
+
+export const homeConversionSourceCurrencies = (
+  figures: HomeFigures
+): string[] => [
+  ...new Set(homeConversionParts(figures).map((part) => part.currency)),
+]
+
+export const homeConversionBreakdown = (
+  figures: HomeFigures,
+  rateFor: HomeConversionRateLookup
+): HomeConversionBreakdown | null => {
+  const converted = figures.converted
+  const parts = homeConversionParts(figures)
+  if (converted === null || parts.length === 0) {
+    return null
+  }
+  return {
+    currency: converted.currency,
+    ratesDate: converted.ratesDate,
+    rows: parts.map((part) => {
+      const rate = rateFor(part.currency, converted.currency)
+      return {
+        ...part,
+        convertedAmountMinor:
+          rate === null || rate === undefined
+            ? null
+            : convertMinorUnits({
+                amountMinor: part.amountMinor,
+                currency: part.currency,
+                rate,
+                targetCurrency: converted.currency,
+              }),
+      }
+    }),
+  }
+}
+
 export const HOME_SOURCES_SEPARATOR = " · "
 
 export const HOME_CONVERSION_PREFIX = "Includes "
-export const HOME_CONVERSION_SEPARATOR = " and "
-export const HOME_CONVERSION_SUFFIX = " converted at today's rate"
+export const HOME_CONVERSION_SEPARATOR = ", "
+export const HOME_CONVERSION_SUFFIX = ", converted at today's rate."
+
+export const homeConversionPartSeparator = (
+  index: number,
+  count: number
+): string => {
+  if (index <= 0 || count <= 1) {
+    return ""
+  }
+  if (index < count - 1) {
+    return ", "
+  }
+  return count === 2 ? " and " : ", and "
+}
 
 export const DIRECT_SOURCE_LABEL = "Direct"
 
@@ -245,11 +386,12 @@ export const homeConversionLine = (figures: HomeFigures): string | null => {
   }
   const listed = parts
     .map(
-      (part) =>
+      (part, index) =>
+        homeConversionPartSeparator(index, parts.length) +
         formatMoney(part.amountMinor, part.currency) +
         homeConversionPartSuffix(part, parts)
     )
-    .join(HOME_CONVERSION_SEPARATOR)
+    .join("")
   return HOME_CONVERSION_PREFIX + listed + HOME_CONVERSION_SUFFIX
 }
 

@@ -29,10 +29,15 @@ export default function ProfileScreen() {
   }
 
   const refresh = usePullToRefresh([meQuery.refetch])
+  const header = <ScreenHeader onBack={goBack} title="Profile" />
+
+  if (me) {
+    return <ProfileForm header={header} me={me} refresh={refresh} />
+  }
 
   return (
     <Screen refresh={refresh}>
-      <ScreenHeader onBack={goBack} title="Profile" />
+      {header}
 
       {meQuery.isLoading ? <ProfileFormSkeleton /> : null}
 
@@ -42,8 +47,6 @@ export default function ProfileScreen() {
           onRetry={refresh.retry}
         />
       ) : null}
-
-      {me ? <ProfileForm key={me.id} me={me} /> : null}
 
       {!meQuery.isLoading && !me && !meQuery.error ? (
         <EmptyState

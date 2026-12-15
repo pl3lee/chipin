@@ -2,9 +2,10 @@ import type {
   NotificationPreferencesBody,
   UpdatePreferencesRequestBody,
 } from "@chipin/core/generated/model"
+import { Ionicons } from "@expo/vector-icons"
 import { useFocusEffect, useRouter } from "expo-router"
 import { useCallback, useEffect, useState } from "react"
-import { AppState, Linking, Switch, View } from "react-native"
+import { AppState, Linking, Pressable, Switch, View } from "react-native"
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
@@ -73,16 +74,20 @@ function PreferenceRow({
   const { colors } = useTheme()
 
   return (
-    <View
-      style={{
+    <Pressable
+      accessible={false}
+      disabled={disabled}
+      onPress={() => onChange(!value)}
+      style={({ pressed }) => ({
         alignItems: "center",
         backgroundColor: colors.card,
         flexDirection: "row",
         gap: 12,
         minHeight: 56,
+        opacity: pressed || disabled ? 0.65 : 1,
         paddingHorizontal: 14,
         paddingVertical: 12,
-      }}
+      })}
     >
       <View style={{ flex: 1, gap: 2 }}>
         <AppText variant="body">{label}</AppText>
@@ -95,17 +100,19 @@ function PreferenceRow({
         disabled={disabled}
         ios_backgroundColor={colors.cardAlt}
         onValueChange={onChange}
+        pointerEvents="none"
         testID={testID}
         thumbColor={value ? colors.accent : colors.card}
         trackColor={{ false: colors.cardAlt, true: colors.accentSoft }}
         value={value}
       />
-    </View>
+    </Pressable>
   )
 }
 
 export default function NotificationsScreen() {
   const router = useRouter()
+  const { colors } = useTheme()
   const subscribed = useScreenSubscribed()
   const preferencesQuery = useGetV1MeNotificationPreferences({
     query: { subscribed },
@@ -170,8 +177,30 @@ export default function NotificationsScreen() {
       <ScreenHeader onBack={goBack} title="Notifications" />
 
       {permission !== "granted" ? (
-        <View style={{ gap: 10 }}>
-          <AppText variant="small">Notifications are off for ChipIn.</AppText>
+        <View
+          accessibilityLiveRegion="polite"
+          style={{
+            backgroundColor: colors.warningSoft,
+            borderColor: colors.warning,
+            borderRadius: radii.card,
+            borderWidth: 1,
+            gap: 10,
+            padding: 14,
+          }}
+        >
+          <View
+            style={{ alignItems: "flex-start", flexDirection: "row", gap: 10 }}
+          >
+            <Ionicons
+              color={colors.warning}
+              name="warning-outline"
+              size={18}
+              style={{ marginTop: 2 }}
+            />
+            <AppText style={{ flex: 1 }} variant="small">
+              Notifications are off for ChipIn.
+            </AppText>
+          </View>
           <Button
             label={
               permission === "undetermined"
@@ -213,19 +242,30 @@ export default function NotificationsScreen() {
       ) : null}
 
       {preferences ? (
-        <SettingsGroup>
-          {PREFERENCE_ROWS.map((row) => (
-            <PreferenceRow
-              detail={row.detail}
-              disabled={savePreferences.isPending}
-              key={row.key}
-              label={row.label}
-              onChange={(value) => void toggle(row.key, value)}
-              testID={`notification-switch-${row.key}`}
-              value={preferences[row.key]}
-            />
-          ))}
-        </SettingsGroup>
+        <View style={{ gap: 8 }}>
+          <SettingsGroup>
+            {PREFERENCE_ROWS.map((row) => (
+              <PreferenceRow
+                detail={row.detail}
+                disabled={savePreferences.isPending}
+                key={row.key}
+                label={row.label}
+                onChange={(value) => void toggle(row.key, value)}
+                testID={`notification-switch-${row.key}`}
+                value={preferences[row.key]}
+              />
+            ))}
+          </SettingsGroup>
+          {permission !== "granted" ? (
+            <AppText
+              style={{ paddingHorizontal: 4 }}
+              tone="muted"
+              variant="small"
+            >
+              These apply once notifications are on.
+            </AppText>
+          ) : null}
+        </View>
       ) : null}
     </Screen>
   )

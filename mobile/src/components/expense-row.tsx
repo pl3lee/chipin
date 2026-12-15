@@ -19,14 +19,13 @@ import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 const ROW_FRAME: ViewStyle = {
-  alignItems: "center",
+  alignItems: "flex-start",
   flexDirection: "row",
   gap: 12,
   paddingVertical: 14,
 }
 const ICON_SIZE = 34
 const TEXT_GAP = 3
-const META_GAP = 8
 const TRAILING_GAP = 2
 
 const amountIn = ({
@@ -256,34 +255,12 @@ export function ExpenseRow({
             </View>
           ) : null}
         </View>
-        <View
-          style={{
-            alignItems: "flex-end",
-            flexDirection: "row",
-            gap: META_GAP,
-          }}
-        >
-          {payer === null ? null : (
-            <AppText
-              numberOfLines={1}
-              style={{ flexShrink: 1 }}
-              tone="muted"
-              variant="caption"
-            >
-              {payer}
-            </AppText>
-          )}
-          <AppText style={{ flexShrink: 0 }} tone="muted" variant="caption">
-            {formatShortDate(expense.date)}
-          </AppText>
-        </View>
-        {/* The group name gets its own line where the list is not already one
-            group, so a row never breaks at the "·" between them. */}
-        {group === "" ? null : (
-          <AppText numberOfLines={1} tone="muted" variant="caption">
-            {group}
-          </AppText>
-        )}
+        <AppText tone="muted" variant="caption">
+          {payer}
+          {payer === null ? null : " · "}
+          {formatShortDate(expense.date)}
+          {group === "" ? null : " · " + group}
+        </AppText>
       </View>
       {effect === null && convertedAmount === null ? null : (
         <View style={{ alignItems: "flex-end", gap: TRAILING_GAP }}>
@@ -291,6 +268,16 @@ export function ExpenseRow({
             <AppText tone="muted" variant="caption">
               {effect.label}
             </AppText>
+          ) : deleted ? (
+            <Money
+              amountMinor={effect.amountMinor}
+              currency={expense.currency}
+              style={{
+                textDecorationColor: colors.muted,
+                textDecorationLine: "line-through",
+              }}
+              tone="muted"
+            />
           ) : (
             <>
               <AppText tone="muted" variant="caption">
@@ -299,19 +286,16 @@ export function ExpenseRow({
               <Money
                 amountMinor={effect.amountMinor}
                 currency={expense.currency}
-                style={
-                  deleted ? { textDecorationLine: "line-through" } : undefined
-                }
-                tone={deleted ? "muted" : effect.tone}
+                tone={effect.tone}
               />
             </>
           )}
           {convertedAmount ? (
             <ApproximateMoney
-              amountMinor={convertedAmount.amountMinor}
+              amountMinor={Math.abs(convertedAmount.amountMinor)}
               currency={convertedAmount.currency}
               label={approximateMoneyLabel(
-                convertedAmount.amountMinor,
+                Math.abs(convertedAmount.amountMinor),
                 convertedAmount.currency,
                 convertedAmount.ratesDate
               )}
@@ -339,15 +323,15 @@ export function ExpenseRowSkeleton({
         <SkeletonText variant="heading" width="70%" />
         <View
           style={{
-            alignItems: "flex-end",
+            alignItems: "center",
             flexDirection: "row",
-            gap: META_GAP,
+            gap: 4,
           }}
         >
           <SkeletonText variant="caption" width="40%" />
           <SkeletonText variant="caption" width={44} />
+          {showGroup ? <SkeletonText variant="caption" width="30%" /> : null}
         </View>
-        {showGroup ? <SkeletonText variant="caption" width="45%" /> : null}
       </View>
       <View style={{ alignItems: "flex-end", gap: TRAILING_GAP }}>
         <SkeletonText variant="caption" width={40} />

@@ -6,8 +6,6 @@ import {
   expenseSearchDateError,
   expenseSearchEmptyActions,
   expenseSearchIsFiltered,
-  expenseSearchPeopleFilterLabel,
-  expenseSearchPeopleHint,
 } from "@chipin/core/expense-search"
 import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
 import {
@@ -24,7 +22,7 @@ import { File, Paths } from "expo-file-system"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import * as Sharing from "expo-sharing"
 import { useEffect, useState } from "react"
-import { Alert, Pressable, View } from "react-native"
+import { Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { ExpenseSearchList } from "@/components/expense-search/expense-search-list"
 import { ExpenseFilterChips } from "@/components/expense-search/filter-chips"
@@ -35,6 +33,7 @@ import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { ContentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import {
   getGetV1ExpensesQueryKey,
   getGetV1ExportExpensesCsvUrl,
@@ -63,6 +62,7 @@ const QUERY_DEBOUNCE_MS = 300
 
 export default function ExpensesSearchScreen() {
   const router = useRouter()
+  const toast = useToast()
   const { colors } = useTheme()
   const session = useSession()
   const routeParams = useLocalSearchParams<Record<string, string>>()
@@ -213,7 +213,7 @@ export default function ExpensesSearchScreen() {
 
     try {
       if (!(await Sharing.isAvailableAsync())) {
-        Alert.alert("Can't export expenses", "This device has no share sheet.")
+        toast.show({ message: "This device has no share sheet." })
         return
       }
       const uri = new URL(
@@ -235,7 +235,9 @@ export default function ExpensesSearchScreen() {
         mimeType: "text/csv",
       })
     } catch (caught) {
-      Alert.alert("Could not export expenses", describeError(caught))
+      toast.show({
+        message: `Could not export expenses. ${describeError(caught)}`,
+      })
     }
   }
 
@@ -269,26 +271,6 @@ export default function ExpensesSearchScreen() {
               onPress={() => setFiltersOpen(true)}
             />
           </View>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
-            <AppText tone="muted" variant="caption">
-              {expenseSearchPeopleHint}
-            </AppText>
-            <Pressable
-              accessibilityLabel={expenseSearchPeopleFilterLabel}
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={() => {
-                setPeoplePicker(true)
-                setFiltersOpen(true)
-              }}
-              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-            >
-              <AppText tone="accent" variant="caption">
-                {expenseSearchPeopleFilterLabel}
-              </AppText>
-            </Pressable>
-          </View>
-
           <ExpenseFilterChips
             chips={chips}
             onClear={clearFilters}
@@ -338,9 +320,7 @@ export default function ExpensesSearchScreen() {
               },
             }}
             onAddExpense={() => router.push("/expense/new")}
-            onClearFilters={
-              emptyActions.clearFilters ? clearFilters : undefined
-            }
+            onClearFilters={undefined}
             onClearSearch={emptyActions.clearSearch ? clearSearch : undefined}
             onEndReached={() => {
               if (

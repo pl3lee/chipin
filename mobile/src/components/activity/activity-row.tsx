@@ -25,13 +25,16 @@ const ROW_FRAME: ViewStyle = {
   gap: 12,
   paddingHorizontal: 14,
   paddingVertical: 12,
+  position: "relative",
 }
-const ACTOR_SIZE = 32
-const ACTOR_ICON_SIZE = 16
+const ACTOR_SIZE = 40
+const ACTOR_ICON_SIZE = 18
 const CHEVRON_SIZE = 16
-const CHEVRON_MARGIN_TOP = 6
+const CHEVRON_MARGIN_TOP = 8
 const TEXT_GAP = 3
-const DOT_SLOT = 8
+const DOT_SIZE = 8
+const DOT_LEFT = 4
+const DOT_TOP = 16
 
 export function ActivityRow({
   activity,
@@ -52,9 +55,10 @@ export function ActivityRow({
     activity.read ? null : "Unread.",
     segments.map((segment) => segment.text).join(""),
     label
-      ? formatMoney(label.amountMinor, label.currency, {
+      ? (label.word ? `${label.word} ` : "") +
+        formatMoney(label.amountMinor, label.currency, {
           signDisplay: label.sign === null ? "never" : "always",
-        }) + (label.word ? ` ${label.word}` : "")
+        })
       : null,
     activity.group_name ? activity.group_name : null,
     formatTime(activity.created_at),
@@ -69,26 +73,20 @@ export function ActivityRow({
       accessibilityLabel={target ? undefined : spoken}
       style={[ROW_FRAME, { backgroundColor: colors.card }]}
     >
-      <View
-        style={{
-          alignItems: "center",
-          height: 20,
-          justifyContent: "center",
-          width: DOT_SLOT,
-        }}
-      >
-        {!activity.read ? (
-          <View
-            style={{
-              backgroundColor: colors.accent,
-              borderRadius: DOT_SLOT / 2,
-              height: DOT_SLOT,
-              width: DOT_SLOT,
-            }}
-          />
-        ) : null}
-      </View>
-      {activity.actor ? (
+      {!activity.read ? (
+        <View
+          style={{
+            backgroundColor: colors.accent,
+            borderRadius: DOT_SIZE / 2,
+            height: DOT_SIZE,
+            left: DOT_LEFT,
+            position: "absolute",
+            top: DOT_TOP,
+            width: DOT_SIZE,
+          }}
+        />
+      ) : null}
+      {activity.actor && activity.actor.id !== meId ? (
         <Avatar
           id={activity.actor.id}
           isPlaceholder={activity.actor.is_placeholder}
@@ -135,6 +133,11 @@ export function ActivityRow({
       </View>
       {label ? (
         <View style={{ alignItems: "flex-end", gap: TEXT_GAP }}>
+          {label.word ? (
+            <AppText tone={label.tone} variant="caption">
+              {label.word}
+            </AppText>
+          ) : null}
           <Money
             amountMinor={label.amountMinor}
             currency={label.currency}
@@ -142,11 +145,6 @@ export function ActivityRow({
             tone={label.tone}
             variant="small"
           />
-          {label.word ? (
-            <AppText tone={label.tone} variant="caption">
-              {label.word}
-            </AppText>
-          ) : null}
         </View>
       ) : null}
       {target ? (

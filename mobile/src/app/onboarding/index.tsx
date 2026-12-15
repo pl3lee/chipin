@@ -10,13 +10,19 @@ import {
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
+import { BrandMark } from "@/components/brand-mark"
 import { Button } from "@/components/button"
 import { useTarget } from "@/components/onboarding/target"
 import { contentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { introNext, introSkip, ONBOARDING_INTRO_PAGES } from "@/lib/onboarding"
+import {
+  introNext,
+  introSkip,
+  ONBOARDING_INTRO_PAGES,
+  type OnboardingIntroPage,
+} from "@/lib/onboarding"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useFinishOnboarding } from "@/session/onboarding"
 import { markPendingSetupSkip, recordSetupSkipped } from "@/session/store"
@@ -112,10 +118,11 @@ export default function IntroScreen() {
             contentContainerStyle={{
               ...contentColumn,
               flexGrow: 1,
-              gap: 16,
+              gap: 24,
               justifyContent: "center",
+              paddingBottom: 24,
               paddingHorizontal: 24,
-              paddingVertical: 16,
+              paddingTop: 48,
             }}
             importantForAccessibility={
               index === page ? "auto" : "no-hide-descendants"
@@ -123,18 +130,7 @@ export default function IntroScreen() {
             key={introPage.title}
             style={{ width }}
           >
-            <View
-              style={{
-                alignItems: "center",
-                backgroundColor: colors.accentSoft,
-                borderRadius: radii.card,
-                height: 56,
-                justifyContent: "center",
-                width: 56,
-              }}
-            >
-              <Ionicons color={colors.accent} name={introPage.icon} size={26} />
-            </View>
+            <ReceiptIllustration page={introPage} />
             <AppText variant="display">{introPage.title}</AppText>
             <AppText tone="muted">{introPage.body}</AppText>
           </ScrollView>
@@ -150,16 +146,17 @@ export default function IntroScreen() {
         <View
           accessibilityLabel={`${page + 1} of ${ONBOARDING_INTRO_PAGES.length}`}
           accessible
-          style={{ flexDirection: "row", gap: 8, justifyContent: "center" }}
+          style={{ flexDirection: "row", gap: 10, justifyContent: "center" }}
         >
           {ONBOARDING_INTRO_PAGES.map((introPage, index) => (
             <View
               key={introPage.title}
               style={{
-                backgroundColor: index === page ? colors.accent : colors.border,
+                backgroundColor: index === page ? colors.accent : colors.muted,
                 borderRadius: 4,
                 height: 8,
-                width: index === page ? 20 : 8,
+                opacity: index === page ? 1 : 0.4,
+                width: index === page ? 24 : 8,
               }}
             />
           ))}
@@ -175,5 +172,89 @@ export default function IntroScreen() {
         </View>
       </View>
     </SafeAreaView>
+  )
+}
+
+function ReceiptIllustration({ page }: { page: OnboardingIntroPage }) {
+  const { colors } = useTheme()
+  const lines = [
+    { amount: "$40.00", label: "Taxi home" },
+    { amount: "$18.50", label: "Groceries" },
+    { amount: "$120.00", label: "Dinner" },
+  ]
+
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        alignSelf: "flex-start",
+        backgroundColor: colors.card,
+        borderColor: colors.border,
+        borderRadius: radii.card,
+        borderWidth: 1,
+        gap: 16,
+        padding: 20,
+        width: 248,
+      }}
+    >
+      <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+        <View
+          style={{
+            alignItems: "center",
+            backgroundColor: colors.accent,
+            borderRadius: 12,
+            height: 48,
+            justifyContent: "center",
+            width: 48,
+          }}
+        >
+          <BrandMark color={colors.onAccent} height={28} />
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <AppText variant="heading">ChipIn</AppText>
+          <AppText tone="muted" variant="small">
+            Receipt
+          </AppText>
+        </View>
+      </View>
+      <View
+        style={{
+          borderColor: colors.border,
+          borderStyle: "dashed",
+          borderTopWidth: 1,
+        }}
+      />
+      <View style={{ gap: 8 }}>
+        {lines.map((line) => (
+          <View
+            key={line.label}
+            style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
+          >
+            <AppText style={{ flex: 1 }} tone="muted" variant="small">
+              {line.label}
+            </AppText>
+            <AppText variant="money">{line.amount}</AppText>
+          </View>
+        ))}
+      </View>
+      <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
+        <View
+          style={{
+            alignItems: "center",
+            backgroundColor: colors.accentSoft,
+            borderRadius: 12,
+            height: 52,
+            justifyContent: "center",
+            width: 52,
+          }}
+        >
+          <Ionicons color={colors.accent} name={page.icon} size={26} />
+        </View>
+        <AppText style={{ flex: 1 }} variant="small">
+          {page.title}
+        </AppText>
+      </View>
+    </View>
   )
 }

@@ -1,6 +1,5 @@
 import {
   type ConversionLegScope,
-  conversionActivityLine,
   conversionHeading,
   conversionPreviewNote,
   conversionRateLine,
@@ -107,6 +106,13 @@ export function ConvertDialog({
         return line ? [line] : []
       })
     : []
+  const allPreviewLegs = previewBody?.legs ?? []
+  const previewLegs =
+    allPreviewLegs.length === 2 &&
+    meId !== "" &&
+    allPreviewLegs.some((leg) => leg.person.id === meId)
+      ? allPreviewLegs.filter((leg) => leg.person.id === meId)
+      : visibleConversionLegs(allPreviewLegs, meId, legScope)
 
   const confirm = async () => {
     setError(null)
@@ -220,12 +226,8 @@ export function ConvertDialog({
                 <Info className="mt-0.5 size-4 shrink-0" />
                 <span>{conversionPreviewNote}</span>
               </div>
-              <div className="space-y-3">
-                {visibleConversionLegs(
-                  previewBody.legs ?? [],
-                  meId,
-                  legScope
-                ).map((leg) => (
+              <div className="divide-y divide-border/70">
+                {previewLegs.map((leg) => (
                   <ConversionLegCard
                     key={leg.person.id}
                     leg={leg}
@@ -295,11 +297,6 @@ export function ConvertDialog({
               </>
             )}
           </div>
-          {step === "preview" && previewBody ? (
-            <p className="text-muted-foreground text-xs">
-              {conversionActivityLine(legScope)}
-            </p>
-          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>

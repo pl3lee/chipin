@@ -1,8 +1,9 @@
 import type { DeviceRequestResponseBody } from "@chipin/core/generated/model"
-import { CheckCircle2, ShieldAlert } from "lucide-react"
+import { CheckCircle2, ShieldAlert, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 import type { LoaderFunctionArgs } from "react-router"
 import { data, redirect, useLoaderData } from "react-router"
+import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
 import {
   Card,
@@ -10,7 +11,12 @@ import {
   CardDescription,
   CardHeader,
 } from "~/components/ui/card"
-import { Field, FieldDescription, FieldLabel } from "~/components/ui/field"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import {
   AgentPage,
@@ -39,6 +45,7 @@ export const meta = () => [
 
 const WRONG_CODE =
   "That code is wrong or expired. Check the code your agent shows."
+const ENTER_CODE = "Enter the code your agent shows."
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url)
@@ -69,7 +76,7 @@ export default function DeviceRoute() {
 
   const lookUp = async () => {
     if (!isCompleteUserCode(code)) {
-      setError(WRONG_CODE)
+      setError(ENTER_CODE)
       return
     }
 
@@ -164,9 +171,10 @@ export default function DeviceRoute() {
           request={request}
         />
         {error ? (
-          <p className="mt-4 text-destructive text-sm" role="alert">
-            {error}
-          </p>
+          <Alert className="mt-4" variant="destructive">
+            <TriangleAlert />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         ) : null}
       </AgentPage>
     )
@@ -211,9 +219,7 @@ export default function DeviceRoute() {
                 value={code}
               />
               {error ? (
-                <p className="text-destructive text-sm" role="alert">
-                  {error}
-                </p>
+                <FieldError>{error}</FieldError>
               ) : (
                 <FieldDescription>
                   The code is eight characters, with a dash in the middle.

@@ -1,8 +1,10 @@
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
-import { Alert, View } from "react-native"
+import { useState } from "react"
+import { View } from "react-native"
 import { Button, ButtonSkeleton } from "@/components/button"
+import { ConfirmSheet } from "@/components/confirm-sheet"
 import {
   ConversionLegs,
   ConversionLegsSkeleton,
@@ -14,6 +16,7 @@ import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import {
   useDeleteV1ConversionsByConversionId,
   useGetV1ConversionsByConversionId,
@@ -53,6 +56,7 @@ export function ConversionDetailLoading({ onBack }: { onBack: () => void }) {
 export function ConversionDetail({ conversionId }: { conversionId: string }) {
   const router = useRouter()
   const queryClient = useQueryClient()
+  const toast = useToast()
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const conversionQuery = useGetV1ConversionsByConversionId(conversionId, {
@@ -65,6 +69,7 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
   const group = successData(groupQuery.data?.data)
   const remove = useDeleteV1ConversionsByConversionId()
   const restore = usePostV1ConversionsByConversionIdRestore()
+  const [undoOpen, setUndoOpen] = useState(false)
 
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
@@ -93,19 +98,14 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
       await remove.mutateAsync({ conversionId })
       await queryClient.invalidateQueries()
     } catch (caught) {
-      Alert.alert("Could not undo the conversion", describeError(caught))
+      toast.show({
+        message: `Could not undo the conversion. ${describeError(caught)}`,
+      })
     }
   }
 
   const confirmUndo = () => {
-    Alert.alert(
-      "Undo this conversion?",
-      "Every balance goes back to the currencies it was in.",
-      [
-        { style: "cancel", text: "Keep it" },
-        { onPress: () => void undo(), style: "destructive", text: "Undo" },
-      ]
-    )
+    setUndoOpen(true)
   }
 
   const bringBack = async () => {
@@ -113,7 +113,9 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
       await restore.mutateAsync({ conversionId })
       await queryClient.invalidateQueries()
     } catch (caught) {
-      Alert.alert("Could not restore the conversion", describeError(caught))
+      toast.show({
+        message: `Could not restore the conversion. ${describeError(caught)}`,
+      })
     }
   }
 
@@ -143,7 +145,7 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
               actionLabel="Go back"
               body="It may have been removed, or you no longer have access."
               onAction={close}
-              title="Conversion not found."
+              title="Conversion not found"
             />
           ) : null}
 
@@ -192,6 +194,16 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
           ) : null}
         </>
       )}
+      <ConfirmSheet
+        cancelLabel="Keep it"
+        confirmLabel="Undo"
+        destructive
+        message="Every balance goes back to the currencies it was in."
+        onCancel={() => setUndoOpen(false)}
+        onConfirm={() => void undo()}
+        title="Undo this conversion?"
+        visible={undoOpen}
+      />
     </Screen>
   )
 }

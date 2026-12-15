@@ -1,5 +1,6 @@
 import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
 import { INVITE_COPY_FAILED } from "@chipin/core/group-invite"
+import { TOTALS_NO_EXPENSES_TITLE } from "@chipin/core/group-totals"
 import {
   GROUP_UNAVAILABLE_ACTION,
   GROUP_UNAVAILABLE_BODY,
@@ -17,6 +18,7 @@ import { useLocalSearchParams, useRouter } from "expo-router"
 import { useEffect, useState } from "react"
 import { ActivityIndicator, FlatList, Share, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
+import { Avatar } from "@/components/avatar"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
@@ -24,29 +26,22 @@ import { ErrorNotice } from "@/components/error-notice"
 import { ExpenseRow, ExpenseRowSkeleton } from "@/components/expense-row"
 import { ActionSheet } from "@/components/groups/action-sheet"
 import { GroupInviteCard } from "@/components/groups/group-invite-card"
-import {
-  GroupKindIcon,
-  GroupKindIconSkeleton,
-} from "@/components/groups/group-kind-icon"
+import { GroupKindIconSkeleton } from "@/components/groups/group-kind-icon"
 import {
   GroupPosition,
   GroupPositionSkeleton,
 } from "@/components/groups/group-position"
-import {
-  GroupTotals,
-  TotalsSectionSkeleton,
-} from "@/components/groups/group-totals"
 import { useGroupArchive } from "@/components/groups/use-group-archive"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { LoadMoreError } from "@/components/load-more-error"
-import { Notice } from "@/components/notice"
 import { contentColumn } from "@/components/screen"
 import { SectionError } from "@/components/section-error"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
 import { exportExpensesCsv, shareCsv } from "@/components/settings/import-api"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import {
   getGetV1ExpensesQueryKey,
   getV1Expenses,
@@ -68,6 +63,7 @@ const EXPENSE_SKELETON_ROWS = [0, 1] as const
 
 export default function GroupDetailScreen() {
   const router = useRouter()
+  const toast = useToast()
   const { colors } = useTheme()
   const params = useLocalSearchParams<{ id: string; invite?: string }>()
   const groupId = typeof params.id === "string" ? params.id : ""
@@ -122,10 +118,6 @@ export default function GroupDetailScreen() {
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const [message, setMessage] = useState<{
-    text: string
-    tone: "error" | "info" | "success"
-  } | null>(null)
 
   const error = groupQuery.error ?? meQuery.error
 
@@ -141,16 +133,12 @@ export default function GroupDetailScreen() {
       return
     }
 
-    setMessage(null)
     try {
       await Clipboard.setStringAsync(inviteUrl)
       router.setParams({ invite: undefined })
-      setMessage({ text: "Invite link copied.", tone: "success" })
+      toast.show({ check: true, message: "Invite link copied." })
     } catch {
-      setMessage({
-        text: INVITE_COPY_FAILED,
-        tone: "error",
-      })
+      toast.show({ message: INVITE_COPY_FAILED })
     }
   }
 
@@ -159,7 +147,6 @@ export default function GroupDetailScreen() {
       return
     }
 
-    setMessage(null)
     try {
       const result = await Share.share({
         message: inviteUrl,
@@ -168,7 +155,7 @@ export default function GroupDetailScreen() {
         router.setParams({ invite: undefined })
       }
     } catch (shareError) {
-      setMessage({ text: describeError(shareError), tone: "error" })
+      toast.show({ message: describeError(shareError) })
     }
   }
 
@@ -177,22 +164,15 @@ export default function GroupDetailScreen() {
       return
     }
     setExporting(true)
-    setMessage({ text: "Preparing CSV…", tone: "info" })
-    let failed = false
     try {
       const { fileName, text } = await exportExpensesCsv(group.id)
       await shareCsv(fileName, text)
     } catch (error) {
-      failed = true
-      setMessage({
-        text: describeError(error, "Could not export the CSV."),
-        tone: "error",
+      toast.show({
+        message: describeError(error, "Could not export the CSV."),
       })
     } finally {
       setExporting(false)
-      if (!failed) {
-        setMessage(null)
-      }
     }
   }
 
@@ -270,8 +250,11 @@ export default function GroupDetailScreen() {
       void expensesQuery.fetchNextPage()
     },
   }
-  // A group with no expenses has nothing to total yet; the empty list says it.
-  const showTotals = expensesQuery.isLoading || expenses.length > 0
+  const debts =
+    balancesSection.state === "ready"
+      ? groupDebts(balancesSection.data.debts)
+      : []
+  const hasDebts = debts.length > 0
 
   if (unavailable) {
     return (
@@ -333,7 +316,7 @@ export default function GroupDetailScreen() {
           ) : group && expenseState === "empty" ? (
             <EmptyState
               body="Add the first one for this group."
-              title="No expenses yet."
+              title={TOTALS_NO_EXPENSES_TITLE}
             />
           ) : undefined
         }
@@ -352,11 +335,22 @@ export default function GroupDetailScreen() {
               onBack={() => router.back()}
               right={
                 group ? (
-                  <HeaderAction
-                    accessibilityLabel="More group actions"
-                    name="ellipsis-horizontal"
-                    onPress={() => setMenuOpen(true)}
-                  />
+                  <View style={{ flexDirection: "row", gap: 4 }}>
+                    <HeaderAction
+                      accessibilityLabel="Search expenses"
+                      name="search-outline"
+                      onPress={() =>
+                        router.push(
+                          `/expenses?groupId=${encodeURIComponent(group.id)}`
+                        )
+                      }
+                    />
+                    <HeaderAction
+                      accessibilityLabel="More actions"
+                      name="ellipsis-horizontal"
+                      onPress={() => setMenuOpen(true)}
+                    />
+                  </View>
                 ) : undefined
               }
               title={group?.name ?? "Group"}
@@ -366,10 +360,20 @@ export default function GroupDetailScreen() {
               <View
                 style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
               >
-                <GroupKindIcon kind={group.kind} size="sm" />
+                <View style={{ flexDirection: "row", gap: 4 }}>
+                  {members.slice(0, 3).map((member) => (
+                    <Avatar
+                      id={member.id}
+                      isPlaceholder={member.is_placeholder}
+                      key={member.id}
+                      name={member.name}
+                      size={26}
+                    />
+                  ))}
+                </View>
                 <AppText style={{ flex: 1 }} tone="muted" variant="small">
-                  {groupKind(group.kind).label} ·{" "}
-                  {pluralize(members.length, "person", "people")}
+                  {pluralize(members.length, "person", "people")} ·{" "}
+                  {groupKind(group.kind).label}
                   {group.archived_at ? " · Archived" : ""}
                 </AppText>
               </View>
@@ -402,8 +406,6 @@ export default function GroupDetailScreen() {
                     <ButtonSkeleton />
                   </View>
                 </View>
-
-                <TotalsSectionSkeleton compact />
 
                 <SectionLabelSkeleton width={64} />
               </View>
@@ -452,42 +454,16 @@ export default function GroupDetailScreen() {
                   }
                 />
 
-                {/* With nothing in the ledger, settling up and searching have
-                    nothing to act on, so the empty state keeps one way in. */}
-                {showTotals ? (
-                  <View style={{ flexDirection: "row", gap: 10 }}>
-                    <Button
-                      label="Settle up"
-                      onPress={() =>
-                        router.push(
-                          `/settle-up?groupId=${encodeURIComponent(group.id)}`
-                        )
-                      }
-                      style={{ flex: 1 }}
-                      variant="secondary"
-                    />
-                    <Button
-                      label="Search"
-                      onPress={() =>
-                        router.push(
-                          `/expenses?groupId=${encodeURIComponent(group.id)}`
-                        )
-                      }
-                      style={{ flex: 1 }}
-                      variant="secondary"
-                    />
-                  </View>
-                ) : null}
-
-                {message ? (
-                  <Notice message={message.text} tone={message.tone} />
-                ) : null}
-
-                {showTotals ? (
-                  <View>
-                    <SectionLabel>Totals</SectionLabel>
-                    <GroupTotals compact groupId={group.id} />
-                  </View>
+                {hasDebts ? (
+                  <Button
+                    label="Settle up"
+                    onPress={() =>
+                      router.push(
+                        `/settle-up?groupId=${encodeURIComponent(group.id)}`
+                      )
+                    }
+                    variant="secondary"
+                  />
                 ) : null}
 
                 <SectionLabel>Expenses</SectionLabel>

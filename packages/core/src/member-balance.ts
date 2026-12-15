@@ -102,8 +102,8 @@ export const memberBalanceParts = (
       value:
         owed.length > 0
           ? isMe
-            ? " and owe "
-            : " and owes "
+            ? ", and owe "
+            : ", and owes "
           : isMe
             ? "You owe "
             : `${name} owes `,

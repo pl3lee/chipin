@@ -1,3 +1,4 @@
+import { BALANCE_YOU_ARE_SETTLED_UP } from "@chipin/core/friend"
 import type { MoneyBody } from "@chipin/core/generated/model"
 
 export type CurrencyAmount = {
@@ -23,5 +24,5 @@ export const netSentence = (netMinor: number): string => {
   if (netMinor < 0) {
     return "You owe"
   }
-  return "You're settled up"
+  return BALANCE_YOU_ARE_SETTLED_UP
 }

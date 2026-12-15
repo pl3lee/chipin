@@ -50,6 +50,7 @@ import { HeaderAction } from "@/components/header-action"
 import { useKeyboardHeight } from "@/components/keyboard"
 import { ContentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import type {
   getV1ExpensesByExpenseIdResponse,
   getV1ExpensesByExpenseIdResponseSuccess,
@@ -122,11 +123,11 @@ export default function ExpenseDetailScreen() {
   const restoreExpense = usePostV1ExpensesByExpenseIdRestore()
   const stopRecurring = useDeleteV1RecurringByScheduleId()
   const claimItem = usePostV1ExpensesByExpenseIdItemsByItemIdClaims()
+  const toast = useToast()
   const confirmItemClaims = usePostV1ExpensesByExpenseIdItemClaimsConfirm({
     mutation: {
       onSuccess: () => queryClient.invalidateQueries(),
-      onError: (error) =>
-        Alert.alert("Could not confirm your claims", describeError(error)),
+      onError: (error) => toast.show({ message: describeError(error) }),
     },
   })
   const unclaimItem =
@@ -135,6 +136,7 @@ export default function ExpenseDetailScreen() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [pendingComments, setPendingComments] = useState<CommentBody[]>([])
   const [claimSheetItemId, setClaimSheetItemId] = useState<string | null>(null)
+  const [claimSheetSession, setClaimSheetSession] = useState(0)
   const [pendingClaimItemId, setPendingClaimItemId] = useState<string | null>(
     null
   )
@@ -187,7 +189,7 @@ export default function ExpenseDetailScreen() {
       await restoreExpense.mutateAsync({ expenseId: id })
       await queryClient.invalidateQueries()
     } catch (caught) {
-      Alert.alert("Could not restore the expense", describeError(caught))
+      toast.show({ message: describeError(caught) })
     }
   }
 
@@ -196,7 +198,7 @@ export default function ExpenseDetailScreen() {
       await postV1ExpensesByExpenseIdRestore(id)
       await queryClient.invalidateQueries()
     } catch (caught) {
-      Alert.alert("Could not restore the expense", describeError(caught))
+      toast.show({ message: describeError(caught) })
     }
   }
 
@@ -210,12 +212,18 @@ export default function ExpenseDetailScreen() {
         goBack()
       }
       void queryClient.invalidateQueries()
-      Alert.alert("Expense deleted", undefined, [
-        { text: "Undo", onPress: () => void restoreAfterDelete(id) },
-        { text: "Done", style: "cancel" },
-      ])
+      toast.show({
+        actions: [
+          {
+            icon: "arrow-undo",
+            label: "Undo",
+            onPress: () => void restoreAfterDelete(id),
+          },
+        ],
+        message: "Expense deleted",
+      })
     } catch (caught) {
-      Alert.alert("Could not delete the expense", describeError(caught))
+      toast.show({ message: describeError(caught) })
     }
   }
 
@@ -233,7 +241,8 @@ export default function ExpenseDetailScreen() {
           style: "destructive",
           onPress: () => void remove(id),
         },
-      ]
+      ],
+      { cancelable: true }
     )
   }
 
@@ -242,7 +251,7 @@ export default function ExpenseDetailScreen() {
       await stopRecurring.mutateAsync({ scheduleId })
       await queryClient.invalidateQueries()
     } catch (caught) {
-      Alert.alert("Could not stop the repeat", describeError(caught))
+      toast.show({ message: describeError(caught) })
     }
   }
 
@@ -257,7 +266,8 @@ export default function ExpenseDetailScreen() {
           style: "destructive",
           onPress: () => void stop(scheduleId),
         },
-      ]
+      ],
+      { cancelable: true }
     )
   }
 
@@ -339,7 +349,7 @@ export default function ExpenseDetailScreen() {
       }
       void queryClient.invalidateQueries()
     } catch (caught) {
-      Alert.alert("Could not change the claim", describeError(caught))
+      toast.show({ message: describeError(caught) })
       void queryClient.invalidateQueries({
         queryKey: getGetV1ExpensesByExpenseIdQueryKey(expense.id),
       })
@@ -371,14 +381,13 @@ export default function ExpenseDetailScreen() {
     void queryClient.invalidateQueries()
     if (savedCount < changes.length) {
       const failed = changes[savedCount]
-      Alert.alert(
-        "Some items did not save",
-        failed
+      toast.show({
+        message: failed
           ? savedCount === 0
             ? `${failed.item.name} did not save.`
             : `${failed.item.name} did not save. The earlier items did.`
-          : undefined
-      )
+          : "Some items did not save.",
+      })
       return false
     }
     return true
@@ -414,7 +423,7 @@ export default function ExpenseDetailScreen() {
       setPendingComments((current) =>
         current.filter((comment) => comment.id !== temp.id)
       )
-      Alert.alert("Could not add the comment", describeError(caught))
+      toast.show({ message: describeError(caught) })
       throw caught
     }
   }
@@ -424,26 +433,31 @@ export default function ExpenseDetailScreen() {
       return
     }
 
-    Alert.alert("Delete this comment?", undefined, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => {
-          void (async () => {
-            try {
-              await removeComment.mutateAsync({
-                commentId: comment.id,
-                expenseId: expense.id,
-              })
-              await queryClient.invalidateQueries()
-            } catch (caught) {
-              Alert.alert("Could not delete the comment", describeError(caught))
-            }
-          })()
+    Alert.alert(
+      "Delete this comment?",
+      undefined,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => {
+            void (async () => {
+              try {
+                await removeComment.mutateAsync({
+                  commentId: comment.id,
+                  expenseId: expense.id,
+                })
+                await queryClient.invalidateQueries()
+              } catch (caught) {
+                toast.show({ message: describeError(caught) })
+              }
+            })()
+          },
         },
-      },
-    ])
+      ],
+      { cancelable: true }
+    )
   }
 
   return (
@@ -502,7 +516,7 @@ export default function ExpenseDetailScreen() {
               actionLabel="Go back"
               body="It may have been removed, or you no longer have access."
               onAction={goBack}
-              title="Expense not found."
+              title="Expense not found"
             />
           ) : null}
 
@@ -533,7 +547,10 @@ export default function ExpenseDetailScreen() {
                           confirmItemClaims.mutate({ expenseId: expense.id })
                         }
                       }}
-                      onLongPress={(item) => setClaimSheetItemId(item.id)}
+                      onLongPress={(item) => {
+                        setClaimSheetSession((session) => session + 1)
+                        setClaimSheetItemId(item.id)
+                      }}
                       onToggle={(item) =>
                         void setClaim(item, {
                           personId: meId,
@@ -585,6 +602,7 @@ export default function ExpenseDetailScreen() {
                   meId={meId}
                   onAdd={submitComment}
                   onDelete={confirmDeleteComment}
+                  readOnly={expense.deleted_at !== null}
                 />
               )}
             </>
@@ -654,6 +672,7 @@ export default function ExpenseDetailScreen() {
 
         <ClaimForSheet
           item={claimSheetItem}
+          key={`claimfor-${claimSheetSession}`}
           loading={groupQuery.isLoading}
           meId={meId}
           onClose={() => setClaimSheetItemId(null)}

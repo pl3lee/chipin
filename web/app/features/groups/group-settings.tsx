@@ -46,13 +46,7 @@ import {
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -60,12 +54,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog"
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "~/components/ui/field"
+import { Field, FieldError, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { Switch } from "~/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
@@ -93,12 +82,10 @@ export type GroupSettingsProps = {
 function SettingsCard({
   action,
   children,
-  description,
   title,
 }: {
   action?: ReactNode
   children: ReactNode
-  description: string
   title: string
 }) {
   return (
@@ -108,7 +95,6 @@ function SettingsCard({
           <CardTitle>{title}</CardTitle>
           {action}
         </div>
-        <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -158,12 +144,9 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
   }
 
   return (
-    <SettingsCard
-      description="The name, kind and default currency every new expense starts with."
-      title="Group details"
-    >
+    <SettingsCard title="Group details">
       <form
-        className="grid max-w-md gap-4"
+        className="grid w-full min-w-0 gap-4"
         onSubmit={(event) => {
           event.preventDefault()
           void save()
@@ -173,6 +156,7 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
           <FieldLabel htmlFor="group-name">Name</FieldLabel>
           <Input
             aria-invalid={Boolean(nameError)}
+            className="w-full min-w-0"
             id="group-name"
             maxLength={80}
             onChange={(event) => {
@@ -184,10 +168,10 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
           {nameError ? <FieldError>{nameError}</FieldError> : null}
         </Field>
 
-        <Field>
+        <Field className="min-w-0">
           <FieldLabel>Kind</FieldLabel>
           <ToggleGroup
-            className="grid w-full grid-cols-2 gap-1 sm:w-fit sm:grid-cols-4"
+            className="grid w-full grid-cols-2 gap-1 sm:flex sm:w-fit"
             onValueChange={(value) => {
               const next = value[0]
               if (next && GROUP_KINDS.some((entry) => entry.id === next)) {
@@ -198,7 +182,7 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
           >
             {GROUP_KINDS.map((entry) => (
               <ToggleGroupItem
-                className="px-3 text-xs"
+                className="min-h-11 w-full min-w-0 justify-center px-2 text-xs sm:min-h-8 sm:w-auto sm:shrink-0 sm:px-3 sm:text-sm"
                 key={entry.id}
                 value={entry.id}
               >
@@ -209,16 +193,13 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
           </ToggleGroup>
         </Field>
 
-        <Field>
+        <Field className="min-w-0">
           <FieldLabel>Default currency</FieldLabel>
           <CurrencyCombobox
             disabled={update.isPending}
             onChange={setCurrency}
             value={currency}
           />
-          <FieldDescription>
-            Balances in other currencies stay in their own currency.
-          </FieldDescription>
         </Field>
 
         {formError ? (
@@ -236,7 +217,7 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
             {update.isPending ? "Saving..." : "Save changes"}
           </Button>
           {!isDirty ? (
-            <span className="text-muted-foreground text-xs">
+            <span className="text-muted-foreground text-sm">
               Everything is saved.
             </span>
           ) : null}
@@ -340,21 +321,27 @@ function SimplifyDebtsCard({
   return (
     <SettingsCard
       action={
-        <div className="flex items-center gap-2">
+        <label
+          className="flex min-h-11 cursor-pointer items-center gap-2"
+          htmlFor="simplify-debts"
+        >
           <span className="text-muted-foreground text-xs">
             {group.simplify_debts ? "On" : "Off"}
           </span>
-          <Switch
-            aria-label="Simplify debts"
-            checked={group.simplify_debts}
-            disabled={update.isPending}
-            onCheckedChange={(checked) => {
-              void toggle(checked)
-            }}
-          />
-        </div>
+          <span className="flex min-w-11 items-center justify-end">
+            <Switch
+              aria-label="Simplify debts"
+              checked={group.simplify_debts}
+              className="after:-inset-y-3"
+              disabled={update.isPending}
+              id="simplify-debts"
+              onCheckedChange={(checked) => {
+                void toggle(checked)
+              }}
+            />
+          </span>
+        </label>
       }
-      description="Fewer transfers settle the whole group."
       title="Simplify debts"
     >
       {preview.state === "ready" ? (
@@ -480,14 +467,17 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
   const queryClient = useQueryClient()
   const update = usePatchV1GroupsByGroupId()
   const members = group.members ?? []
-  const [draft, setDraft] = useState<Record<string, string> | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
-
   const rows = defaultWeightRows(members)
   const savedWeights = rows.map((row) => ({
     personId: row.member.id,
     weight: row.weight,
   }))
+  const savedEqual = isEqualSplit(savedWeights)
+  const [mode, setMode] = useState<"equal" | "weighted">(
+    savedEqual ? "equal" : "weighted"
+  )
+  const [draft, setDraft] = useState<Record<string, string> | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
   const weights = savedWeights.map((entry) => ({
     personId: entry.personId,
     weight: parseWeight(draft?.[entry.personId] ?? String(entry.weight)),
@@ -498,32 +488,52 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
     weight: entry.weight ?? 0,
   }))
   const preview = new Map(
-    weightPreview(parsed).map((entry) => [entry.personId, entry.percent])
+    weightPreview(
+      mode === "equal"
+        ? savedWeights.map((entry) => ({ ...entry, weight: 1 }))
+        : parsed
+    ).map((entry) => [entry.personId, entry.percent])
   )
-  const isDirty = weightsDiffer(parsed, savedWeights)
+  const isDirty =
+    mode === "equal" ? !savedEqual : weightsDiffer(parsed, savedWeights)
+
+  const selectMode = (next: "equal" | "weighted") => {
+    if (next === mode) {
+      return
+    }
+    setMode(next)
+    setFormError(null)
+    if (next === "equal") {
+      setDraft(
+        Object.fromEntries(savedWeights.map((entry) => [entry.personId, "1"]))
+      )
+    } else {
+      setDraft(null)
+    }
+  }
 
   const save = async () => {
-    if (invalid) {
+    if (invalid && mode === "weighted") {
       return
     }
 
     setFormError(null)
+    const nextWeights =
+      mode === "equal"
+        ? []
+        : parsed.map((entry) => ({
+            person_id: entry.personId,
+            weight: entry.weight,
+          }))
     try {
       await update.mutateAsync({
-        data: {
-          default_weights: isEqualSplit(parsed)
-            ? []
-            : parsed.map((entry) => ({
-                person_id: entry.personId,
-                weight: entry.weight,
-              })),
-        },
+        data: { default_weights: nextWeights },
         groupId: group.id,
       })
       await queryClient.invalidateQueries()
       setDraft(null)
       toast.success(
-        isEqualSplit(parsed)
+        mode === "equal"
           ? "Default split is equal."
           : "Default split weights saved."
       )
@@ -533,27 +543,33 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
   }
 
   return (
-    <SettingsCard
-      action={
-        <Button
-          onClick={() => {
-            setDraft(
-              Object.fromEntries(
-                savedWeights.map((entry) => [entry.personId, "1"])
-              )
-            )
-            setFormError(null)
-          }}
-          size="sm"
-          variant="outline"
+    <SettingsCard title="Default split">
+      <ToggleGroup
+        aria-label="Default split method"
+        className="w-fit"
+        onValueChange={(value) => {
+          const next = value[0]
+          if (next === "equal" || next === "weighted") {
+            selectMode(next)
+          }
+        }}
+        value={[mode]}
+      >
+        <ToggleGroupItem
+          className="min-h-11 px-3 text-sm sm:min-h-8"
+          value="equal"
         >
           Equal
-        </Button>
-      }
-      description="New expenses in this group start with these shares. Everyone at 1 is an equal split."
-      title="Default split"
-    >
-      <ul className="divide-y divide-dashed divide-border">
+        </ToggleGroupItem>
+        <ToggleGroupItem
+          className="min-h-11 px-3 text-sm sm:min-h-8"
+          value="weighted"
+        >
+          Weighted
+        </ToggleGroupItem>
+      </ToggleGroup>
+
+      <ul className="mt-3 divide-y divide-border/70">
         {rows.map(({ member, weight }) => (
           <li
             className="flex flex-wrap items-center gap-3 py-2.5"
@@ -571,30 +587,32 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
             <span className="text-muted-foreground text-xs tabular-nums">
               {formatPercent(preview.get(member.id) ?? 0)}
             </span>
-            <Input
-              aria-label={`Default weight for ${displayName(member, meId)}`}
-              className="h-8 w-16 text-right"
-              inputMode="numeric"
-              onChange={(event) => {
-                const value = event.target.value
-                setDraft((current) => ({
-                  ...(current ??
-                    Object.fromEntries(
-                      savedWeights.map((saved) => [
-                        saved.personId,
-                        String(saved.weight),
-                      ])
-                    )),
-                  [member.id]: value,
-                }))
-              }}
-              value={draft?.[member.id] ?? String(weight)}
-            />
+            {mode === "weighted" ? (
+              <Input
+                aria-label={`Default weight for ${displayName(member, meId)}`}
+                className="h-11 w-16 text-right sm:h-9"
+                inputMode="numeric"
+                onChange={(event) => {
+                  const value = event.target.value
+                  setDraft((current) => ({
+                    ...(current ??
+                      Object.fromEntries(
+                        savedWeights.map((saved) => [
+                          saved.personId,
+                          String(saved.weight),
+                        ])
+                      )),
+                    [member.id]: value,
+                  }))
+                }}
+                value={draft?.[member.id] ?? String(weight)}
+              />
+            ) : null}
           </li>
         ))}
       </ul>
 
-      {invalid ? (
+      {mode === "weighted" && invalid ? (
         <p className="mt-2 text-destructive text-xs">
           Weights are positive whole numbers.
         </p>
@@ -612,15 +630,16 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
           onClick={() => {
             void save()
           }}
-          size="sm"
+          variant={isDirty ? "default" : "secondary"}
         >
-          {update.isPending ? "Saving..." : "Save weights"}
+          {update.isPending ? "Saving..." : "Save changes"}
         </Button>
         {isDirty ? (
           <button
             className="text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline"
             onClick={() => {
               setDraft(null)
+              setMode(savedEqual ? "equal" : "weighted")
               setFormError(null)
             }}
             type="button"
@@ -628,10 +647,8 @@ function DefaultSplitCard({ group, meId }: { group: GroupBody; meId: string }) {
             Reset
           </button>
         ) : (
-          <span className="text-muted-foreground text-xs">
-            {isEqualSplit(savedWeights)
-              ? "Equal split"
-              : "Weighted split saved"}
+          <span className="text-muted-foreground text-sm">
+            Everything is saved.
           </span>
         )}
       </div>
@@ -668,17 +685,14 @@ function InviteCard({ group }: { group: GroupBody }) {
   }
 
   return (
-    <SettingsCard
-      description="Anyone signed in who opens this link can join the group. Name-only placeholders can claim themselves."
-      title="Invite link"
-    >
+    <SettingsCard title="Invite link">
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Input
-          aria-label="Invite link"
-          className="font-mono text-xs"
-          readOnly
-          value={inviteUrl}
-        />
+        <div
+          className="flex h-11 min-w-0 flex-1 items-center overflow-hidden rounded-md border border-input bg-card px-3 sm:h-10"
+          title={inviteUrl}
+        >
+          <span className="truncate font-mono text-xs">{inviteUrl}</span>
+        </div>
         <div className="flex gap-2">
           <Button
             onClick={() => {
@@ -727,7 +741,13 @@ function InviteCard({ group }: { group: GroupBody }) {
   )
 }
 
-function DangerZoneCard({ group }: { group: GroupBody }) {
+function DangerZoneCard({
+  balances,
+  group,
+}: {
+  balances: GroupSettingsProps["balances"]
+  group: GroupBody
+}) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const remove = useDeleteV1GroupsByGroupId()
@@ -738,6 +758,12 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const isArchived = group.archived_at !== null
+  const balancesData = balances.state === "ready" ? balances.data : null
+  const canDelete =
+    balancesData !== null &&
+    (balancesData.members ?? []).every((member) =>
+      (member.balances ?? []).every((balance) => balance.amount_minor === 0)
+    )
 
   const deleteGroup = async () => {
     setDeleteError(null)
@@ -752,16 +778,9 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
   }
 
   return (
-    <Card className="gap-4 border-destructive/25 py-5">
-      <CardHeader>
-        <CardTitle className="text-destructive">Danger zone</CardTitle>
-        <CardDescription>
-          Archiving keeps every expense but hides the group from your lists.
-          Deleting is permanent.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
+    <Card className="gap-4 py-5">
+      <CardContent className="divide-y divide-border/70">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
           <div>
             <p className="font-medium text-sm">
               {isArchived ? "Unarchive this group" : "Archive this group"}
@@ -784,7 +803,7 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/25 bg-destructive/5 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
           <div>
             <p className="font-medium text-sm">Delete this group</p>
             <p className="text-muted-foreground text-xs">
@@ -792,11 +811,12 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
             </p>
           </div>
           <Button
+            disabled={!canDelete}
             onClick={() => {
               setDeleteError(null)
               setConfirmOpen(true)
             }}
-            variant="destructive"
+            variant={canDelete ? "destructive" : "secondary"}
           >
             <Trash2 />
             Delete group
@@ -869,7 +889,7 @@ export function GroupSettings({ balances, group, meId }: GroupSettingsProps) {
       <DefaultSplitCard group={group} meId={meId} />
       <GroupMembersCard balances={balances} group={group} meId={meId} />
       <InviteCard group={group} />
-      <DangerZoneCard group={group} />
+      <DangerZoneCard balances={balances} group={group} />
     </div>
   )
 }

@@ -91,16 +91,22 @@ export function SettingsBlock({
 
 export function SettingsRow({
   accessibilityHint,
+  badge,
+  destructive = false,
   detail,
   label,
   leading,
+  note,
   onPress,
   right,
 }: {
   accessibilityHint?: string
+  badge?: string
+  destructive?: boolean
   detail?: string
   label: string
   leading?: ReactNode
+  note?: string
   onPress?: () => void
   right?: ReactNode
 }) {
@@ -109,21 +115,45 @@ export function SettingsRow({
     <View style={[ROW_FRAME, { backgroundColor: colors.card }]}>
       {leading}
       <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="body">{label}</AppText>
+        <AppText tone={destructive ? "owe" : "ink"} variant="body">
+          {label}
+        </AppText>
         {detail ? (
           <AppText numberOfLines={2} tone="muted" variant="caption">
             {detail}
           </AppText>
         ) : null}
+        {badge ? (
+          <View
+            style={{
+              alignSelf: "flex-start",
+              backgroundColor: colors.accentSoft,
+              borderRadius: radii.pill,
+              marginTop: 2,
+              paddingHorizontal: 8,
+              paddingVertical: 2,
+            }}
+          >
+            <AppText tone="accent" variant="caption">
+              {badge}
+            </AppText>
+          </View>
+        ) : null}
+        {note ? (
+          <AppText style={{ marginTop: 4 }} tone="muted" variant="caption">
+            {note}
+          </AppText>
+        ) : null}
       </View>
-      {right ??
-        (onPress ? (
-          <Ionicons
-            color={colors.muted}
-            name="chevron-forward"
-            size={CHEVRON_SIZE}
-          />
-        ) : null)}
+      {right !== undefined ? (
+        right
+      ) : onPress && !destructive ? (
+        <Ionicons
+          color={colors.muted}
+          name="chevron-forward"
+          size={CHEVRON_SIZE}
+        />
+      ) : null}
     </View>
   )
 

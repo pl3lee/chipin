@@ -3,10 +3,12 @@ import { INVITE_COPY_FAILED } from "@chipin/core/group-invite"
 import { useQueryClient } from "@tanstack/react-query"
 import * as Clipboard from "expo-clipboard"
 import { useState } from "react"
-import { Alert, Share, View } from "react-native"
+import { Share, View } from "react-native"
 import { Button, ButtonSkeleton } from "@/components/button"
+import { ConfirmSheet } from "@/components/confirm-sheet"
 import { SkeletonBlock } from "@/components/skeleton"
-import { AppText, type TextTone } from "@/components/text"
+import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import { usePostV1GroupsByGroupIdInviteRotate } from "@/generated/api/client"
 import { describeError } from "@/lib/errors"
 import { useGroupInviteUrl } from "@/lib/use-invite-url"
@@ -18,26 +20,20 @@ import { SettingsSection, SettingsSectionSkeleton } from "./settings-section"
 export function GroupSettingsInvite({ group }: { group: GroupBody }) {
   const { colors } = useTheme()
   const queryClient = useQueryClient()
+  const toast = useToast()
   const rotate = usePostV1GroupsByGroupIdInviteRotate()
   const inviteUrl = useGroupInviteUrl(group.invite_url)
-  const [message, setMessage] = useState<{
-    text: string
-    tone: TextTone
-  } | null>(null)
+  const [rotateOpen, setRotateOpen] = useState(false)
 
   const copy = async () => {
     if (!inviteUrl) {
       return
     }
-    setMessage(null)
     try {
       await Clipboard.setStringAsync(inviteUrl)
-      setMessage({ text: "Invite link copied.", tone: "muted" })
+      toast.show({ check: true, message: "Invite link copied." })
     } catch {
-      setMessage({
-        text: INVITE_COPY_FAILED,
-        tone: "owe",
-      })
+      toast.show({ message: INVITE_COPY_FAILED })
     }
   }
 
@@ -45,46 +41,32 @@ export function GroupSettingsInvite({ group }: { group: GroupBody }) {
     if (!inviteUrl) {
       return
     }
-    setMessage(null)
     try {
       await Share.share({ message: inviteUrl })
     } catch (error) {
-      setMessage({ text: describeError(error), tone: "owe" })
+      toast.show({ message: describeError(error) })
     }
   }
 
   const rotateLink = async () => {
-    setMessage(null)
     try {
       await rotate.mutateAsync({ groupId: group.id })
       void queryClient.invalidateQueries()
-      setMessage({
-        text: "Invite link rotated. The old link no longer works.",
-        tone: "muted",
+      toast.show({
+        message: "Invite link rotated. The old link no longer works.",
       })
     } catch (error) {
-      setMessage({ text: describeError(error), tone: "owe" })
+      toast.show({ message: describeError(error) })
     }
   }
 
   const confirmRotate = () => {
-    Alert.alert(
-      "Rotate the invite link?",
-      "The current link stops working immediately. Anyone you already invited stays in the group.",
-      [
-        { style: "cancel", text: "Cancel" },
-        {
-          onPress: () => void rotateLink(),
-          style: "destructive",
-          text: "Rotate link",
-        },
-      ]
-    )
+    setRotateOpen(true)
   }
 
   return (
     <SettingsSection
-      description="Anyone signed in who opens this link can join the group. Name-only placeholders can claim themselves."
+      description="Anyone signed in with this link can join the group."
       title="Invite link"
     >
       <View
@@ -95,7 +77,7 @@ export function GroupSettingsInvite({ group }: { group: GroupBody }) {
         }}
       >
         <AppText selectable variant="mono">
-          {inviteUrl}
+          {inviteUrl?.replaceAll("/", "/\u200b")}
         </AppText>
       </View>
 
@@ -121,12 +103,15 @@ export function GroupSettingsInvite({ group }: { group: GroupBody }) {
         onPress={confirmRotate}
         variant="secondary"
       />
-
-      {message ? (
-        <AppText tone={message.tone} variant="small">
-          {message.text}
-        </AppText>
-      ) : null}
+      <ConfirmSheet
+        confirmLabel="Rotate link"
+        destructive
+        message="The current link stops working immediately. Anyone you already invited stays in the group."
+        onCancel={() => setRotateOpen(false)}
+        onConfirm={() => void rotateLink()}
+        title="Rotate the invite link?"
+        visible={rotateOpen}
+      />
     </SettingsSection>
   )
 }

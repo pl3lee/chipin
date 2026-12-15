@@ -1,17 +1,15 @@
 import type { Telemetry } from "@chipin/core/telemetry"
+import { TriangleAlert, UserRound } from "lucide-react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "~/components/ui/field"
+import { Card, CardContent, CardHeader } from "~/components/ui/card"
+import { Field, FieldError, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import { ReplayConsentSection } from "~/features/settings/replay-consent-section"
+import { SettingsSectionHeader } from "~/features/settings/section-header"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   type CurrentPerson,
@@ -73,9 +71,13 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
   }
 
   return (
-    <Card className="max-w-2xl">
+    <Card>
       <CardHeader>
-        <CardTitle>Profile</CardTitle>
+        <SettingsSectionHeader
+          description="Your name, default currency and email."
+          icon={UserRound}
+          title="Profile"
+        />
       </CardHeader>
       <CardContent>
         <form
@@ -98,13 +100,7 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
               }}
               value={name}
             />
-            {nameError ? (
-              <FieldError>{nameError}</FieldError>
-            ) : (
-              <FieldDescription>
-                This is the name on expenses and balances.
-              </FieldDescription>
-            )}
+            {nameError ? <FieldError>{nameError}</FieldError> : null}
           </Field>
 
           <Field>
@@ -114,9 +110,6 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
               onChange={setCurrency}
               value={currency}
             />
-            <FieldDescription>
-              New groups and expenses start in this currency.
-            </FieldDescription>
           </Field>
 
           <Field>
@@ -127,18 +120,13 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
               readOnly
               value={me.email ?? "No email on this account"}
             />
-            <FieldDescription>
-              Verified when you signed in. It cannot be changed here.
-            </FieldDescription>
           </Field>
 
           {formError && (
-            <p
-              className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-destructive text-sm"
-              role="alert"
-            >
-              {formError}
-            </p>
+            <Alert variant="destructive">
+              <TriangleAlert />
+              <AlertDescription>{formError}</AlertDescription>
+            </Alert>
           )}
 
           <div className="flex items-center gap-3">
@@ -146,7 +134,7 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
               {isSaving ? "Saving..." : "Save changes"}
             </Button>
             {!isDirty && (
-              <span className="text-muted-foreground text-xs">
+              <span className="text-muted-foreground text-sm">
                 Everything is saved.
               </span>
             )}

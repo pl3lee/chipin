@@ -164,7 +164,7 @@ export function SplitPanel({
           <button
             aria-pressed={state.splitMethod === method}
             className={cn(
-              "rounded-sm px-1.5 py-1.5 font-medium text-[11px] transition-colors",
+              "min-h-11 rounded-sm px-1.5 py-1.5 font-medium text-sm transition-colors sm:min-h-8",
               state.splitMethod === method
                 ? "bg-card text-foreground shadow-[0_1px_2px_oklch(0.22_0.01_75/0.08)]"
                 : "text-muted-foreground hover:text-foreground"

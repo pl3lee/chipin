@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { describeConnectFailure, describeServerAddress } from "./connect-form"
 import { ServerCheckError } from "./server-check"
-import { USE_HTTPS_MESSAGE } from "./server-url"
+import { ServerUrlError, USE_HTTPS_MESSAGE } from "./server-url"
 
 describe("describeServerAddress", () => {
   it("refuses a plain-http address on the internet in a release build", () => {
@@ -68,7 +68,9 @@ describe("describeConnectFailure", () => {
 
   it("shows the message of a refused address", () => {
     expect(
-      describeConnectFailure(new Error("That address does not look right."))
+      describeConnectFailure(
+        new ServerUrlError("invalid", "That address does not look right.")
+      )
     ).toEqual({
       message: "That address does not look right.",
       retryable: false,

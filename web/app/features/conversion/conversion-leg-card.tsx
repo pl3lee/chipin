@@ -42,7 +42,7 @@ export function ConversionLegCard({
   const mine = leg.person.id === meId
 
   return (
-    <div className="space-y-3 rounded-lg border border-border px-4 py-3">
+    <div className="space-y-3 px-4 py-3">
       <div className="flex items-center gap-3">
         <PersonAvatar
           id={leg.person.id}
@@ -52,33 +52,40 @@ export function ConversionLegCard({
         />
         <span className="truncate font-medium text-sm">{text.title}</span>
       </div>
-      <div className="flex items-start gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1 space-y-1">
           <span className="block text-muted-foreground text-xs">
             {detail ? "Before" : "Now"}
           </span>
-          {text.now.map((part) => (
-            <span className="block text-sm" key={part.currency}>
-              <span className="text-muted-foreground">
-                {conversionDirectionLabels[part.direction]}{" "}
+          <span className="block space-y-0.5 text-sm">
+            {text.now.map((part) => (
+              <span
+                className="flex flex-wrap items-baseline gap-x-1.5 [overflow-wrap:anywhere]"
+                key={`${part.currency}-${part.direction}`}
+              >
+                <span className="text-muted-foreground">
+                  {conversionDirectionLabels[part.direction]}
+                </span>
+                <LegAmount mine={mine} part={part} />
               </span>
-              <LegAmount mine={mine} part={part} />
-            </span>
-          ))}
+            ))}
+          </span>
         </div>
-        <ArrowRight className="mt-5 size-4 shrink-0 text-muted-foreground" />
+        <ArrowRight className="hidden size-4 shrink-0 self-center text-muted-foreground sm:block" />
         <div className="min-w-0 flex-1 space-y-1">
           <span className="block text-muted-foreground text-xs">
             {detail ? "After" : "After converting"}
           </span>
-          <span className="block text-sm">
+          <span className="block text-sm [overflow-wrap:anywhere]">
             <LegAmount mine={mine} part={text.after} />
           </span>
         </div>
       </div>
-      <p className="border-border border-t pt-3 text-muted-foreground text-xs">
-        {text.explanation}
-      </p>
+      {detail ? (
+        <p className="border-border border-t pt-3 text-muted-foreground text-xs">
+          {text.explanation}
+        </p>
+      ) : null}
     </div>
   )
 }

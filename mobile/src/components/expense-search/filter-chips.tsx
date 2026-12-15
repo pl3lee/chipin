@@ -40,9 +40,9 @@ export function ExpenseFilterChips({
             borderRadius: radii.pill,
             flexDirection: "row",
             gap: 2,
-            minHeight: 32,
-            paddingLeft: 12,
-            paddingRight: 2,
+            minHeight: 44,
+            paddingLeft: 14,
+            paddingRight: 0,
           }}
         >
           <AppText variant="small">{chip.label}</AppText>
@@ -54,10 +54,10 @@ export function ExpenseFilterChips({
             onPress={() => onRemove(chip.key)}
             style={({ pressed }) => ({
               alignItems: "center",
-              height: 30,
+              height: 44,
               justifyContent: "center",
               opacity: pressed ? 0.6 : 1,
-              width: 30,
+              width: 44,
             })}
           >
             <Ionicons color={colors.muted} name="close" size={16} />
@@ -71,9 +71,10 @@ export function ExpenseFilterChips({
         hitSlop={8}
         onPress={onClear}
         style={({ pressed }) => ({
+          justifyContent: "center",
+          minHeight: 44,
           opacity: pressed ? 0.6 : 1,
-          paddingHorizontal: 4,
-          paddingVertical: 6,
+          paddingHorizontal: 8,
         })}
       >
         <AppText tone="accent" variant="small">

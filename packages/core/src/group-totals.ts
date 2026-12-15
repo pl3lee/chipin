@@ -23,6 +23,11 @@ export const TOTALS_PRESETS: readonly { id: TotalsPreset; label: string }[] = [
   { id: "all-time", label: "All time" },
 ]
 
+export const TOTALS_LEGEND_MY_SHARE = "My share"
+export const TOTALS_LEGEND_I_PAID = "I paid"
+export const TOTALS_NO_EXPENSES_TITLE = "No expenses yet"
+export const TOTALS_NO_SPENDING_TITLE = "No spending in this range"
+
 export const totalsRange = (preset: TotalsPreset, today: Date): TotalsRange => {
   const dateTo = todayISO(today)
 

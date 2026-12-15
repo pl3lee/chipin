@@ -5,7 +5,7 @@ import {
   mcpUrl,
 } from "@chipin/core/mcp-setup"
 import { useState } from "react"
-import { Linking, Pressable, Share, View } from "react-native"
+import { Linking, Pressable, ScrollView, Share, View } from "react-native"
 import { Divider } from "@/components/divider"
 import { AppText, type TextTone } from "@/components/text"
 import { radii } from "@/theme/tokens"
@@ -24,6 +24,14 @@ export function McpSection({ origin }: { origin: string }) {
   const client = mcpClient(clientId)
   const endpoint = mcpUrl(origin)
   const snippet = client.snippet(origin)
+  const snippetParts = snippet
+    .split(endpoint)
+    .flatMap((part, index, parts) =>
+      index === parts.length - 1
+        ? [part.replace(/\//g, "/\u200b")]
+        : [part.trimEnd(), endpoint, ""]
+    )
+    .filter((part) => part !== "")
 
   const share = async () => {
     setMessage(null)
@@ -81,7 +89,11 @@ export function McpSection({ origin }: { origin: string }) {
         <Divider />
 
         <View style={{ gap: 10 }}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <ScrollView
+            contentContainerStyle={{ gap: 8 }}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+          >
             {MCP_CLIENTS.map((option) => {
               const selected = option.id === clientId
 
@@ -108,7 +120,7 @@ export function McpSection({ origin }: { origin: string }) {
                 </Pressable>
               )
             })}
-          </View>
+          </ScrollView>
 
           <View style={{ alignItems: "center", flexDirection: "row", gap: 10 }}>
             <AppText style={{ flex: 1 }} tone="muted" variant="mono">
@@ -120,9 +132,16 @@ export function McpSection({ origin }: { origin: string }) {
               value={snippet}
             />
           </View>
-          <AppText selectable variant="mono">
-            {snippet}
-          </AppText>
+          {snippetParts.map((part) => (
+            <AppText
+              key={part}
+              selectable
+              style={{ fontSize: 12, lineHeight: 17 }}
+              variant="mono"
+            >
+              {part}
+            </AppText>
+          ))}
         </View>
 
         {message ? (

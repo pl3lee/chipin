@@ -39,8 +39,14 @@ import {
   unreadCountQueryFn,
 } from "./activity-reads"
 
-function ActorAvatar({ activity }: { activity: ActivityBody }) {
-  if (!activity.actor) {
+function ActorAvatar({
+  activity,
+  meId,
+}: {
+  activity: ActivityBody
+  meId: string
+}) {
+  if (!activity.actor || activity.actor.id === meId) {
     return (
       <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <ActivityIcon className="size-4" />
@@ -79,7 +85,7 @@ function ActivityRow({
           <span className="size-1.5 rounded-full bg-primary" />
         )}
       </span>
-      <ActorAvatar activity={activity} />
+      <ActorAvatar activity={activity} meId={meId} />
       <div className="min-w-0 flex-1">
         <p className="text-sm leading-snug">
           {segments.map((segment) =>
@@ -109,17 +115,17 @@ function ActivityRow({
       </div>
       {label && (
         <div className="flex shrink-0 flex-col items-end gap-0.5">
-          <Money
-            amountMinor={label.amountMinor}
-            currency={label.currency}
-            signDisplay={label.sign === null ? "never" : "always"}
-            tone={label.tone}
-          />
           {label.word && (
             <span className={cn("text-[11px]", toneClassName[label.tone])}>
               {label.word}
             </span>
           )}
+          <Money
+            amountMinor={label.amountMinor}
+            currency={label.currency}
+            signDisplay="never"
+            tone={label.tone}
+          />
         </div>
       )}
       {target && (
@@ -164,11 +170,12 @@ function FilterPill({
   return (
     <button
       aria-pressed={selected}
-      className={
+      className={cn(
+        "min-h-11 rounded-full px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
         selected
-          ? "rounded-full border border-transparent bg-accent px-3.5 py-1.5 font-medium text-accent-foreground text-sm"
-          : "rounded-full border border-primary/40 bg-transparent px-3.5 py-1.5 text-primary text-sm hover:bg-accent/40"
-      }
+          ? "bg-primary font-medium text-primary-foreground"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+      )}
       onClick={onClick}
       type="button"
     >
@@ -327,14 +334,16 @@ export function ActivityView() {
             {ACTIVITY_LABELS.fromOthers}
           </FilterPill>
         </div>
-        <Button
-          disabled={unreadCount === 0 || markAllPending}
-          onClick={markAllRead}
-          size="sm"
-          variant="ghost"
-        >
-          {ACTIVITY_LABELS.markAllRead}
-        </Button>
+        {unreadCount > 0 ? (
+          <button
+            className="min-h-11 shrink-0 text-foreground text-sm underline-offset-4 transition-colors hover:underline disabled:opacity-50"
+            disabled={markAllPending}
+            onClick={markAllRead}
+            type="button"
+          >
+            {ACTIVITY_LABELS.markAllRead}
+          </button>
+        ) : null}
       </div>
 
       {query.isPending ? (
@@ -351,9 +360,18 @@ export function ActivityView() {
         </div>
       ) : activities.length === 0 ? (
         fromOthers ? (
-          <p className="mt-6 text-muted-foreground text-sm">
-            {ACTIVITY_LABELS.nothingFromOthers}
-          </p>
+          <div className="mt-6">
+            <EmptyState
+              action={
+                <Button onClick={() => setFromOthers(false)} variant="outline">
+                  Show all activity
+                </Button>
+              }
+              className="border-solid bg-card"
+              icon={ActivityIcon}
+              title={ACTIVITY_LABELS.nothingFromOthers}
+            />
+          </div>
         ) : (
           <div className="mt-6">
             <EmptyState
@@ -362,9 +380,10 @@ export function ActivityView() {
                   Add the first expense
                 </Button>
               }
+              className="border-solid bg-card"
               description="Add an expense or record a payment and everything that happens will land here."
               icon={ActivityIcon}
-              title="Nothing has happened yet"
+              title="Nothing has happened yet."
             />
           </div>
         )
@@ -387,7 +406,7 @@ export function ActivityView() {
           )}
           {days.map((day) => (
             <section key={day.key}>
-              <h2 className="pb-2 font-medium text-muted-foreground text-xs">
+              <h2 className="pb-2 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
                 {day.label}
               </h2>
               <ul className="divide-y divide-border/70">

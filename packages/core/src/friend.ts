@@ -56,6 +56,180 @@ export const friendBalanceClaims = (
           : 1
     )
 
+export type BalanceSentencePart =
+  | { kind: "text"; text: string }
+  | {
+      amountMinor: number
+      currency: string
+      direction: "owe" | "owed"
+      kind: "money"
+    }
+
+export const BALANCE_OWES_YOU = "Owes you"
+export const BALANCE_YOU_OWE = "You owe"
+export const BALANCE_SETTLED = "Settled"
+export const BALANCE_STATUS_YOU_ARE_OWED = "You are owed"
+export const BALANCE_STATUS_YOU_OWE = "You owe"
+export const BALANCE_STATUS_SETTLED_UP = "Settled up"
+export const BALANCE_SUMMARY_YOU_ARE_OWED = "you are owed"
+export const BALANCE_SUMMARY_YOU_OWE = "you owe"
+export const BALANCE_FRAGMENT_OWES_YOU = "owes you"
+export const BALANCE_FRAGMENT_YOU_OWE = "you owe"
+export const BALANCE_YOU_ARE_SETTLED_UP = "You are settled up"
+
+const claimAmountParts = (
+  claims: readonly FriendBalanceClaim[]
+): BalanceSentencePart[] =>
+  claims.flatMap((claim, index): BalanceSentencePart[] => [
+    ...(index > 0 ? [{ kind: "text", text: " and " } as const] : []),
+    {
+      amountMinor: Math.abs(claim.amountMinor),
+      currency: claim.currency,
+      direction: claim.direction,
+      kind: "money",
+    },
+  ])
+
+const sentencePartsText = (parts: readonly BalanceSentencePart[]): string =>
+  parts
+    .map((part) =>
+      part.kind === "text"
+        ? part.text
+        : formatMoney(part.amountMinor, part.currency)
+    )
+    .join("")
+
+export const friendBalanceSentenceParts = (
+  name: string,
+  balances: readonly MoneyBody[] | null | undefined,
+  fullName?: string
+): BalanceSentencePart[] => {
+  const claims = friendBalanceClaims(balances)
+  const trimmed = name.trim()
+  const settledName = fullName?.trim() || trimmed
+  const them = trimmed || "them"
+
+  if (claims.length === 0) {
+    return [
+      {
+        kind: "text",
+        text: settledName
+          ? `You are all settled up with ${settledName}.`
+          : "You are all settled up.",
+      },
+    ]
+  }
+
+  const owed = claims.filter((claim) => claim.direction === "owed")
+  const owe = claims.filter((claim) => claim.direction === "owe")
+  const parts: BalanceSentencePart[] = []
+
+  if (owed.length > 0) {
+    parts.push({
+      kind: "text",
+      text: trimmed
+        ? `${trimmed} ${BALANCE_FRAGMENT_OWES_YOU} `
+        : `They ${BALANCE_FRAGMENT_OWES_YOU} `,
+    })
+    parts.push(...claimAmountParts(owed))
+  }
+  if (owe.length > 0) {
+    parts.push({
+      kind: "text",
+      text:
+        owed.length > 0
+          ? `, and ${BALANCE_FRAGMENT_YOU_OWE} ${them} `
+          : `${BALANCE_STATUS_YOU_OWE} ${them} `,
+    })
+    parts.push(...claimAmountParts(owe))
+  }
+
+  return parts
+}
+
+export const friendBalanceSentence = (
+  name: string,
+  balances: readonly MoneyBody[] | null | undefined,
+  fullName?: string
+): string =>
+  sentencePartsText(friendBalanceSentenceParts(name, balances, fullName))
+
+export const friendBalanceRowParts = (
+  balances: readonly MoneyBody[] | null | undefined,
+  style: "fragment" | "sentence" = "sentence"
+): BalanceSentencePart[] => {
+  const claims = friendBalanceClaims(balances)
+  if (claims.length === 0) {
+    return [{ kind: "text", text: BALANCE_STATUS_SETTLED_UP }]
+  }
+
+  const owed = claims.filter((claim) => claim.direction === "owed")
+  const owe = claims.filter((claim) => claim.direction === "owe")
+  const parts: BalanceSentencePart[] = []
+
+  if (owed.length > 0) {
+    const label =
+      style === "sentence"
+        ? BALANCE_STATUS_YOU_ARE_OWED
+        : BALANCE_FRAGMENT_OWES_YOU
+    parts.push({ kind: "text", text: `${label} ` })
+    parts.push(...claimAmountParts(owed))
+  }
+  if (owe.length > 0) {
+    const label =
+      owed.length > 0
+        ? BALANCE_FRAGMENT_YOU_OWE
+        : style === "sentence"
+          ? BALANCE_STATUS_YOU_OWE
+          : BALANCE_FRAGMENT_YOU_OWE
+    parts.push({
+      kind: "text",
+      text: owed.length > 0 ? `, and ${label} ` : `${label} `,
+    })
+    parts.push(...claimAmountParts(owe))
+  }
+
+  return parts
+}
+
+export const friendBalanceRow = (
+  balances: readonly MoneyBody[] | null | undefined,
+  style: "fragment" | "sentence" = "sentence"
+): string => sentencePartsText(friendBalanceRowParts(balances, style))
+
+export const friendBalanceApproxParts = (
+  converted: ConvertedAmount | null | undefined,
+  style: "fragment" | "sentence" = "fragment"
+): BalanceSentencePart[] => {
+  if (!converted || converted.amountMinor === 0) {
+    return []
+  }
+  const owed = converted.amountMinor > 0
+  const direction = owed ? "owed" : "owe"
+  const label =
+    style === "sentence"
+      ? owed
+        ? BALANCE_SUMMARY_YOU_ARE_OWED
+        : BALANCE_SUMMARY_YOU_OWE
+      : owed
+        ? BALANCE_FRAGMENT_OWES_YOU
+        : BALANCE_FRAGMENT_YOU_OWE
+  return [
+    { kind: "text", text: `≈ ${label} ` },
+    {
+      amountMinor: Math.abs(converted.amountMinor),
+      currency: converted.currency,
+      direction,
+      kind: "money",
+    },
+  ]
+}
+
+export const friendBalanceApproxSentence = (
+  converted: ConvertedAmount | null | undefined,
+  style: "fragment" | "sentence" = "fragment"
+): string => sentencePartsText(friendBalanceApproxParts(converted, style))
+
 export type FriendBalanceDirection = "owed" | "owe" | "settled"
 
 // Returns "owed" when they owe me in any currency, even if I owe them in another.
@@ -154,9 +328,9 @@ export const friendSections = <Friend extends { id: string }>(
     direction: FriendBalanceDirection
     title: string
   }> = [
-    { direction: "owed", title: "Owes you" },
-    { direction: "owe", title: "You owe" },
-    { direction: "settled", title: "Settled" },
+    { direction: "owed", title: BALANCE_OWES_YOU },
+    { direction: "owe", title: BALANCE_YOU_OWE },
+    { direction: "settled", title: BALANCE_SETTLED },
   ]
   return sections
     .map(({ direction, title }) => ({

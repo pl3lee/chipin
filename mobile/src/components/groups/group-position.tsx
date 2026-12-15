@@ -22,7 +22,7 @@ export function GroupPosition({
   if (mine.length === 0) {
     return (
       <AppText tone="muted" variant="small">
-        You're settled up in this group.
+        You are settled up in this group.
       </AppText>
     )
   }

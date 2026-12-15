@@ -1,69 +1,137 @@
 import { Ionicons } from "@expo/vector-icons"
 import type { ReactNode } from "react"
-import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
+import { createContext, useContext } from "react"
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StatusBar,
+  useWindowDimensions,
+  View,
+} from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
-import { BottomSheetModal } from "@/components/bottom-sheet-modal"
-import { useKeyboardHeight } from "@/components/keyboard"
+import {
+  BottomSheetModal,
+  useSheetModalHeight,
+} from "@/components/bottom-sheet-modal"
+import {
+  keyboardOverlap,
+  useKeyboardHeight,
+  useKeyboardMetrics,
+  useScrollToFocused,
+} from "@/components/keyboard"
 import { AppText } from "@/components/text"
 import { useTheme } from "@/theme/use-theme"
 
 const SHEET_MAX_WIDTH = 560
 
+type SheetScroll = {
+  remember: ReturnType<typeof useScrollToFocused>["remember"]
+  releaseOnBlur: ReturnType<typeof useScrollToFocused>["releaseOnBlur"]
+  revealOnFocus: ReturnType<typeof useScrollToFocused>["revealOnFocus"]
+}
+
+const SheetScrollContext = createContext<SheetScroll | null>(null)
+
+/** Field helpers for sheets whose body scrolls: reveal a focused field over the keyboard. */
+export function useSheetScroll(): SheetScroll | null {
+  return useContext(SheetScrollContext)
+}
+
 export function Sheet({
   children,
   onClose,
+  showClose = true,
   title,
   visible,
 }: {
   children: ReactNode
   onClose: () => void
+  showClose?: boolean
   title: string
   visible: boolean
 }) {
+  return (
+    <BottomSheetModal onClose={onClose} visible={visible}>
+      <SheetPanel onClose={onClose} showClose={showClose} title={title}>
+        {children}
+      </SheetPanel>
+    </BottomSheetModal>
+  )
+}
+
+function SheetPanel({
+  children,
+  onClose,
+  showClose,
+  title,
+}: {
+  children: ReactNode
+  onClose: () => void
+  showClose: boolean
+  title: string
+}) {
   const { colors } = useTheme()
   const { height } = useWindowDimensions()
-  const keyboardHeight = useKeyboardHeight()
-  // Leave the gesture bar and the keyboard their own room so the card never
-  // runs off the bottom edge of the screen.
+  const modalHeight = useSheetModalHeight()
+  const keyboardMetrics = useKeyboardMetrics()
+  const activityLift = useKeyboardHeight()
+  const statusBarHeight =
+    Platform.OS === "android" ? (StatusBar.currentHeight ?? 0) : 0
+  const keyboardLift =
+    modalHeight > 0
+      ? keyboardOverlap({
+          height: keyboardMetrics.height,
+          rootHeight: modalHeight + statusBarHeight,
+          screenY: keyboardMetrics.screenY,
+        })
+      : activityLift
+  const keyboardOpen = keyboardMetrics.height > 0
+  const { releaseOnBlur, remember, revealOnFocus, scrollRef } =
+    useScrollToFocused(keyboardLift)
+  const availableHeight = Math.max(
+    0,
+    (modalHeight > 0 ? modalHeight : height) - keyboardLift
+  )
   const maxHeight = Math.max(
-    240,
-    Math.min(height * 0.85, height - keyboardHeight - 64)
+    180,
+    Math.min(availableHeight - (keyboardOpen ? 0 : 8), height * 0.92)
   )
 
   return (
-    <BottomSheetModal onClose={onClose} visible={visible}>
-      <View style={{ paddingBottom: keyboardHeight }}>
-        <SafeAreaView
-          edges={["bottom"]}
+    <View style={{ paddingBottom: keyboardLift }}>
+      <SafeAreaView
+        edges={["bottom"]}
+        style={{
+          alignSelf: "center",
+          backgroundColor: colors.page,
+          borderColor: colors.border,
+          borderBottomLeftRadius: 20,
+          borderBottomRightRadius: 20,
+          borderTopLeftRadius: 20,
+          borderTopRightRadius: 20,
+          borderTopWidth: 1,
+          marginBottom: keyboardOpen ? 0 : 8,
+          maxHeight,
+          maxWidth: SHEET_MAX_WIDTH,
+          width: "100%",
+        }}
+      >
+        <View
           style={{
-            alignSelf: "center",
-            backgroundColor: colors.page,
-            borderColor: colors.border,
-            borderBottomLeftRadius: 20,
-            borderBottomRightRadius: 20,
-            borderTopLeftRadius: 20,
-            borderTopRightRadius: 20,
-            borderTopWidth: 1,
-            marginBottom: keyboardHeight > 0 ? 0 : 8,
-            maxHeight,
-            maxWidth: SHEET_MAX_WIDTH,
-            width: "100%",
+            alignItems: "center",
+            flexDirection: "row",
+            gap: 8,
+            paddingHorizontal: 20,
+            paddingTop: 16,
+            paddingBottom: 8,
           }}
         >
-          <View
-            style={{
-              alignItems: "center",
-              flexDirection: "row",
-              gap: 8,
-              paddingHorizontal: 20,
-              paddingTop: 16,
-              paddingBottom: 8,
-            }}
-          >
-            <AppText style={{ flex: 1 }} variant="title">
-              {title}
-            </AppText>
+          <AppText style={{ flex: 1 }} variant="title">
+            {title}
+          </AppText>
+          {showClose ? (
             <Pressable
               accessibilityLabel="Close"
               accessibilityRole="button"
@@ -79,8 +147,13 @@ export function Sheet({
             >
               <Ionicons color={colors.muted} name="close" size={24} />
             </Pressable>
-          </View>
+          ) : null}
+        </View>
+        <SheetScrollContext.Provider
+          value={{ remember, releaseOnBlur, revealOnFocus }}
+        >
           <ScrollView
+            ref={scrollRef}
             style={{ flexShrink: 1 }}
             contentContainerStyle={{
               gap: 16,
@@ -92,8 +165,8 @@ export function Sheet({
           >
             {children}
           </ScrollView>
-        </SafeAreaView>
-      </View>
-    </BottomSheetModal>
+        </SheetScrollContext.Provider>
+      </SafeAreaView>
+    </View>
   )
 }

@@ -35,6 +35,7 @@ export type GroupHeaderProps = {
   onCopyInvite: () => void
   onSettleUp: () => void
   onUnarchive: () => void
+  showSettleUp: boolean
 }
 
 export function GroupHeader({
@@ -45,6 +46,7 @@ export function GroupHeader({
   onCopyInvite,
   onSettleUp,
   onUnarchive,
+  showSettleUp,
 }: GroupHeaderProps) {
   const members = group.members ?? []
   const isArchived = group.archived_at !== null
@@ -54,7 +56,7 @@ export function GroupHeader({
       <GroupKindIcon kind={group.kind} size="lg" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="truncate font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
+          <h1 className="break-words font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
             {group.name}
           </h1>
           {isArchived ? <Badge variant="secondary">Archived</Badge> : null}
@@ -70,18 +72,16 @@ export function GroupHeader({
           <Plus />
           Add expense
         </Button>
-        <Button onClick={onSettleUp} variant="outline">
-          <HandCoins />
-          Settle up
-        </Button>
+        {showSettleUp ? (
+          <Button onClick={onSettleUp} variant="outline">
+            <HandCoins />
+            Settle up
+          </Button>
+        ) : null}
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button
-                aria-label="More group actions"
-                size="icon"
-                variant="outline"
-              />
+              <Button aria-label="More actions" size="icon" variant="outline" />
             }
           >
             <MoreHorizontal />

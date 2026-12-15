@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  friendlyErrorMessage,
+  genericErrorMessage,
   isNetworkError,
   isRetryableError,
   networkFailureMessage,
@@ -13,12 +15,66 @@ describe("isNetworkError", () => {
     expect(isNetworkError(new Error("Load failed"))).toBe(true)
   })
 
+  it("recognizes Android transport failures", () => {
+    expect(
+      isNetworkError(
+        new Error(
+          "fetch failed: java.net.ConnectException: Failed to connect to /10.0.2.2:26573"
+        )
+      )
+    ).toBe(true)
+    expect(isNetworkError(new Error("java.net.ConnectException"))).toBe(true)
+    expect(
+      isNetworkError(new Error("java.net.SocketTimeoutException: timeout"))
+    ).toBe(true)
+    expect(isNetworkError(new Error("Network request failed"))).toBe(true)
+    expect(isNetworkError(new Error("The request timed out"))).toBe(true)
+    expect(
+      isNetworkError(new Error("connect ECONNREFUSED 10.0.2.2:26573"))
+    ).toBe(true)
+  })
+
   it("does not call answered errors network failures", () => {
     expect(isNetworkError({ status: 503 })).toBe(false)
     expect(isNetworkError(new Error("offline"))).toBe(false)
     expect(networkFailureMessage).toBe(
       "Can't reach your server. Check that it is running."
     )
+  })
+})
+
+describe("friendlyErrorMessage", () => {
+  it("maps transport failures to the network message", () => {
+    expect(
+      friendlyErrorMessage(
+        new Error("fetch failed: java.net.ConnectException: refused")
+      )
+    ).toBe(networkFailureMessage)
+    expect(friendlyErrorMessage(new Error("Network request failed"))).toBe(
+      networkFailureMessage
+    )
+  })
+
+  it("never shows raw exception text for unknown errors", () => {
+    expect(
+      friendlyErrorMessage(new Error("fetch failed: boom at /private/path"))
+    ).toBe(networkFailureMessage)
+    expect(friendlyErrorMessage(new Error("boom"))).toBe(genericErrorMessage)
+    expect(friendlyErrorMessage("boom")).toBe(genericErrorMessage)
+    expect(friendlyErrorMessage(null)).toBe(genericErrorMessage)
+    expect(friendlyErrorMessage(undefined, "Try again later.")).toBe(
+      "Try again later."
+    )
+  })
+
+  it("keeps the message of an answered error with a status", () => {
+    expect(
+      friendlyErrorMessage({
+        message: "That name is already taken.",
+        status: 422,
+      })
+    ).toBe("That name is already taken.")
+    expect(friendlyErrorMessage({ status: 500 })).toBe(genericErrorMessage)
   })
 })
 

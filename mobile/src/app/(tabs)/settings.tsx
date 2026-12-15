@@ -3,7 +3,6 @@ import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
 import { Alert } from "react-native"
 import { Avatar } from "@/components/avatar"
-import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
@@ -17,7 +16,6 @@ import {
 import { useGetV1Me, useGetV1MeSignInMethods } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
-import { serverHost } from "@/lib/server-url"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useSessionActions } from "@/session/provider"
@@ -52,19 +50,25 @@ export default function SettingsScreen() {
           style: "destructive",
           text: "Change server",
         },
-      ]
+      ],
+      { cancelable: true }
     )
   }
 
   const confirmSignOut = () => {
-    Alert.alert("Sign out?", "You can sign in again with the same server.", [
-      { style: "cancel", text: "Cancel" },
-      {
-        onPress: () => void actions.signOut(),
-        style: "destructive",
-        text: "Sign out",
-      },
-    ])
+    Alert.alert(
+      "Sign out?",
+      "You can sign in again with the same server.",
+      [
+        { style: "cancel", text: "Cancel" },
+        {
+          onPress: () => void actions.signOut(),
+          style: "destructive",
+          text: "Sign out",
+        },
+      ],
+      { cancelable: true }
+    )
   }
 
   const refresh = usePullToRefresh([meQuery.refetch])
@@ -131,6 +135,7 @@ export default function SettingsScreen() {
         )}
         <SettingsRow
           accessibilityHint="Chooses what this phone is told about"
+          detail="What this phone is told about"
           label="Notifications"
           onPress={() => router.push("/settings/notifications")}
         />
@@ -143,7 +148,7 @@ export default function SettingsScreen() {
       </SettingsGroup>
 
       <SettingsGroup title="Server">
-        <SettingsRow detail={origin} label={serverHost(origin)} />
+        <SettingsRow label={origin} />
         <SettingsRow
           accessibilityHint="Signs out and forgets this server"
           label="Change server"
@@ -155,7 +160,14 @@ export default function SettingsScreen() {
 
       <AboutSection />
 
-      <Button label="Sign out" onPress={confirmSignOut} variant="destructive" />
+      <SettingsGroup>
+        <SettingsRow
+          accessibilityHint="Signs out and keeps the server"
+          destructive
+          label="Sign out"
+          onPress={confirmSignOut}
+        />
+      </SettingsGroup>
 
       <SettingsGroup title="Danger zone">
         <SettingsRow

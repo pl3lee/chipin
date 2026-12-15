@@ -1,4 +1,5 @@
 import type { ScheduleBody } from "@chipin/core/generated/model"
+import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
 import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
@@ -10,6 +11,7 @@ import { AppText } from "@/components/text"
 import { scheduleCadence, scheduleTitle } from "@/lib/settings-recurring"
 import { useStackedRows } from "@/theme/layout"
 import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
 
 const ICON_SIZE = 34
 const TEXT_GAP = 3
@@ -33,10 +35,20 @@ const titleFrame = (stacked: boolean): ViewStyle => ({
 })
 
 const STOP_FRAME: ViewStyle = {
+  alignItems: "center",
+  borderRadius: radii.control,
+  borderWidth: 1,
+  flexDirection: "row",
+  gap: 4,
   justifyContent: "center",
+  marginRight: 12,
   minHeight: 44,
-  paddingRight: 14,
+  minWidth: 44,
+  paddingHorizontal: 10,
 }
+
+const capitalize = (value: string): string =>
+  value.charAt(0).toUpperCase() + value.slice(1)
 
 export function RecurringList({
   onOpen,
@@ -51,6 +63,7 @@ export function RecurringList({
 }) {
   const router = useRouter()
   const stacked = useStackedRows()
+  const { colors } = useTheme()
 
   return (
     <ListCard>
@@ -86,9 +99,9 @@ export function RecurringList({
                 />
               </View>
               <AppText tone="muted" variant="caption">
-                {`${scheduleCadence(schedule.frequency, schedule.next_date)} · ${
-                  schedule.template.group_name.trim() || "Direct"
-                }`}
+                {`${capitalize(
+                  scheduleCadence(schedule.frequency, schedule.next_date)
+                )} · ${schedule.template.group_name.trim() || "Direct"}`}
               </AppText>
             </View>
           </Pressable>
@@ -103,9 +116,15 @@ export function RecurringList({
             onPress={() => onStop(schedule)}
             style={({ pressed }) => ({
               ...STOP_FRAME,
+              borderColor: colors.border,
               opacity: pressed || stopping ? 0.6 : 1,
             })}
           >
+            <Ionicons
+              color={colors.accent}
+              name="stop-circle-outline"
+              size={16}
+            />
             <AppText tone="accent" variant="small">
               Stop
             </AppText>
@@ -159,7 +178,7 @@ export function RecurringListSkeleton() {
               <SkeletonText variant="caption" width="75%" />
             </View>
           </View>
-          <View style={STOP_FRAME}>
+          <View style={[STOP_FRAME, { borderColor: "transparent" }]}>
             <SkeletonText variant="small" width={32} />
           </View>
         </View>

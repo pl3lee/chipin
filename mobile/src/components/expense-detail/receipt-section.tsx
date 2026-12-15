@@ -4,9 +4,10 @@ import { File, Paths } from "expo-file-system"
 import { Image } from "expo-image"
 import * as Sharing from "expo-sharing"
 import { useState } from "react"
-import { Alert, Modal, Pressable, View } from "react-native"
+import { Modal, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { AppText } from "@/components/text"
+import { useToast } from "@/components/toast"
 import { describeError } from "@/lib/errors"
 import { receiptExtension } from "@/lib/expense-detail"
 import { useSession } from "@/session/use-session"
@@ -19,6 +20,7 @@ export function ReceiptSection({ expense }: { expense: Expense }) {
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const session = useSession()
+  const toast = useToast()
   const [failed, setFailed] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [viewerOpen, setViewerOpen] = useState(false)
@@ -38,10 +40,7 @@ export function ReceiptSection({ expense }: { expense: Expense }) {
     setSharing(true)
     try {
       if (!(await Sharing.isAvailableAsync())) {
-        Alert.alert(
-          "Can't share this receipt",
-          "This device has no share sheet."
-        )
+        toast.show({ message: "This device has no share sheet." })
         return
       }
       const response = await fetch(uri, { headers })
@@ -63,7 +62,9 @@ export function ReceiptSection({ expense }: { expense: Expense }) {
           : { dialogTitle: "Receipt", mimeType: mediaType }
       )
     } catch (error) {
-      Alert.alert("Could not open the receipt", describeError(error))
+      toast.show({
+        message: describeError(error, "Could not open the receipt."),
+      })
     } finally {
       setSharing(false)
     }
@@ -129,6 +130,8 @@ export function ReceiptSection({ expense }: { expense: Expense }) {
         onPress={() => void shareReceipt()}
         style={({ pressed }) => ({
           alignSelf: "flex-start",
+          justifyContent: "center",
+          minHeight: 44,
           opacity: pressed || sharing ? 0.6 : 1,
         })}
       >
