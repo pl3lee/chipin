@@ -206,26 +206,24 @@ function AccountMenu({
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         {compact ? (
-          <>
+          <DropdownMenuRadioGroup
+            onValueChange={setTheme}
+            value={theme ?? "system"}
+          >
             <DropdownMenuLabel>Theme</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              onValueChange={setTheme}
-              value={theme ?? "system"}
-            >
-              <DropdownMenuRadioItem value="light">
-                <Sun />
-                Light
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="dark">
-                <Moon />
-                Dark
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="system">
-                <Monitor />
-                System
-              </DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-          </>
+            <DropdownMenuRadioItem value="light">
+              <Sun />
+              Light
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="dark">
+              <Moon />
+              Dark
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="system">
+              <Monitor />
+              System
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
         ) : (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>

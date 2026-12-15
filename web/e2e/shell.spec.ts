@@ -80,6 +80,18 @@ test.describe("shell", () => {
     await expect(page.locator("html")).not.toHaveClass(/dark/)
   })
 
+  test("opens the account menu at 375", async ({ page }) => {
+    await page.setViewportSize({ height: 812, width: 375 })
+    await openApp(page)
+
+    await page.getByRole("button", { name: "Account: Dev User" }).click()
+
+    await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible()
+    await expect(
+      page.getByRole("menuitemradio", { name: "Light" })
+    ).toBeVisible()
+  })
+
   test("lists the keyboard shortcuts and closes them with Escape", async ({
     page,
   }) => {
