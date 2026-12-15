@@ -1,6 +1,13 @@
+import {
+  expenseSearchClearFiltersLabel,
+  expenseSearchClearSearchLabel,
+  expenseSearchEmptyDescription,
+  expenseSearchEmptyTitle,
+} from "@chipin/core/expense-search"
 import type { Expense } from "@chipin/core/generated/model"
 import type { ListState } from "@chipin/core/list-state"
 import { ActivityIndicator, SectionList, View } from "react-native"
+import { Button } from "@/components/button"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ExpenseRow, ExpenseRowSkeleton } from "@/components/expense-row"
@@ -41,6 +48,8 @@ export function ExpenseSearchList({
   meId,
   nextPage,
   onAddExpense,
+  onClearFilters,
+  onClearSearch,
   onEndReached,
   refresh,
   showFilteredEmpty,
@@ -50,6 +59,8 @@ export function ExpenseSearchList({
   meId: string
   nextPage: NextPageState
   onAddExpense: () => void
+  onClearFilters?: () => void
+  onClearSearch?: () => void
   onEndReached: () => void
   refresh: PullToRefresh
   showFilteredEmpty: boolean
@@ -91,8 +102,33 @@ export function ExpenseSearchList({
     if (showFilteredEmpty) {
       return (
         <EmptyState
-          body="Try another search or clear the filters."
-          title="No matching expenses."
+          actions={
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                justifyContent: "center",
+                gap: 8,
+              }}
+            >
+              {onClearSearch ? (
+                <Button
+                  label={expenseSearchClearSearchLabel}
+                  onPress={onClearSearch}
+                  variant="secondary"
+                />
+              ) : null}
+              {onClearFilters ? (
+                <Button
+                  label={expenseSearchClearFiltersLabel}
+                  onPress={onClearFilters}
+                  variant="secondary"
+                />
+              ) : null}
+            </View>
+          }
+          body={expenseSearchEmptyDescription}
+          title={expenseSearchEmptyTitle}
         />
       )
     }

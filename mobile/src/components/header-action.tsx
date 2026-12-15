@@ -8,6 +8,7 @@ import { AppText } from "./text"
 
 type HeaderActionProps = {
   accessibilityLabel: string
+  disabled?: boolean
   onPress: () => void
 }
 
@@ -29,22 +30,28 @@ export function HeaderAction(props: IconHeaderAction | TextHeaderAction) {
     <Pressable
       accessibilityLabel={props.accessibilityLabel}
       accessibilityRole="button"
+      accessibilityState={{ disabled: props.disabled === true }}
+      disabled={props.disabled}
       hitSlop={8}
       onPress={props.onPress}
       style={({ pressed }) => ({
         alignItems: "center",
         height: 44,
         justifyContent: "center",
-        opacity: pressed ? 0.6 : 1,
+        opacity: props.disabled ? 0.4 : pressed ? 0.6 : 1,
         width: props.name === undefined ? undefined : 44,
       })}
     >
       {props.name === undefined ? (
-        <AppText tone="accent" variant="body">
+        <AppText tone={props.disabled ? "muted" : "accent"} variant="body">
           {props.label}
         </AppText>
       ) : (
-        <Ionicons color={colors.ink} name={props.name} size={24} />
+        <Ionicons
+          color={props.disabled ? colors.muted : colors.ink}
+          name={props.name}
+          size={24}
+        />
       )}
     </Pressable>
   )

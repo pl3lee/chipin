@@ -1,19 +1,24 @@
+import type { ReactNode } from "react"
 import { View } from "react-native"
 
 import { Button } from "./button"
 import { AppText } from "./text"
 
+type EmptyStateProps = {
+  body?: string
+  title: string
+} & (
+  | { actionLabel: string; actions?: never; onAction: () => void }
+  | { actionLabel?: never; actions?: ReactNode; onAction?: never }
+)
+
 export function EmptyState({
   actionLabel,
+  actions,
   body,
   onAction,
   title,
-}: {
-  actionLabel?: string
-  body?: string
-  onAction?: () => void
-  title: string
-}) {
+}: EmptyStateProps) {
   return (
     <View style={{ alignItems: "center", gap: 10, paddingVertical: 36 }}>
       <AppText style={{ textAlign: "center" }} variant="heading">
@@ -31,7 +36,9 @@ export function EmptyState({
           style={{ marginTop: 4 }}
           variant="secondary"
         />
-      ) : null}
+      ) : (
+        actions
+      )}
     </View>
   )
 }

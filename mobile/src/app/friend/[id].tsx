@@ -2,8 +2,10 @@ import { toConvertedAmount } from "@chipin/core/conversion"
 import {
   friendBalanceClaims,
   friendBalanceLines,
+  friendHistoryHasMore,
   friendRemindLabel,
   friendRemindLabelParts,
+  friendSeeAllExpensesLabel,
   friendShortName,
 } from "@chipin/core/friend"
 import { listState } from "@chipin/core/list-state"
@@ -78,10 +80,13 @@ export default function FriendScreen() {
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
   const body = successData(balanceQuery.data?.data)
-  const expenses = successData(expensesQuery.data?.data)?.expenses ?? []
+  const history = successData(expensesQuery.data?.data)
+  const expenses = history?.expenses ?? []
   const error = balanceQuery.error
 
   const closeMore = () => setMoreOpen(false)
+  const addExpense = () =>
+    router.push({ params: { friendId: personId }, pathname: "/expense/new" })
 
   const close = () => {
     if (router.canGoBack()) {
@@ -178,6 +183,9 @@ export default function FriendScreen() {
       ? friendRemindLabelParts(firstName, body?.balances)
       : []
   const settled = claims.length === 0
+  const emptyHistoryTitle = firstName
+    ? `No expenses with ${firstName} yet.`
+    : "No expenses yet."
 
   return (
     <Screen refresh={refresh}>
@@ -300,15 +308,28 @@ export default function FriendScreen() {
             </View>
           ) : null}
 
-          <Button
-            label="Settle up"
-            onPress={() =>
-              router.push({
-                pathname: "/settle-up",
-                params: { personId: person.id },
-              })
-            }
-          />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Button
+                label="Settle up"
+                onPress={() =>
+                  router.push({
+                    pathname: "/settle-up",
+                    params: { personId: person.id },
+                  })
+                }
+              />
+            </View>
+            {person.is_deleted ? null : (
+              <View style={{ flex: 1 }}>
+                <Button
+                  label="Add expense"
+                  onPress={addExpense}
+                  variant="secondary"
+                />
+              </View>
+            )}
+          </View>
           {remindParts.length > 0 ? (
             <Pressable
               accessibilityLabel={
@@ -374,16 +395,16 @@ export default function FriendScreen() {
           />
         ) : null}
         {expenseState === "empty" ? (
-          <EmptyState
-            body={
-              firstName ? `Add one and it shows up for both of you.` : undefined
-            }
-            title={
-              firstName
-                ? `No expenses with ${firstName} yet.`
-                : "No expenses yet."
-            }
-          />
+          person && !person.is_deleted ? (
+            <EmptyState
+              actionLabel="Add expense"
+              body="Add one and it shows up for both of you."
+              onAction={addExpense}
+              title={emptyHistoryTitle}
+            />
+          ) : (
+            <EmptyState title={emptyHistoryTitle} />
+          )
         ) : null}
         {expenses.map((expense, index) => (
           <View key={expense.id}>
@@ -391,25 +412,20 @@ export default function FriendScreen() {
             <ExpenseRow expense={expense} meId={meId} showGroup />
           </View>
         ))}
+        {friendHistoryHasMore(history) ? (
+          <Button
+            label={friendSeeAllExpensesLabel}
+            onPress={() =>
+              router.push({ params: { personId }, pathname: "/expenses" })
+            }
+            variant="secondary"
+          />
+        ) : null}
       </View>
 
       {person ? (
         <>
           <Sheet onClose={closeMore} title={person.name} visible={moreOpen}>
-            {person.is_deleted ? null : (
-              <FriendSheetRow
-                icon="add-circle-outline"
-                label={
-                  firstName ? `Add expense with ${firstName}` : "Add expense"
-                }
-                onPress={() =>
-                  router.push({
-                    pathname: "/expense/new",
-                    params: { friendId: person.id },
-                  })
-                }
-              />
-            )}
             {canConvertDirect ? (
               <FriendSheetRow
                 icon="swap-horizontal-outline"

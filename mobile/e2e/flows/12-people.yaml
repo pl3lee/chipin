@@ -134,6 +134,7 @@ tags: [people]
     visible: "No expenses with Quinn yet[.]"
     timeout: 20000
 - assertVisible: "You.re all settled up with Quinn[.]"
+- assertVisible: "Add expense"
 - assertNotVisible: "Remind Quinn about.*"
 - runFlow: ../subflows/back.yaml
 
@@ -154,6 +155,7 @@ tags: [people]
 - extendedWaitUntil:
     visible: "Sam owes you THB.600[.]00 and you owe Sam [$]386[.]21"
     timeout: 20000
+- assertVisible: "Add expense"
 - waitForAnimationToEnd
 - tapOn: "Remind Sam about .*600[.]00"
 - extendedWaitUntil:
@@ -243,6 +245,7 @@ tags: [people]
     timeout: 20000
 - waitForAnimationToEnd
 - tapOn: "More actions"
+- assertNotVisible: "Add expense with Nana"
 - tapOn: "([\\uE000-\\uF8FF], )?Remove friend"
 - tapOn:
     text: "Remove friend"

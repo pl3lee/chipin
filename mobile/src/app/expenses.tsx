@@ -1,5 +1,14 @@
 import { expenseCategories } from "@chipin/core/category"
 import { todayISO } from "@chipin/core/date"
+import {
+  clearExpenseSearchFilters,
+  clearExpenseSearchText,
+  expenseSearchDateError,
+  expenseSearchEmptyActions,
+  expenseSearchIsFiltered,
+  expenseSearchPeopleFilterLabel,
+  expenseSearchPeopleHint,
+} from "@chipin/core/expense-search"
 import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
 import {
   listState,
@@ -15,7 +24,7 @@ import { File, Paths } from "expo-file-system"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import * as Sharing from "expo-sharing"
 import { useEffect, useState } from "react"
-import { Alert, View } from "react-native"
+import { Alert, Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { ExpenseSearchList } from "@/components/expense-search/expense-search-list"
 import { ExpenseFilterChips } from "@/components/expense-search/filter-chips"
@@ -25,6 +34,7 @@ import { ExpenseSearchField } from "@/components/expense-search/search-field"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { ContentColumn } from "@/components/screen"
+import { AppText } from "@/components/text"
 import {
   getGetV1ExpensesQueryKey,
   getGetV1ExportExpensesCsvUrl,
@@ -37,12 +47,10 @@ import {
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import {
-  EMPTY_EXPENSE_SEARCH_FILTERS,
   type ExpenseFilterNames,
   expenseCsvParams,
   expenseFilterChips,
   expenseListParams,
-  hasExpenseFilters,
   parseExpenseSearchParams,
   removeExpenseFilter,
 } from "@/lib/expense-search"
@@ -63,6 +71,8 @@ export default function ExpensesSearchScreen() {
   )
   const [draftQuery, setDraftQuery] = useState(() => filters.q)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [peoplePicker, setPeoplePicker] = useState(false)
+  const dateError = expenseSearchDateError(filters)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -101,6 +111,7 @@ export default function ExpensesSearchScreen() {
     readonly unknown[],
     string
   >({
+    enabled: dateError === null,
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
     initialPageParam: "",
     placeholderData: keepPreviousData,
@@ -179,6 +190,11 @@ export default function ExpensesSearchScreen() {
       setDraftQuery(next.q)
     }
   }
+  const mergedFilters = { ...filters, q: draftQuery }
+  const emptyActions = expenseSearchEmptyActions(mergedFilters)
+  const clearSearch = () => applyFilters(clearExpenseSearchText(mergedFilters))
+  const clearFilters = () =>
+    applyFilters(clearExpenseSearchFilters(mergedFilters))
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -191,7 +207,7 @@ export default function ExpensesSearchScreen() {
   const refresh = usePullToRefresh([expensesQuery.refetch])
 
   const exportCsv = async () => {
-    if (!session.origin) {
+    if (!session.origin || dateError) {
       return
     }
 
@@ -235,6 +251,7 @@ export default function ExpensesSearchScreen() {
             right={
               <HeaderAction
                 accessibilityLabel="Export CSV"
+                disabled={dateError !== null}
                 name="share-outline"
                 onPress={() => void exportCsv()}
               />
@@ -252,40 +269,94 @@ export default function ExpensesSearchScreen() {
               onPress={() => setFiltersOpen(true)}
             />
           </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
+            <AppText tone="muted" variant="caption">
+              {expenseSearchPeopleHint}
+            </AppText>
+            <Pressable
+              accessibilityLabel={expenseSearchPeopleFilterLabel}
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => {
+                setPeoplePicker(true)
+                setFiltersOpen(true)
+              }}
+              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            >
+              <AppText tone="accent" variant="caption">
+                {expenseSearchPeopleFilterLabel}
+              </AppText>
+            </Pressable>
+          </View>
 
           <ExpenseFilterChips
             chips={chips}
-            onClear={() => applyFilters(EMPTY_EXPENSE_SEARCH_FILTERS)}
-            onRemove={(key) => applyFilters(removeExpenseFilter(filters, key))}
+            onClear={clearFilters}
+            onRemove={(key) =>
+              applyFilters(
+                removeExpenseFilter({ ...filters, q: draftQuery }, key)
+              )
+            }
           />
         </View>
 
-        <ExpenseSearchList
-          expenses={expenses}
-          meId={meId}
-          nextPage={{
-            failed: pagination.failed,
-            fetching: pagination.fetching,
-            retry: () => {
-              setFailedCursor(null)
-              void expensesQuery.fetchNextPage()
-            },
-          }}
-          onAddExpense={() => router.push("/expense/new")}
-          onEndReached={() => {
-            if (
-              expensesQuery.hasNextPage &&
-              !expensesQuery.isFetchingNextPage &&
-              !pagination.blocked &&
-              !expensesQuery.isFetchNextPageError
-            ) {
-              void expensesQuery.fetchNextPage()
+        {dateError ? (
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              gap: 4,
+              marginHorizontal: 20,
+              marginTop: 4,
+            }}
+          >
+            <AppText tone="owe" variant="small">
+              {dateError}
+            </AppText>
+            <Pressable
+              accessibilityLabel="Edit filters"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => setFiltersOpen(true)}
+              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            >
+              <AppText tone="accent" variant="small">
+                Edit filters
+              </AppText>
+            </Pressable>
+          </View>
+        ) : (
+          <ExpenseSearchList
+            expenses={expenses}
+            meId={meId}
+            nextPage={{
+              failed: pagination.failed,
+              fetching: pagination.fetching,
+              retry: () => {
+                setFailedCursor(null)
+                void expensesQuery.fetchNextPage()
+              },
+            }}
+            onAddExpense={() => router.push("/expense/new")}
+            onClearFilters={
+              emptyActions.clearFilters ? clearFilters : undefined
             }
-          }}
-          refresh={refresh}
-          showFilteredEmpty={hasExpenseFilters(filters)}
-          state={state}
-        />
+            onClearSearch={emptyActions.clearSearch ? clearSearch : undefined}
+            onEndReached={() => {
+              if (
+                expensesQuery.hasNextPage &&
+                !expensesQuery.isFetchingNextPage &&
+                !pagination.blocked &&
+                !expensesQuery.isFetchNextPageError
+              ) {
+                void expensesQuery.fetchNextPage()
+              }
+            }}
+            refresh={refresh}
+            showFilteredEmpty={expenseSearchIsFiltered(filters)}
+            state={state}
+          />
+        )}
 
         <ExpenseFilterSheet
           choices={{
@@ -305,9 +376,13 @@ export default function ExpensesSearchScreen() {
               })),
             ],
           }}
-          filters={filters}
+          filters={mergedFilters}
+          initialPicker={peoplePicker ? "person" : undefined}
           onChange={applyFilters}
-          onClose={() => setFiltersOpen(false)}
+          onClose={() => {
+            setFiltersOpen(false)
+            setPeoplePicker(false)
+          }}
           visible={filtersOpen}
         />
       </ContentColumn>

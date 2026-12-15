@@ -1,9 +1,12 @@
+import {
+  EMPTY_EXPENSE_SEARCH_FILTERS,
+  type ExpenseSearchFilters,
+} from "@chipin/core/expense-search"
 import { describe, expect, it } from "vitest"
 
 import {
   activeExpenseFilterChips,
   csvExportHref,
-  EMPTY_EXPENSES_FILTERS,
   expenseListFilters,
   expensesSearchParams,
   parseExpensesSearch,
@@ -46,8 +49,8 @@ describe("parseExpensesSearch", () => {
 
 describe("expensesSearchParams", () => {
   it("omits defaults and round-trips the rest", () => {
-    const filters = {
-      ...EMPTY_EXPENSES_FILTERS,
+    const filters: ExpenseSearchFilters = {
+      ...EMPTY_EXPENSE_SEARCH_FILTERS,
       category: "dining",
       groupId: "g1",
       includeDeleted: true,
@@ -59,7 +62,9 @@ describe("expensesSearchParams", () => {
       "q=pizza&group=g1&category=dining&kind=expense&deleted=1"
     )
     expect(parseExpensesSearch(expensesSearchParams(filters))).toEqual(filters)
-    expect(expensesSearchParams(EMPTY_EXPENSES_FILTERS).toString()).toBe("")
+    expect(expensesSearchParams(EMPTY_EXPENSE_SEARCH_FILTERS).toString()).toBe(
+      ""
+    )
   })
 })
 
@@ -67,7 +72,7 @@ describe("expenseListFilters", () => {
   it("maps the URL filters onto the list endpoint", () => {
     expect(
       expenseListFilters({
-        ...EMPTY_EXPENSES_FILTERS,
+        ...EMPTY_EXPENSE_SEARCH_FILTERS,
         dateFrom: "2026-11-01",
         groupId: "g1",
         includeDeleted: true,
@@ -84,7 +89,7 @@ describe("expenseListFilters", () => {
   })
 
   it("omits every empty filter", () => {
-    expect(expenseListFilters(EMPTY_EXPENSES_FILTERS)).toEqual({
+    expect(expenseListFilters(EMPTY_EXPENSE_SEARCH_FILTERS)).toEqual({
       category: undefined,
       date_from: undefined,
       date_to: undefined,
@@ -108,7 +113,7 @@ describe("activeExpenseFilterChips", () => {
     expect(
       activeExpenseFilterChips(
         {
-          ...EMPTY_EXPENSES_FILTERS,
+          ...EMPTY_EXPENSE_SEARCH_FILTERS,
           category: "dining",
           groupId: "g1",
           includeDeleted: true,
@@ -131,7 +136,7 @@ describe("activeExpenseFilterChips", () => {
     expect(
       activeExpenseFilterChips(
         {
-          ...EMPTY_EXPENSES_FILTERS,
+          ...EMPTY_EXPENSE_SEARCH_FILTERS,
           dateFrom: "2026-11-01",
           dateTo: "2026-11-30",
         },
@@ -140,13 +145,13 @@ describe("activeExpenseFilterChips", () => {
     ).toEqual([{ key: "dateRange", label: "Nov 1 – Nov 30" }])
     expect(
       activeExpenseFilterChips(
-        { ...EMPTY_EXPENSES_FILTERS, dateFrom: "2026-11-01" },
+        { ...EMPTY_EXPENSE_SEARCH_FILTERS, dateFrom: "2026-11-01" },
         names
       )
     ).toEqual([{ key: "dateRange", label: "since Nov 1" }])
     expect(
       activeExpenseFilterChips(
-        { ...EMPTY_EXPENSES_FILTERS, dateTo: "2026-11-30" },
+        { ...EMPTY_EXPENSE_SEARCH_FILTERS, dateTo: "2026-11-30" },
         names
       )
     ).toEqual([{ key: "dateRange", label: "until Nov 30" }])
@@ -155,7 +160,7 @@ describe("activeExpenseFilterChips", () => {
   it("falls back to a plain word when a name is unknown", () => {
     expect(
       activeExpenseFilterChips(
-        { ...EMPTY_EXPENSES_FILTERS, groupId: "gone", personId: "gone" },
+        { ...EMPTY_EXPENSE_SEARCH_FILTERS, groupId: "gone", personId: "gone" },
         names
       )
     ).toEqual([
@@ -165,13 +170,15 @@ describe("activeExpenseFilterChips", () => {
   })
 
   it("shows nothing for an empty filter set", () => {
-    expect(activeExpenseFilterChips(EMPTY_EXPENSES_FILTERS, names)).toEqual([])
+    expect(
+      activeExpenseFilterChips(EMPTY_EXPENSE_SEARCH_FILTERS, names)
+    ).toEqual([])
   })
 })
 
 describe("removeExpenseFilter", () => {
-  const filters = {
-    ...EMPTY_EXPENSES_FILTERS,
+  const filters: ExpenseSearchFilters = {
+    ...EMPTY_EXPENSE_SEARCH_FILTERS,
     category: "dining",
     dateFrom: "2026-11-01",
     dateTo: "2026-11-30",
@@ -204,11 +211,11 @@ describe("removeExpenseFilter", () => {
 
 describe("csvExportHref", () => {
   it("exports the current group or everything", () => {
-    expect(csvExportHref(EMPTY_EXPENSES_FILTERS)).toBe(
+    expect(csvExportHref(EMPTY_EXPENSE_SEARCH_FILTERS)).toBe(
       "/v1/export/expenses.csv"
     )
-    expect(csvExportHref({ ...EMPTY_EXPENSES_FILTERS, groupId: "g 1" })).toBe(
-      "/v1/export/expenses.csv?group_id=g%201"
-    )
+    expect(
+      csvExportHref({ ...EMPTY_EXPENSE_SEARCH_FILTERS, groupId: "g 1" })
+    ).toBe("/v1/export/expenses.csv?group_id=g%201")
   })
 })

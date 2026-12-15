@@ -6,6 +6,7 @@ import {
   friendBalanceLines,
   friendRemindLabel,
   friendRemindLabelParts,
+  friendSeeAllExpensesLabel,
   friendShortName,
 } from "@chipin/core/friend"
 import { canRemind } from "@chipin/core/person"
@@ -281,6 +282,15 @@ export function FriendView() {
               <HandCoins />
               Settle up
             </Button>
+            {person.is_deleted ? null : (
+              <Button
+                onClick={() => openExpenseEditor({ personIds: [person.id] })}
+                variant="outline"
+              >
+                <CalendarPlus />
+                Add expense
+              </Button>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -294,16 +304,6 @@ export function FriendView() {
                 <MoreHorizontal />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {person.is_deleted ? null : (
-                  <DropdownMenuItem
-                    onClick={() =>
-                      openExpenseEditor({ personIds: [person.id] })
-                    }
-                  >
-                    <CalendarPlus />
-                    Add expense with {firstName}
-                  </DropdownMenuItem>
-                )}
                 {holdsConvertibleBalance(
                   [{ balances: body.direct }],
                   me.defaultCurrency
@@ -367,7 +367,24 @@ export function FriendView() {
       </header>
 
       <div className="mt-8">
-        <ExpenseList filters={{ person_id: person.id }} showGroup />
+        <ExpenseList
+          canAdd={!person.is_deleted}
+          filters={{ person_id: person.id }}
+          footer={(hasMore) =>
+            hasMore ? (
+              <p className="mt-4 text-center">
+                <Link
+                  className="font-medium text-primary text-sm underline-offset-2 hover:underline"
+                  to={`/app/expenses?person=${person.id}`}
+                >
+                  {friendSeeAllExpensesLabel}
+                </Link>
+              </p>
+            ) : null
+          }
+          showGroup
+          singlePage
+        />
       </div>
 
       {person.is_placeholder && (

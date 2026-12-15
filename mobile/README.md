@@ -930,9 +930,9 @@ the exit animation, because no such callback comes. `BottomSheetModal` owns one 
 its rows `useSheetAction()`, which closes the sheet and then runs the action, and the first row
 pressed wins: later presses are ignored until the sheet opens again. Every row that closes the
 sheet to open something runs through it: the group menu (`ActionSheet`) and the friend page's
-`Sheet` for **Add expense**, **Convert direct balance**, **Remind**, **Edit details** and
-**Remove friend**. The first two only push, but to a modal route (`/expense/new`, `/convert`),
-which presents a view controller of its own, so the push waits for the dismissal like an alert does.
+`Sheet` for **Convert direct balance**, **Edit details** and **Remove friend**. Convert direct
+balance only pushes, but to a modal route (`/convert`), which presents a view controller of
+its own, so the push waits for the dismissal like an alert does.
 
 A `Modal` declared inside another `Modal` instead presents from the inner one's own view
 controller: React Native 0.88.1 walks up the view hierarchy to the nearest one

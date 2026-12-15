@@ -386,6 +386,9 @@ test.describe("expenses", () => {
     await page.getByRole("checkbox", { name: "Include deleted" }).click()
     await page.keyboard.press("Escape")
 
+    await expect(
+      page.getByText("In the bin", { exact: true }).first()
+    ).toBeVisible()
     await page
       .getByRole("link", { name: /E2E restore me/ })
       .first()
@@ -394,6 +397,42 @@ test.describe("expenses", () => {
     await deletedDetail.getByRole("button", { name: "Restore" }).last().click()
 
     await expectToast(page, "Expense restored")
+  })
+
+  test("clears search and filters independently and explains reversed dates", async ({
+    page,
+  }) => {
+    await openApp(
+      page,
+      "/app/expenses?q=zzznomatchingexpense&from=2026-10-02&to=2026-10-01"
+    )
+    await expect(page.getByRole("alert")).toHaveText(
+      "The To date must be on or after the From date."
+    )
+    await expect(page.getByText("No matching expenses")).toHaveCount(0)
+    await expect(page.getByText("Looking for a person?")).toBeVisible()
+    await expect(
+      page.getByRole("button", { name: "Filter by people" })
+    ).toBeVisible()
+    await page.getByRole("button", { name: "More actions" }).click()
+    await expect(
+      page.getByRole("menuitem", { name: "Export CSV" })
+    ).toBeDisabled()
+    await page.keyboard.press("Escape")
+
+    const search = page.getByRole("textbox", { name: "Search expenses" })
+    await page
+      .getByRole("button", { name: "Clear filters", exact: true })
+      .click()
+    await expect(search).toHaveValue("zzznomatchingexpense")
+    await expect(page.getByText("No matching expenses")).toBeVisible()
+    await page
+      .getByRole("button", { name: "Clear search", exact: true })
+      .click()
+    await expect(search).toHaveValue("")
+    await expect(
+      page.getByRole("link", { name: /Movie night snacks/ })
+    ).toBeVisible()
   })
 
   test("adds a direct expense with a friend", async ({ page }) => {
