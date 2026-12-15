@@ -320,7 +320,7 @@ export default function AllExpensesRoute() {
   return (
     <div className="space-y-4 pt-6 pb-16 lg:pb-0">
       <h1 className="font-heading font-semibold text-3xl tracking-tight">
-        Search
+        All expenses
       </h1>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
