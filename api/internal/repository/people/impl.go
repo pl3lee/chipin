@@ -123,7 +123,11 @@ func (r *PeopleRepositoryImpl) IsKnownPerson(ctx context.Context, userID, person
 }
 
 func (r *PeopleRepositoryImpl) CreatePerson(ctx context.Context, person domainuser.User) (domainuser.User, error) {
-	row, err := r.queries.CreateUser(ctx, sqlc.CreateUserParams{
+	return r.CreatePersonTx(ctx, r.queries, person)
+}
+
+func (r *PeopleRepositoryImpl) CreatePersonTx(ctx context.Context, queries *sqlc.Queries, person domainuser.User) (domainuser.User, error) {
+	row, err := queries.CreateUser(ctx, sqlc.CreateUserParams{
 		ID:              pgtypeUUID(person.ID),
 		Email:           pgtypeText(person.NormalizedEmail()),
 		Name:            person.NormalizedName(),

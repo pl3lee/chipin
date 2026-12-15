@@ -6,6 +6,7 @@ import (
 )
 
 var (
+	ErrImportMembershipChanged      = errors.New("group membership changed during import")
 	ErrClaimRosterChanged           = errors.New("group members changed; try splitting among everyone again")
 	ErrClaimConfirmationUnavailable = errors.New("claim confirmation is only available for a group expense with item claiming enabled")
 	ErrExpenseNotFound              = errors.New("expense not found")

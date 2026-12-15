@@ -49,37 +49,38 @@ func (_m *ExpenseRepositoryMock) EXPECT() *ExpenseRepositoryMock_Expecter {
 	return &ExpenseRepositoryMock_Expecter{mock: &_m.Mock}
 }
 
-// CreateExpenses provides a mock function for the type ExpenseRepositoryMock
-func (_mock *ExpenseRepositoryMock) CreateExpenses(ctx context.Context, inputs []expense.Expense, record activity.NewActivity) error {
-	ret := _mock.Called(ctx, inputs, record)
+// ImportExpenses provides a mock function for the type ExpenseRepositoryMock
+func (_mock *ExpenseRepositoryMock) ImportExpenses(ctx context.Context, inputs []expense.Expense, record activity.NewActivity, people expense.ImportPeople) error {
+	ret := _mock.Called(ctx, inputs, record, people)
 
 	if len(ret) == 0 {
-		panic("no return value specified for CreateExpenses")
+		panic("no return value specified for ImportExpenses")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []expense.Expense, activity.NewActivity) error); ok {
-		r0 = returnFunc(ctx, inputs, record)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []expense.Expense, activity.NewActivity, expense.ImportPeople) error); ok {
+		r0 = returnFunc(ctx, inputs, record, people)
 	} else {
 		r0 = ret.Error(0)
 	}
 	return r0
 }
 
-// ExpenseRepositoryMock_CreateExpenses_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateExpenses'
-type ExpenseRepositoryMock_CreateExpenses_Call struct {
+// ExpenseRepositoryMock_ImportExpenses_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ImportExpenses'
+type ExpenseRepositoryMock_ImportExpenses_Call struct {
 	*mock.Call
 }
 
-// CreateExpenses is a helper method to define mock.On call
+// ImportExpenses is a helper method to define mock.On call
 //   - ctx context.Context
 //   - inputs []expense.Expense
 //   - record activity.NewActivity
-func (_e *ExpenseRepositoryMock_Expecter) CreateExpenses(ctx any, inputs any, record any) *ExpenseRepositoryMock_CreateExpenses_Call {
-	return &ExpenseRepositoryMock_CreateExpenses_Call{Call: _e.mock.On("CreateExpenses", ctx, inputs, record)}
+//   - people expense.ImportPeople
+func (_e *ExpenseRepositoryMock_Expecter) ImportExpenses(ctx any, inputs any, record any, people any) *ExpenseRepositoryMock_ImportExpenses_Call {
+	return &ExpenseRepositoryMock_ImportExpenses_Call{Call: _e.mock.On("ImportExpenses", ctx, inputs, record, people)}
 }
 
-func (_c *ExpenseRepositoryMock_CreateExpenses_Call) Run(run func(ctx context.Context, inputs []expense.Expense, record activity.NewActivity)) *ExpenseRepositoryMock_CreateExpenses_Call {
+func (_c *ExpenseRepositoryMock_ImportExpenses_Call) Run(run func(ctx context.Context, inputs []expense.Expense, record activity.NewActivity, people expense.ImportPeople)) *ExpenseRepositoryMock_ImportExpenses_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -93,21 +94,26 @@ func (_c *ExpenseRepositoryMock_CreateExpenses_Call) Run(run func(ctx context.Co
 		if args[2] != nil {
 			arg2 = args[2].(activity.NewActivity)
 		}
+		var arg3 expense.ImportPeople
+		if args[3] != nil {
+			arg3 = args[3].(expense.ImportPeople)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
 }
 
-func (_c *ExpenseRepositoryMock_CreateExpenses_Call) Return(err error) *ExpenseRepositoryMock_CreateExpenses_Call {
+func (_c *ExpenseRepositoryMock_ImportExpenses_Call) Return(err error) *ExpenseRepositoryMock_ImportExpenses_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *ExpenseRepositoryMock_CreateExpenses_Call) RunAndReturn(run func(ctx context.Context, inputs []expense.Expense, record activity.NewActivity) error) *ExpenseRepositoryMock_CreateExpenses_Call {
+func (_c *ExpenseRepositoryMock_ImportExpenses_Call) RunAndReturn(run func(ctx context.Context, inputs []expense.Expense, record activity.NewActivity, people expense.ImportPeople) error) *ExpenseRepositoryMock_ImportExpenses_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -212,72 +218,6 @@ type GroupServiceMock_Expecter struct {
 
 func (_m *GroupServiceMock) EXPECT() *GroupServiceMock_Expecter {
 	return &GroupServiceMock_Expecter{mock: &_m.Mock}
-}
-
-// AddMember provides a mock function for the type GroupServiceMock
-func (_mock *GroupServiceMock) AddMember(ctx context.Context, input group.AddMemberInput) (group.AddMemberOutput, error) {
-	ret := _mock.Called(ctx, input)
-
-	if len(ret) == 0 {
-		panic("no return value specified for AddMember")
-	}
-
-	var r0 group.AddMemberOutput
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, group.AddMemberInput) (group.AddMemberOutput, error)); ok {
-		return returnFunc(ctx, input)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, group.AddMemberInput) group.AddMemberOutput); ok {
-		r0 = returnFunc(ctx, input)
-	} else {
-		r0 = ret.Get(0).(group.AddMemberOutput)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, group.AddMemberInput) error); ok {
-		r1 = returnFunc(ctx, input)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// GroupServiceMock_AddMember_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddMember'
-type GroupServiceMock_AddMember_Call struct {
-	*mock.Call
-}
-
-// AddMember is a helper method to define mock.On call
-//   - ctx context.Context
-//   - input group.AddMemberInput
-func (_e *GroupServiceMock_Expecter) AddMember(ctx any, input any) *GroupServiceMock_AddMember_Call {
-	return &GroupServiceMock_AddMember_Call{Call: _e.mock.On("AddMember", ctx, input)}
-}
-
-func (_c *GroupServiceMock_AddMember_Call) Run(run func(ctx context.Context, input group.AddMemberInput)) *GroupServiceMock_AddMember_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 group.AddMemberInput
-		if args[1] != nil {
-			arg1 = args[1].(group.AddMemberInput)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *GroupServiceMock_AddMember_Call) Return(addMemberOutput group.AddMemberOutput, err error) *GroupServiceMock_AddMember_Call {
-	_c.Call.Return(addMemberOutput, err)
-	return _c
-}
-
-func (_c *GroupServiceMock_AddMember_Call) RunAndReturn(run func(ctx context.Context, input group.AddMemberInput) (group.AddMemberOutput, error)) *GroupServiceMock_AddMember_Call {
-	_c.Call.Return(run)
-	return _c
 }
 
 // GetGroup provides a mock function for the type GroupServiceMock

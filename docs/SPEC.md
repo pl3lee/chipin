@@ -412,7 +412,7 @@ is gone.
 `Money` shape: `{ "currency": "USD", "amount_minor": 1234 }`.
 
 Errors carry a stable machine-readable `key` and a `detail`; clients switch on `key`, never
-parse `detail`. A 409 `balance_not_settled` is the exception in wording: its `detail` is a
+parse `detail`. An error with a known recovery also carries `recovery`, shown after `detail`. A 409 `balance_not_settled` is the exception in wording: its `detail` is a
 human sentence naming the unsettled balance, starting with a capital letter and ending with
 a full stop.
 
@@ -981,16 +981,27 @@ app's APNs key.
   on; a real name always keeps its own column, so the numbers can skip.
 - `POST /v1/groups/{id}/import/preview` multipart `file` (a Splitwise CSV export) →
   `{ people_columns: [string], row_count, payment_count, currencies: [string],
-  suggested_mapping: [{ column, person_id | null }] }`. Rows with an empty date (the trailing
-  "Total balance" line) are skipped.
+  suggested_mapping: [{ column, person_id | null }],
+  sample_rows: [{ date, description, category, cost, currency, is_payment, paid_by_columns }] }`.
+  `sample_rows` holds the first three rows; `paid_by_columns` names the CSV person columns with a
+  positive net in each row, or every column when every net is zero, so clients resolve the payer
+  through the current mapping. Rows with an
+  empty date (the trailing "Total balance" line) are skipped.
 - `POST /v1/groups/{id}/import` multipart `file` + `mapping` JSON
   `[{ column, person_id } | { column, create_placeholder_name }]` → `{ imported_count }`.
   Reconstruction per row with cost C and nets n_i: category `Payment` → a payment from the
   positive to the negative person. Otherwise payers are the people with n_i > 0, each paying
   `Allocate(C, n_i)`, and every person's `owed = paid − n_i` (exact split). When every n_i is
   0 (each person paid their own share), every person with a value in the row is both payer and
-  participant, each paying and owing `Allocate(C, equal)`, so balances are unchanged. All rows
-  in one transaction; one `expense_created` activity summarising the import.
+  participant, each paying and owing `Allocate(C, equal)`, so balances are unchanged. The API
+  validates every row first. The new placeholders and group memberships, all rows, and the
+  activities commit in one transaction, including one `expense_created` activity summarising the
+  import. If validation fails, the API returns the headline in `detail` and the recovery in
+  `recovery`: a row problem reads "Row <n>: ..." (n is the file's physical line, blank lines
+  included) with recovery "Fix the file and choose it again. Nothing was imported.", and a mapping
+  problem (including a mapped person who stops being a current member before the import commits)
+  with recovery "Review the mapping and try again. Nothing was imported." No rows, placeholders or
+  memberships were imported in either case.
 
 ## Agent authorization (OAuth 2.1)
 

@@ -56,6 +56,7 @@ type ErrorModel struct {
 	Title    string   `json:"title,omitempty" example:"Bad Request" doc:"A short, human-readable summary of the problem type. This value should not change between occurrences of the error."`
 	Status   int      `json:"status,omitempty" example:"400" doc:"HTTP status code"`
 	Detail   string   `json:"detail,omitempty" example:"Property foo is required but is missing." doc:"A human-readable explanation specific to this occurrence of the problem."`
+	Recovery string   `json:"recovery,omitempty" example:"Fix the file and choose it again. Nothing was imported." doc:"What the person can do next when the problem has a known recovery."`
 	Instance string   `json:"instance,omitempty" format:"uri" example:"https://example.com/error-log/abc123" doc:"A URI reference that identifies the specific occurrence of the problem."`
 	Key      ErrorKey `json:"key" example:"invalid_request" doc:"Stable machine-readable error key."`
 }
@@ -120,6 +121,13 @@ func Gone(key ErrorKey, detail string) huma.StatusError {
 
 func UnprocessableEntity(key ErrorKey, detail string) huma.StatusError {
 	return newError(http.StatusUnprocessableEntity, key, detail)
+}
+
+func UnprocessableEntityWithRecovery(key ErrorKey, detail string, recovery string) huma.StatusError {
+	model := newError(http.StatusUnprocessableEntity, key, detail)
+	model.Recovery = recovery
+
+	return model
 }
 
 func ServiceUnavailable(key ErrorKey, detail string) huma.StatusError {

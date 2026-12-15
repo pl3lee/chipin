@@ -33,9 +33,14 @@ func Parse(r io.Reader) (File, error) {
 
 	record, err := reader.Read()
 	if err != nil {
-		return File{}, fmt.Errorf("line 1: missing header: %w", ErrInvalidHeader)
+		var parseErr *csv.ParseError
+		if errors.As(err, &parseErr) {
+			return File{}, fmt.Errorf("Row %d: %s: %w", parseErr.StartLine, parseErr.Err, ErrInvalidHeader)
+		}
+		return File{}, fmt.Errorf("Row 1: missing header: %w", ErrInvalidHeader)
 	}
-	people, err := parseHeader(record)
+	headerLine, _ := reader.FieldPos(0)
+	people, err := parseHeader(record, headerLine)
 	if err != nil {
 		return File{}, err
 	}
@@ -51,7 +56,7 @@ func Parse(r io.Reader) (File, error) {
 			if !errors.As(err, &parseErr) {
 				return File{}, fmt.Errorf("read export: %w", err)
 			}
-			return File{}, fmt.Errorf("line %d: %v: %w", parseErr.StartLine, err, ErrInvalidRow)
+			return File{}, fmt.Errorf("Row %d: %s: %w", parseErr.StartLine, parseErr.Err, ErrInvalidRow)
 		}
 		if isBlankRecord(record) {
 			continue
@@ -69,16 +74,16 @@ func Parse(r io.Reader) (File, error) {
 	return file, nil
 }
 
-func parseHeader(record []string) ([]string, error) {
+func parseHeader(record []string, line int) ([]string, error) {
 	want := len(headerColumns) + 1
 	if len(record) < want {
-		return nil, fmt.Errorf("line 1: header is %q, want %s and at least one person column: %w",
-			record, strings.Join(headerColumns, ","), ErrInvalidHeader)
+		return nil, fmt.Errorf("Row %d: header is %q, want %s and at least one person column: %w",
+			line, record, strings.Join(headerColumns, ","), ErrInvalidHeader)
 	}
 	for i, column := range headerColumns {
 		got := strings.TrimSpace(record[i])
 		if got != column {
-			return nil, fmt.Errorf("line 1: column %d is %q, want %q: %w", i+1, got, column, ErrInvalidHeader)
+			return nil, fmt.Errorf("Row %d: column %d is %q, want %q: %w", line, i+1, got, column, ErrInvalidHeader)
 		}
 	}
 	people := make([]string, 0, len(record)-len(headerColumns))
@@ -86,7 +91,7 @@ func parseHeader(record []string) ([]string, error) {
 		people = append(people, strings.TrimSpace(field))
 	}
 	if err := validatePersonColumns(people); err != nil {
-		return nil, fmt.Errorf("line 1: %w", err)
+		return nil, fmt.Errorf("Row %d: %w", line, err)
 	}
 	return people, nil
 }
@@ -96,37 +101,38 @@ func parseRow(record []string, peopleCount, line int) (*Row, error) {
 		return nil, nil
 	}
 	if want := len(headerColumns) + peopleCount; len(record) != want {
-		return nil, fmt.Errorf("line %d: %d columns, want %d: %w", line, len(record), want, ErrInvalidRow)
+		return nil, fmt.Errorf("Row %d: %d columns, want %d: %w", line, len(record), want, ErrInvalidRow)
 	}
 
 	date, err := time.Parse(dateLayout, strings.TrimSpace(record[0]))
 	if err != nil {
-		return nil, fmt.Errorf("line %d: date %q is not YYYY-MM-DD: %w", line, record[0], ErrInvalidRow)
+		return nil, fmt.Errorf("Row %d: date %q is not YYYY-MM-DD: %w", line, record[0], ErrInvalidRow)
 	}
 	description := strings.TrimSpace(record[1])
 	if description == "" {
-		return nil, fmt.Errorf("line %d: description is empty: %w", line, ErrInvalidRow)
+		return nil, fmt.Errorf("Row %d: description is empty: %w", line, ErrInvalidRow)
 	}
 	category := strings.TrimSpace(record[2])
 	cost := strings.TrimSpace(record[3])
 	if !isDecimal(cost) {
-		return nil, fmt.Errorf("line %d: cost %q is not a decimal number: %w", line, record[3], ErrInvalidRow)
+		return nil, fmt.Errorf("Row %d: cost %q is not a decimal number: %w", line, record[3], ErrInvalidRow)
 	}
 	currency := strings.TrimSpace(record[4])
 	if currency == "" {
-		return nil, fmt.Errorf("line %d: currency is empty: %w", line, ErrInvalidRow)
+		return nil, fmt.Errorf("Row %d: currency is empty: %w", line, ErrInvalidRow)
 	}
 	nets := make([]string, 0, peopleCount)
 	for i, field := range record[len(headerColumns):] {
 		net := strings.TrimSpace(field)
 		if !isDecimal(net) {
-			return nil, fmt.Errorf("line %d: net for person column %d is %q, not a decimal number: %w",
+			return nil, fmt.Errorf("Row %d: net for person column %d is %q, not a decimal number: %w",
 				line, i+1, field, ErrInvalidRow)
 		}
 		nets = append(nets, net)
 	}
 
 	return &Row{
+		Line:        line,
 		Date:        date,
 		Description: description,
 		Category:    category,

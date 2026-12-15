@@ -22,13 +22,15 @@ import (
 )
 
 type ExpenseRepositoryImpl struct {
-	queries    *sqlc.Queries
-	transactor repositorydb.Transactor
-	activities *activityrepo.ActivityRepositoryImpl
+	queries       *sqlc.Queries
+	transactor    repositorydb.Transactor
+	activities    *activityrepo.ActivityRepositoryImpl
+	personCreator PersonCreator
+	memberAdder   MemberAdder
 }
 
-func NewExpenseRepository(queries *sqlc.Queries, transactor repositorydb.Transactor, activities *activityrepo.ActivityRepositoryImpl) *ExpenseRepositoryImpl {
-	return &ExpenseRepositoryImpl{queries: queries, transactor: transactor, activities: activities}
+func NewExpenseRepository(queries *sqlc.Queries, transactor repositorydb.Transactor, activities *activityrepo.ActivityRepositoryImpl, personCreator PersonCreator, memberAdder MemberAdder) *ExpenseRepositoryImpl {
+	return &ExpenseRepositoryImpl{queries: queries, transactor: transactor, activities: activities, personCreator: personCreator, memberAdder: memberAdder}
 }
 
 // CreateExpense stores the expense, its payers, shares and items, the
@@ -58,29 +60,6 @@ func (r *ExpenseRepositoryImpl) CreateExpense(ctx context.Context, input domaine
 	}
 
 	return created, nil
-}
-
-// CreateExpenses stores many expenses with their payers, shares and items and
-// one activity in a single transaction, so a CSV import commits all or nothing.
-func (r *ExpenseRepositoryImpl) CreateExpenses(ctx context.Context, inputs []domainexpense.Expense, record domainactivity.NewActivity) error {
-	if len(inputs) == 0 {
-		return nil
-	}
-
-	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
-		for _, input := range inputs {
-			if err := insertExpense(ctx, queries, input); err != nil {
-				return err
-			}
-		}
-
-		return r.record(ctx, queries, record)
-	})
-	if txErr != nil {
-		return fmt.Errorf("create expenses: %w", txErr)
-	}
-
-	return nil
 }
 
 // UpdateExpense replaces the payers, shares and items of an existing expense and

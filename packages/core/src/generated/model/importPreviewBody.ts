@@ -4,6 +4,7 @@
  * ChipIn API
  * OpenAPI spec version: 0.1.0
  */
+import type { ImportPreviewRowBody } from './importPreviewRowBody';
 import type { SuggestedMappingBody } from './suggestedMappingBody';
 
 export interface ImportPreviewBody {
@@ -15,6 +16,8 @@ export interface ImportPreviewBody {
   /** @nullable */
   people_columns: string[] | null;
   row_count: number;
+  /** @nullable */
+  sample_rows: ImportPreviewRowBody[] | null;
   /** @nullable */
   suggested_mapping: SuggestedMappingBody[] | null;
 }

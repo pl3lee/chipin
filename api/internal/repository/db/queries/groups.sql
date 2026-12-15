@@ -60,6 +60,17 @@ SELECT user_id
 FROM group_members
 WHERE group_id = sqlc.arg(group_id)::uuid AND removed_at IS NULL;
 
+-- name: LockGroupImportPeople :many
+SELECT gm.user_id
+FROM group_members gm
+JOIN users u ON u.id = gm.user_id
+WHERE gm.group_id = sqlc.arg(group_id)::uuid
+  AND gm.user_id = ANY(sqlc.arg(person_ids)::uuid[])
+  AND gm.removed_at IS NULL
+  AND u.deleted_at IS NULL
+ORDER BY gm.user_id
+FOR SHARE OF gm;
+
 -- name: CountGroupMembers :one
 SELECT count(*)
 FROM group_members
