@@ -263,11 +263,11 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
   amount; when some currencies had no rate, one muted line under my share names them: "Leaves
   out amounts in XYZ: no exchange rate."). Periods are named in words ("This month", "Last 3
   months", "This year", "All time"). Each currency's spend reads "Spent $412.00 (in USD)". My
-  share reads "Your share $230.00", or "Your share \u2248 $230.00" with "at Dec 12 rates" at the
-  right when my share was converted; the \u2248 and the rate date describe my share only. No tab
+  share reads "Your share $230.00", or "Your share ≈ $230.00" with "at Dec 12 rates" at the
+  right when my share was converted; the ≈ and the rate date describe my share only. No tab
   bar on the group page.
 - **Settings** (`/app/groups/:id/settings`): each member row carries its balance line under the
-  name ("Zoe is owed \u20ac20.00.", "Settled up in this group.", "You owe $45.00."). Remove and
+  name ("Zoe is owed €20.00.", "Settled up in this group.", "You owe $45.00."). Remove and
   Leave group stay disabled while a member's balance is open in any currency, with a "Settle up"
   link under the line. The Simplify debts card states "Fewer transfers settle the whole group.",
   then how many balances the change would change ("Changes 3 balances.") with a Preview link;

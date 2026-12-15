@@ -146,19 +146,17 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
   const insightsQuery = useGetV1Insights({ group_id: groupId, ...range })
   const totalsQuery = useGetV1GroupsByGroupIdTotals(groupId, range)
 
-  const insights =
+  const rawInsights =
     insightsQuery.data?.status === 200 ? insightsQuery.data.data : null
   const totalsData =
     totalsQuery.data?.status === 200
       ? (totalsQuery.data.data.totals ?? [])
       : null
-  const totals = totalsData ?? []
   const totalsSection = sectionState({
     data:
-      insights !== null && totalsData !== null
-        ? { insights, totals: totalsData }
+      rawInsights !== null && totalsData !== null
+        ? { insights: rawInsights, totals: totalsData }
         : null,
-    error: insightsQuery.error ?? totalsQuery.error,
     isPending: insightsQuery.isPending || totalsQuery.isPending,
     retry: () => {
       void insightsQuery.refetch()
@@ -166,8 +164,10 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
     },
     retrying: insightsQuery.isFetching || totalsQuery.isFetching,
   })
-  const isLoading = totalsSection.state === "loading"
-  const loadFailed = totalsSection.state === "failed"
+  const insights =
+    totalsSection.state === "ready" ? totalsSection.data.insights : null
+  const totals =
+    totalsSection.state === "ready" ? totalsSection.data.totals : []
 
   const spent = spentByCurrency(totals)
   const hasSpend = spent.some((total) => total.amountMinor > 0)
@@ -223,9 +223,9 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
         </ToggleGroup>
       </div>
 
-      {isLoading ? (
+      {totalsSection.state === "loading" ? (
         <TotalsSkeleton />
-      ) : loadFailed ? (
+      ) : totalsSection.state === "failed" ? (
         <SectionError
           onRetry={totalsSection.retry}
           retrying={totalsSection.retrying}
@@ -244,7 +244,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
           icon={ChartPie}
           title="No spending in this range"
         />
-      ) : insights ? (
+      ) : (
         <>
           <div className="mt-2 grid gap-1 text-muted-foreground text-sm">
             {spent.map((total) => (
@@ -260,16 +260,17 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
             ))}
             <div className="flex items-baseline justify-between gap-3">
               <p>
-                Your share {insights.rates_date ? "≈ " : ""}
+                Your share {totalsSection.data.insights.rates_date ? "≈ " : ""}
                 <Money
-                  amountMinor={insights.my_share_minor}
+                  amountMinor={totalsSection.data.insights.my_share_minor}
                   className="font-medium text-foreground"
-                  currency={insights.currency}
+                  currency={totalsSection.data.insights.currency}
                 />
               </p>
-              {insights.rates_date ? (
+              {totalsSection.data.insights.rates_date ? (
                 <span className="shrink-0 text-xs">
-                  at {shortDateLabel(insights.rates_date)} rates
+                  at {shortDateLabel(totalsSection.data.insights.rates_date)}{" "}
+                  rates
                 </span>
               ) : null}
             </div>
@@ -309,7 +310,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                           content={(props) => (
                             <ChartTooltip
                               {...props}
-                              currency={insights.currency}
+                              currency={totalsSection.data.insights.currency}
                             />
                           )}
                         />
@@ -329,7 +330,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                         <Money
                           amountMinor={entry.amountMinor}
                           className="text-sm"
-                          currency={insights.currency}
+                          currency={totalsSection.data.insights.currency}
                           tone="muted"
                         />
                         <span className="w-10 text-right text-muted-foreground text-xs tabular-nums">
@@ -381,7 +382,10 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                         <YAxis
                           axisLine={false}
                           tickFormatter={(value) =>
-                            compactMoney(Number(value), insights.currency)
+                            compactMoney(
+                              Number(value),
+                              totalsSection.data.insights.currency
+                            )
                           }
                           tickLine={false}
                           tickMargin={6}
@@ -391,7 +395,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                           content={(props) => (
                             <ChartTooltip
                               {...props}
-                              currency={insights.currency}
+                              currency={totalsSection.data.insights.currency}
                               labels={{
                                 my_share_minor: "My share",
                                 paid_minor: "I paid",
@@ -419,7 +423,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
             </section>
           </div>
         </>
-      ) : null}
+      )}
     </section>
   )
 }

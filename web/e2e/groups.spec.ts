@@ -211,7 +211,7 @@ test.describe("groups", () => {
     await expect(
       page.getByRole("button", { name: "Leave group" })
     ).toBeDisabled()
-    await expect(page.getByText(/Changes \d+ balances?\./)).toBeVisible()
+    await expect(page.getByText("Changes 10 balances.")).toBeVisible()
 
     await page.getByRole("button", { name: "Preview" }).click()
     await expect(page.getByText("Debts after this change")).toBeVisible()

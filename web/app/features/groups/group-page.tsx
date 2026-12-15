@@ -41,7 +41,6 @@ export const useGroupPage = (): GroupPageData => {
   return {
     balances: sectionState({
       data: balancesData,
-      error: balancesQuery.error,
       isPending: balancesQuery.isPending,
       retry: () => void balancesQuery.refetch(),
       retrying: balancesQuery.isFetching,

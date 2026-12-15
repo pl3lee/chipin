@@ -7,14 +7,16 @@ import {
   weightsDiffer,
 } from "@chipin/core/default-split"
 import type {
+  DebtBody,
   GroupBalancesResponseBody,
   GroupBody,
 } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import type { SectionState } from "@chipin/core/section-error"
+import { sectionState } from "@chipin/core/section-error"
 import {
-  simplifyChangeCount,
   simplifyChangeLine,
+  simplifyPreview,
   simplifyToggleLabel,
 } from "@chipin/core/simplify-debts"
 import { useQueryClient } from "@tanstack/react-query"
@@ -26,7 +28,7 @@ import {
   TriangleAlert,
   Undo2,
 } from "lucide-react"
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import { Money } from "~/components/money"
@@ -257,26 +259,33 @@ function SimplifyDebtsCard({
   const [formError, setFormError] = useState<string | null>(null)
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [snapshot, setSnapshot] = useState<{
+    debts: readonly DebtBody[]
+    targetMode: boolean
+  } | null>(null)
   const alternateQuery = useGetV1GroupsByGroupIdBalances(group.id, {
     simplify: group.simplify_debts ? "false" : "true",
   })
   const alternate =
     alternateQuery.data?.status === 200 ? alternateQuery.data.data : null
-  const current =
-    balances.state === "ready" &&
-    balances.data.simplified === group.simplify_debts
-      ? balances.data
-      : null
-  const previewData =
-    alternate !== null && alternate.simplified === !group.simplify_debts
-      ? alternate
-      : null
-  const canPreview = current !== null && previewData !== null
-  const changeCount =
-    current && previewData
-      ? simplifyChangeCount(current.debts ?? [], previewData.debts ?? [])
-      : null
-  const previewDebts = toDebtLines(previewData?.debts)
+  const alternateSection = sectionState({
+    data: alternate,
+    isPending: alternateQuery.isPending,
+    retry: () => void alternateQuery.refetch(),
+    retrying: alternateQuery.isFetching,
+  })
+  const preview = simplifyPreview({
+    alternate: alternateSection,
+    current: balances,
+    savedMode: group.simplify_debts,
+  })
+  const retryPreview = () => {
+    if (balances.state === "failed") {
+      balances.retry()
+    }
+    void alternateQuery.refetch()
+  }
+  const previewDebts = toDebtLines(snapshot?.debts)
 
   const toggle = async (
     checked: boolean,
@@ -289,6 +298,10 @@ function SimplifyDebtsCard({
         data: { simplify_debts: checked },
         groupId: group.id,
       })
+      if (fromPreview) {
+        setPreviewOpen(false)
+        setSnapshot(null)
+      }
       await queryClient.invalidateQueries()
       toast.success(
         checked ? "Debts are now simplified." : "Debts now follow each expense."
@@ -304,6 +317,26 @@ function SimplifyDebtsCard({
     }
   }
 
+  useEffect(() => {
+    if (
+      previewOpen &&
+      snapshot &&
+      group.simplify_debts === snapshot.targetMode
+    ) {
+      setPreviewOpen(false)
+      setSnapshot(null)
+    }
+  }, [group.simplify_debts, previewOpen, snapshot])
+
+  const openPreview = () => {
+    if (preview.state !== "ready") {
+      return
+    }
+    setSnapshot({ debts: preview.debts, targetMode: preview.targetMode })
+    setPreviewError(null)
+    setPreviewOpen(true)
+  }
+
   return (
     <SettingsCard
       action={
@@ -314,7 +347,7 @@ function SimplifyDebtsCard({
           <Switch
             aria-label="Simplify debts"
             checked={group.simplify_debts}
-            disabled={update.isPending || !canPreview}
+            disabled={update.isPending}
             onCheckedChange={(checked) => {
               void toggle(checked)
             }}
@@ -324,24 +357,30 @@ function SimplifyDebtsCard({
       description="Fewer transfers settle the whole group."
       title="Simplify debts"
     >
-      {changeCount !== null ? (
+      {preview.state === "ready" ? (
         <p className="text-muted-foreground text-sm">
-          {simplifyChangeLine(changeCount)}
-          {changeCount > 0 ? (
+          {simplifyChangeLine(preview.count)}
+          {preview.count > 0 ? (
             <>
               {" "}
               <button
                 className="text-foreground underline underline-offset-4 hover:text-accent-foreground"
-                onClick={() => {
-                  setPreviewError(null)
-                  setPreviewOpen(true)
-                }}
+                onClick={openPreview}
                 type="button"
               >
                 Preview
               </button>
             </>
           ) : null}
+        </p>
+      ) : preview.state === "failed" ? (
+        <p className="flex items-center gap-3 text-sm">
+          <span className="text-muted-foreground">
+            Couldn't load the preview.
+          </span>
+          <Button onClick={retryPreview} size="sm" variant="outline">
+            Retry
+          </Button>
         </p>
       ) : null}
       {formError ? (
@@ -354,6 +393,7 @@ function SimplifyDebtsCard({
         onOpenChange={(open) => {
           setPreviewOpen(open)
           if (!open) {
+            setSnapshot(null)
             setPreviewError(null)
           }
         }}
@@ -408,22 +448,29 @@ function SimplifyDebtsCard({
             </div>
           ) : null}
           <DialogFooter>
-            <Button onClick={() => setPreviewOpen(false)} variant="ghost">
+            <Button
+              onClick={() => {
+                setPreviewOpen(false)
+                setSnapshot(null)
+                setPreviewError(null)
+              }}
+              variant="ghost"
+            >
               Cancel
             </Button>
             <Button
               disabled={update.isPending}
               onClick={() => {
-                void toggle(!group.simplify_debts, true).then((done) => {
-                  if (done) {
-                    setPreviewOpen(false)
-                  }
-                })
+                if (snapshot) {
+                  void toggle(snapshot.targetMode, true)
+                }
               }}
             >
               {update.isPending
                 ? "Saving..."
-                : simplifyToggleLabel(group.simplify_debts)}
+                : simplifyToggleLabel(
+                    snapshot ? !snapshot.targetMode : group.simplify_debts
+                  )}
             </Button>
           </DialogFooter>
         </DialogContent>

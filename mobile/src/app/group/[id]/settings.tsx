@@ -58,16 +58,28 @@ export default function GroupSettingsScreen() {
   const balances = successData(balancesQuery.data?.data)
   const balancesSection = sectionState({
     data: balances,
-    error: balancesQuery.error,
     isPending: balancesQuery.isPending,
     retry: () => void balancesQuery.refetch(),
     retrying: balancesQuery.isFetching,
+  })
+  const alternateQuery = useGetV1GroupsByGroupIdBalances(
+    groupId,
+    { simplify: group?.simplify_debts ? "false" : "true" },
+    { query: { subscribed } }
+  )
+  const alternate = successData(alternateQuery.data?.data)
+  const alternateSection = sectionState({
+    data: alternate,
+    isPending: alternateQuery.isPending,
+    retry: () => void alternateQuery.refetch(),
+    retrying: alternateQuery.isFetching,
   })
   const error = groupQuery.error ?? meQuery.error
 
   const refresh = usePullToRefresh([
     groupQuery.refetch,
     balancesQuery.refetch,
+    alternateQuery.refetch,
     meQuery.refetch,
   ])
 
@@ -124,6 +136,7 @@ export default function GroupSettingsScreen() {
 
           <GroupSettingsDetails key={group.id} group={group} />
           <GroupSettingsSplit
+            alternate={alternateSection}
             balances={balancesSection}
             group={group}
             meId={me?.id ?? ""}

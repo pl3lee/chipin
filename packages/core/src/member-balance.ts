@@ -50,11 +50,38 @@ const moneyParts = (
   }
 }
 
+export type MemberSettleTarget =
+  | { kind: "balances" }
+  | { kind: "mine" }
+  | { kind: "person" }
+
+export const memberSettleTarget = (input: {
+  debts:
+    | readonly { from: { id: string }; to: { id: string } }[]
+    | null
+    | undefined
+  meId: string
+  memberId: string
+}): MemberSettleTarget => {
+  if (input.memberId === input.meId) {
+    return { kind: "mine" }
+  }
+  const involvesMe = (input.debts ?? []).some(
+    (debt) =>
+      (debt.from.id === input.meId && debt.to.id === input.memberId) ||
+      (debt.to.id === input.meId && debt.from.id === input.memberId)
+  )
+  return involvesMe ? { kind: "person" } : { kind: "balances" }
+}
+
 export const memberBalanceParts = (
   person: NamedPerson,
   balances: readonly MoneyBody[] | null | undefined,
   meId: string
 ): MemberBalancePart[] => {
+  if (balances === null || balances === undefined) {
+    return []
+  }
   const { isMe, owed, owes } = moneyParts(person, balances, meId)
   if (owed.length === 0 && owes.length === 0) {
     return [{ type: "text", value: "Settled up in this group." }]

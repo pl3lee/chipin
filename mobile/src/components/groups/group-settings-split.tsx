@@ -15,12 +15,12 @@ import type {
 import { displayName } from "@chipin/core/person"
 import type { SectionState } from "@chipin/core/section-error"
 import {
-  simplifyChangeCount,
   simplifyChangeLine,
+  simplifyPreview,
   simplifyToggleLabel,
 } from "@chipin/core/simplify-debts"
 import { useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { ViewStyle } from "react-native"
 import {
   Pressable,
@@ -42,13 +42,8 @@ import {
   SkeletonText,
 } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
-import {
-  useGetV1GroupsByGroupIdBalances,
-  usePatchV1GroupsByGroupId,
-} from "@/generated/api/client"
-import { successData } from "@/lib/api-response"
+import { usePatchV1GroupsByGroupId } from "@/generated/api/client"
 import { describeError } from "@/lib/errors"
-import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import type { ThemeColors } from "@/theme/tokens"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -98,7 +93,7 @@ function PreviewDebtRow({ debt, meId }: { debt: DebtBody; meId: string }) {
         justifyContent: "space-between",
       }}
     >
-      <AppText variant="small">
+      <AppText style={{ flexShrink: 1 }} variant="small">
         {iOwe ? (
           <>You owe {displayName(debt.to, meId)}</>
         ) : owesMe ? (
@@ -109,21 +104,25 @@ function PreviewDebtRow({ debt, meId }: { debt: DebtBody; meId: string }) {
           </>
         )}
       </AppText>
-      <Money
-        amountMinor={debt.amount_minor}
-        currency={debt.currency}
-        tone={iOwe ? "owe" : owesMe ? "owed" : "muted"}
-        variant="small"
-      />
+      <View style={{ flexShrink: 0 }}>
+        <Money
+          amountMinor={debt.amount_minor}
+          currency={debt.currency}
+          tone={iOwe ? "owe" : owesMe ? "owed" : "muted"}
+          variant="small"
+        />
+      </View>
     </View>
   )
 }
 
 export function GroupSettingsSplit({
+  alternate,
   balances,
   group,
   meId,
 }: {
+  alternate: SectionState<GroupBalancesResponseBody>
   balances: SectionState<GroupBalancesResponseBody>
   group: GroupBody
   meId: string
@@ -137,30 +136,24 @@ export function GroupSettingsSplit({
   const [weightsMessage, setWeightsMessage] = useState<Message | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [previewError, setPreviewError] = useState<string | null>(null)
+  const [snapshot, setSnapshot] = useState<{
+    debts: readonly DebtBody[]
+    targetMode: boolean
+  } | null>(null)
   const { height } = useWindowDimensions()
-  const subscribed = useScreenSubscribed()
-  const alternateQuery = useGetV1GroupsByGroupIdBalances(
-    group.id,
-    { simplify: group.simplify_debts ? "false" : "true" },
-    { query: { subscribed } }
-  )
-  const alternate = successData(alternateQuery.data?.data)
-  const current =
-    balances.state === "ready" &&
-    balances.data.simplified === group.simplify_debts
-      ? balances.data
-      : null
-  const previewData =
-    alternate !== null &&
-    !alternateQuery.isPending &&
-    alternate.simplified === !group.simplify_debts
-      ? alternate
-      : null
-  const canPreview = current !== null && previewData !== null
-  const changeCount =
-    current && previewData
-      ? simplifyChangeCount(current.debts ?? [], previewData.debts ?? [])
-      : null
+  const previewState = simplifyPreview({
+    alternate,
+    current: balances,
+    savedMode: group.simplify_debts,
+  })
+  const retryPreview = () => {
+    if (balances.state === "failed") {
+      balances.retry()
+    }
+    if (alternate.state === "failed") {
+      alternate.retry()
+    }
+  }
 
   const rows = defaultWeightRows(members)
   const savedWeights = rows.map((row) => ({
@@ -192,6 +185,10 @@ export function GroupSettingsSplit({
         data: { simplify_debts: checked },
         groupId: group.id,
       })
+      if (fromPreview) {
+        setPreviewOpen(false)
+        setSnapshot(null)
+      }
       void queryClient.invalidateQueries()
       return true
     } catch (error) {
@@ -236,6 +233,17 @@ export function GroupSettingsSplit({
     }
   }
 
+  useEffect(() => {
+    if (
+      previewOpen &&
+      snapshot &&
+      group.simplify_debts === snapshot.targetMode
+    ) {
+      setPreviewOpen(false)
+      setSnapshot(null)
+    }
+  }, [group.simplify_debts, previewOpen, snapshot])
+
   return (
     <>
       <SettingsSection
@@ -246,7 +254,7 @@ export function GroupSettingsSplit({
             </AppText>
             <Switch
               accessibilityLabel="Simplify debts"
-              disabled={update.isPending || !canPreview}
+              disabled={update.isPending}
               ios_backgroundColor={colors.cardAlt}
               onValueChange={(checked) => void toggleSimplified(checked)}
               thumbColor={group.simplify_debts ? colors.accent : colors.card}
@@ -258,16 +266,20 @@ export function GroupSettingsSplit({
         description="Fewer transfers settle the whole group."
         title="Simplify debts"
       >
-        {changeCount !== null ? (
+        {previewState.state === "ready" ? (
           <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
             <AppText tone="muted" variant="small">
-              {simplifyChangeLine(changeCount)}
+              {simplifyChangeLine(previewState.count)}
             </AppText>
-            {changeCount > 0 ? (
+            {previewState.count > 0 ? (
               <Pressable
                 accessibilityRole="button"
                 hitSlop={8}
                 onPress={() => {
+                  setSnapshot({
+                    debts: previewState.debts,
+                    targetMode: previewState.targetMode,
+                  })
                   setPreviewError(null)
                   setPreviewOpen(true)
                 }}
@@ -283,6 +295,26 @@ export function GroupSettingsSplit({
               </Pressable>
             ) : null}
           </View>
+        ) : previewState.state === "failed" ? (
+          <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
+            <AppText tone="muted" variant="small">
+              Couldn't load the preview.
+            </AppText>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={retryPreview}
+              style={({ pressed }) => ({
+                justifyContent: "center",
+                minHeight: 44,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <AppText tone="accent" variant="small">
+                Retry
+              </AppText>
+            </Pressable>
+          </View>
         ) : null}
         {simplifyMessage ? (
           <AppText tone={simplifyMessage.tone} variant="small">
@@ -294,6 +326,7 @@ export function GroupSettingsSplit({
       <BottomSheetModal
         onClose={() => {
           setPreviewOpen(false)
+          setSnapshot(null)
           setPreviewError(null)
         }}
         visible={previewOpen}
@@ -310,16 +343,16 @@ export function GroupSettingsSplit({
             width: "100%",
           }}
         >
-          <View style={{ gap: 12, padding: 16 }}>
+          <View style={{ flexShrink: 1, gap: 12, padding: 16 }}>
             <AppText variant="heading">Debts after this change</AppText>
             <ScrollView style={{ flexShrink: 1 }}>
               <View style={{ gap: 12 }}>
-                {(previewData?.debts ?? []).length === 0 ? (
+                {(snapshot?.debts ?? []).length === 0 ? (
                   <AppText tone="muted" variant="small">
                     Nobody owes anybody.
                   </AppText>
                 ) : (
-                  (previewData?.debts ?? []).map((debt) => (
+                  (snapshot?.debts ?? []).map((debt) => (
                     <PreviewDebtRow
                       debt={debt}
                       key={debt.from.id + debt.to.id + debt.currency}
@@ -337,7 +370,11 @@ export function GroupSettingsSplit({
             <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
               <Button
                 label="Cancel"
-                onPress={() => setPreviewOpen(false)}
+                onPress={() => {
+                  setPreviewOpen(false)
+                  setSnapshot(null)
+                  setPreviewError(null)
+                }}
                 style={{ flex: 1 }}
                 variant="secondary"
               />
@@ -346,16 +383,14 @@ export function GroupSettingsSplit({
                 label={
                   update.isPending
                     ? "Saving\u2026"
-                    : simplifyToggleLabel(group.simplify_debts)
+                    : simplifyToggleLabel(
+                        snapshot ? !snapshot.targetMode : group.simplify_debts
+                      )
                 }
                 onPress={() => {
-                  void toggleSimplified(!group.simplify_debts, true).then(
-                    (done) => {
-                      if (done) {
-                        setPreviewOpen(false)
-                      }
-                    }
-                  )
+                  if (snapshot) {
+                    void toggleSimplified(snapshot.targetMode, true)
+                  }
                 }}
                 style={{ flex: 1 }}
               />

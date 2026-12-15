@@ -1,3 +1,5 @@
+import type { SectionState } from "./section-error"
+
 type SimplifyDebt = {
   amount_minor: number
   currency: string
@@ -58,3 +60,45 @@ export const simplifyChangeLine = (count: number): string => {
 
 export const simplifyToggleLabel = (simplified: boolean): string =>
   simplified ? "Keep every pair" : "Simplify debts"
+
+export type SimplifyPreview<D extends SimplifyDebt> =
+  | { state: "loading" }
+  | { state: "failed" }
+  | { count: number; debts: readonly D[]; state: "ready"; targetMode: boolean }
+
+type SimplifyBalances<D extends SimplifyDebt> = {
+  debts?: readonly D[] | null
+  simplified: boolean
+}
+
+export function simplifyPreview<D extends SimplifyDebt>(input: {
+  alternate: SectionState<SimplifyBalances<D>>
+  current: SectionState<SimplifyBalances<D>>
+  savedMode: boolean
+}): SimplifyPreview<D> {
+  if (input.current.state === "failed" || input.alternate.state === "failed") {
+    return { state: "failed" }
+  }
+  if (
+    input.current.state === "loading" ||
+    input.alternate.state === "loading"
+  ) {
+    return { state: "loading" }
+  }
+  const { current, alternate } = input
+  if (
+    current.state !== "ready" ||
+    alternate.state !== "ready" ||
+    current.data.simplified !== input.savedMode ||
+    alternate.data.simplified !== !input.savedMode
+  ) {
+    return { state: "loading" }
+  }
+  const debts = alternate.data.debts ?? []
+  return {
+    count: simplifyChangeCount(current.data.debts ?? [], debts),
+    debts,
+    state: "ready",
+    targetMode: !input.savedMode,
+  }
+}

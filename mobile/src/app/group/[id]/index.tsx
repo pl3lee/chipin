@@ -106,7 +106,6 @@ export default function GroupDetailScreen() {
   const groupBalances = successData(balancesQuery.data?.data)
   const balancesSection = sectionState({
     data: groupBalances,
-    error: balancesQuery.error,
     isPending: balancesQuery.isPending,
     retry: () => void balancesQuery.refetch(),
     retrying: balancesQuery.isFetching,
@@ -221,7 +220,6 @@ export default function GroupDetailScreen() {
       ]
     : []
 
-  const isLoading = groupQuery.isLoading || balancesQuery.isLoading
   const loadingMore = expensesQuery.isFetchingNextPage
   // A group with no expenses has nothing to total yet; the empty list says it.
   const showTotals = expensesQuery.isLoading || expenses.length > 0
@@ -294,7 +292,7 @@ export default function GroupDetailScreen() {
               </View>
             ) : null}
 
-            {isLoading && !group ? (
+            {groupQuery.isLoading && !group ? (
               <View style={{ gap: 20 }}>
                 <View
                   style={{

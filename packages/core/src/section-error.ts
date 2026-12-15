@@ -24,7 +24,6 @@ export type SectionState<T> =
 
 export function sectionState<T>(input: {
   data: T | null | undefined
-  error?: unknown
   isPending: boolean
   retry: () => void
   retrying: boolean

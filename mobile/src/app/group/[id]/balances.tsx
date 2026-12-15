@@ -47,7 +47,6 @@ export default function GroupBalancesScreen() {
   const balances = successData(balancesQuery.data?.data)
   const balancesSection = sectionState({
     data: balances,
-    error: balancesQuery.error,
     isPending: balancesQuery.isPending,
     retry: () => void balancesQuery.refetch(),
     retrying: balancesQuery.isFetching,
@@ -60,7 +59,6 @@ export default function GroupBalancesScreen() {
     meQuery.refetch,
   ])
 
-  const isLoading = groupQuery.isLoading || balancesQuery.isLoading
   const canConvert =
     group !== null &&
     balancesSection.state === "ready" &&
@@ -80,7 +78,7 @@ export default function GroupBalancesScreen() {
         title="Balances & totals"
       />
 
-      {isLoading && !group ? (
+      {groupQuery.isLoading && !group ? (
         <>
           <GroupBalancesSkeleton />
           <TotalsSectionSkeleton />

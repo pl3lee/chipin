@@ -6,6 +6,7 @@ import type {
 import {
   canRemoveMember,
   memberBalanceParts,
+  memberSettleTarget,
 } from "@chipin/core/member-balance"
 import { displayName } from "@chipin/core/person"
 import type { SectionState } from "@chipin/core/section-error"
@@ -171,11 +172,11 @@ export function GroupMembersCard({
             )
             const memberBalances = memberEntry?.balances
             const canRemove = canRemoveMember(memberBalances)
-            const debtInvolvesMe = (balancesData?.debts ?? []).some(
-              (debt) =>
-                (debt.from.id === meId && debt.to.id === member.id) ||
-                (debt.to.id === meId && debt.from.id === member.id)
-            )
+            const settleTarget = memberSettleTarget({
+              debts: balancesData?.debts,
+              meId,
+              memberId: member.id,
+            })
 
             return (
               <li
@@ -218,9 +219,9 @@ export function GroupMembersCard({
                     <button
                       className="mt-0.5 text-accent-foreground text-xs underline underline-offset-4 hover:text-foreground"
                       onClick={() => {
-                        if (isMe) {
+                        if (settleTarget.kind === "mine") {
                           settleUp.open({ groupId: group.id })
-                        } else if (debtInvolvesMe) {
+                        } else if (settleTarget.kind === "person") {
                           settleUp.open({
                             groupId: group.id,
                             personId: member.id,

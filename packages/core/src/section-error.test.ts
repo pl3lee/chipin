@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+
 import { sectionLoadError, sectionState } from "./section-error"
 
 describe("sectionLoadError", () => {
@@ -28,7 +29,6 @@ describe("sectionState", () => {
     expect(
       sectionState<string>({
         data: "rows",
-        error: new Error("x"),
         isPending: false,
         retry,
         retrying: false,
@@ -40,7 +40,6 @@ describe("sectionState", () => {
     expect(
       sectionState<string>({
         data: null,
-        error: null,
         isPending: true,
         retry,
         retrying: true,
@@ -52,7 +51,6 @@ describe("sectionState", () => {
     expect(
       sectionState<string>({
         data: null,
-        error: new Error("x"),
         isPending: false,
         retry,
         retrying: false,

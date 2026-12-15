@@ -76,7 +76,7 @@ tags: [groups]
     env:
       TARGET: "Simplify debts"
 - extendedWaitUntil:
-    visible: "Changes [0-9]+ balances[.]"
+    visible: "Changes 10 balances[.]"
     timeout: 20000
 - tapOn: "Preview"
 - extendedWaitUntil:
@@ -88,14 +88,14 @@ tags: [groups]
     text: "Simplify debts"
     rightOf: "(On|Off)"
 - extendedWaitUntil:
-    visible: "Changes [0-9]+ balances[.]"
+    visible: "Changes 10 balances[.]"
     timeout: 20000
 - assertVisible: "Off"
 - tapOn:
     text: "Simplify debts"
     rightOf: "(On|Off)"
 - extendedWaitUntil:
-    visible: "Changes [0-9]+ balances[.]"
+    visible: "Changes 10 balances[.]"
     timeout: 20000
 - assertVisible: "On"
 

@@ -4,6 +4,7 @@ import {
   canRemoveMember,
   type MemberBalancePart,
   memberBalanceParts,
+  memberSettleTarget,
 } from "./member-balance"
 
 const zoe = { id: "zoe", name: "Zoe" }
@@ -23,9 +24,8 @@ describe("memberBalanceParts", () => {
     expect(
       memberBalanceParts(zoe, [{ amount_minor: 0, currency: "EUR" }], me.id)
     ).toEqual([text("Settled up in this group.")])
-    expect(memberBalanceParts(me, null, me.id)).toEqual([
-      text("Settled up in this group."),
-    ])
+    expect(memberBalanceParts(me, null, me.id)).toEqual([])
+    expect(memberBalanceParts(me, undefined, me.id)).toEqual([])
   })
 
   it("says who is owed and who owes, money muted for other people", () => {
@@ -85,5 +85,33 @@ describe("canRemoveMember", () => {
   it("refuses when the balances row is unknown", () => {
     expect(canRemoveMember(null)).toBe(false)
     expect(canRemoveMember(undefined)).toBe(false)
+  })
+})
+
+describe("memberSettleTarget", () => {
+  const debts = [
+    { from: { id: "me" }, to: { id: "zoe" } },
+    { from: { id: "zoe" }, to: { id: "amy" } },
+  ]
+
+  it("opens settle up with the person when a debt involves me", () => {
+    expect(memberSettleTarget({ debts, meId: "me", memberId: "zoe" })).toEqual({
+      kind: "person",
+    })
+  })
+
+  it("opens my own settle up for my row", () => {
+    expect(memberSettleTarget({ debts, meId: "me", memberId: "me" })).toEqual({
+      kind: "mine",
+    })
+  })
+
+  it("opens the balances list for third-party debts", () => {
+    expect(memberSettleTarget({ debts, meId: "me", memberId: "amy" })).toEqual({
+      kind: "balances",
+    })
+    expect(
+      memberSettleTarget({ debts: null, meId: "me", memberId: "zoe" })
+    ).toEqual({ kind: "balances" })
   })
 })

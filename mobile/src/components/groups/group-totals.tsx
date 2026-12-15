@@ -81,14 +81,32 @@ export function GroupTotals({
   })
   const categoriesQuery = useGetV1Categories({ query: { subscribed } })
 
-  const insights = successData(insightsQuery.data?.data)
-  const totals = successData(totalsQuery.data?.data)
+  const rawInsights = successData(insightsQuery.data?.data)
+  const rawTotals = successData(totalsQuery.data?.data)
   const labels = new Map(
     (successData(categoriesQuery.data?.data)?.categories ?? []).map(
       (category) => [category.id, category.label]
     )
   )
 
+  const totalsSection = sectionState({
+    data:
+      rawInsights !== null && rawTotals !== null
+        ? { insights: rawInsights, totals: rawTotals }
+        : null,
+    isPending: insightsQuery.isPending || totalsQuery.isPending,
+    retry: () => {
+      void insightsQuery.refetch()
+      void totalsQuery.refetch()
+    },
+    retrying: insightsQuery.isFetching || totalsQuery.isFetching,
+  })
+  const insights =
+    totalsSection.state === "ready" ? totalsSection.data.insights : null
+  const totals =
+    totalsSection.state === "ready" ? totalsSection.data.totals : null
+  const isReady = totalsSection.state === "ready"
+  const isLoading = totalsSection.state === "loading"
   const spent = spentByCurrency(totals?.totals)
   const categoryData = insights
     ? (insights.by_category ?? [])
@@ -111,19 +129,6 @@ export function GroupTotals({
     : []
   const leftOutNote = leftOutCurrenciesNote(insights?.left_out_currencies)
 
-  const totalsSection = sectionState({
-    data: insights !== null && totals !== null ? { insights, totals } : null,
-    error: insightsQuery.error ?? totalsQuery.error,
-    isPending: insightsQuery.isPending || totalsQuery.isPending,
-    retry: () => {
-      void insightsQuery.refetch()
-      void totalsQuery.refetch()
-    },
-    retrying: insightsQuery.isFetching || totalsQuery.isFetching,
-  })
-  const isReady =
-    totalsSection.state === "ready" && insights !== null && totals !== null
-  const isLoading = totalsSection.state === "loading"
   const isEmpty = spent.length === 0 && categoryData.length === 0
 
   return (
@@ -170,17 +175,18 @@ export function GroupTotals({
               }}
             >
               <AppText tone="muted" variant="small">
-                Your share {insights.rates_date ? "≈ " : ""}
+                Your share {totalsSection.data.insights.rates_date ? "≈ " : ""}
                 <Money
-                  amountMinor={insights.my_share_minor}
-                  currency={insights.currency}
+                  amountMinor={totalsSection.data.insights.my_share_minor}
+                  currency={totalsSection.data.insights.currency}
                   tone="ink"
                   variant="small"
                 />
               </AppText>
-              {insights.rates_date ? (
+              {totalsSection.data.insights.rates_date ? (
                 <AppText tone="muted" variant="caption">
-                  at {shortDateLabel(insights.rates_date)} rates
+                  at {shortDateLabel(totalsSection.data.insights.rates_date)}{" "}
+                  rates
                 </AppText>
               ) : null}
             </View>
@@ -222,7 +228,7 @@ export function GroupTotals({
                         </AppText>
                         <Money
                           amountMinor={entry.amountMinor}
-                          currency={insights.currency}
+                          currency={totalsSection.data.insights.currency}
                           tone="muted"
                           variant="small"
                         />
@@ -254,13 +260,13 @@ export function GroupTotals({
                           your share{" "}
                           <Money
                             amountMinor={entry.myShareMinor}
-                            currency={insights.currency}
+                            currency={totalsSection.data.insights.currency}
                             variant="caption"
                           />
                           {" · you paid "}
                           <Money
                             amountMinor={entry.paidMinor}
-                            currency={insights.currency}
+                            currency={totalsSection.data.insights.currency}
                             variant="caption"
                           />
                         </AppText>

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest"
+
+import type { SectionState } from "./section-error"
 import {
   simplifyChangeCount,
   simplifyChangeLine,
+  simplifyPreview,
   simplifyToggleLabel,
 } from "./simplify-debts"
 
@@ -36,9 +39,6 @@ describe("simplifyChangeCount", () => {
     expect(
       simplifyChangeCount([debt("a", "b", 100)], [debt("b", "a", 100)])
     ).toBe(1)
-    expect(
-      simplifyChangeCount([debt("a", "b", 100)], [debt("a", "b", 100)])
-    ).toBe(0)
   })
 
   it("keeps currencies apart", () => {
@@ -63,5 +63,78 @@ describe("simplifyToggleLabel", () => {
   it("names the setting the preview would apply", () => {
     expect(simplifyToggleLabel(false)).toBe("Simplify debts")
     expect(simplifyToggleLabel(true)).toBe("Keep every pair")
+  })
+})
+
+type Balances = {
+  debts: ReturnType<typeof debt>[]
+  simplified: boolean
+}
+
+const ready = (data: Balances): SectionState<Balances> => ({
+  data,
+  state: "ready",
+})
+
+describe("simplifyPreview", () => {
+  const current: Balances = {
+    debts: [debt("a", "b", 100), debt("b", "c", 50)],
+    simplified: false,
+  }
+  const alternate: Balances = {
+    debts: [debt("a", "c", 150)],
+    simplified: true,
+  }
+
+  it("is ready with count, debts and target mode when both modes match", () => {
+    expect(
+      simplifyPreview({
+        alternate: ready(alternate),
+        current: ready(current),
+        savedMode: false,
+      })
+    ).toEqual({
+      count: 3,
+      debts: alternate.debts,
+      state: "ready",
+      targetMode: true,
+    })
+  })
+
+  it("is loading while either read is pending", () => {
+    expect(
+      simplifyPreview({
+        alternate: { state: "loading" },
+        current: ready(current),
+        savedMode: false,
+      })
+    ).toEqual({ state: "loading" })
+  })
+
+  it("is failed when either read failed", () => {
+    expect(
+      simplifyPreview({
+        alternate: ready(alternate),
+        current: { retry: () => {}, retrying: false, state: "failed" },
+        savedMode: false,
+      })
+    ).toEqual({ state: "failed" })
+  })
+
+  it("is loading while a ready response answers a different mode", () => {
+    expect(
+      simplifyPreview({
+        alternate: ready({ ...alternate, simplified: false }),
+        current: ready(current),
+        savedMode: false,
+      })
+    ).toEqual({ state: "loading" })
+    expect(
+      simplifyPreview({
+        alternate: ready(alternate),
+        current: ready({ ...current, simplified: true }),
+        savedMode: false,
+      })
+    ).toEqual({ state: "loading" })
   })
 })

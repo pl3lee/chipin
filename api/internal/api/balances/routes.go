@@ -145,10 +145,7 @@ func (h Handler) groupBalances(ctx context.Context, input *GroupBalancesInput) (
 	if parseErr != nil {
 		return nil, parseErr
 	}
-	simplify, simplifyErr := optionalSimplify(input.Simplify)
-	if simplifyErr != nil {
-		return nil, simplifyErr
-	}
+	simplify := optionalSimplify(input.Simplify)
 
 	result, balanceErr := h.service.GetGroupBalances(ctx, balanceservice.GroupBalancesInput{
 		GroupID:         groupID,
@@ -211,18 +208,16 @@ func (h Handler) settleUp(ctx context.Context, input *SettleUpInput) (*SettleUpO
 	return &SettleUpOutput{Body: newSettleUpResponseBody(result)}, nil
 }
 
-func optionalSimplify(value string) (*bool, error) {
+func optionalSimplify(value string) *bool {
 	switch value {
-	case "":
-		return nil, nil
 	case "true":
 		simplify := true
-		return &simplify, nil
+		return &simplify
 	case "false":
 		simplify := false
-		return &simplify, nil
+		return &simplify
 	default:
-		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "simplify must be true or false")
+		return nil
 	}
 }
 
