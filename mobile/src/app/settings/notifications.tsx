@@ -60,7 +60,6 @@ function PreferenceRow({
   detail,
   disabled,
   label,
-  muted = false,
   onChange,
   testID,
   value,
@@ -68,7 +67,6 @@ function PreferenceRow({
   detail: string
   disabled: boolean
   label: string
-  muted?: boolean
   onChange: (value: boolean) => void
   testID: string
   value: boolean
@@ -86,15 +84,13 @@ function PreferenceRow({
         flexDirection: "row",
         gap: 12,
         minHeight: 56,
-        opacity: pressed || disabled ? 0.65 : muted ? 0.55 : 1,
+        opacity: pressed || disabled ? 0.65 : 1,
         paddingHorizontal: 14,
         paddingVertical: 12,
       })}
     >
       <View style={{ flex: 1, gap: 2 }}>
-        <AppText tone={muted ? "muted" : "ink"} variant="body">
-          {label}
-        </AppText>
+        <AppText variant="body">{label}</AppText>
         <AppText tone="muted" variant="caption">
           {detail}
         </AppText>
@@ -258,7 +254,6 @@ export default function NotificationsScreen() {
                 detail={row.detail}
                 disabled={savePreferences.isPending}
                 key={row.key}
-                muted={permission !== "granted"}
                 label={row.label}
                 onChange={(value) => void toggle(row.key, value)}
                 testID={`notification-switch-${row.key}`}
@@ -272,7 +267,9 @@ export default function NotificationsScreen() {
               tone="muted"
               variant="small"
             >
-              Saved. We will use these once notifications are on.
+              {savePreferences.isPending
+                ? "Saving…"
+                : "Saved. We will use these once notifications are on."}
             </AppText>
           ) : null}
         </View>

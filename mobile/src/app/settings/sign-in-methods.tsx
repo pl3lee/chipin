@@ -3,10 +3,12 @@ import { isSignInMethodsUnavailable } from "@chipin/core/person"
 import {
   disconnectSignInMethodDescription,
   disconnectSignInMethodTitle,
-  onlySignInMethodPill,
+  ONLY_SIGN_IN_METHOD_PILL,
   onlySignInMethodReason,
   resolveSignInConnectUrl,
+  SIGN_IN_BROWSER_OPEN_FAILED_MESSAGE,
   signInConnectUnavailableMessage,
+  signInProviderLabel,
 } from "@chipin/core/sign-in-methods"
 import { useQueryClient } from "@tanstack/react-query"
 import * as AppleAuthentication from "expo-apple-authentication"
@@ -42,7 +44,6 @@ import {
   type ConnectReturn,
   connectResultMessage,
   methodDetail,
-  providerLabel,
   readConnectReturn,
   signInMethodErrorMessage,
 } from "@/lib/sign-in-methods"
@@ -190,7 +191,7 @@ export default function SignInMethodsScreen() {
         pendingState.current = null
         setRowErrors((current) => ({
           ...current,
-          [provider]: signInConnectUnavailableMessage(provider),
+          [provider]: SIGN_IN_BROWSER_OPEN_FAILED_MESSAGE,
         }))
         return
       }
@@ -259,7 +260,7 @@ export default function SignInMethodsScreen() {
       await disconnectMethod.mutateAsync({ provider: method.provider })
       await queryClient.invalidateQueries()
       setMessage({
-        text: `${providerLabel(method.provider)} disconnected.`,
+        text: `${signInProviderLabel(method.provider)} disconnected.`,
         tone: "success",
       })
     } catch (error) {
@@ -281,7 +282,7 @@ export default function SignInMethodsScreen() {
         {
           onPress: () => void disconnect(method),
           style: "destructive",
-          text: `Disconnect ${providerLabel(method.provider)}`,
+          text: `Disconnect ${signInProviderLabel(method.provider)}`,
         },
       ],
       { cancelable: true }
@@ -339,10 +340,10 @@ export default function SignInMethodsScreen() {
             const rowError = rowErrors[method.provider]
             return (
               <SettingsRow
-                badge={onlyMethod ? onlySignInMethodPill : undefined}
+                badge={onlyMethod ? ONLY_SIGN_IN_METHOD_PILL : undefined}
                 detail={methodDetail(method)}
                 key={method.provider}
-                label={providerLabel(method.provider)}
+                label={signInProviderLabel(method.provider)}
                 note={
                   rowError
                     ? rowError

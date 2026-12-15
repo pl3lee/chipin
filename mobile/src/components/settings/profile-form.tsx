@@ -7,8 +7,8 @@ import {
 } from "@chipin/core/profile-discard"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
-import { usePreventRemove } from "expo-router"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useFocusEffect, usePreventRemove } from "expo-router"
+import { useCallback, useRef, useState } from "react"
 import { BackHandler, View } from "react-native"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { ConfirmSheet } from "@/components/confirm-sheet"
@@ -80,22 +80,24 @@ export function ProfileForm({
     })
   }
 
-  useEffect(() => {
-    if (!isDirty) {
-      return undefined
-    }
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => {
-        askDiscard(() => {
-          disablePrevention()
-          onBack()
-        })
-        return true
+  useFocusEffect(
+    useCallback(() => {
+      if (!isDirty) {
+        return undefined
       }
-    )
-    return () => subscription.remove()
-  }, [askDiscard, disablePrevention, isDirty, onBack])
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          askDiscard(() => {
+            disablePrevention()
+            onBack()
+          })
+          return true
+        }
+      )
+      return () => subscription.remove()
+    }, [askDiscard, disablePrevention, isDirty, onBack])
+  )
 
   const save = async () => {
     const error = validateProfileName(name)

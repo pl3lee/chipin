@@ -83,6 +83,17 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
     }
   }, [blocker, blocker.state])
 
+  useEffect(() => {
+    if (!isDirty) {
+      return undefined
+    }
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+    }
+    window.addEventListener("beforeunload", warnBeforeUnload)
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload)
+  }, [isDirty])
+
   const save = async () => {
     const error = validateName(name)
     setNameError(error)
@@ -199,13 +210,7 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel
-              onClick={() => {
-                if (blocker.state === "blocked") {
-                  blocker.reset()
-                }
-              }}
-            >
+            <AlertDialogCancel>
               {DISCARD_PROFILE_KEEP_EDITING}
             </AlertDialogCancel>
             <AlertDialogAction

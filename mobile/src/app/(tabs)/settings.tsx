@@ -1,3 +1,4 @@
+import { friendlyErrorMessage } from "@chipin/core/errors"
 import { isSignInMethodsUnavailable } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
@@ -39,11 +40,9 @@ export default function SettingsScreen() {
   const [busyAction, setBusyAction] = useState<
     "changeServer" | "signOut" | null
   >(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const confirmChangeServer = () => {
-    if (busyAction !== null) {
-      return
-    }
     Alert.alert(
       "Change server?",
       "You will be signed out and this device will forget the server.",
@@ -51,11 +50,19 @@ export default function SettingsScreen() {
         { style: "cancel", text: "Cancel" },
         {
           onPress: () => {
+            setActionError(null)
             setBusyAction("changeServer")
             void actions
               .changeServer()
               .then(() => router.replace("/connect?ownServer=1"))
-              .catch(() => {})
+              .catch((error: unknown) =>
+                setActionError(
+                  friendlyErrorMessage(
+                    error,
+                    "Could not change server. Try again."
+                  )
+                )
+              )
               .finally(() => setBusyAction(null))
           },
           style: "destructive",
@@ -67,9 +74,6 @@ export default function SettingsScreen() {
   }
 
   const confirmSignOut = () => {
-    if (busyAction !== null) {
-      return
-    }
     Alert.alert(
       "Sign out?",
       "You can sign in again with the same server.",
@@ -77,10 +81,15 @@ export default function SettingsScreen() {
         { style: "cancel", text: "Cancel" },
         {
           onPress: () => {
+            setActionError(null)
             setBusyAction("signOut")
             void actions
               .signOut()
-              .catch(() => {})
+              .catch((error: unknown) =>
+                setActionError(
+                  friendlyErrorMessage(error, "Could not sign out. Try again.")
+                )
+              )
               .finally(() => setBusyAction(null))
           },
           style: "destructive",
@@ -129,6 +138,8 @@ export default function SettingsScreen() {
         />
       ) : null}
 
+      {actionError ? <ErrorNotice message={actionError} /> : null}
+
       <SettingsGroup>
         <SettingsRow
           detail="Schedules that create expenses for you"
@@ -171,6 +182,7 @@ export default function SettingsScreen() {
         <SettingsRow label={origin} />
         <SettingsRow
           accessibilityHint="Signs out and forgets this server"
+          disabled={busyAction !== null}
           label={
             busyAction === "changeServer" ? "Changing server…" : "Change server"
           }
@@ -187,6 +199,7 @@ export default function SettingsScreen() {
         <SettingsRow
           accessibilityHint="Signs out and keeps the server"
           destructive
+          disabled={busyAction !== null}
           label={busyAction === "signOut" ? "Signing out…" : "Sign out"}
           loading={busyAction === "signOut"}
           onPress={confirmSignOut}

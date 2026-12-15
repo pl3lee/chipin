@@ -9,14 +9,6 @@ export const CONNECT_CODE_PARAM = "connect_code"
 export const CONNECT_RESULT_PARAM = "connect"
 export const CONNECTED_MESSAGE = "Connected. You can sign in with it now."
 
-const providerLabels: Record<string, string> = {
-  apple: "Apple",
-  google: "Google",
-}
-
-export const providerLabel = (provider: string): string =>
-  providerLabels[provider] ?? provider
-
 export const methodAddress = (method: SignInMethod): string => {
   if (!method.connected) {
     return "Not connected"

@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest"
 import {
   disconnectSignInMethodDescription,
   disconnectSignInMethodTitle,
-  onlySignInMethodPill,
   onlySignInMethodReason,
   resolveSignInConnectUrl,
+  SIGN_IN_BROWSER_OPEN_FAILED_MESSAGE,
   signInConnectUnavailableMessage,
   signInProviderLabel,
 } from "./sign-in-methods"
@@ -75,8 +75,10 @@ describe("sign-in method copy", () => {
     expect(signInProviderLabel("github")).toBe("github")
   })
 
-  it("says connected is the only sign-in method", () => {
-    expect(onlySignInMethodPill).toBe("Connected · your only sign-in method")
+  it("says when no browser could be opened on this phone", () => {
+    expect(SIGN_IN_BROWSER_OPEN_FAILED_MESSAGE).toBe(
+      "Could not open a browser on this phone. Try again."
+    )
   })
 
   it("names the provider in the only-method reason", () => {

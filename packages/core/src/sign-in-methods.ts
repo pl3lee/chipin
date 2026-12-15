@@ -6,7 +6,7 @@ const providerLabels: Record<string, string> = {
 export const signInProviderLabel = (provider: string): string =>
   providerLabels[provider] ?? provider
 
-export const onlySignInMethodPill = "Connected · your only sign-in method"
+export const ONLY_SIGN_IN_METHOD_PILL = "Connected · your only sign-in method"
 
 export const onlySignInMethodReason = (provider: string): string =>
   `Connect another method before you can disconnect ${signInProviderLabel(provider)}.`
@@ -23,6 +23,9 @@ export const disconnectSignInMethodDescription = (
 
 export const signInConnectUnavailableMessage = (provider: string): string =>
   `${signInProviderLabel(provider)} sign-in is not set up on this server.`
+
+export const SIGN_IN_BROWSER_OPEN_FAILED_MESSAGE =
+  "Could not open a browser on this phone. Try again."
 
 export const resolveSignInConnectUrl = (
   startUrl: string,

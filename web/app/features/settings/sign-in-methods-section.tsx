@@ -2,10 +2,11 @@ import { isSignInMethodsUnavailable } from "@chipin/core/person"
 import {
   disconnectSignInMethodDescription,
   disconnectSignInMethodTitle,
-  onlySignInMethodPill,
+  ONLY_SIGN_IN_METHOD_PILL,
   onlySignInMethodReason,
   resolveSignInConnectUrl,
   signInConnectUnavailableMessage,
+  signInProviderLabel,
 } from "@chipin/core/sign-in-methods"
 import { useQueryClient } from "@tanstack/react-query"
 import { KeyRound } from "lucide-react"
@@ -38,7 +39,6 @@ import {
   CONNECTED_MESSAGE,
   connectFailureMessage,
   methodAddress,
-  providerLabel,
   type SignInMethod,
   signInMethodErrorMessage,
 } from "./sign-in-methods"
@@ -148,7 +148,7 @@ export function SignInMethodsSection() {
     try {
       await disconnectProvider.mutateAsync({ provider: method.provider })
       await queryClient.invalidateQueries()
-      toast.success(`${providerLabel(method.provider)} disconnected.`)
+      toast.success(`${signInProviderLabel(method.provider)} disconnected.`)
     } catch (error) {
       setRefusal(signInMethodErrorMessage(error))
     } finally {
@@ -208,7 +208,7 @@ export function SignInMethodsSection() {
               >
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-sm">
-                    {providerLabel(method.provider)}
+                    {signInProviderLabel(method.provider)}
                   </p>
                   <p className="truncate text-muted-foreground text-sm">
                     {methodAddress(method)}
@@ -220,7 +220,7 @@ export function SignInMethodsSection() {
                   ) : null}
                   {soleConnected ? (
                     <>
-                      <Badge className="mt-2">{onlySignInMethodPill}</Badge>
+                      <Badge className="mt-2">{ONLY_SIGN_IN_METHOD_PILL}</Badge>
                       <p className="mt-3 border-border border-t pt-3 text-muted-foreground text-xs">
                         {onlySignInMethodReason(method.provider)}
                       </p>
@@ -300,7 +300,7 @@ export function SignInMethodsSection() {
               variant="destructive"
             >
               {confirming
-                ? `Disconnect ${providerLabel(confirming.provider)}`
+                ? `Disconnect ${signInProviderLabel(confirming.provider)}`
                 : "Disconnect"}
             </Button>
           </DialogFooter>

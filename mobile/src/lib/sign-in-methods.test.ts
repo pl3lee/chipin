@@ -6,7 +6,6 @@ import {
   appleConnectRequest,
   connectResultMessage,
   methodDetail,
-  providerLabel,
   readConnectReturn,
   signInMethodErrorMessage,
 } from "./sign-in-methods"
@@ -18,13 +17,6 @@ const refusal = (key: string, status = 409) =>
     status,
     statusText: "Conflict",
   })
-
-describe("providerLabel", () => {
-  it("names the providers this server offers", () => {
-    expect(providerLabel("google")).toBe("Google")
-    expect(providerLabel("apple")).toBe("Apple")
-  })
-})
 
 describe("methodDetail", () => {
   it("shows the address a connected provider proved", () => {
