@@ -20,9 +20,8 @@ tags: [account]
 - pressKey: Enter
 - tapOn: "Add friend"
 - extendedWaitUntil:
-    visible: "Friend added"
+    visible: "Wren Diaz is on your list[.] Add an expense with them, or share an invite so they can sign in[.]"
     timeout: 20000
-- tapOn: "OK"
 - runFlow:
     file: ../subflows/row.yaml
     env:

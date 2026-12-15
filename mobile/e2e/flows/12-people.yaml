@@ -138,6 +138,10 @@ tags: [people]
 - runFlow: ../subflows/back.yaml
 
 # Reminders are a row under Settle up.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Add friend"
 - extendedWaitUntil:
     visible: "Add friend"
     timeout: 20000
@@ -221,6 +225,10 @@ tags: [people]
 
 # Removing a friend keeps every shared expense.
 - runFlow: ../subflows/back.yaml
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Add friend"
 - extendedWaitUntil:
     visible: "Add friend"
     timeout: 20000
@@ -244,6 +252,10 @@ tags: [people]
     timeout: 20000
 - assertVisible: "Nana is no longer a friend[.]"
 - tapOn: "OK"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Add friend"
 - extendedWaitUntil:
     visible: "Add friend"
     timeout: 20000
