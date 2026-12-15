@@ -1,9 +1,9 @@
 import { ADD_FRIEND_PARAM, addFriendRequested } from "@chipin/core/first-run"
 import { friendSections, outstandingBalances } from "@chipin/core/friend"
-import type { FriendBalanceBody } from "@chipin/core/generated/model"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
 import { View } from "react-native"
+import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
@@ -31,9 +31,6 @@ export default function FriendsScreen() {
 
   const friends = successData(friendsQuery.data?.data)?.friends ?? []
   const balanceLines = successData(balancesQuery.data?.data)?.friends ?? []
-  const balancesByPerson = new Map<string, FriendBalanceBody>(
-    balanceLines.map((line) => [line.person.id, line])
-  )
   const error = friendsQuery.error ?? balancesQuery.error
   const loading = friendsQuery.isLoading || balancesQuery.isLoading
   const sections = friendSections(friends, balanceLines)
@@ -80,27 +77,32 @@ export default function FriendsScreen() {
             />
           ) : null}
 
-          {!error && friends.length > 0
-            ? sections.map((group) => (
-                <View key={group.title}>
-                  <SectionLabel>{group.title}</SectionLabel>
-                  <ListCard>
-                    {group.friends.map((friend) => (
-                      <PersonRow
-                        balances={outstandingBalances(
-                          balancesByPerson.get(friend.id)?.balances
-                        )}
-                        converted={balancesByPerson.get(friend.id)?.converted}
-                        email={friend.email}
-                        key={friend.id}
-                        onPress={() => router.push(`/friend/${friend.id}`)}
-                        person={friend}
-                      />
+          {!error && friends.length > 0 ? (
+            <ListCard>
+              <View>
+                {sections.map((group, groupIndex) => (
+                  <View key={group.title}>
+                    {groupIndex > 0 ? <Divider /> : null}
+                    <View style={{ paddingHorizontal: 14, paddingTop: 12 }}>
+                      <SectionLabel>{group.title}</SectionLabel>
+                    </View>
+                    {group.rows.map(({ balanceLine, friend }, rowIndex) => (
+                      <View key={friend.id}>
+                        {rowIndex > 0 ? <Divider /> : null}
+                        <PersonRow
+                          balances={outstandingBalances(balanceLine?.balances)}
+                          converted={balanceLine?.converted}
+                          email={friend.email}
+                          onPress={() => router.push(`/friend/${friend.id}`)}
+                          person={friend}
+                        />
+                      </View>
                     ))}
-                  </ListCard>
-                </View>
-              ))
-            : null}
+                  </View>
+                ))}
+              </View>
+            </ListCard>
+          ) : null}
         </>
       )}
 

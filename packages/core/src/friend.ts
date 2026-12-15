@@ -68,10 +68,6 @@ export const friendBalanceDirection = (
   return "settled"
 }
 
-export const friendOwesMe = (
-  balances: readonly MoneyBody[] | null | undefined
-): boolean => friendBalanceDirection(balances) === "owed"
-
 export type FriendRemindAmount = {
   amountMinor: number
   currency: string
@@ -135,18 +131,24 @@ export const friendRemindLabel = (
     .join("")
 }
 
+export type FriendSectionRow<Friend> = {
+  balanceLine: FriendBalanceBody | undefined
+  friend: Friend
+}
+
 export type FriendSection<Friend> = {
   direction: FriendBalanceDirection
-  friends: Friend[]
+  rows: FriendSectionRow<Friend>[]
   title: string
 }
 
+// A friend without a balance line counts as settled.
 export const friendSections = <Friend extends { id: string }>(
   friends: readonly Friend[],
-  balances: readonly FriendBalanceBody[] | null | undefined
+  balances: readonly FriendBalanceBody[]
 ): FriendSection<Friend>[] => {
   const balancesByPerson = new Map(
-    (balances ?? []).map((line) => [line.person.id, line])
+    balances.map((line) => [line.person.id, line])
   )
   const sections: ReadonlyArray<{
     direction: FriendBalanceDirection
@@ -159,14 +161,20 @@ export const friendSections = <Friend extends { id: string }>(
   return sections
     .map(({ direction, title }) => ({
       direction,
-      friends: friends.filter(
-        (friend) =>
-          friendBalanceDirection(balancesByPerson.get(friend.id)?.balances) ===
-          direction
-      ),
+      rows: friends
+        .filter(
+          (friend) =>
+            friendBalanceDirection(
+              balancesByPerson.get(friend.id)?.balances
+            ) === direction
+        )
+        .map((friend) => ({
+          balanceLine: balancesByPerson.get(friend.id),
+          friend,
+        })),
       title,
     }))
-    .filter((section) => section.friends.length > 0)
+    .filter((section) => section.rows.length > 0)
 }
 
 export const friendBalanceLines = (

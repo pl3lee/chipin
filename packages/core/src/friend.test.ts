@@ -3,7 +3,6 @@ import {
   friendBalanceClaims,
   friendBalanceDirection,
   friendBalanceLines,
-  friendOwesMe,
   friendRemindAmounts,
   friendRemindLabel,
   friendRemindLabelParts,
@@ -76,14 +75,12 @@ describe("friendBalanceDirection", () => {
         { amount_minor: 12773, currency: "EUR" },
       ])
     ).toBe("owed")
-    expect(friendOwesMe([{ amount_minor: 12773, currency: "EUR" }])).toBe(true)
     expect(
       friendBalanceDirection([{ amount_minor: -1, currency: "USD" }])
     ).toBe("owe")
     expect(friendBalanceDirection([{ amount_minor: 0, currency: "USD" }])).toBe(
       "settled"
     )
-    expect(friendOwesMe(null)).toBe(false)
   })
 })
 
@@ -169,8 +166,10 @@ describe("friendSections", () => {
       "Settled",
     ])
     expect(
-      sections.map((section) => section.friends.map((friend) => friend.id))
+      sections.map((section) => section.rows.map((row) => row.friend.id))
     ).toEqual([["mixed"], ["owe"], ["even", "ghost"]])
+    expect(sections[0]?.rows[0]?.balanceLine?.person.id).toBe("mixed")
+    expect(sections[2]?.rows[1]?.balanceLine).toBeUndefined()
   })
 
   it("omits the You owe section when nobody is only owed by me", () => {

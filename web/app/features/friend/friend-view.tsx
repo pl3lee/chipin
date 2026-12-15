@@ -4,6 +4,7 @@ import {
   type FriendBalanceLine,
   friendBalanceClaims,
   friendBalanceLines,
+  friendRemindLabel,
   friendRemindLabelParts,
   friendShortName,
 } from "@chipin/core/friend"
@@ -14,7 +15,6 @@ import {
   ArrowLeftRight,
   BellRing,
   CalendarPlus,
-  ChevronRight,
   HandCoins,
   MoreHorizontal,
   Pencil,
@@ -335,6 +335,9 @@ export function FriendView() {
           </div>
           {remindParts.length > 0 ? (
             <button
+              aria-label={
+                friendRemindLabel(firstName, body.balances) ?? undefined
+              }
               className="inline-flex min-h-11 items-center gap-2 px-1 text-left text-primary text-sm transition-opacity hover:opacity-80 disabled:opacity-60"
               disabled={remindMutation.isPending}
               onClick={() => void remind()}
@@ -344,19 +347,20 @@ export function FriendView() {
               <span className="flex-1">
                 {remindMutation.isPending
                   ? "Sending..."
-                  : remindParts.map((part) =>
+                  : remindParts.map((part, index) =>
                       part.kind === "text" ? (
-                        <span key={part.text}>{part.text}</span>
+                        // biome-ignore lint/suspicious/noArrayIndexKey: label parts are in a fixed order
+                        <span key={index}>{part.text}</span>
                       ) : (
                         <Money
+                          // biome-ignore lint/suspicious/noArrayIndexKey: label parts are in a fixed order
+                          key={index}
                           amountMinor={part.amountMinor}
                           currency={part.currency}
-                          key={part.currency}
                         />
                       )
                     )}
               </span>
-              <ChevronRight className="size-4 shrink-0" />
             </button>
           ) : null}
         </div>

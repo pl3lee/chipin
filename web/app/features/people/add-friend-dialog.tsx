@@ -3,11 +3,13 @@ import {
   type FriendFormErrors,
   type FriendInput,
   friendAddedMessage,
+  friendDiscardCopy,
+  friendFormIsDirty,
   validateFriendInput,
 } from "@chipin/core/friend-form"
 import { useQueryClient } from "@tanstack/react-query"
 import { UserPlus } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   AlertDialog,
@@ -52,7 +54,15 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
   const [errors, setErrors] = useState<FriendFormErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [discardOpen, setDiscardOpen] = useState(false)
+  const formGeneration = useRef(0)
   const createFriend = usePostV1Friends()
+  const saving = createFriend.isPending
+
+  useEffect(() => {
+    if (open) {
+      formGeneration.current += 1
+    }
+  }, [open])
 
   const finishClose = () => {
     setDiscardOpen(false)
@@ -63,9 +73,10 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
   }
 
   const requestClose = () => {
-    const hasUnsavedFriend =
-      input.name.trim() !== "" || input.email.trim() !== ""
-    if (hasUnsavedFriend) {
+    if (saving) {
+      return
+    }
+    if (friendFormIsDirty(input)) {
       setDiscardOpen(true)
       return
     }
@@ -73,6 +84,9 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
   }
 
   const submit = async () => {
+    if (saving) {
+      return
+    }
     const nextErrors = validateFriendInput(input)
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) {
@@ -80,16 +94,22 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
     }
 
     setFormError(null)
+    const generation = formGeneration.current
     try {
       const created = await createFriend.mutateAsync({
         data: addFriendBody(input),
       })
       const person = successData(created.data)
       await queryClient.invalidateQueries()
+      if (formGeneration.current !== generation) {
+        return
+      }
       toast.success(friendAddedMessage(person?.name ?? input.name.trim()))
       finishClose()
     } catch (error) {
-      setFormError(errorMessage(error))
+      if (formGeneration.current === generation) {
+        setFormError(errorMessage(error))
+      }
     }
   }
 
@@ -129,6 +149,7 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
             <Input
               aria-invalid={Boolean(errors.name)}
               autoFocus
+              disabled={saving}
               id="add-friend-name"
               maxLength={80}
               onChange={(event) => {
@@ -155,6 +176,7 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
             <Input
               aria-invalid={Boolean(errors.email)}
               autoComplete="email"
+              disabled={saving}
               id="add-friend-email"
               onChange={(event) => {
                 setInput((current) => ({
@@ -187,7 +209,12 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
           )}
 
           <DialogFooter className="-mx-6 mt-1 -mb-4">
-            <Button onClick={requestClose} type="button" variant="outline">
+            <Button
+              disabled={saving}
+              onClick={requestClose}
+              type="button"
+              variant="outline"
+            >
               Cancel
             </Button>
             <Button disabled={createFriend.isPending} type="submit">
@@ -199,15 +226,15 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
       <AlertDialog onOpenChange={setDiscardOpen} open={discardOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Discard this friend?</AlertDialogTitle>
+            <AlertDialogTitle>{friendDiscardCopy.title}</AlertDialogTitle>
             <AlertDialogDescription>
-              Your changes will be lost.
+              {friendDiscardCopy.body}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogCancel>{friendDiscardCopy.cancel}</AlertDialogCancel>
             <AlertDialogAction onClick={finishClose} variant="destructive">
-              Discard
+              {friendDiscardCopy.confirm}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

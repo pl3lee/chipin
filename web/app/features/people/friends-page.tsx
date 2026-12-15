@@ -24,9 +24,6 @@ export function FriendsPage() {
   )
   const friends = successData(friendsQuery.data?.data)?.friends ?? []
   const balances = successData(balancesQuery.data?.data)?.friends ?? []
-  const balancesByPerson = new Map(
-    balances.map((line) => [line.person.id, line])
-  )
   const sections = friendSections(friends, balances)
   const loading = friendsQuery.isPending || balancesQuery.isPending
   const loadError = friendsQuery.error ?? balancesQuery.error
@@ -98,8 +95,7 @@ export function FriendsPage() {
                 {group.title}
               </h2>
               <ul className="border-border border-t">
-                {group.friends.map((friend) => {
-                  const line = balancesByPerson.get(friend.id)
+                {group.rows.map(({ balanceLine: line, friend }) => {
                   const active = outstandingBalances(line?.balances)
 
                   return (

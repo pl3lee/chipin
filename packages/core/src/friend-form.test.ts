@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest"
 import {
   addFriendBody,
   friendAddedMessage,
+  friendDiscardCopy,
+  friendFormIsDirty,
   validateFriendInput,
 } from "./friend-form"
 
@@ -26,6 +28,28 @@ describe("validateFriendInput", () => {
     expect(
       validateFriendInput({ email: "sam@example.com", name: "Sam" })
     ).toEqual({})
+  })
+})
+
+describe("friendFormIsDirty", () => {
+  it("is dirty when a name or email has unsaved text", () => {
+    expect(friendFormIsDirty({ email: "", name: "Sam" })).toBe(true)
+    expect(friendFormIsDirty({ email: " sam@example.com ", name: "" })).toBe(
+      true
+    )
+  })
+
+  it("is clean when both fields are blank", () => {
+    expect(friendFormIsDirty({ email: "  ", name: "" })).toBe(false)
+  })
+
+  it("owns the discard wording", () => {
+    expect(friendDiscardCopy).toEqual({
+      body: "Your changes will be lost.",
+      cancel: "Keep editing",
+      confirm: "Discard",
+      title: "Discard this friend?",
+    })
   })
 })
 

@@ -2,6 +2,7 @@ import { toConvertedAmount } from "@chipin/core/conversion"
 import {
   friendBalanceClaims,
   friendBalanceLines,
+  friendRemindLabel,
   friendRemindLabelParts,
   friendShortName,
 } from "@chipin/core/friend"
@@ -303,6 +304,9 @@ export default function FriendScreen() {
           />
           {remindParts.length > 0 ? (
             <Pressable
+              accessibilityLabel={
+                friendRemindLabel(firstName, body?.balances) ?? undefined
+              }
               accessibilityRole="button"
               accessibilityState={{ disabled: remindMutation.isPending }}
               disabled={remindMutation.isPending}
@@ -324,21 +328,22 @@ export default function FriendScreen() {
               <AppText style={{ flex: 1 }} tone="accent" variant="body">
                 {remindMutation.isPending
                   ? "Sending\u2026"
-                  : remindParts.map((part) =>
+                  : remindParts.map((part, index) =>
                       part.kind === "text" ? (
-                        <AppText key={part.text} tone="accent" variant="body">
+                        // biome-ignore lint/suspicious/noArrayIndexKey: label parts are in a fixed order
+                        <AppText key={index} tone="accent" variant="body">
                           {part.text}
                         </AppText>
                       ) : (
                         <Money
+                          // biome-ignore lint/suspicious/noArrayIndexKey: label parts are in a fixed order
+                          key={index}
                           amountMinor={part.amountMinor}
                           currency={part.currency}
-                          key={part.currency}
                         />
                       )
                     )}
               </AppText>
-              <Ionicons color={colors.muted} name="chevron-forward" size={18} />
             </Pressable>
           ) : null}
         </View>
