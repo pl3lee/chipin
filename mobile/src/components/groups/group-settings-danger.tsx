@@ -1,4 +1,5 @@
 import type { GroupBody } from "@chipin/core/generated/model"
+import { groupDeleteBlocker } from "@chipin/core/group-archive"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { View } from "react-native"
@@ -13,11 +14,11 @@ import { SettingsSection, SettingsSectionSkeleton } from "./settings-section"
 import { useGroupArchive } from "./use-group-archive"
 
 export function GroupSettingsDanger({
-  canDelete = true,
+  balancesSettled,
   group,
   onDeleted,
 }: {
-  canDelete?: boolean
+  balancesSettled: boolean
   group: GroupBody
   onDeleted: () => void
 }) {
@@ -30,6 +31,10 @@ export function GroupSettingsDanger({
   } | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const isArchived = group.archived_at !== null
+  const deleteBlocker = groupDeleteBlocker({
+    archived: isArchived,
+    balancesSettled,
+  })
 
   const deleteGroup = async () => {
     setMessage(null)
@@ -77,12 +82,10 @@ export function GroupSettingsDanger({
       <View style={{ gap: 8 }}>
         <AppText variant="small">Delete this group</AppText>
         <AppText tone="muted" variant="caption">
-          {isArchived
-            ? "Only possible when every balance is zero."
-            : "Archive this group before you delete it."}
+          {deleteBlocker ?? "Only possible when every balance is zero."}
         </AppText>
         <Button
-          disabled={remove.isPending || !isArchived || !canDelete}
+          disabled={remove.isPending || deleteBlocker !== null}
           label={remove.isPending ? "Deleting…" : "Delete group"}
           onPress={confirmDelete}
           variant="destructive"

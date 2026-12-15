@@ -266,6 +266,7 @@ test.describe("groups", () => {
 
     await page.getByRole("button", { name: "More actions" }).click()
     await page.getByRole("menuitem", { name: "Settings" }).click()
+    await expect(page.getByText("Settled up in this group.")).toBeVisible()
     await expect(
       page.getByRole("button", { name: "Delete group" })
     ).toBeDisabled()

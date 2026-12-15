@@ -412,9 +412,9 @@ is gone.
 `Money` shape: `{ "currency": "USD", "amount_minor": 1234 }`.
 
 Errors carry a stable machine-readable `key` and a `detail`; clients switch on `key`, never
-parse `detail`. An error with a known recovery also carries `recovery`, shown after `detail`. A 409 `balance_not_settled` is the exception in wording: its `detail` is a
-human sentence naming the unsettled balance, starting with a capital letter and ending with
-a full stop.
+parse `detail`. An error with a known recovery also carries `recovery`, shown after `detail`. A 409 `balance_not_settled` or `group_not_archived` is the exception in wording: its `detail` is a
+human sentence naming the unsettled balance or the step to take first, starting with a capital
+letter and ending with a full stop.
 
 ### Sign in with Apple
 

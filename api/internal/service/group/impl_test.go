@@ -332,7 +332,7 @@ func TestGroupServiceDeleteGroup(t *testing.T) {
 		group.ArchivedAt = &now
 		groupRepo.EXPECT().GetGroup(mock.Anything, groupID).Return(group, nil)
 		balanceChecker.EXPECT().IsGroupSettled(mock.Anything, groupID).Return(true, nil)
-		groupRepo.EXPECT().DeleteGroup(mock.Anything, groupID).Return(nil)
+		groupRepo.EXPECT().DeleteArchivedGroup(mock.Anything, groupID).Return(nil)
 
 		require.NoError(t, service.DeleteGroup(ctx, DeleteGroupInput{UserID: meID, GroupID: groupID}))
 	})

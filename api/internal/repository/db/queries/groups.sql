@@ -144,9 +144,9 @@ WHERE id = sqlc.arg(id)::uuid
 RETURNING id, name, kind, default_currency, simplify_debts, invite_token,
           created_by_user_id, archived_at, created_at, updated_at;
 
--- name: DeleteGroup :execrows
+-- name: DeleteArchivedGroup :execrows
 DELETE FROM groups
-WHERE id = sqlc.arg(id)::uuid;
+WHERE id = sqlc.arg(id)::uuid AND archived_at IS NOT NULL;
 
 -- name: ClearGroupMemberWeights :exec
 UPDATE group_members

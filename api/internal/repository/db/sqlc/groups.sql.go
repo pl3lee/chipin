@@ -222,13 +222,13 @@ func (q *Queries) CreateGroup(ctx context.Context, arg CreateGroupParams) (Group
 	return i, err
 }
 
-const deleteGroup = `-- name: DeleteGroup :execrows
+const deleteArchivedGroup = `-- name: DeleteArchivedGroup :execrows
 DELETE FROM groups
-WHERE id = $1::uuid
+WHERE id = $1::uuid AND archived_at IS NOT NULL
 `
 
-func (q *Queries) DeleteGroup(ctx context.Context, id pgtype.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteGroup, id)
+func (q *Queries) DeleteArchivedGroup(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteArchivedGroup, id)
 	if err != nil {
 		return 0, err
 	}

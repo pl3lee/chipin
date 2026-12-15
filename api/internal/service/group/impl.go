@@ -250,7 +250,7 @@ func (s *GroupServiceImpl) DeleteGroup(ctx context.Context, input DeleteGroupInp
 		return domaingroup.ErrBalanceNotSettled
 	}
 
-	if err := s.groupRepository.DeleteGroup(ctx, input.GroupID); err != nil {
+	if err := s.groupRepository.DeleteArchivedGroup(ctx, input.GroupID); err != nil {
 		return fmt.Errorf("delete group: %w", err)
 	}
 

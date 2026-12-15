@@ -86,7 +86,7 @@ export default function GroupSettingsScreen() {
     pending: alternateQuery.isPending,
     retry: () => void alternateQuery.refetch(),
   }
-  const canDeleteGroup =
+  const balancesSettled =
     balances != null &&
     (balances.members ?? []).every((member) =>
       (member.balances ?? []).every((balance) => balance.amount_minor === 0)
@@ -179,7 +179,7 @@ export default function GroupSettingsScreen() {
           />
           <GroupSettingsInvite group={group} />
           <GroupSettingsDanger
-            canDelete={canDeleteGroup}
+            balancesSettled={balancesSettled}
             group={group}
             onDeleted={() => router.replace("/(tabs)/groups")}
           />

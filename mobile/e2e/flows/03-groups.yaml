@@ -159,6 +159,10 @@ tags: [groups]
     file: ../subflows/down.yaml
     env:
       TARGET: "Archive group"
+- assertVisible: "Archive this group before you delete it[.]"
+- assertVisible:
+    text: "Delete group"
+    enabled: false
 - tapOn: "Archive group"
 - extendedWaitUntil:
     visible: "Unarchive group"
@@ -185,11 +189,9 @@ tags: [groups]
     file: ../subflows/top.yaml
     env:
       TARGET: "New group"
-- runFlow:
-    file: ../subflows/no-row.yaml
-    env:
-      ROW: "group-row"
-      NAME: "Beach house"
+- extendedWaitUntil:
+    notVisible: ".* archived group"
+    timeout: 20000
 
 # Cancelling a changed new-group form asks first, and Keep editing keeps the draft.
 - runFlow:
