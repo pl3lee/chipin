@@ -136,7 +136,8 @@ Mobile conventions, applied on every screen:
   layers (sheets, menus, dialogs, toasts) and form controls have a container. A row is tappable
   across its full width and shows a chevron when it opens a screen. A destructive section
   (Delete account) is its label, one muted line and the destructive action, with no box around
-  it.
+  it. Exactly one hairline separates two sections, and a section label that only repeats the
+  name of its tab or screen (Profile under the Profile tab) is left out, with its description.
 
 ### Landing `/` (signed out)
 
