@@ -358,9 +358,12 @@ func TestPeopleServiceSendReminder(t *testing.T) {
 	t.Run("direct reminder records reminder_sent for the person", func(t *testing.T) {
 		t.Parallel()
 
-		service, personRepo, _, recorder, _ := newTestService(t)
+		service, personRepo, _, recorder, balances := newTestService(t)
 		personRepo.EXPECT().GetPerson(mock.Anything, otherID).Return(person, nil)
 		personRepo.EXPECT().IsFriend(mock.Anything, meID, otherID).Return(true, nil)
+		balances.EXPECT().GetFriendBalance(mock.Anything, balanceservice.FriendBalanceInput{Me: meID, Other: otherID}).Return(balanceservice.FriendBalanceOutput{
+			Balances: []money.Money{{Currency: "USD", AmountMinor: -500}, {Currency: "CAD", AmountMinor: 200}},
+		}, nil)
 		recorder.EXPECT().Record(mock.Anything, mock.MatchedBy(func(input domainactivity.NewActivity) bool {
 			return input.Kind == domainactivity.KindReminderSent &&
 				input.ActorUserID == meID &&
@@ -382,9 +385,12 @@ func TestPeopleServiceSendReminder(t *testing.T) {
 		group := domaingroup.Group{ID: groupID, Name: "Flat", Members: []domaingroup.Member{
 			{User: domainuser.User{ID: meID}}, {User: person},
 		}}
-		service, personRepo, groupRepo, recorder, _ := newTestService(t)
+		service, personRepo, groupRepo, recorder, balances := newTestService(t)
 		personRepo.EXPECT().GetPerson(mock.Anything, otherID).Return(person, nil)
 		groupRepo.EXPECT().GetGroup(mock.Anything, groupID).Return(group, nil)
+		balances.EXPECT().GetGroupBalances(mock.Anything, balanceservice.GroupBalancesInput{GroupID: groupID, ViewerID: meID}).Return(balanceservice.GroupBalancesOutput{
+			Debts: []balanceservice.Debt{{From: person, To: domainuser.User{ID: meID}, Currency: "USD", AmountMinor: 200}},
+		}, nil)
 		recorder.EXPECT().Record(mock.Anything, mock.MatchedBy(func(input domainactivity.NewActivity) bool {
 			return input.Kind == domainactivity.KindReminderSent &&
 				input.GroupID == groupID &&
@@ -393,6 +399,44 @@ func TestPeopleServiceSendReminder(t *testing.T) {
 		})).Return(domainactivity.Activity{}, nil)
 
 		require.NoError(t, service.SendReminder(ctx, SendReminderInput{UserID: meID, PersonID: otherID, GroupID: groupID, ViaAgent: true}))
+	})
+
+	for _, tt := range []struct {
+		name     string
+		balances []money.Money
+	}{
+		{name: "settled friend"},
+		{name: "I only owe the friend", balances: []money.Money{{Currency: "USD", AmountMinor: -500}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			service, personRepo, _, _, balances := newTestService(t)
+			personRepo.EXPECT().GetPerson(mock.Anything, otherID).Return(person, nil)
+			personRepo.EXPECT().IsFriend(mock.Anything, meID, otherID).Return(true, nil)
+			balances.EXPECT().GetFriendBalance(mock.Anything, balanceservice.FriendBalanceInput{Me: meID, Other: otherID}).Return(balanceservice.FriendBalanceOutput{
+				Balances: tt.balances,
+			}, nil)
+
+			require.ErrorIs(t, service.SendReminder(ctx, SendReminderInput{UserID: meID, PersonID: otherID}), domainperson.ErrNoDebtToRemind)
+		})
+	}
+
+	t.Run("a group debt to somebody else does not allow a reminder", func(t *testing.T) {
+		t.Parallel()
+		groupID := uuid.MustParse("0195df03-b401-7000-8000-00000000b004")
+		thirdID := uuid.MustParse("0195df03-b401-7000-8000-00000000b003")
+		group := domaingroup.Group{ID: groupID, Members: []domaingroup.Member{
+			{User: domainuser.User{ID: meID}}, {User: person}, {User: domainuser.User{ID: thirdID}},
+		}}
+		service, personRepo, groupRepo, _, balances := newTestService(t)
+		personRepo.EXPECT().GetPerson(mock.Anything, otherID).Return(person, nil)
+		groupRepo.EXPECT().GetGroup(mock.Anything, groupID).Return(group, nil)
+		balances.EXPECT().GetGroupBalances(mock.Anything, balanceservice.GroupBalancesInput{GroupID: groupID, ViewerID: meID}).Return(balanceservice.GroupBalancesOutput{
+			Debts: []balanceservice.Debt{{From: person, To: domainuser.User{ID: thirdID}, Currency: "USD", AmountMinor: 200}},
+		}, nil)
+
+		require.ErrorIs(t, service.SendReminder(ctx, SendReminderInput{UserID: meID, PersonID: otherID, GroupID: groupID}), domainperson.ErrNoDebtToRemind)
 	})
 
 	t.Run("group reminder rejects a non member", func(t *testing.T) {

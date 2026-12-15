@@ -1,12 +1,29 @@
 import { expenseCategories } from "@chipin/core/category"
 import {
+  clearExpenseSearchFilters,
+  clearExpenseSearchText,
+  EXPENSE_KINDS,
+  type ExpenseKind,
+  type ExpenseSearchFilters,
+  expenseSearchClearFiltersLabel,
+  expenseSearchClearSearchLabel,
+  expenseSearchDateError,
+  expenseSearchEmptyActions,
+  expenseSearchHasFilters,
+  expenseSearchIsFiltered,
+  expenseSearchPeopleFilterLabel,
+  expenseSearchPeopleHint,
+  expenseSearchPlaceholder,
+  isExpenseKind,
+} from "@chipin/core/expense-search"
+import {
   Download,
   MoreHorizontal,
   Search,
   SlidersHorizontal,
   X,
 } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 
 import { ExpenseList } from "~/components/expense-list"
@@ -27,9 +44,7 @@ import {
 import {
   activeExpenseFilterChips,
   csvExportHref,
-  EMPTY_EXPENSES_FILTERS,
   type ExpenseFilterNames,
-  type ExpensesFilters,
   expenseListFilters,
   expensesSearchParams,
   parseExpensesSearch,
@@ -46,12 +61,16 @@ import { successData } from "~/lib/api-response"
 const selectClassName =
   "h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
 
-const KINDS = [
+const KIND_LABELS: Record<Exclude<ExpenseKind, "">, string> = {
+  conversion: "Conversions",
+  expense: "Expenses",
+  payment: "Payments",
+}
+
+const KINDS: { label: string; value: ExpenseKind }[] = [
   { label: "Everything", value: "" },
-  { label: "Expenses", value: "expense" },
-  { label: "Payments", value: "payment" },
-  { label: "Conversions", value: "conversion" },
-] as const
+  ...EXPENSE_KINDS.map((kind) => ({ label: KIND_LABELS[kind], value: kind })),
+]
 
 const filterLabelClassName = "block text-muted-foreground text-xs"
 
@@ -62,6 +81,15 @@ export default function AllExpensesRoute() {
     [searchParams]
   )
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [focusPersonFilter, setFocusPersonFilter] = useState(false)
+  const personSelectRef = useRef<HTMLSelectElement | null>(null)
+
+  useEffect(() => {
+    if (filtersOpen && focusPersonFilter) {
+      personSelectRef.current?.focus()
+      setFocusPersonFilter(false)
+    }
+  }, [filtersOpen, focusPersonFilter])
 
   const groupsQuery = useGetV1Groups({ include_archived: false })
   const friendsQuery = useGetV1Friends()
@@ -94,18 +122,17 @@ export default function AllExpensesRoute() {
     }
   }, [categories, friends, groups, me])
   const chips = activeExpenseFilterChips(filters, names)
+  const dateError = expenseSearchDateError(filters)
 
-  const update = (patch: Partial<ExpensesFilters>) => {
+  const update = (patch: Partial<ExpenseSearchFilters>) => {
     setSearchParams(expensesSearchParams({ ...filters, ...patch }), {
       preventScrollReset: true,
       replace: true,
     })
   }
 
-  const clearAll = () =>
-    setSearchParams(expensesSearchParams(EMPTY_EXPENSES_FILTERS), {
-      replace: true,
-    })
+  const clearFilters = () => update(clearExpenseSearchFilters(filters))
+  const emptyActions = expenseSearchEmptyActions(filters)
 
   return (
     <div className="space-y-4 pt-6 pb-16 lg:pb-0">
@@ -117,6 +144,7 @@ export default function AllExpensesRoute() {
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            aria-describedby="expense-search-hint"
             aria-label="Search expenses"
             className="h-11 pl-9"
             data-search-input
@@ -126,7 +154,7 @@ export default function AllExpensesRoute() {
                 event.currentTarget.blur()
               }
             }}
-            placeholder="Search expenses"
+            placeholder={expenseSearchPlaceholder}
             value={filters.q}
           />
         </div>
@@ -173,6 +201,7 @@ export default function AllExpensesRoute() {
                 <select
                   className={selectClassName}
                   onChange={(event) => update({ personId: event.target.value })}
+                  ref={personSelectRef}
                   value={filters.personId}
                 >
                   <option value="">Anyone</option>
@@ -208,7 +237,12 @@ export default function AllExpensesRoute() {
                   <span className={filterLabelClassName}>Kind</span>
                   <select
                     className={selectClassName}
-                    onChange={(event) => update({ kind: event.target.value })}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      update({
+                        kind: value === "" || isExpenseKind(value) ? value : "",
+                      })
+                    }}
                     value={filters.kind}
                   >
                     {KINDS.map((kind) => (
@@ -244,6 +278,11 @@ export default function AllExpensesRoute() {
                   />
                 </label>
               </div>
+              {dateError ? (
+                <p className="text-destructive text-sm" role="alert">
+                  {dateError}
+                </p>
+              ) : null}
 
               <span className="flex items-center gap-2 pt-1 text-sm">
                 <Checkbox
@@ -255,6 +294,14 @@ export default function AllExpensesRoute() {
                 />
                 Include deleted
               </span>
+              <Button
+                disabled={!expenseSearchHasFilters(filters)}
+                onClick={clearFilters}
+                type="button"
+                variant="ghost"
+              >
+                {expenseSearchClearFiltersLabel}
+              </Button>
             </div>
           </PopoverContent>
         </Popover>
@@ -274,17 +321,37 @@ export default function AllExpensesRoute() {
             <MoreHorizontal />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              render={
-                <a download href={csvExportHref(filters)} rel="noreferrer">
-                  <Download />
-                  Export CSV
-                </a>
-              }
-            />
+            {dateError ? (
+              <DropdownMenuItem disabled>
+                <Download />
+                Export CSV
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem
+                render={
+                  <a download href={csvExportHref(filters)} rel="noreferrer">
+                    <Download />
+                    Export CSV
+                  </a>
+                }
+              />
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <p className="text-muted-foreground text-xs" id="expense-search-hint">
+        {expenseSearchPeopleHint}{" "}
+        <button
+          className="font-medium text-primary underline underline-offset-2 hover:opacity-80"
+          onClick={() => {
+            setFocusPersonFilter(true)
+            setFiltersOpen(true)
+          }}
+          type="button"
+        >
+          {expenseSearchPeopleFilterLabel}
+        </button>
+      </p>
 
       {chips.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -304,17 +371,47 @@ export default function AllExpensesRoute() {
               </button>
             </span>
           ))}
-          <Button onClick={clearAll} size="xs" type="button" variant="ghost">
-            Clear all
+          <Button
+            onClick={clearFilters}
+            size="xs"
+            type="button"
+            variant="ghost"
+          >
+            {expenseSearchClearFiltersLabel}
           </Button>
         </div>
       ) : null}
 
-      <ExpenseList
-        filters={listFilters}
-        filtered={chips.length > 0 || filters.q.trim() !== ""}
-        showGroup
-      />
+      {dateError ? (
+        !filtersOpen && (
+          <p className="text-destructive text-sm" role="alert">
+            {dateError}
+          </p>
+        )
+      ) : (
+        <ExpenseList
+          filtered={expenseSearchIsFiltered(filters)}
+          filteredEmptyAction={
+            <div className="flex flex-wrap justify-center gap-2">
+              {emptyActions.clearSearch ? (
+                <Button
+                  onClick={() => update(clearExpenseSearchText(filters))}
+                  variant="outline"
+                >
+                  {expenseSearchClearSearchLabel}
+                </Button>
+              ) : null}
+              {emptyActions.clearFilters ? (
+                <Button onClick={clearFilters} variant="outline">
+                  {expenseSearchClearFiltersLabel}
+                </Button>
+              ) : null}
+            </div>
+          }
+          filters={listFilters}
+          showGroup
+        />
+      )}
     </div>
   )
 }

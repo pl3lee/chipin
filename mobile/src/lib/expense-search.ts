@@ -1,3 +1,8 @@
+import {
+  type ExpenseKind,
+  type ExpenseSearchFilters,
+  isExpenseKind,
+} from "@chipin/core/expense-search"
 import type {
   Expense,
   GetV1ExpensesParams,
@@ -5,30 +10,6 @@ import type {
 } from "@chipin/core/generated/model"
 
 import { formatShortDate } from "./date"
-
-export type ExpenseKind = "" | "conversion" | "expense" | "payment"
-
-export type ExpenseSearchFilters = {
-  category: string
-  dateFrom: string
-  dateTo: string
-  groupId: string
-  includeDeleted: boolean
-  kind: ExpenseKind
-  personId: string
-  q: string
-}
-
-export const EMPTY_EXPENSE_SEARCH_FILTERS: ExpenseSearchFilters = {
-  category: "",
-  dateFrom: "",
-  dateTo: "",
-  groupId: "",
-  includeDeleted: false,
-  kind: "",
-  personId: "",
-  q: "",
-}
 
 export type ExpenseSearchRouteParams = Record<
   string,
@@ -53,9 +34,6 @@ const stringParam = (params: ExpenseSearchRouteParams, key: string): string => {
   return (first ?? "").trim()
 }
 
-export const isKind = (value: string): value is Exclude<ExpenseKind, ""> =>
-  value === "conversion" || value === "expense" || value === "payment"
-
 export const parseExpenseSearchParams = (
   params: ExpenseSearchRouteParams
 ): ExpenseSearchFilters => {
@@ -70,7 +48,7 @@ export const parseExpenseSearchParams = (
     dateTo: isDateValue(dateTo) ? dateTo : "",
     groupId: stringParam(params, "groupId"),
     includeDeleted: deleted === "1" || deleted === "true",
-    kind: isKind(kind) ? kind : "",
+    kind: isExpenseKind(kind) ? kind : "",
     personId: stringParam(params, "personId"),
     q: stringParam(params, "q"),
   }
@@ -164,7 +142,7 @@ export const expenseFilterChips = (
       label: dateRangeLabel(filters.dateFrom, filters.dateTo),
     })
   }
-  if (isKind(filters.kind)) {
+  if (isExpenseKind(filters.kind)) {
     chips.push({ key: "kind", label: KIND_LABELS[filters.kind] })
   }
   if (filters.includeDeleted) {
@@ -193,16 +171,6 @@ export const removeExpenseFilter = (
       return { ...filters, personId: "" }
   }
 }
-
-export const hasExpenseFilters = (filters: ExpenseSearchFilters): boolean =>
-  filters.category !== "" ||
-  filters.dateFrom !== "" ||
-  filters.dateTo !== "" ||
-  filters.groupId !== "" ||
-  filters.includeDeleted ||
-  filters.kind !== "" ||
-  filters.personId !== "" ||
-  filters.q.trim() !== ""
 
 const MONTH_PATTERN = /^(\d{4})-(\d{2})$/
 

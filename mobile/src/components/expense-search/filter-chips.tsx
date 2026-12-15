@@ -1,3 +1,4 @@
+import { expenseSearchClearFiltersLabel } from "@chipin/core/expense-search"
 import { Ionicons } from "@expo/vector-icons"
 import { Pressable, View } from "react-native"
 
@@ -65,7 +66,7 @@ export function ExpenseFilterChips({
       ))}
       <Pressable
         accessible
-        accessibilityLabel="Clear all filters"
+        accessibilityLabel={expenseSearchClearFiltersLabel}
         accessibilityRole="button"
         hitSlop={8}
         onPress={onClear}
@@ -76,7 +77,7 @@ export function ExpenseFilterChips({
         })}
       >
         <AppText tone="accent" variant="small">
-          Clear all
+          {expenseSearchClearFiltersLabel}
         </AppText>
       </Pressable>
     </View>

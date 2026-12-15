@@ -30,6 +30,19 @@ export const validateFriendInput = (input: FriendInput): FriendFormErrors => {
   return errors
 }
 
+export const friendFormIsDirty = (input: FriendInput): boolean =>
+  input.name.trim() !== "" || input.email.trim() !== ""
+
+export const friendDiscardCopy = {
+  body: "Your changes will be lost.",
+  cancel: "Keep editing",
+  confirm: "Discard",
+  title: "Discard this friend?",
+} as const
+
+export const friendAddedMessage = (name: string): string =>
+  `${name.trim()} is on your list. Add an expense with them, or share an invite so they can sign in.`
+
 export const addFriendBody = (input: FriendInput): AddFriendRequestBody => {
   const email = input.email.trim()
 

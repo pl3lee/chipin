@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test"
 
 import { expectToast, openApp } from "./support/app"
-import { createTestUser, devApi, resetSeed } from "./support/harness"
+import { todayIso } from "./support/dates"
+import { apiJson, createTestUser, devApi, resetSeed } from "./support/harness"
 
 test.beforeAll(async () => {
   await resetSeed()
@@ -28,7 +29,25 @@ test.describe("friends", () => {
     await expect(alex).toContainText("€127.73")
     await expect(alex).toContainText("you owe")
     await expect(alex).toContainText("$780.31")
-    await expect(friendRow(page, "Grandma")).toContainText("settled up")
+    await expect(friendRow(page, "Grandma")).toContainText("Settled up")
+    const owesYouSection = page.locator("section").filter({
+      has: page.getByRole("heading", { level: 2, name: "Owes you" }),
+    })
+    await expect(owesYouSection).toBeVisible()
+    await expect(
+      owesYouSection.getByRole("link", { name: /Alex Chen/ })
+    ).toBeVisible()
+    await expect(
+      page.getByRole("heading", { level: 2, name: "You owe" })
+    ).toHaveCount(0)
+    await expect(friendRow(page, "Alex Chen")).toHaveCount(1)
+    const settledSection = page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { level: 2, name: "Settled" }) })
+    await expect(settledSection).toBeVisible()
+    await expect(
+      settledSection.getByRole("link", { name: /Grandma/ })
+    ).toBeVisible()
 
     await alex.getByRole("link", { name: /Alex Chen/ }).click()
     await expect(
@@ -56,9 +75,12 @@ test.describe("friends", () => {
     await dialog.getByLabel("Email (optional)").fill(email)
     await dialog.getByRole("button", { name: "Add friend" }).click()
 
-    await expectToast(page, `${name} is on the list.`)
+    await expectToast(
+      page,
+      `${name} is on your list. Add an expense with them, or share an invite so they can sign in.`
+    )
     await expect(friendRow(page, email)).toContainText(email)
-    await expect(friendRow(page, email)).toContainText("settled up")
+    await expect(friendRow(page, email)).toContainText("Settled up")
     const friends = await devApi.friends()
     expect(friends.some((friend) => friend.email === email)).toBe(true)
   })
@@ -70,14 +92,48 @@ test.describe("friends", () => {
     await dialog.getByLabel("Name").fill("Zoe Quinn")
     await dialog.getByRole("button", { name: "Add friend" }).click()
 
-    await expectToast(page, "Zoe Quinn is on the list as a placeholder.")
+    await expectToast(
+      page,
+      "Zoe Quinn is on your list. Add an expense with them, or share an invite so they can sign in."
+    )
     const row = friendRow(page, "Zoe Quinn")
     await expect(row).toContainText("Not signed up yet")
-    await expect(row).toContainText("settled up")
+    await expect(row).toContainText("Settled up")
     const friends = await devApi.friends()
     expect(
       friends.find((friend) => friend.name === "Zoe Quinn")?.is_placeholder
     ).toBe(true)
+  })
+
+  test("asks before closing a changed add friend dialog", async ({ page }) => {
+    await openApp(page, "/app/friends")
+    await page.getByRole("button", { name: "Add friend" }).click()
+    const dialog = page.getByRole("dialog", { name: "Add a friend" })
+    await dialog.getByLabel("Name").fill("Unsubmitted friend")
+
+    const discardPrompt = page.getByRole("alertdialog", {
+      name: "Discard this friend?",
+    })
+    const discardOverlay = page.locator('[data-slot="alert-dialog-overlay"]')
+
+    await page.setViewportSize({ height: 800, width: 1280 })
+    await dialog.getByRole("button", { name: "Cancel" }).click()
+    await expect(discardPrompt).toBeVisible()
+    await expect(discardPrompt).toHaveCSS("opacity", "1")
+    await expect(discardOverlay).toBeVisible()
+    await expect(discardOverlay).toHaveCSS("opacity", "1")
+    await discardPrompt.getByRole("button", { name: "Keep editing" }).click()
+    await expect(dialog).toBeVisible()
+
+    await page.setViewportSize({ height: 844, width: 390 })
+    await dialog.getByRole("button", { name: "Cancel" }).click()
+    await expect(discardPrompt).toBeVisible()
+    await expect(discardPrompt).toHaveCSS("opacity", "1")
+    await expect(discardOverlay).toBeVisible()
+    await expect(discardOverlay).toHaveCSS("opacity", "1")
+    await discardPrompt.getByRole("button", { name: "Discard" }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(friendRow(page, "Unsubmitted friend")).toHaveCount(0)
   })
 
   test("removes a settled friend", async ({ page }) => {
@@ -85,7 +141,11 @@ test.describe("friends", () => {
     await friendRow(page, "Grandma")
       .getByRole("link", { name: /Grandma/ })
       .click()
+    await expect(
+      page.getByRole("button", { name: /Remind Grandma about/ })
+    ).toHaveCount(0)
     await page.getByRole("button", { name: "More actions" }).click()
+    await expect(page.getByRole("menuitem", { name: "Remind" })).toHaveCount(0)
     await page.getByRole("menuitem", { name: "Remove friend" }).click()
 
     const confirm = page.getByRole("alertdialog", {
@@ -105,8 +165,7 @@ test.describe("friends", () => {
     await friendRow(page, "Sam Rivera")
       .getByRole("link", { name: /Sam Rivera/ })
       .click()
-    await page.getByRole("button", { name: "More actions" }).click()
-    await page.getByRole("menuitem", { name: "Remind" }).click()
+    await page.getByRole("button", { name: /Remind Sam about/ }).click()
 
     await expectToast(page, "Reminder sent to Sam Rivera.")
   })
@@ -132,5 +191,63 @@ test.describe("friends", () => {
     expect(
       friends.find((friend) => friend.email === "priya@example.com")?.name
     ).toBe("Priya N.")
+  })
+
+  test("offers Add expense beside Settle up, not in More actions", async ({
+    page,
+  }) => {
+    await openApp(page, "/app/friends")
+    await friendRow(page, "Sam Rivera")
+      .getByRole("link", { name: /Sam Rivera/ })
+      .click()
+    const header = page.locator("header").filter({
+      has: page.getByRole("button", { name: "Settle up" }),
+    })
+    await header.getByRole("button", { name: "Add expense" }).click()
+    await expect(
+      page.getByRole("dialog", { name: "Add expense" })
+    ).toBeVisible()
+    await page.keyboard.press("Escape")
+    await page.getByRole("button", { name: "More actions" }).click()
+    await expect(
+      page.getByRole("menuitem", { name: /Add expense/ })
+    ).toHaveCount(0)
+  })
+
+  test("links to every expense with a friend who has more than one page", async ({
+    page,
+  }) => {
+    const me = await devApi.me()
+    const sam = (await devApi.friends()).find(
+      (friend) => friend.name === "Sam Rivera"
+    )
+    if (!sam) {
+      throw new Error("the seed has no friend named Sam Rivera")
+    }
+    for (let index = 0; index < 51; index += 1) {
+      await apiJson("/v1/expenses", {
+        body: JSON.stringify({
+          category: "dining",
+          currency: "USD",
+          date: todayIso(),
+          description: `E2E see-all coffee ${index}`,
+          payers: [{ paid_minor: 100, person_id: me.id }],
+          split: {
+            method: "equal",
+            participants: [{ person_id: me.id }, { person_id: sam.id }],
+          },
+          total_minor: 100,
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      })
+    }
+    await openApp(page, `/app/friends/${sam.id}`)
+    await page.getByRole("link", { name: "See all expenses" }).click()
+    await expect(page).toHaveURL(/\/app\/expenses\?person=/)
+    await expect(
+      page.getByRole("heading", { level: 1, name: "All expenses" })
+    ).toBeVisible()
+    await expect(page.getByText("with Sam Rivera")).toBeVisible()
   })
 })

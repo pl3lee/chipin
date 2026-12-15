@@ -1,3 +1,7 @@
+import {
+  expenseSearchEmptyDescription,
+  expenseSearchEmptyTitle,
+} from "@chipin/core/expense-search"
 import type {
   Expense,
   GetV1ExpensesParams,
@@ -26,9 +30,13 @@ export type ListExpensesParams = GetV1ExpensesParams
 
 export type ExpenseListProps = {
   filters: ListExpensesParams
+  canAdd?: boolean
   emptyAction?: ReactNode
+  filteredEmptyAction?: ReactNode
   filtered?: boolean
+  footer?: (hasMore: boolean) => ReactNode
   showGroup?: boolean
+  singlePage?: boolean
 }
 
 const monthLabel = (month: string) => {
@@ -74,9 +82,13 @@ function ExpenseRowSkeleton() {
 
 export function ExpenseList({
   filters,
+  canAdd = true,
   emptyAction,
   filtered = false,
+  filteredEmptyAction,
+  footer,
   showGroup = false,
+  singlePage = false,
 }: ExpenseListProps) {
   const editor = useOptionalExpenseEditor()
   const me = useMe()
@@ -161,6 +173,7 @@ export function ExpenseList({
   useEffect(() => {
     const node = sentinelRef.current
     if (
+      singlePage ||
       !node ||
       !hasNextPage ||
       pagination.blocked ||
@@ -186,6 +199,7 @@ export function ExpenseList({
     isFetchingNextPage,
     pagination.blocked,
     query.isFetchNextPageError,
+    singlePage,
   ])
 
   if (state === "loading") {
@@ -211,9 +225,10 @@ export function ExpenseList({
   if (state === "empty" && filtered) {
     return (
       <EmptyState
-        description="Try another search or clear the filters."
+        action={filteredEmptyAction}
+        description={expenseSearchEmptyDescription}
         icon={SearchX}
-        title="No matching expenses"
+        title={expenseSearchEmptyTitle}
       />
     )
   }
@@ -223,7 +238,7 @@ export function ExpenseList({
       <EmptyState
         action={
           emptyAction ??
-          (editor ? (
+          (canAdd && editor ? (
             <Button
               onClick={() =>
                 editor.open({
@@ -240,7 +255,11 @@ export function ExpenseList({
             </Button>
           ) : undefined)
         }
-        description="Add the first one and ChipIn keeps the balances straight."
+        description={
+          canAdd
+            ? "Add the first one and ChipIn keeps the balances straight."
+            : undefined
+        }
         icon={ReceiptText}
         title="No expenses yet"
       />
@@ -304,6 +323,8 @@ export function ExpenseList({
           </Button>
         </div>
       ) : null}
+
+      {footer ? footer(hasNextPage) : null}
 
       <div aria-hidden className="h-px w-full" ref={sentinelRef} />
     </div>

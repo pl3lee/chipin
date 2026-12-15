@@ -1,4 +1,5 @@
 import { expenseEffect } from "@chipin/core/expense-effect"
+import { deletedExpenseLabel } from "@chipin/core/expense-search"
 import type { Expense } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { useRouter } from "expo-router"
@@ -28,15 +29,23 @@ const TEXT_GAP = 3
 const META_GAP = 8
 const TRAILING_GAP = 2
 
-const amountIn = (
-  amountMinor: number,
-  currency: string,
-  tone: MoneyTone,
+const amountIn = ({
+  amountMinor,
+  currency,
+  deleted = false,
+  tone,
+  variant,
+}: {
+  amountMinor: number
+  currency: string
+  deleted?: boolean
+  tone: MoneyTone
   variant: TextVariant
-): ReactNode => (
+}): ReactNode => (
   <Money
     amountMinor={amountMinor}
     currency={currency}
+    style={deleted ? { textDecorationLine: "line-through" } : undefined}
     tone={tone}
     variant={variant}
   />
@@ -46,7 +55,8 @@ const payerLine = (
   expense: Expense,
   meId: string,
   tone: MoneyTone,
-  variant: TextVariant
+  variant: TextVariant,
+  deleted = false
 ): ReactNode => {
   const payers = expense.payers ?? []
   const myPaid = payers
@@ -54,7 +64,18 @@ const payerLine = (
     .reduce((sum, payer) => sum + payer.paid_minor, 0)
 
   if (myPaid > 0) {
-    return <>You paid {amountIn(myPaid, expense.currency, tone, variant)}</>
+    return (
+      <>
+        You paid{" "}
+        {amountIn({
+          amountMinor: myPaid,
+          currency: expense.currency,
+          deleted,
+          tone,
+          variant,
+        })}
+      </>
+    )
   }
 
   if (payers.length === 0) {
@@ -67,7 +88,13 @@ const payerLine = (
   return (
     <>
       {names} paid{" "}
-      {amountIn(expense.total_minor, expense.currency, tone, variant)}
+      {amountIn({
+        amountMinor: expense.total_minor,
+        currency: expense.currency,
+        deleted,
+        tone,
+        variant,
+      })}
     </>
   )
 }
@@ -76,11 +103,18 @@ const paymentLine = (
   expense: Expense,
   meId: string,
   tone: MoneyTone,
-  variant: TextVariant
+  variant: TextVariant,
+  deleted = false
 ): ReactNode => {
   const sender = expense.payers?.[0]?.person
   const receiver = expense.shares?.[0]?.person
-  const amount = amountIn(expense.total_minor, expense.currency, tone, variant)
+  const amount = amountIn({
+    amountMinor: expense.total_minor,
+    currency: expense.currency,
+    deleted,
+    tone: deleted ? "muted" : tone,
+    variant,
+  })
 
   if (sender?.id === meId && receiver) {
     return (
@@ -121,20 +155,24 @@ export function ExpenseRow({
     highlight?.expenseId === expense.id ? highlight.kind : null
   const router = useRouter()
   const { colors } = useTheme()
+  const deleted = expense.deleted_at !== null
   const conversion = expense.kind === "conversion"
   const ledger = conversion || expense.kind === "payment"
   const effect = ledger ? null : expenseEffect(expense, meId)
-  const convertedAmount = expenseConvertedAmount(expense)
+  const convertedAmount = deleted ? null : expenseConvertedAmount(expense)
   const title = conversion
     ? expense.description
     : ledger
-      ? paymentLine(expense, meId, "ink", "heading")
+      ? paymentLine(expense, meId, "ink", "heading", deleted)
       : expense.description.trim() || "Expense"
-  const payer = ledger ? null : payerLine(expense, meId, "muted", "caption")
+  const payer = ledger
+    ? null
+    : payerLine(expense, meId, "muted", "caption", deleted)
   const claimPill = ledger
     ? null
     : (claimPillLabel(expense) ??
       (expense.needs_item_claim_confirmation ? "Confirm items" : null))
+  const statusPill = deleted ? deletedExpenseLabel : claimPill
   const group = showGroup && expense.group_name !== "" ? expense.group_name : ""
   const icon = conversion ? "conversion" : ledger ? "payment" : expense.category
   const open = () => {
@@ -182,6 +220,7 @@ export function ExpenseRow({
           <AppText
             numberOfLines={2}
             style={{ flexShrink: 1 }}
+            tone="ink"
             variant="heading"
           >
             {title}
@@ -201,18 +240,18 @@ export function ExpenseRow({
               </AppText>
             </View>
           ) : null}
-          {claimPill ? (
+          {statusPill ? (
             <View
               style={{
-                backgroundColor: colors.accentSoft,
+                backgroundColor: deleted ? colors.cardAlt : colors.accentSoft,
                 borderRadius: radii.pill,
                 paddingHorizontal: 8,
                 paddingVertical: 2,
               }}
-              testID="claim-pill"
+              testID={deleted ? "deleted-expense-pill" : "claim-pill"}
             >
-              <AppText tone="accent" variant="caption">
-                {claimPill}
+              <AppText tone={deleted ? "muted" : "accent"} variant="caption">
+                {statusPill}
               </AppText>
             </View>
           ) : null}
@@ -260,7 +299,10 @@ export function ExpenseRow({
               <Money
                 amountMinor={effect.amountMinor}
                 currency={expense.currency}
-                tone={effect.tone}
+                style={
+                  deleted ? { textDecorationLine: "line-through" } : undefined
+                }
+                tone={deleted ? "muted" : effect.tone}
               />
             </>
           )}

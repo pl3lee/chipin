@@ -1,28 +1,9 @@
+import {
+  type ExpenseSearchFilters,
+  isExpenseKind,
+} from "@chipin/core/expense-search"
 import type { GetV1ExpensesParams } from "@chipin/core/generated/model"
 
-export type ExpensesFilters = {
-  q: string
-  groupId: string
-  personId: string
-  category: string
-  kind: string
-  dateFrom: string
-  dateTo: string
-  includeDeleted: boolean
-}
-
-export const EMPTY_EXPENSES_FILTERS: ExpensesFilters = {
-  category: "",
-  dateFrom: "",
-  dateTo: "",
-  groupId: "",
-  includeDeleted: false,
-  kind: "",
-  personId: "",
-  q: "",
-}
-
-const KINDS = ["expense", "payment", "conversion"] as const
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 
 const isDateValue = (value: string) => {
@@ -40,7 +21,7 @@ const stringParam = (params: URLSearchParams, key: string) =>
 
 export const parseExpensesSearch = (
   params: URLSearchParams
-): ExpensesFilters => {
+): ExpenseSearchFilters => {
   const kind = stringParam(params, "kind")
   const dateFrom = stringParam(params, "from")
   const dateTo = stringParam(params, "to")
@@ -52,13 +33,13 @@ export const parseExpensesSearch = (
     dateTo: isDateValue(dateTo) ? dateTo : "",
     groupId: stringParam(params, "group"),
     includeDeleted: deleted === "1" || deleted === "true",
-    kind: (KINDS as readonly string[]).includes(kind) ? kind : "",
+    kind: isExpenseKind(kind) ? kind : "",
     personId: stringParam(params, "person"),
     q: stringParam(params, "q"),
   }
 }
 
-export const expensesSearchParams = (filters: ExpensesFilters) => {
+export const expensesSearchParams = (filters: ExpenseSearchFilters) => {
   const params = new URLSearchParams()
   if (filters.q !== "") {
     params.set("q", filters.q)
@@ -88,7 +69,7 @@ export const expensesSearchParams = (filters: ExpensesFilters) => {
 }
 
 export const expenseListFilters = (
-  filters: ExpensesFilters
+  filters: ExpenseSearchFilters
 ): GetV1ExpensesParams => ({
   category: filters.category || undefined,
   date_from: filters.dateFrom || undefined,
@@ -149,7 +130,7 @@ const dateRangeLabel = (dateFrom: string, dateTo: string) => {
 }
 
 export const activeExpenseFilterChips = (
-  filters: ExpensesFilters,
+  filters: ExpenseSearchFilters,
   names: ExpenseFilterNames
 ): ExpenseFilterChip[] => {
   const chips: ExpenseFilterChip[] = []
@@ -191,9 +172,9 @@ export const activeExpenseFilterChips = (
 }
 
 export const removeExpenseFilter = (
-  filters: ExpensesFilters,
+  filters: ExpenseSearchFilters,
   key: ExpenseFilterKey
-): ExpensesFilters => {
+): ExpenseSearchFilters => {
   switch (key) {
     case "group":
       return { ...filters, groupId: "" }
@@ -210,7 +191,7 @@ export const removeExpenseFilter = (
   }
 }
 
-export const csvExportHref = (filters: ExpensesFilters) =>
+export const csvExportHref = (filters: ExpenseSearchFilters) =>
   filters.groupId === ""
     ? "/v1/export/expenses.csv"
     : `/v1/export/expenses.csv?group_id=${encodeURIComponent(filters.groupId)}`

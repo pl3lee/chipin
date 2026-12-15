@@ -2,15 +2,19 @@ import {
   addFriendBody,
   type FriendFormErrors,
   type FriendInput,
+  friendAddedMessage,
+  friendDiscardCopy,
+  friendFormIsDirty,
   validateFriendInput,
 } from "@chipin/core/friend-form"
 import type { Person } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Alert, View } from "react-native"
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { TextField } from "@/components/text-field"
+import { useToast } from "@/components/toast"
 import {
   usePatchV1PeopleByPersonId,
   usePostV1Friends,
@@ -30,31 +34,66 @@ export function FriendFormSheet({
   visible: boolean
 }) {
   const queryClient = useQueryClient()
+  const toast = useToast()
   const createFriend = usePostV1Friends()
   const updatePerson = usePatchV1PeopleByPersonId()
   const [input, setInput] = useState<FriendInput>({ email: "", name: "" })
   const [errors, setErrors] = useState<FriendFormErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
+  const formGeneration = useRef(0)
+  const wasVisible = useRef(false)
+  const openPersonId = useRef<string | undefined>(undefined)
 
   const editing = person !== undefined
 
   useEffect(() => {
+    const sessionStarted =
+      visible && (!wasVisible.current || openPersonId.current !== person?.id)
+    wasVisible.current = visible
     if (!visible) {
+      openPersonId.current = undefined
       return
+    }
+    openPersonId.current = person?.id
+    if (sessionStarted) {
+      formGeneration.current += 1
     }
     setInput({ email: person?.email ?? "", name: person?.name ?? "" })
     setErrors({})
     setFormError(null)
-  }, [person?.email, person?.name, visible])
+  }, [person?.email, person?.name, person?.id, visible])
 
-  const close = () => {
+  const finishClose = () => {
     setInput({ email: "", name: "" })
     setErrors({})
     setFormError(null)
     onClose()
   }
 
+  const saving = createFriend.isPending || updatePerson.isPending
+
+  const requestClose = () => {
+    if (saving) {
+      return
+    }
+    if (!editing && friendFormIsDirty(input)) {
+      Alert.alert(friendDiscardCopy.title, friendDiscardCopy.body, [
+        { text: friendDiscardCopy.cancel, style: "cancel" },
+        {
+          text: friendDiscardCopy.confirm,
+          style: "destructive",
+          onPress: finishClose,
+        },
+      ])
+      return
+    }
+    finishClose()
+  }
+
   const submit = async () => {
+    if (saving) {
+      return
+    }
     const nextErrors = validateFriendInput(input)
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) {
@@ -62,6 +101,9 @@ export function FriendFormSheet({
     }
 
     setFormError(null)
+    const generation = formGeneration.current
+    let addedMessage: string | null = null
+    let updated = false
     try {
       if (person) {
         await updatePerson.mutateAsync({
@@ -71,38 +113,44 @@ export function FriendFormSheet({
           },
           personId: person.id,
         })
-        await queryClient.invalidateQueries()
-        Alert.alert("Details updated")
+        updated = true
       } else {
         const created = await createFriend.mutateAsync({
           data: addFriendBody(input),
         })
         const createdPerson = successData(created.data)
-        await queryClient.invalidateQueries()
-        Alert.alert(
-          "Friend added",
-          createdPerson?.is_placeholder
-            ? `${createdPerson.name} is on the list as a placeholder.`
-            : `${createdPerson?.name ?? input.name.trim()} is on the list.`
+        addedMessage = friendAddedMessage(
+          createdPerson?.name ?? input.name.trim()
         )
       }
-      close()
+      await queryClient.invalidateQueries()
+      if (formGeneration.current !== generation) {
+        return
+      }
+      if (updated) {
+        Alert.alert("Details updated")
+      }
+      finishClose()
+      if (addedMessage !== null) {
+        toast.show({ check: true, message: addedMessage })
+      }
     } catch (error) {
-      setFormError(describeError(error))
+      if (formGeneration.current === generation) {
+        setFormError(describeError(error))
+      }
     }
   }
 
-  const saving = createFriend.isPending || updatePerson.isPending
-
   return (
     <Sheet
-      onClose={close}
+      onClose={requestClose}
       title={editing ? "Edit details" : "Add a friend"}
       visible={visible}
     >
       <TextField
         autoCapitalize="words"
         autoFocus={!editing}
+        editable={!saving}
         error={errors.name}
         hint="This is the name on their expenses and balances."
         label="Name"
@@ -116,6 +164,7 @@ export function FriendFormSheet({
       />
 
       <TextField
+        editable={!saving}
         error={errors.email}
         hint={
           editing
@@ -138,7 +187,7 @@ export function FriendFormSheet({
         <Button
           disabled={saving}
           label="Cancel"
-          onPress={close}
+          onPress={requestClose}
           variant="ghost"
         />
         <Button

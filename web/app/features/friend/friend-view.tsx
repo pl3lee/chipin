@@ -4,6 +4,9 @@ import {
   type FriendBalanceLine,
   friendBalanceClaims,
   friendBalanceLines,
+  friendRemindLabel,
+  friendRemindLabelParts,
+  friendSeeAllExpensesLabel,
   friendShortName,
 } from "@chipin/core/friend"
 import { canRemind } from "@chipin/core/person"
@@ -209,6 +212,9 @@ export function FriendView() {
   const claims = friendBalanceClaims(body.balances)
   const lines = friendBalanceLines(body)
   const firstName = friendShortName(person)
+  const remindParts = canRemind(person)
+    ? friendRemindLabelParts(firstName, body.balances)
+    : []
 
   const remind = async () => {
     try {
@@ -270,74 +276,115 @@ export function FriendView() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => openSettleUp({ personId: person.id })}>
-            <HandCoins />
-            Settle up
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  aria-label="More actions"
-                  size="icon"
-                  variant="outline"
-                />
-              }
-            >
-              <MoreHorizontal />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {person.is_deleted ? null : (
-                <DropdownMenuItem
-                  onClick={() => openExpenseEditor({ personIds: [person.id] })}
-                >
-                  <CalendarPlus />
-                  Add expense with {firstName}
-                </DropdownMenuItem>
-              )}
-              {holdsConvertibleBalance(
-                [{ balances: body.direct }],
-                me.defaultCurrency
-              ) ? (
-                <DropdownMenuItem onClick={() => setConvertOpen(true)}>
-                  <ArrowLeftRight />
-                  Convert balances
-                </DropdownMenuItem>
-              ) : null}
-              {canRemind(person) ? (
-                <DropdownMenuItem
-                  disabled={remindMutation.isPending}
-                  onClick={() => void remind()}
-                >
-                  <BellRing />
-                  {remindMutation.isPending ? "Sending..." : "Remind"}
-                </DropdownMenuItem>
-              ) : null}
-              {person.is_placeholder ? (
-                <DropdownMenuItem onClick={() => setEditOpen(true)}>
-                  <Pencil />
-                  Edit details
-                </DropdownMenuItem>
-              ) : null}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => {
-                  setRemoveError(null)
-                  setRemoveOpen(true)
-                }}
-                variant="destructive"
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => openSettleUp({ personId: person.id })}>
+              <HandCoins />
+              Settle up
+            </Button>
+            {person.is_deleted ? null : (
+              <Button
+                onClick={() => openExpenseEditor({ personIds: [person.id] })}
+                variant="outline"
               >
-                <Trash2 />
-                Remove friend
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <CalendarPlus />
+                Add expense
+              </Button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    aria-label="More actions"
+                    size="icon"
+                    variant="outline"
+                  />
+                }
+              >
+                <MoreHorizontal />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {holdsConvertibleBalance(
+                  [{ balances: body.direct }],
+                  me.defaultCurrency
+                ) ? (
+                  <DropdownMenuItem onClick={() => setConvertOpen(true)}>
+                    <ArrowLeftRight />
+                    Convert balances
+                  </DropdownMenuItem>
+                ) : null}
+                {person.is_placeholder ? (
+                  <DropdownMenuItem onClick={() => setEditOpen(true)}>
+                    <Pencil />
+                    Edit details
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => {
+                    setRemoveError(null)
+                    setRemoveOpen(true)
+                  }}
+                  variant="destructive"
+                >
+                  <Trash2 />
+                  Remove friend
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          {remindParts.length > 0 ? (
+            <button
+              aria-label={
+                friendRemindLabel(firstName, body.balances) ?? undefined
+              }
+              className="inline-flex min-h-11 items-center gap-2 px-1 text-left text-primary text-sm transition-opacity hover:opacity-80 disabled:opacity-60"
+              disabled={remindMutation.isPending}
+              onClick={() => void remind()}
+              type="button"
+            >
+              <BellRing className="size-4 shrink-0" />
+              <span className="flex-1">
+                {remindMutation.isPending
+                  ? "Sending..."
+                  : remindParts.map((part, index) =>
+                      part.kind === "text" ? (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: label parts are in a fixed order
+                        <span key={index}>{part.text}</span>
+                      ) : (
+                        <Money
+                          // biome-ignore lint/suspicious/noArrayIndexKey: label parts are in a fixed order
+                          key={index}
+                          amountMinor={part.amountMinor}
+                          currency={part.currency}
+                        />
+                      )
+                    )}
+              </span>
+            </button>
+          ) : null}
         </div>
       </header>
 
       <div className="mt-8">
-        <ExpenseList filters={{ person_id: person.id }} showGroup />
+        <ExpenseList
+          canAdd={!person.is_deleted}
+          filters={{ person_id: person.id }}
+          footer={(hasMore) =>
+            hasMore ? (
+              <p className="mt-4 text-center">
+                <Link
+                  className="font-medium text-primary text-sm underline-offset-2 hover:underline"
+                  to={`/app/expenses?person=${person.id}`}
+                >
+                  {friendSeeAllExpensesLabel}
+                </Link>
+              </p>
+            ) : null
+          }
+          showGroup
+          singlePage
+        />
       </div>
 
       {person.is_placeholder && (

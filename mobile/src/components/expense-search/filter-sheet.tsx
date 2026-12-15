@@ -1,3 +1,11 @@
+import {
+  clearExpenseSearchFilters,
+  type ExpenseSearchFilters,
+  expenseSearchClearFiltersLabel,
+  expenseSearchDateError,
+  expenseSearchHasFilters,
+  isExpenseKind,
+} from "@chipin/core/expense-search"
 import { Ionicons } from "@expo/vector-icons"
 import type { DateTimePickerEvent } from "@react-native-community/datetimepicker"
 import DateTimePicker from "@react-native-community/datetimepicker"
@@ -17,12 +25,6 @@ import { Button } from "@/components/button"
 import { Divider } from "@/components/divider"
 import { AppText } from "@/components/text"
 import { dateToISO, formatShortDate, parseISODate } from "@/lib/date"
-import {
-  EMPTY_EXPENSE_SEARCH_FILTERS,
-  type ExpenseSearchFilters,
-  hasExpenseFilters,
-  isKind,
-} from "@/lib/expense-search"
 import { useTheme } from "@/theme/use-theme"
 
 export type ExpenseFilterChoice = {
@@ -137,12 +139,14 @@ function FilterRow({
 export function ExpenseFilterSheet({
   choices,
   filters,
+  initialPicker,
   onChange,
   onClose,
   visible,
 }: {
   choices: ExpenseFilterChoices
   filters: ExpenseSearchFilters
+  initialPicker?: PickerKind
   onChange: (next: ExpenseSearchFilters) => void
   onClose: () => void
   visible: boolean
@@ -158,16 +162,24 @@ export function ExpenseFilterSheet({
     if (!visible) {
       return
     }
-    setPicker(null)
+    setPicker(initialPicker ?? null)
     setDateField(null)
     setPendingDate(null)
-  }, [visible])
+  }, [visible, initialPicker])
+
+  const dateError = expenseSearchDateError({
+    ...filters,
+    ...(dateField !== null && pendingDate !== null
+      ? { [dateField]: dateToISO(pendingDate) }
+      : {}),
+  })
 
   const update = (patch: Partial<ExpenseSearchFilters>) =>
     onChange({ ...filters, ...patch })
 
-  const commitDate = (field: DateField, value: string) =>
-    update(field === "dateFrom" ? { dateFrom: value } : { dateTo: value })
+  const commitDate = (field: DateField, value: string) => {
+    onChange({ ...filters, [field]: value })
+  }
 
   const close = () => {
     if (dateField !== null && pendingDate !== null) {
@@ -191,7 +203,7 @@ export function ExpenseFilterSheet({
         update({ groupId: id })
         break
       case "kind":
-        update({ kind: isKind(id) ? id : "" })
+        update({ kind: isExpenseKind(id) ? id : "" })
         break
       case "person":
         update({ personId: id })
@@ -338,6 +350,15 @@ export function ExpenseFilterSheet({
                 onChange={onDateChange}
                 value={pendingDate ?? new Date()}
               />
+              {dateError ? (
+                <AppText
+                  accessibilityLiveRegion="polite"
+                  tone="owe"
+                  variant="small"
+                >
+                  {dateError}
+                </AppText>
+              ) : null}
               {Platform.OS === "ios" ? (
                 <Button
                   label="Done"
@@ -407,6 +428,16 @@ export function ExpenseFilterSheet({
                     : formatShortDate(filters.dateTo)
                 }
               />
+              {dateError ? (
+                <AppText
+                  accessibilityLiveRegion="polite"
+                  style={{ paddingTop: 8 }}
+                  tone="owe"
+                  variant="small"
+                >
+                  {dateError}
+                </AppText>
+              ) : null}
               <View
                 style={{
                   alignItems: "center",
@@ -430,14 +461,9 @@ export function ExpenseFilterSheet({
                 />
               </View>
               <Button
-                disabled={!hasExpenseFilters({ ...filters, q: "" })}
-                label="Clear filters"
-                onPress={() =>
-                  onChange({
-                    ...EMPTY_EXPENSE_SEARCH_FILTERS,
-                    q: filters.q,
-                  })
-                }
+                disabled={!expenseSearchHasFilters(filters)}
+                label={expenseSearchClearFiltersLabel}
+                onPress={() => onChange(clearExpenseSearchFilters(filters))}
                 style={{ marginTop: 10 }}
                 variant="ghost"
               />
