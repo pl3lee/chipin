@@ -5,7 +5,7 @@ import {
   DISCARD_PROFILE_TITLE,
 } from "@chipin/core/profile-discard"
 import type { Telemetry } from "@chipin/core/telemetry"
-import { TriangleAlert, UserRound } from "lucide-react"
+import { TriangleAlert } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useBlocker } from "react-router"
 import { toast } from "sonner"
@@ -21,12 +21,10 @@ import {
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
-import { Card, CardContent, CardHeader } from "~/components/ui/card"
 import { Field, FieldError, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import { ReplayConsentSection } from "~/features/settings/replay-consent-section"
-import { SettingsSectionHeader } from "~/features/settings/section-header"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   type CurrentPerson,
@@ -119,80 +117,69 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <SettingsSectionHeader
-            description="Your name, default currency and email."
-            icon={UserRound}
-            title="Profile"
-          />
-        </CardHeader>
-        <CardContent>
-          <form
-            className="flex max-w-md flex-col gap-5"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void save()
-            }}
-          >
-            <Field data-invalid={Boolean(nameError)}>
-              <FieldLabel htmlFor="profile-name">Name</FieldLabel>
-              <Input
-                aria-invalid={Boolean(nameError)}
-                autoComplete="name"
-                id="profile-name"
-                maxLength={80}
-                onChange={(event) => {
-                  setName(event.target.value)
-                  setNameError(null)
-                }}
-                value={name}
-              />
-              {nameError ? <FieldError>{nameError}</FieldError> : null}
-            </Field>
+      <section>
+        <form
+          className="flex max-w-md flex-col gap-5"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void save()
+          }}
+        >
+          <Field data-invalid={Boolean(nameError)}>
+            <FieldLabel htmlFor="profile-name">Name</FieldLabel>
+            <Input
+              aria-invalid={Boolean(nameError)}
+              autoComplete="name"
+              id="profile-name"
+              maxLength={80}
+              onChange={(event) => {
+                setName(event.target.value)
+                setNameError(null)
+              }}
+              value={name}
+            />
+            {nameError ? <FieldError>{nameError}</FieldError> : null}
+          </Field>
 
-            <Field>
-              <FieldLabel htmlFor="profile-currency">
-                Default currency
-              </FieldLabel>
-              <CurrencyCombobox
-                disabled={isSaving}
-                onChange={setCurrency}
-                value={currency}
-              />
-            </Field>
+          <Field>
+            <FieldLabel htmlFor="profile-currency">Default currency</FieldLabel>
+            <CurrencyCombobox
+              disabled={isSaving}
+              onChange={setCurrency}
+              value={currency}
+            />
+          </Field>
 
-            <Field>
-              <FieldLabel htmlFor="profile-email">Email</FieldLabel>
-              <Input
-                className="bg-muted/40 text-muted-foreground"
-                id="profile-email"
-                readOnly
-                value={me.email ?? "No email on this account"}
-              />
-            </Field>
+          <Field>
+            <FieldLabel htmlFor="profile-email">Email</FieldLabel>
+            <Input
+              className="bg-muted/40 text-muted-foreground"
+              id="profile-email"
+              readOnly
+              value={me.email ?? "No email on this account"}
+            />
+          </Field>
 
-            {formError && (
-              <Alert variant="destructive">
-                <TriangleAlert />
-                <AlertDescription>{formError}</AlertDescription>
-              </Alert>
+          {formError && (
+            <Alert variant="destructive">
+              <TriangleAlert />
+              <AlertDescription>{formError}</AlertDescription>
+            </Alert>
+          )}
+
+          <div className="flex items-center gap-3">
+            <Button disabled={isSaving || !isDirty} type="submit">
+              {isSaving ? "Saving..." : "Save changes"}
+            </Button>
+            {!isDirty && (
+              <span className="text-muted-foreground text-sm">
+                Everything is saved.
+              </span>
             )}
-
-            <div className="flex items-center gap-3">
-              <Button disabled={isSaving || !isDirty} type="submit">
-                {isSaving ? "Saving..." : "Save changes"}
-              </Button>
-              {!isDirty && (
-                <span className="text-muted-foreground text-sm">
-                  Everything is saved.
-                </span>
-              )}
-            </div>
-          </form>
-          <ReplayConsentSection meId={me.id} telemetry={telemetry} />
-        </CardContent>
-      </Card>
+          </div>
+        </form>
+        <ReplayConsentSection meId={me.id} telemetry={telemetry} />
+      </section>
       <AlertDialog
         onOpenChange={(next) => {
           setDiscardOpen(next)

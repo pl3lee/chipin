@@ -1,9 +1,7 @@
-import { Trash2 } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Form, useNavigation } from "react-router"
 
 import { Button } from "~/components/ui/button"
-import { Card, CardContent, CardHeader } from "~/components/ui/card"
 import {
   Dialog,
   DialogBody,
@@ -15,7 +13,7 @@ import {
 } from "~/components/ui/dialog"
 import { Field, FieldDescription, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
-import { SettingsSectionHeader } from "~/features/settings/section-header"
+import { SettingsSectionLabel } from "~/features/settings/settings-section-label"
 
 export const DELETE_CONFIRM_WORD = "DELETE"
 
@@ -65,15 +63,12 @@ export function DeleteAccountSection() {
   }
 
   return (
-    <Card className="mt-6 border-destructive/25">
-      <CardHeader>
-        <SettingsSectionHeader
-          description="Delete your account and sign out everywhere."
-          icon={Trash2}
-          title="Delete account"
-        />
-      </CardHeader>
-      <CardContent>
+    <section className="mt-10 border-border border-t pt-6">
+      <SettingsSectionLabel
+        description="Delete your account and sign out everywhere."
+        title="Delete account"
+      />
+      <div className="mt-4">
         <Button
           onClick={() => setOpen(true)}
           type="button"
@@ -81,7 +76,7 @@ export function DeleteAccountSection() {
         >
           Delete account
         </Button>
-      </CardContent>
+      </div>
 
       <Dialog
         onOpenChange={(next) => {
@@ -151,6 +146,6 @@ export function DeleteAccountSection() {
           </Form>
         </DialogContent>
       </Dialog>
-    </Card>
+    </section>
   )
 }

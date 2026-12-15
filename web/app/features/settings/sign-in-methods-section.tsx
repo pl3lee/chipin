@@ -9,7 +9,6 @@ import {
   signInProviderLabel,
 } from "@chipin/core/sign-in-methods"
 import { useQueryClient } from "@tanstack/react-query"
-import { KeyRound } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
@@ -24,7 +23,7 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog"
 import { Skeleton } from "~/components/ui/skeleton"
-import { SettingsSectionHeader } from "~/features/settings/section-header"
+import { SettingsSectionLabel } from "~/features/settings/settings-section-label"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1MeSignInMethodsProvider,
@@ -164,19 +163,16 @@ export function SignInMethodsSection() {
   return (
     <section
       aria-labelledby="sign-in-methods-heading"
-      className="mt-6 overflow-hidden rounded-[10px] border border-border bg-card"
+      className="mt-10 border-border border-t pt-6"
     >
-      <header className="border-border border-b px-6 py-5">
-        <SettingsSectionHeader
-          description="Every way you can sign in to this ChipIn account."
-          headingId="sign-in-methods-heading"
-          icon={KeyRound}
-          title="Sign-in methods"
-        />
-      </header>
+      <SettingsSectionLabel
+        description="Every way you can sign in to this ChipIn account."
+        headingId="sign-in-methods-heading"
+        title="Sign-in methods"
+      />
 
       {methodsQuery.isPending ? (
-        <div className="space-y-2 px-6 py-4">
+        <div className="mt-4 space-y-2">
           {[0, 1].map((row) => (
             <div className="flex items-center gap-3" key={row}>
               <div className="flex-1 space-y-2">
@@ -188,7 +184,7 @@ export function SignInMethodsSection() {
           ))}
         </div>
       ) : methodsQuery.isError ? (
-        <div className="flex items-center justify-between gap-3 px-6 py-4">
+        <div className="mt-4 flex items-center justify-between gap-3">
           <p className="text-muted-foreground text-sm">
             {errorMessage(methodsQuery.error)}
           </p>
@@ -201,7 +197,7 @@ export function SignInMethodsSection() {
           </Button>
         </div>
       ) : (
-        <ul className="divide-y divide-border">
+        <ul className="mt-4 divide-y divide-border border-border border-t">
           {methods.map((method) => {
             const soleConnected = method.connected && connectedCount === 1
             const rowError = method.connected
@@ -210,7 +206,7 @@ export function SignInMethodsSection() {
 
             return (
               <li
-                className="flex items-center gap-3 px-6 py-4"
+                className="flex items-center gap-3 py-4"
                 key={method.provider}
               >
                 <div className="min-w-0 flex-1">
@@ -262,10 +258,7 @@ export function SignInMethodsSection() {
       )}
 
       {refusal && (
-        <p
-          className="border-border border-t px-6 py-4 text-destructive text-sm"
-          role="alert"
-        >
+        <p className="mt-4 text-destructive text-sm" role="alert">
           {refusal}
         </p>
       )}
