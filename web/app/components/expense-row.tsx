@@ -282,14 +282,19 @@ function RowFrame({
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <Link className={cn(rowClassName, "opacity-70")} to={href}>
+    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+      <Link
+        className={cn(rowClassName, "w-full opacity-70 sm:w-auto")}
+        to={href}
+      >
         {children}
       </Link>
-      <Badge className="shrink-0" variant="secondary">
-        {deletedExpenseLabel}
-      </Badge>
-      {restore}
+      <div className="flex items-center gap-2 pl-2 sm:pl-0">
+        <Badge className="shrink-0" variant="secondary">
+          {deletedExpenseLabel}
+        </Badge>
+        {restore}
+      </div>
     </div>
   )
 }

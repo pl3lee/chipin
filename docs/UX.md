@@ -319,7 +319,8 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
   owe $780.31 · Lisbon trip: owes you €127.73"), not a card.
 - The shared expense list. When the friend has more expenses than the first page shows, a
   **See all expenses** link under the list opens All expenses filtered to that person. An empty
-  history offers an **Add expense** button with the same action as the header button.
+  history offers an **Add expense** button with the same action as the header button (hidden,
+  with no add description, for a deleted person).
 
 ### Friends `/app/friends`
 

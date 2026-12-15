@@ -112,7 +112,7 @@ const paymentLine = (
     amountMinor: expense.total_minor,
     currency: expense.currency,
     deleted,
-    tone,
+    tone: deleted ? "muted" : tone,
     variant,
   })
 

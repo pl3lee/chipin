@@ -1,8 +1,8 @@
+import { EMPTY_EXPENSE_SEARCH_FILTERS } from "@chipin/core/expense-search"
 import type { Expense } from "@chipin/core/generated/model"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
-  EMPTY_EXPENSE_SEARCH_FILTERS,
   expenseCsvParams,
   expenseFilterChips,
   expenseListParams,

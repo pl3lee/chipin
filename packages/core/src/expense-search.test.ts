@@ -8,6 +8,8 @@ import {
   expenseSearchDateError,
   expenseSearchEmptyActions,
   expenseSearchHasFilters,
+  expenseSearchIsFiltered,
+  isExpenseKind,
 } from "./expense-search"
 
 const filters = (
@@ -49,6 +51,29 @@ describe("expenseSearchHasFilters", () => {
   })
 })
 
+describe("expenseSearchIsFiltered", () => {
+  it("is true with a filter or with search text", () => {
+    expect(expenseSearchIsFiltered(filters())).toBe(true)
+    expect(
+      expenseSearchIsFiltered({ ...EMPTY_EXPENSE_SEARCH_FILTERS, q: "tacos" })
+    ).toBe(true)
+    expect(expenseSearchIsFiltered(EMPTY_EXPENSE_SEARCH_FILTERS)).toBe(false)
+    expect(
+      expenseSearchIsFiltered({ ...EMPTY_EXPENSE_SEARCH_FILTERS, q: "  " })
+    ).toBe(false)
+  })
+})
+
+describe("isExpenseKind", () => {
+  it("accepts only the expense kinds", () => {
+    expect(isExpenseKind("expense")).toBe(true)
+    expect(isExpenseKind("payment")).toBe(true)
+    expect(isExpenseKind("conversion")).toBe(true)
+    expect(isExpenseKind("")).toBe(false)
+    expect(isExpenseKind("refund")).toBe(false)
+  })
+})
+
 describe("expenseSearchEmptyActions", () => {
   it("offers Clear search only with search text and Clear filters only with a filter", () => {
     expect(expenseSearchEmptyActions(filters())).toEqual({
@@ -81,7 +106,6 @@ describe("expenseSearchDateError", () => {
 
   it.each([
     ["", ""],
-    ["2026-10-01", ""],
     ["2026-10-01", ""],
     ["", "2026-10-01"],
     ["2026-10-01", "2026-10-01"],

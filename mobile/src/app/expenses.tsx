@@ -5,7 +5,7 @@ import {
   clearExpenseSearchText,
   expenseSearchDateError,
   expenseSearchEmptyActions,
-  expenseSearchHasFilters,
+  expenseSearchIsFiltered,
   expenseSearchPeopleFilterLabel,
   expenseSearchPeopleHint,
 } from "@chipin/core/expense-search"
@@ -353,9 +353,7 @@ export default function ExpensesSearchScreen() {
               }
             }}
             refresh={refresh}
-            showFilteredEmpty={
-              expenseSearchHasFilters(filters) || filters.q.trim() !== ""
-            }
+            showFilteredEmpty={expenseSearchIsFiltered(filters)}
             state={state}
           />
         )}

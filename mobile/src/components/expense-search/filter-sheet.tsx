@@ -4,6 +4,7 @@ import {
   expenseSearchClearFiltersLabel,
   expenseSearchDateError,
   expenseSearchHasFilters,
+  isExpenseKind,
 } from "@chipin/core/expense-search"
 import { Ionicons } from "@expo/vector-icons"
 import type { DateTimePickerEvent } from "@react-native-community/datetimepicker"
@@ -24,7 +25,6 @@ import { Button } from "@/components/button"
 import { Divider } from "@/components/divider"
 import { AppText } from "@/components/text"
 import { dateToISO, formatShortDate, parseISODate } from "@/lib/date"
-import { isKind } from "@/lib/expense-search"
 import { useTheme } from "@/theme/use-theme"
 
 export type ExpenseFilterChoice = {
@@ -203,7 +203,7 @@ export function ExpenseFilterSheet({
         update({ groupId: id })
         break
       case "kind":
-        update({ kind: isKind(id) ? id : "" })
+        update({ kind: isExpenseKind(id) ? id : "" })
         break
       case "person":
         update({ personId: id })

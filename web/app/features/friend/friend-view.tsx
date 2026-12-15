@@ -19,7 +19,6 @@ import {
   HandCoins,
   MoreHorizontal,
   Pencil,
-  Plus,
   Trash2,
   UserRound,
 } from "lucide-react"
@@ -369,19 +368,7 @@ export function FriendView() {
 
       <div className="mt-8">
         <ExpenseList
-          emptyAction={
-            person.is_deleted ? (
-              false
-            ) : (
-              <Button
-                onClick={() => openExpenseEditor({ personIds: [person.id] })}
-                size="sm"
-              >
-                <Plus />
-                Add expense
-              </Button>
-            )
-          }
+          canAdd={!person.is_deleted}
           filters={{ person_id: person.id }}
           footer={(hasMore) =>
             hasMore ? (

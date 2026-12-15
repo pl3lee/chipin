@@ -60,8 +60,8 @@ test.describe("search", () => {
     await page.keyboard.press("Escape")
     await expect(page.getByText("No matching expenses")).toBeVisible()
     const emptyState = page
-      .locator("div.border-dashed")
-      .filter({ has: page.getByText("No matching expenses") })
+      .getByRole("status")
+      .filter({ hasText: "No matching expenses" })
     await emptyState.getByRole("button", { name: "Clear filters" }).click()
     await expect(page.getByText("No matching expenses")).toBeVisible()
     await expect(

@@ -31,6 +31,13 @@ export const expenseSearchDateError = ({
 
 export type ExpenseKind = "" | "conversion" | "expense" | "payment"
 
+export const EXPENSE_KINDS = ["conversion", "expense", "payment"] as const
+
+export const isExpenseKind = (
+  value: string
+): value is Exclude<ExpenseKind, ""> =>
+  (EXPENSE_KINDS as readonly string[]).includes(value)
+
 export type ExpenseSearchFilters = {
   category: string
   dateFrom: string
@@ -67,16 +74,19 @@ export const clearExpenseSearchFilters = (
 export const expenseSearchHasFilters = (
   filters: ExpenseSearchFilters
 ): boolean =>
-  filters.category !== EMPTY_EXPENSE_SEARCH_FILTERS.category ||
-  filters.dateFrom !== EMPTY_EXPENSE_SEARCH_FILTERS.dateFrom ||
-  filters.dateTo !== EMPTY_EXPENSE_SEARCH_FILTERS.dateTo ||
-  filters.groupId !== EMPTY_EXPENSE_SEARCH_FILTERS.groupId ||
-  filters.includeDeleted !== EMPTY_EXPENSE_SEARCH_FILTERS.includeDeleted ||
-  filters.kind !== EMPTY_EXPENSE_SEARCH_FILTERS.kind ||
-  filters.personId !== EMPTY_EXPENSE_SEARCH_FILTERS.personId
+  (
+    Object.keys(EMPTY_EXPENSE_SEARCH_FILTERS) as (keyof ExpenseSearchFilters)[]
+  ).some(
+    (key) => key !== "q" && filters[key] !== EMPTY_EXPENSE_SEARCH_FILTERS[key]
+  )
 
 const expenseSearchHasSearchText = (filters: { q: string }): boolean =>
   filters.q.trim() !== ""
+
+export const expenseSearchIsFiltered = (
+  filters: ExpenseSearchFilters
+): boolean =>
+  expenseSearchHasFilters(filters) || expenseSearchHasSearchText(filters)
 
 export const expenseSearchEmptyActions = (
   filters: ExpenseSearchFilters

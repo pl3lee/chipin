@@ -1,6 +1,7 @@
-import type {
-  ExpenseKind,
-  ExpenseSearchFilters,
+import {
+  type ExpenseKind,
+  type ExpenseSearchFilters,
+  isExpenseKind,
 } from "@chipin/core/expense-search"
 import type {
   Expense,
@@ -9,12 +10,6 @@ import type {
 } from "@chipin/core/generated/model"
 
 import { formatShortDate } from "./date"
-
-export type {
-  ExpenseKind,
-  ExpenseSearchFilters,
-} from "@chipin/core/expense-search"
-export { EMPTY_EXPENSE_SEARCH_FILTERS } from "@chipin/core/expense-search"
 
 export type ExpenseSearchRouteParams = Record<
   string,
@@ -39,9 +34,6 @@ const stringParam = (params: ExpenseSearchRouteParams, key: string): string => {
   return (first ?? "").trim()
 }
 
-export const isKind = (value: string): value is Exclude<ExpenseKind, ""> =>
-  value === "conversion" || value === "expense" || value === "payment"
-
 export const parseExpenseSearchParams = (
   params: ExpenseSearchRouteParams
 ): ExpenseSearchFilters => {
@@ -56,7 +48,7 @@ export const parseExpenseSearchParams = (
     dateTo: isDateValue(dateTo) ? dateTo : "",
     groupId: stringParam(params, "groupId"),
     includeDeleted: deleted === "1" || deleted === "true",
-    kind: isKind(kind) ? kind : "",
+    kind: isExpenseKind(kind) ? kind : "",
     personId: stringParam(params, "personId"),
     q: stringParam(params, "q"),
   }
@@ -150,7 +142,7 @@ export const expenseFilterChips = (
       label: dateRangeLabel(filters.dateFrom, filters.dateTo),
     })
   }
-  if (isKind(filters.kind)) {
+  if (isExpenseKind(filters.kind)) {
     chips.push({ key: "kind", label: KIND_LABELS[filters.kind] })
   }
   if (filters.includeDeleted) {

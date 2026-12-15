@@ -2,14 +2,19 @@ import { expenseCategories } from "@chipin/core/category"
 import {
   clearExpenseSearchFilters,
   clearExpenseSearchText,
+  EXPENSE_KINDS,
+  type ExpenseKind,
+  type ExpenseSearchFilters,
   expenseSearchClearFiltersLabel,
   expenseSearchClearSearchLabel,
   expenseSearchDateError,
   expenseSearchEmptyActions,
   expenseSearchHasFilters,
+  expenseSearchIsFiltered,
   expenseSearchPeopleFilterLabel,
   expenseSearchPeopleHint,
   expenseSearchPlaceholder,
+  isExpenseKind,
 } from "@chipin/core/expense-search"
 import {
   Download,
@@ -40,7 +45,6 @@ import {
   activeExpenseFilterChips,
   csvExportHref,
   type ExpenseFilterNames,
-  type ExpensesFilters,
   expenseListFilters,
   expensesSearchParams,
   parseExpensesSearch,
@@ -57,12 +61,16 @@ import { successData } from "~/lib/api-response"
 const selectClassName =
   "h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
 
-const KINDS = [
+const KIND_LABELS: Record<Exclude<ExpenseKind, "">, string> = {
+  conversion: "Conversions",
+  expense: "Expenses",
+  payment: "Payments",
+}
+
+const KINDS: { label: string; value: ExpenseKind }[] = [
   { label: "Everything", value: "" },
-  { label: "Expenses", value: "expense" },
-  { label: "Payments", value: "payment" },
-  { label: "Conversions", value: "conversion" },
-] as const
+  ...EXPENSE_KINDS.map((kind) => ({ label: KIND_LABELS[kind], value: kind })),
+]
 
 const filterLabelClassName = "block text-muted-foreground text-xs"
 
@@ -116,7 +124,7 @@ export default function AllExpensesRoute() {
   const chips = activeExpenseFilterChips(filters, names)
   const dateError = expenseSearchDateError(filters)
 
-  const update = (patch: Partial<ExpensesFilters>) => {
+  const update = (patch: Partial<ExpenseSearchFilters>) => {
     setSearchParams(expensesSearchParams({ ...filters, ...patch }), {
       preventScrollReset: true,
       replace: true,
@@ -229,11 +237,12 @@ export default function AllExpensesRoute() {
                   <span className={filterLabelClassName}>Kind</span>
                   <select
                     className={selectClassName}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const value = event.target.value
                       update({
-                        kind: event.target.value as ExpensesFilters["kind"],
+                        kind: value === "" || isExpenseKind(value) ? value : "",
                       })
-                    }
+                    }}
                     value={filters.kind}
                   >
                     {KINDS.map((kind) => (
@@ -381,7 +390,7 @@ export default function AllExpensesRoute() {
         )
       ) : (
         <ExpenseList
-          filtered={chips.length > 0 || filters.q.trim() !== ""}
+          filtered={expenseSearchIsFiltered(filters)}
           filteredEmptyAction={
             <div className="flex flex-wrap justify-center gap-2">
               {emptyActions.clearSearch ? (

@@ -20,6 +20,7 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div
+      role="status"
       className={cn(
         "flex flex-col items-center justify-center gap-3 rounded-[10px] border border-border border-dashed bg-card/60 px-6 py-10 text-center",
         className

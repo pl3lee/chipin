@@ -30,6 +30,7 @@ export type ListExpensesParams = GetV1ExpensesParams
 
 export type ExpenseListProps = {
   filters: ListExpensesParams
+  canAdd?: boolean
   emptyAction?: ReactNode
   filteredEmptyAction?: ReactNode
   filtered?: boolean
@@ -81,6 +82,7 @@ function ExpenseRowSkeleton() {
 
 export function ExpenseList({
   filters,
+  canAdd = true,
   emptyAction,
   filtered = false,
   filteredEmptyAction,
@@ -236,7 +238,7 @@ export function ExpenseList({
       <EmptyState
         action={
           emptyAction ??
-          (editor ? (
+          (canAdd && editor ? (
             <Button
               onClick={() =>
                 editor.open({
@@ -253,7 +255,11 @@ export function ExpenseList({
             </Button>
           ) : undefined)
         }
-        description="Add the first one and ChipIn keeps the balances straight."
+        description={
+          canAdd
+            ? "Add the first one and ChipIn keeps the balances straight."
+            : undefined
+        }
         icon={ReceiptText}
         title="No expenses yet"
       />
