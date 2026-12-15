@@ -5,15 +5,11 @@ import { Alert, View } from "react-native"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
-import { useToast } from "@/components/toast"
-import {
-  useDeleteV1GroupsByGroupId,
-  usePostV1GroupsByGroupIdArchive,
-  usePostV1GroupsByGroupIdUnarchive,
-} from "@/generated/api/client"
+import { useDeleteV1GroupsByGroupId } from "@/generated/api/client"
 import { describeError } from "@/lib/errors"
 
 import { SettingsSection, SettingsSectionSkeleton } from "./settings-section"
+import { useGroupArchive } from "./use-group-archive"
 
 export function GroupSettingsDanger({
   group,
@@ -23,36 +19,13 @@ export function GroupSettingsDanger({
   onDeleted: () => void
 }) {
   const queryClient = useQueryClient()
-  const toast = useToast()
   const remove = useDeleteV1GroupsByGroupId()
-  const archive = usePostV1GroupsByGroupIdArchive()
-  const unarchive = usePostV1GroupsByGroupIdUnarchive()
+  const { isPending: isArchiving, setArchived } = useGroupArchive(group)
   const [message, setMessage] = useState<{
     text: string
     tone: TextTone
   } | null>(null)
   const isArchived = group.archived_at !== null
-  const isArchiving = archive.isPending || unarchive.isPending
-
-  const setArchived = async (archived: boolean) => {
-    setMessage(null)
-    try {
-      if (archived) {
-        await archive.mutateAsync({ groupId: group.id })
-      } else {
-        await unarchive.mutateAsync({ groupId: group.id })
-      }
-      void queryClient.invalidateQueries()
-      if (archived) {
-        toast.show({
-          actions: [{ label: "Undo", onPress: () => void setArchived(false) }],
-          message: `Archived ${group.name}.`,
-        })
-      }
-    } catch (error) {
-      setMessage({ text: describeError(error), tone: "owe" })
-    }
-  }
 
   const deleteGroup = async () => {
     setMessage(null)

@@ -3,6 +3,7 @@ import type {
   GetV1ExpensesParams,
   ListExpensesResponseBody,
 } from "@chipin/core/generated/model"
+import { listState } from "@chipin/core/list-state"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { Plus, ReceiptText, SearchX } from "lucide-react"
 import { type ReactNode, useEffect, useRef } from "react"
@@ -114,10 +115,17 @@ export function ExpenseList({
       : expenses
   )
   const { fetchNextPage, hasNextPage, isFetchingNextPage } = query
+  const state = listState({
+    count: expenses.length,
+    hasData: query.data !== undefined,
+    isError: query.isError,
+    isLoading: query.isLoading,
+    isPending: query.isPending,
+  })
 
   useEffect(() => {
     const node = sentinelRef.current
-    if (!node || !hasNextPage) {
+    if (!node || !hasNextPage || query.isFetchNextPageError) {
       return
     }
 
@@ -132,9 +140,14 @@ export function ExpenseList({
 
     observer.observe(node)
     return () => observer.disconnect()
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage])
+  }, [
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    query.isFetchNextPageError,
+  ])
 
-  if (query.isLoading) {
+  if (state === "loading") {
     return (
       <div className="divide-y divide-border/70">
         {SKELETON_ROWS.map((row) => (
@@ -144,7 +157,7 @@ export function ExpenseList({
     )
   }
 
-  if (query.isError && !query.data) {
+  if (state === "failed") {
     return (
       <SectionError
         onRetry={() => void query.refetch()}
@@ -154,7 +167,7 @@ export function ExpenseList({
     )
   }
 
-  if (expenses.length === 0 && filtered) {
+  if (state === "empty" && filtered) {
     return (
       <EmptyState
         description="Try another search or clear the filters."
@@ -164,7 +177,7 @@ export function ExpenseList({
     )
   }
 
-  if (expenses.length === 0) {
+  if (state === "empty") {
     return (
       <EmptyState
         action={
@@ -234,6 +247,22 @@ export function ExpenseList({
         <div className="divide-y divide-border/70">
           <ExpenseRowSkeleton />
           <ExpenseRowSkeleton />
+        </div>
+      ) : null}
+
+      {query.isFetchNextPageError ? (
+        <div className="px-4 py-6 text-center">
+          <p className="text-muted-foreground text-sm">Couldn't load more.</p>
+          <Button
+            className="mt-3"
+            onClick={() => {
+              void fetchNextPage()
+            }}
+            size="sm"
+            variant="outline"
+          >
+            Retry
+          </Button>
         </div>
       ) : null}
 

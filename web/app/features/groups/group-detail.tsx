@@ -27,15 +27,13 @@ import { useGroupArchive } from "./use-group-archive"
 import { useGroupInviteUrl } from "./use-invite-url"
 
 export function GroupDetail() {
-  const { balances, group, groupId, groupNotFound, isLoading, me } =
-    useGroupPage()
-  const [searchParams] = useSearchParams()
-  const [inviteDismissed, setInviteDismissed] = useState(false)
+  const { balances, group, groupId, isLoading, me } = useGroupPage()
+  const [searchParams, setSearchParams] = useSearchParams()
   const expenseEditor = useExpenseEditor()
   const settleUp = useSettleUp()
   const { isPending: isArchiving, setArchived } = useGroupArchive(
     groupId,
-    group?.name
+    group?.name ?? ""
   )
   const inviteUrl = useGroupInviteUrl(group?.invite_url ?? "")
   const [search, setSearch] = useState("")
@@ -57,7 +55,13 @@ export function GroupDetail() {
 
     try {
       await copyToClipboard(inviteUrl)
-      setInviteDismissed(true)
+      setSearchParams(
+        (prev) => {
+          prev.delete("invite")
+          return prev
+        },
+        { replace: true }
+      )
       toast.success("Invite link copied.")
     } catch {
       toast.error("Could not copy the link. Open Settings to copy it.")
@@ -68,7 +72,7 @@ export function GroupDetail() {
     return <GroupPageSkeleton />
   }
 
-  if (groupNotFound || !group) {
+  if (!group) {
     return <GroupPageUnavailable />
   }
 
@@ -90,7 +94,7 @@ export function GroupDetail() {
         }}
       />
 
-      {searchParams.get("invite") === "1" && !inviteDismissed ? (
+      {searchParams.get("invite") === "1" ? (
         <div className="mt-5">
           <GroupInviteCard
             onShare={() => {

@@ -1,5 +1,9 @@
 export const NEW_INVITE_MEMBER = "new"
 
+export const INVITE_CARD_TITLE = "Invite people"
+
+export const INVITE_CARD_BUTTON = "Share invite link"
+
 export type InviteChoice<P extends { id: string; name: string }> =
   | { kind: "pending" }
   | { kind: "new" }

@@ -174,7 +174,7 @@ test.describe("groups", () => {
     await expect(page.getByText("Archived", { exact: true })).toBeVisible()
 
     await clickToastAction(page, "Undo")
-    await expectToast(page, "Group unarchived.")
+    await expectToast(page, "Unarchived Lisbon trip.")
     await expect(page.getByText("Archived", { exact: true })).toBeHidden()
 
     await page.getByRole("button", { name: "More group actions" }).click()
@@ -187,7 +187,7 @@ test.describe("groups", () => {
     await openApp(page, await groupPath("Lisbon trip"))
     await page.getByRole("button", { name: "More group actions" }).click()
     await page.getByRole("menuitem", { name: "Unarchive group" }).click()
-    await expectToast(page, "Group unarchived.")
+    await expectToast(page, "Unarchived Lisbon trip.")
     await expect(page.getByText("Archived", { exact: true })).toBeHidden()
   })
 
@@ -234,6 +234,41 @@ test.describe("groups", () => {
     await expect(page.getByText("Couldn't load expenses.")).toBeVisible()
     await expect(page.getByRole("button", { name: "Retry" })).toBeVisible()
     await expect(page.getByText("No expenses yet")).toBeHidden()
+  })
+
+  test("keeps the rows and offers Retry when the next page fails to load", async ({
+    page,
+  }) => {
+    let nextPageRequests = 0
+    await page.route("**/v1/expenses*", async (route) => {
+      if (route.request().url().includes("cursor=")) {
+        nextPageRequests += 1
+        await route.fulfill({
+          body: JSON.stringify({ detail: "boom" }),
+          contentType: "application/json",
+          status: 500,
+        })
+        return
+      }
+      const response = await route.fetch()
+      const body = (await response.json()) as { next_cursor?: string }
+      body.next_cursor = "next-page"
+      await route.fulfill({
+        body: JSON.stringify(body),
+        contentType: "application/json",
+        status: response.status(),
+      })
+    })
+    await openApp(page, await groupPath("Lisbon trip"))
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await expect(page.getByText("Couldn't load more.")).toBeVisible({
+      timeout: 20_000,
+    })
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible()
+    await expect(page.getByText(/Late checkout/)).toBeVisible()
+    const settled = nextPageRequests
+    await page.waitForTimeout(2_000)
+    expect(nextPageRequests).toBe(settled)
   })
 
   test("shows a group that is not available without a retry", async ({

@@ -225,18 +225,24 @@ export default function ExpensesSearchScreen() {
           error={expensesQuery.error}
           expenses={expenses}
           fetchingNext={expensesQuery.isFetchingNextPage}
+          hasData={expensesQuery.data !== undefined}
           hasNextPage={expensesQuery.hasNextPage}
           isLoading={expensesQuery.isLoading}
+          isPending={expensesQuery.isPending}
           meId={meId}
+          nextPageFailed={expensesQuery.isFetchNextPageError}
           onAddExpense={() => router.push("/expense/new")}
           onEndReached={() => {
             if (
               expensesQuery.hasNextPage &&
-              !expensesQuery.isFetchingNextPage
+              !expensesQuery.isFetchingNextPage &&
+              !expensesQuery.isFetchNextPageError
             ) {
               void expensesQuery.fetchNextPage()
             }
           }}
+          onRetryNextPage={() => void expensesQuery.fetchNextPage()}
+          retrying={expensesQuery.isFetching}
           refresh={refresh}
           showFilteredEmpty={hasExpenseFilters(filters)}
         />

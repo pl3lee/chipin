@@ -3,6 +3,12 @@ import {
   parseWeight,
   weightPreview,
 } from "@chipin/core/default-split"
+import {
+  DISCARD_GROUP_CONFIRM,
+  DISCARD_GROUP_DESCRIPTION,
+  DISCARD_GROUP_KEEP_EDITING,
+  DISCARD_GROUP_TITLE,
+} from "@chipin/core/discard-group"
 import type { UpdateGroupRequestBody } from "@chipin/core/generated/model"
 import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
@@ -10,7 +16,6 @@ import { useQueryClient } from "@tanstack/react-query"
 import { usePreventRemove, useRouter } from "expo-router"
 import { useState } from "react"
 import { Alert, Pressable, Switch, TextInput, View } from "react-native"
-import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
 import { CurrencyPicker } from "@/components/currency-picker"
@@ -19,7 +24,7 @@ import { PersonSearch } from "@/components/groups/person-search"
 import { Segmented } from "@/components/groups/segmented"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
-import { Screen } from "@/components/screen"
+import { contentColumn, Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
 import {
@@ -77,7 +82,6 @@ export default function NewGroupScreen() {
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const insets = useSafeAreaInsets()
   const selectedCurrency = currency ?? me?.default_currency ?? DEFAULT_CURRENCY
   const dirty =
     name.trim().length > 0 ||
@@ -89,9 +93,9 @@ export default function NewGroupScreen() {
     JSON.stringify(weights) !== JSON.stringify({ me: "1" })
 
   const askDiscard = (onDiscard: () => void) => {
-    Alert.alert("Discard this group?", undefined, [
-      { style: "cancel", text: "Keep editing" },
-      { onPress: onDiscard, style: "destructive", text: "Discard" },
+    Alert.alert(DISCARD_GROUP_TITLE, DISCARD_GROUP_DESCRIPTION, [
+      { style: "cancel", text: DISCARD_GROUP_KEEP_EDITING },
+      { onPress: onDiscard, style: "destructive", text: DISCARD_GROUP_CONFIRM },
     ])
   }
 
@@ -258,12 +262,17 @@ export default function NewGroupScreen() {
             backgroundColor: colors.page,
             borderTopColor: colors.border,
             borderTopWidth: 1,
-            paddingBottom: insets.bottom + 12,
+            paddingBottom: 12,
             paddingHorizontal: 20,
             paddingTop: 12,
           }}
         >
-          <View style={{ alignSelf: "center", maxWidth: 640, width: "100%" }}>
+          <View style={[contentColumn, { gap: 10 }]}>
+            {formError ? (
+              <AppText tone="owe" variant="small">
+                {formError}
+              </AppText>
+            ) : null}
             <Button
               disabled={submitting || invalidWeights}
               label={submitting ? "Creating…" : "Create group"}
@@ -500,12 +509,6 @@ export default function NewGroupScreen() {
           value={simplifyDebts}
         />
       </View>
-
-      {formError ? (
-        <AppText tone="owe" variant="small">
-          {formError}
-        </AppText>
-      ) : null}
     </Screen>
   )
 }

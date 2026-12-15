@@ -1,3 +1,7 @@
+import {
+  archivedGroupMessage,
+  unarchivedGroupMessage,
+} from "@chipin/core/group-archive"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { errorMessage } from "~/features/shell/error-message"
@@ -6,7 +10,7 @@ import {
   usePostV1GroupsByGroupIdUnarchive,
 } from "~/generated/api/client"
 
-export function useGroupArchive(groupId: string, groupName?: string) {
+export function useGroupArchive(groupId: string, groupName: string) {
   const queryClient = useQueryClient()
   const archiveMutation = usePostV1GroupsByGroupIdArchive()
   const unarchiveMutation = usePostV1GroupsByGroupIdUnarchive()
@@ -20,7 +24,7 @@ export function useGroupArchive(groupId: string, groupName?: string) {
       }
       await queryClient.invalidateQueries()
       if (archived) {
-        toast.success(`Archived ${groupName ?? "Group"}.`, {
+        toast.success(archivedGroupMessage(groupName), {
           action: {
             label: "Undo",
             onClick: () => {
@@ -29,7 +33,7 @@ export function useGroupArchive(groupId: string, groupName?: string) {
           },
         })
       } else {
-        toast.success("Group unarchived.")
+        toast.success(unarchivedGroupMessage(groupName))
       }
     } catch (error) {
       toast.error(errorMessage(error))

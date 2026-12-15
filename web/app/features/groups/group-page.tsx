@@ -12,6 +12,7 @@ import {
   useGetV1GroupsByGroupId,
   useGetV1GroupsByGroupIdBalances,
 } from "~/generated/api/client"
+import { ApiError } from "~/lib/orval-fetch"
 import type { AppShellContext } from "~/routes/app-layout"
 
 export type GroupPageContext = AppShellContext & {
@@ -22,15 +23,13 @@ export type GroupPageData = {
   balances: GroupBalancesResponseBody | null
   group: GroupBody | null
   groupId: string
-  groupNotFound: boolean
+  unavailable: boolean
   isLoading: boolean
   me: ShellMe
 }
 
 const isNotFound = (error: unknown): boolean =>
-  typeof error === "object" &&
-  error !== null &&
-  (error as { status?: unknown }).status === 404
+  error instanceof ApiError && error.status === 404
 
 export const useGroupPage = (): GroupPageData => {
   const { groupId, shell } = useOutletContext<GroupPageContext>()
@@ -40,10 +39,13 @@ export const useGroupPage = (): GroupPageData => {
   return {
     balances:
       balancesQuery.data?.status === 200 ? balancesQuery.data.data : null,
-    group: groupQuery.data?.status === 200 ? groupQuery.data.data : null,
+    group:
+      groupQuery.data?.status === 200 && !isNotFound(groupQuery.error)
+        ? groupQuery.data.data
+        : null,
     groupId,
-    groupNotFound: isNotFound(groupQuery.error),
     isLoading: groupQuery.isLoading || balancesQuery.isLoading,
+    unavailable: isNotFound(groupQuery.error),
     me: shell.me,
   }
 }

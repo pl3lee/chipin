@@ -7,13 +7,13 @@ import {
 import { GroupSettings } from "./group-settings"
 
 export function GroupSettingsPage() {
-  const { group, groupNotFound, isLoading, me } = useGroupPage()
+  const { group, isLoading, me } = useGroupPage()
 
   if (isLoading) {
     return <GroupPageSkeleton />
   }
 
-  if (groupNotFound || !group) {
+  if (!group) {
     return <GroupPageUnavailable />
   }
 

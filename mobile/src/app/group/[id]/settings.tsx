@@ -26,9 +26,10 @@ import {
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
-import { useGetV1GroupsByGroupId, useGetV1Me } from "@/generated/api/client"
+import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError, isNotFoundError } from "@/lib/errors"
+import { useGroup } from "@/lib/use-group"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { radii } from "@/theme/tokens"
@@ -42,11 +43,8 @@ export default function GroupSettingsScreen() {
 
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
-  const groupQuery = useGetV1GroupsByGroupId(groupId, {
-    query: { subscribed },
-  })
+  const { group, query: groupQuery } = useGroup(groupId)
   const me = successData(meQuery.data?.data)
-  const group = successData(groupQuery.data?.data)
   const error = groupQuery.error ?? meQuery.error
 
   const refresh = usePullToRefresh([groupQuery.refetch, meQuery.refetch])
@@ -79,7 +77,7 @@ export default function GroupSettingsScreen() {
           actionLabel="Back to groups"
           body="It may have been deleted, or you are not a member any more."
           onAction={() => router.replace("/(tabs)/groups")}
-          title="This group is not available"
+          title="This group is not available."
         />
       ) : null}
 

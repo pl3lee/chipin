@@ -1,4 +1,8 @@
-import { invitePeopleBody } from "@chipin/core/group-invite"
+import {
+  INVITE_CARD_BUTTON,
+  INVITE_CARD_TITLE,
+  invitePeopleBody,
+} from "@chipin/core/group-invite"
 import { Ionicons } from "@expo/vector-icons"
 import { Pressable, View } from "react-native"
 
@@ -26,12 +30,12 @@ export function GroupInviteCard({
         padding: 16,
       }}
     >
-      <AppText variant="heading">Invite people</AppText>
+      <AppText variant="heading">{INVITE_CARD_TITLE}</AppText>
       <AppText tone="muted" variant="small">
         {invitePeopleBody(placeholderNames)}
       </AppText>
       <Pressable
-        accessibilityLabel="Share invite link"
+        accessibilityLabel={INVITE_CARD_BUTTON}
         accessibilityRole="button"
         onPress={onShare}
         style={({ pressed }) => ({
@@ -49,7 +53,7 @@ export function GroupInviteCard({
       >
         <Ionicons color={colors.accent} name="link" size={18} />
         <AppText tone="accent" variant="heading">
-          Share invite link
+          {INVITE_CARD_BUTTON}
         </AppText>
       </Pressable>
     </View>

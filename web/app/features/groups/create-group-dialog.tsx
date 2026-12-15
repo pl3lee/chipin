@@ -1,7 +1,13 @@
+import {
+  DISCARD_GROUP_CONFIRM,
+  DISCARD_GROUP_DESCRIPTION,
+  DISCARD_GROUP_KEEP_EDITING,
+  DISCARD_GROUP_TITLE,
+} from "@chipin/core/discard-group"
 import type { CreateGroupRequestBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
-import { useRef, useState } from "react"
-import { useNavigate } from "react-router"
+import { useEffect, useRef, useState } from "react"
+import { useBlocker, useNavigate } from "react-router"
 import { toast } from "sonner"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Alert, AlertDescription } from "~/components/ui/alert"
@@ -89,6 +95,7 @@ export function CreateGroupDialog({
   const [resetKey, setResetKey] = useState(0)
   const [discardOpen, setDiscardOpen] = useState(false)
   const allowClose = useRef(false)
+  const createdRef = useRef(false)
 
   const createGroup = usePostV1Groups()
 
@@ -110,8 +117,33 @@ export function CreateGroupDialog({
     members.length > 0 ||
     newPeople.length > 0
 
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      Boolean(open) &&
+      dirty &&
+      !createdRef.current &&
+      !createGroup.isPending &&
+      (currentLocation.pathname !== nextLocation.pathname ||
+        currentLocation.search !== nextLocation.search)
+  )
+
+  useEffect(() => {
+    if (open) {
+      createdRef.current = false
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (blocker.state === "blocked") {
+      setDiscardOpen(true)
+    }
+  }, [blocker.state])
+
   const handleOpenChange = (next: boolean) => {
     if (!next) {
+      if (createGroup.isPending) {
+        return
+      }
       if (dirty && !allowClose.current) {
         setDiscardOpen(true)
         return
@@ -164,6 +196,7 @@ export function CreateGroupDialog({
 
       await queryClient.invalidateQueries()
       toast.success(`${response.data.name} created.`)
+      createdRef.current = true
       allowClose.current = true
       handleOpenChange(false)
       navigate(`/app/groups/${response.data.id}?invite=1`)
@@ -388,8 +421,9 @@ export function CreateGroupDialog({
           ) : null}
         </div>
 
-        <DialogFooter className="sticky bottom-0 bg-card">
+        <DialogFooter>
           <Button
+            disabled={createGroup.isPending}
             onClick={() => handleOpenChange(false)}
             type="button"
             variant="outline"
@@ -410,22 +444,34 @@ export function CreateGroupDialog({
       <AlertDialog onOpenChange={setDiscardOpen} open={discardOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Discard this group?</AlertDialogTitle>
+            <AlertDialogTitle>{DISCARD_GROUP_TITLE}</AlertDialogTitle>
             <AlertDialogDescription>
-              The group you started will not be created.
+              {DISCARD_GROUP_DESCRIPTION}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogCancel
+              onClick={() => {
+                if (blocker.state === "blocked") {
+                  blocker.reset()
+                }
+              }}
+            >
+              {DISCARD_GROUP_KEEP_EDITING}
+            </AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-white hover:bg-destructive/90"
               onClick={() => {
                 allowClose.current = true
                 setDiscardOpen(false)
+                if (blocker.state === "blocked") {
+                  blocker.proceed()
+                  return
+                }
                 handleOpenChange(false)
               }}
             >
-              Discard
+              {DISCARD_GROUP_CONFIRM}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

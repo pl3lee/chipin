@@ -4,6 +4,7 @@ import {
   friendBalanceLines,
   friendShortName,
 } from "@chipin/core/friend"
+import { listState } from "@chipin/core/list-state"
 import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { canRemind } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
@@ -156,6 +157,13 @@ export default function FriendScreen() {
     )
   }
 
+  const expenseState = listState({
+    count: expenses.length,
+    hasData: expensesQuery.data !== undefined,
+    isError: expensesQuery.isError,
+    isLoading: expensesQuery.isLoading,
+    isPending: expensesQuery.isPending,
+  })
   const person = body?.person
   const canConvertDirect = shouldOfferConversion(
     body?.direct,
@@ -301,7 +309,7 @@ export default function FriendScreen() {
 
       <View>
         <SectionLabel>Expenses</SectionLabel>
-        {expensesQuery.isLoading
+        {expenseState === "loading"
           ? EXPENSE_SKELETON_ROWS.map((row) => (
               <View key={`expense-skeleton-${row}`}>
                 {row > 0 ? <Divider /> : null}
@@ -309,18 +317,14 @@ export default function FriendScreen() {
               </View>
             ))
           : null}
-        {!expensesQuery.isLoading &&
-        expensesQuery.isError &&
-        !expensesQuery.data ? (
+        {expenseState === "failed" ? (
           <SectionError
             onRetry={() => void expensesQuery.refetch()}
             retrying={expensesQuery.isFetching}
             section="expenses"
           />
         ) : null}
-        {!expensesQuery.isLoading &&
-        expenses.length === 0 &&
-        !(expensesQuery.isError && !expensesQuery.data) ? (
+        {expenseState === "empty" ? (
           <EmptyState
             body={
               firstName ? `Add one and it shows up for both of you.` : undefined

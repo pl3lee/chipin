@@ -1,9 +1,6 @@
 import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
-import {
-  type InfiniteData,
-  useInfiniteQuery,
-  useQueryClient,
-} from "@tanstack/react-query"
+import { listState } from "@chipin/core/list-state"
+import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query"
 import * as Clipboard from "expo-clipboard"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
@@ -28,6 +25,7 @@ import {
   GroupTotals,
   TotalsSectionSkeleton,
 } from "@/components/groups/group-totals"
+import { useGroupArchive } from "@/components/groups/use-group-archive"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { Notice } from "@/components/notice"
@@ -36,21 +34,18 @@ import { SectionError } from "@/components/section-error"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { useToast } from "@/components/toast"
 import {
   getGetV1ExpensesQueryKey,
   getV1Expenses,
-  useGetV1GroupsByGroupId,
   useGetV1GroupsByGroupIdBalances,
   useGetV1Me,
-  usePostV1GroupsByGroupIdArchive,
-  usePostV1GroupsByGroupIdUnarchive,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { describeError, isNotFoundError } from "@/lib/errors"
+import { describeError } from "@/lib/errors"
 import { groupDebts } from "@/lib/group-debts"
 import { groupKind } from "@/lib/group-kind"
 import { pluralize } from "@/lib/plural"
+import { useGroup } from "@/lib/use-group"
 import { useGroupInviteUrl } from "@/lib/use-invite-url"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
@@ -61,21 +56,15 @@ const EXPENSE_SKELETON_ROWS = [0, 1] as const
 export default function GroupDetailScreen() {
   const router = useRouter()
   const { colors } = useTheme()
-  const queryClient = useQueryClient()
   const params = useLocalSearchParams<{ id: string; invite?: string }>()
   const groupId = typeof params.id === "string" ? params.id : ""
 
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
-  const groupQuery = useGetV1GroupsByGroupId(groupId, {
-    query: { subscribed },
-  })
+  const { group, query: groupQuery, unavailable } = useGroup(groupId)
   const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, {
     query: { subscribed },
   })
-  const archive = usePostV1GroupsByGroupIdArchive()
-  const unarchive = usePostV1GroupsByGroupIdUnarchive()
-
   const listParams = { group_id: groupId, prioritize_item_claims: true }
   const expensesQuery = useInfiniteQuery<
     ListExpensesResponseBody,
@@ -101,13 +90,9 @@ export default function GroupDetailScreen() {
     subscribed,
   })
 
-  const toast = useToast()
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
-  const groupNotFound = Boolean(
-    groupQuery.error && isNotFoundError(groupQuery.error)
-  )
-  const group = groupNotFound ? undefined : successData(groupQuery.data?.data)
+  const { setArchived } = useGroupArchive(group ?? { id: groupId, name: "" })
   const groupBalances = successData(balancesQuery.data?.data)
   const expenses = (expensesQuery.data?.pages ?? []).flatMap(
     (page) => page.expenses ?? []
@@ -115,7 +100,6 @@ export default function GroupDetailScreen() {
   const members = group?.members ?? []
   const inviteUrl = useGroupInviteUrl(group?.invite_url ?? "")
 
-  const [inviteDismissed, setInviteDismissed] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [message, setMessage] = useState<{
     text: string
@@ -139,6 +123,7 @@ export default function GroupDetailScreen() {
     setMessage(null)
     try {
       await Clipboard.setStringAsync(inviteUrl)
+      router.setParams({ invite: undefined })
       setMessage({ text: "Invite link copied.", tone: "success" })
     } catch {
       setMessage({
@@ -155,43 +140,14 @@ export default function GroupDetailScreen() {
 
     setMessage(null)
     try {
-      await Share.share({
+      const result = await Share.share({
         message: inviteUrl,
       })
-      setInviteDismissed(true)
+      if (result.action === Share.sharedAction) {
+        router.setParams({ invite: undefined })
+      }
     } catch (shareError) {
       setMessage({ text: describeError(shareError), tone: "error" })
-    }
-  }
-
-  const setArchived = async (archived: boolean) => {
-    if (!group) {
-      return
-    }
-
-    setMessage(null)
-    try {
-      if (archived) {
-        await archive.mutateAsync({ groupId: group.id })
-      } else {
-        await unarchive.mutateAsync({ groupId: group.id })
-      }
-      void queryClient.invalidateQueries()
-      if (archived) {
-        toast.show({
-          actions: [
-            {
-              label: "Undo",
-              onPress: () => void setArchived(false),
-            },
-          ],
-          message: `Archived ${group.name}.`,
-        })
-      } else {
-        setMessage({ text: "Group unarchived.", tone: "success" })
-      }
-    } catch (archiveError) {
-      setMessage({ text: describeError(archiveError), tone: "error" })
     }
   }
 
@@ -232,8 +188,41 @@ export default function GroupDetailScreen() {
 
   const isLoading = groupQuery.isLoading || balancesQuery.isLoading
   const loadingMore = expensesQuery.isFetchingNextPage
+  const expenseState = listState({
+    count: expenses.length,
+    hasData: expensesQuery.data !== undefined,
+    isError: expensesQuery.isError,
+    isLoading: expensesQuery.isLoading,
+    isPending: expensesQuery.isPending,
+  })
   // A group with no expenses has nothing to total yet; the empty list says it.
   const showTotals = expensesQuery.isLoading || expenses.length > 0
+
+  if (unavailable) {
+    return (
+      <SafeAreaView
+        edges={["top", "left", "right", "bottom"]}
+        style={{ backgroundColor: colors.page, flex: 1 }}
+      >
+        <View
+          style={{
+            ...contentColumn,
+            gap: 20,
+            paddingHorizontal: 20,
+            paddingTop: 8,
+          }}
+        >
+          <ScreenHeader onBack={() => router.back()} title="Group" />
+          <EmptyState
+            actionLabel="Back to groups"
+            body="It may have been deleted, or you are not a member any more."
+            onAction={() => router.replace("/(tabs)/groups")}
+            title="This group is not available."
+          />
+        </View>
+      </SafeAreaView>
+    )
+  }
 
   return (
     <SafeAreaView
@@ -251,7 +240,7 @@ export default function GroupDetailScreen() {
         key={refresh.scrollKey}
         keyExtractor={(expense) => expense.id}
         ListEmptyComponent={
-          expensesQuery.isLoading ? (
+          expenseState === "loading" ? (
             <View>
               {EXPENSE_SKELETON_ROWS.map((row) => (
                 <View key={`expense-skeleton-${row}`}>
@@ -260,13 +249,13 @@ export default function GroupDetailScreen() {
                 </View>
               ))}
             </View>
-          ) : expensesQuery.isError && !expensesQuery.data ? (
+          ) : expenseState === "failed" ? (
             <SectionError
               onRetry={() => void expensesQuery.refetch()}
               retrying={expensesQuery.isFetching}
               section="expenses"
             />
-          ) : group && expensesQuery.data ? (
+          ) : group && expenseState === "empty" ? (
             <EmptyState
               body="Add the first one for this group."
               title="No expenses yet."
@@ -277,6 +266,19 @@ export default function GroupDetailScreen() {
           loadingMore ? (
             <View style={{ paddingVertical: 18 }}>
               <ActivityIndicator color={colors.accent} />
+            </View>
+          ) : expensesQuery.isFetchNextPageError ? (
+            <View
+              style={{ alignItems: "center", gap: 10, paddingVertical: 18 }}
+            >
+              <AppText tone="muted" variant="small">
+                Couldn't load more.
+              </AppText>
+              <Button
+                label="Retry"
+                onPress={() => void expensesQuery.fetchNextPage()}
+                variant="secondary"
+              />
             </View>
           ) : undefined
         }
@@ -343,19 +345,10 @@ export default function GroupDetailScreen() {
               </View>
             ) : null}
 
-            {error && !groupNotFound ? (
+            {error ? (
               <ErrorNotice
                 message={describeError(error)}
                 onRetry={refresh.retry}
-              />
-            ) : null}
-
-            {!isLoading && !group && (groupNotFound || !groupQuery.isError) ? (
-              <EmptyState
-                actionLabel="Back to groups"
-                body="It may have been deleted, or you are not a member any more."
-                onAction={() => router.replace("/(tabs)/groups")}
-                title="This group is not available."
               />
             ) : null}
 
@@ -371,7 +364,7 @@ export default function GroupDetailScreen() {
                   />
                 )}
 
-                {params.invite === "1" && !inviteDismissed ? (
+                {params.invite === "1" ? (
                   <GroupInviteCard
                     onShare={() => void shareInvite()}
                     placeholderNames={members
@@ -433,7 +426,11 @@ export default function GroupDetailScreen() {
           </View>
         }
         onEndReached={() => {
-          if (expensesQuery.hasNextPage && !loadingMore) {
+          if (
+            expensesQuery.hasNextPage &&
+            !loadingMore &&
+            !expensesQuery.isFetchNextPageError
+          ) {
             void expensesQuery.fetchNextPage()
           }
         }}
