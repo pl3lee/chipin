@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 import {
+  clickToastAction,
   expectToast,
   groupPath,
   isMobileViewport,
@@ -65,8 +66,14 @@ test.describe("groups", () => {
     await expect(
       page.getByRole("heading", { name: "Kyoto spring" })
     ).toBeVisible()
-    await expect(page).toHaveURL(/\/app\/groups\/[0-9a-f-]+$/)
+    await expect(page).toHaveURL(/\/app\/groups\/[0-9a-f-]+\?invite=1$/)
     await expect(page.getByText("2 people")).toBeVisible()
+    await expect(
+      page.getByRole("heading", { name: "Invite people" })
+    ).toBeVisible()
+    await expect(
+      page.getByText("Share a link so Zoe Quinn can join.")
+    ).toBeVisible()
     await expect(page.getByText("No expenses yet")).toBeVisible()
 
     const groups = await devApi.groups()
@@ -163,8 +170,16 @@ test.describe("groups", () => {
 
     await page.getByRole("button", { name: "More group actions" }).click()
     await page.getByRole("menuitem", { name: "Archive group" }).click()
-    await expectToast(page, "Group archived.")
+    await expectToast(page, "Archived Lisbon trip.")
     await expect(page.getByText("Archived", { exact: true })).toBeVisible()
+
+    await clickToastAction(page, "Undo")
+    await expectToast(page, "Unarchived Lisbon trip.")
+    await expect(page.getByText("Archived", { exact: true })).toBeHidden()
+
+    await page.getByRole("button", { name: "More group actions" }).click()
+    await page.getByRole("menuitem", { name: "Archive group" }).click()
+    await expectToast(page, "Archived Lisbon trip.")
 
     await openApp(page, "/app/groups")
     await expect(page.getByRole("link", { name: /Lisbon trip/ })).toBeHidden()
@@ -172,7 +187,7 @@ test.describe("groups", () => {
     await openApp(page, await groupPath("Lisbon trip"))
     await page.getByRole("button", { name: "More group actions" }).click()
     await page.getByRole("menuitem", { name: "Unarchive group" }).click()
-    await expectToast(page, "Group unarchived.")
+    await expectToast(page, "Unarchived Lisbon trip.")
     await expect(page.getByText("Archived", { exact: true })).toBeHidden()
   })
 
@@ -183,7 +198,7 @@ test.describe("groups", () => {
     await create.getByLabel("Name").fill("Temporary group")
     await create.getByRole("button", { name: "Create group" }).click()
     await expectToast(page, "Temporary group created.")
-    await expect(page).toHaveURL(/\/app\/groups\/[0-9a-f-]+$/)
+    await expect(page).toHaveURL(/\/app\/groups\/[0-9a-f-]+\?invite=1$/)
 
     await page.getByRole("button", { name: "More group actions" }).click()
     await page.getByRole("menuitem", { name: "Settings" }).click()
@@ -203,6 +218,111 @@ test.describe("groups", () => {
     ).toBeHidden()
     const groups = await devApi.groups()
     expect(groups.some((group) => group.name === "Temporary group")).toBe(false)
+  })
+
+  test("shows the section error instead of the empty state when expenses fail to load", async ({
+    page,
+  }) => {
+    await page.route("**/v1/expenses*", async (route) => {
+      await route.fulfill({
+        body: JSON.stringify({ detail: "boom" }),
+        contentType: "application/json",
+        status: 500,
+      })
+    })
+    await openApp(page, await groupPath("Maple Street"))
+    await expect(page.getByText("Couldn't load expenses.")).toBeVisible()
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible()
+    await expect(page.getByText("No expenses yet")).toBeHidden()
+  })
+
+  test("keeps the rows and offers Retry when the next page fails to load", async ({
+    page,
+  }) => {
+    let nextPageRequests = 0
+    await page.route("**/v1/expenses*", async (route) => {
+      if (route.request().url().includes("cursor=")) {
+        nextPageRequests += 1
+        await route.fulfill({
+          body: JSON.stringify({ detail: "boom" }),
+          contentType: "application/json",
+          status: 500,
+        })
+        return
+      }
+      const response = await route.fetch()
+      const body = (await response.json()) as { next_cursor?: string }
+      body.next_cursor = "next-page"
+      await route.fulfill({
+        body: JSON.stringify(body),
+        contentType: "application/json",
+        status: response.status(),
+      })
+    })
+    await openApp(page, await groupPath("Lisbon trip"))
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await expect(page.getByText("Couldn't load more.")).toBeVisible({
+      timeout: 20_000,
+    })
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible()
+    await expect(page.getByText(/Late checkout/)).toBeVisible()
+    const settled = nextPageRequests
+    await page.waitForTimeout(2_000)
+    expect(nextPageRequests).toBe(settled)
+  })
+
+  test("shows a group that is not available without a retry", async ({
+    page,
+  }) => {
+    await openApp(page, "/app/groups/11111111-1111-1111-1111-111111111111")
+    await expect(page.getByText("This group is not available.")).toBeVisible()
+    await expect(
+      page.getByRole("button", { name: "Back to groups" })
+    ).toBeVisible()
+    await expect(page.getByRole("button", { name: "Retry" })).toBeHidden()
+  })
+
+  test("asks before discarding a changed new-group form", async ({ page }) => {
+    await openApp(page, "/app/groups")
+    await page.getByRole("button", { name: "New group" }).click()
+    const dialog = page.getByRole("dialog", { name: "New group" })
+    await dialog.getByLabel("Name").fill("Discard me")
+    await dialog.getByRole("button", { name: "Cancel" }).click()
+
+    const discard = page.getByRole("alertdialog")
+    await expect(
+      discard.getByRole("heading", { name: "Discard this group?" })
+    ).toBeVisible()
+    await discard.getByRole("button", { name: "Keep editing" }).click()
+    await expect(discard).toBeHidden()
+    await expect(dialog).toBeVisible()
+
+    await dialog.getByRole("button", { name: "Cancel" }).click()
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Discard" })
+      .click()
+    await expect(dialog).toBeHidden()
+  })
+
+  test("discards a changed form on the new-group route with one question", async ({
+    page,
+  }) => {
+    await openApp(page, "/app/groups/new")
+    const dialog = page.getByRole("dialog", { name: "New group" })
+    await expect(dialog).toBeVisible()
+    await dialog.getByLabel("Name").fill("Discard me")
+    await dialog.getByRole("button", { name: "Cancel" }).click()
+
+    const discard = page.getByRole("alertdialog")
+    await expect(
+      discard.getByRole("heading", { name: "Discard this group?" })
+    ).toBeVisible()
+    await discard.getByRole("button", { name: "Discard" }).click()
+
+    await expect(dialog).toBeHidden()
+    await expect(page.getByRole("alertdialog")).toBeHidden()
+    await expect(page).toHaveURL(/\/app\/groups$/)
   })
 
   test("@mobile opens a group from the bottom tabs", async ({ page }) => {

@@ -7,6 +7,7 @@ import {
   weightsDiffer,
 } from "@chipin/core/default-split"
 import type { GroupBody } from "@chipin/core/generated/model"
+import { INVITE_COPY_FAILED } from "@chipin/core/group-invite"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import {
@@ -470,7 +471,7 @@ function InviteCard({ group }: { group: GroupBody }) {
       await copyToClipboard(inviteUrl)
       toast.success("Invite link copied.")
     } catch {
-      toast.error("Could not copy the link. Select it and copy manually.")
+      toast.error(INVITE_COPY_FAILED)
     }
   }
 
@@ -550,7 +551,10 @@ function DangerZoneCard({ group }: { group: GroupBody }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const remove = useDeleteV1GroupsByGroupId()
-  const { isPending: isArchiving, setArchived } = useGroupArchive(group.id)
+  const { isPending: isArchiving, setArchived } = useGroupArchive(
+    group.id,
+    group.name
+  )
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const isArchived = group.archived_at !== null

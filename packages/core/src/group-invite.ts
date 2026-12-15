@@ -1,5 +1,11 @@
 export const NEW_INVITE_MEMBER = "new"
 
+export const INVITE_COPY_FAILED = "Could not copy the link."
+
+export const INVITE_CARD_TITLE = "Invite people"
+
+export const INVITE_CARD_BUTTON = "Share invite link"
+
 export type InviteChoice<P extends { id: string; name: string }> =
   | { kind: "pending" }
   | { kind: "new" }
@@ -83,6 +89,29 @@ export const absoluteInviteUrl = (
     return inviteUrl
   }
 }
+
+const formatInviteNameList = (names: readonly string[]): string => {
+  if (names.length === 0) {
+    return ""
+  }
+  if (names.length === 1) {
+    return names[0] ?? ""
+  }
+  if (names.length === 2) {
+    return `${names[0]} and ${names[1]}`
+  }
+  if (names.length === 3) {
+    return `${names[0]}, ${names[1]} and ${names[2]}`
+  }
+  return `${names[0]}, ${names[1]} and ${names.length - 2} others`
+}
+
+export const invitePeopleBody = (
+  placeholderNames: readonly string[]
+): string =>
+  placeholderNames.length === 0
+    ? "Share a link so people can join."
+    : `Share a link so ${formatInviteNameList(placeholderNames)} can join.`
 
 export const inviteJoinedMessage = (
   groupName: string,
