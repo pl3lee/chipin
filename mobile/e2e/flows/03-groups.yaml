@@ -189,9 +189,12 @@ tags: [groups]
     file: ../subflows/top.yaml
     env:
       TARGET: "New group"
-- extendedWaitUntil:
-    notVisible: ".* archived group"
-    timeout: 20000
+# Archived groups hide from the list, so ask the API whether Beach house is really gone.
+- runScript:
+    file: ../scripts/group-absent.js
+    env:
+      NAME: "Beach house"
+- assertTrue: ${output.groupAbsent}
 
 # Cancelling a changed new-group form asks first, and Keep editing keeps the draft.
 - runFlow:

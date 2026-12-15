@@ -4,12 +4,17 @@ export const archivedGroupMessage = (groupName: string): string =>
 export const unarchivedGroupMessage = (groupName: string): string =>
   `Unarchived ${groupName}.`
 
-export const groupDeleteBlocker = (input: {
+export type GroupDeleteState = {
+  allowed: boolean
+  hint: string
+}
+
+export const groupDeleteState = (input: {
   archived: boolean
   balancesSettled: boolean
-}): string | null =>
-  !input.archived
+}): GroupDeleteState => ({
+  allowed: input.archived && input.balancesSettled,
+  hint: !input.archived
     ? "Archive this group before you delete it."
-    : input.balancesSettled
-      ? null
-      : "Only possible when every balance is zero."
+    : "Only possible when every balance is zero.",
+})

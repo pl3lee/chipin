@@ -1,23 +1,38 @@
 import { describe, expect, it } from "vitest"
 
-import { groupDeleteBlocker } from "./group-archive"
+import { groupDeleteState } from "./group-archive"
 
-describe("groupDeleteBlocker", () => {
+describe("groupDeleteState", () => {
   it.each([
     [
       { archived: false, balancesSettled: true },
-      "Archive this group before you delete it.",
+      {
+        allowed: false,
+        hint: "Archive this group before you delete it.",
+      },
     ],
     [
       { archived: false, balancesSettled: false },
-      "Archive this group before you delete it.",
+      {
+        allowed: false,
+        hint: "Archive this group before you delete it.",
+      },
     ],
     [
       { archived: true, balancesSettled: false },
-      "Only possible when every balance is zero.",
+      {
+        allowed: false,
+        hint: "Only possible when every balance is zero.",
+      },
     ],
-    [{ archived: true, balancesSettled: true }, null],
-  ] as const)("returns %j", (input, blocker) => {
-    expect(groupDeleteBlocker(input)).toEqual(blocker)
+    [
+      { archived: true, balancesSettled: true },
+      {
+        allowed: true,
+        hint: "Only possible when every balance is zero.",
+      },
+    ],
+  ] as const)("returns %j", (input, state) => {
+    expect(groupDeleteState(input)).toEqual(state)
   })
 })

@@ -767,6 +767,9 @@ func TestGroupRepositoryDeleteArchivedGroup(t *testing.T) {
 	require.NoError(t, repository.DeleteArchivedGroup(t.Context(), groupID))
 	_, err = repository.GetGroup(t.Context(), groupID)
 	require.ErrorIs(t, err, domaingroup.ErrGroupNotFound)
+
+	unknownID := uuid.MustParse("0195df03-b401-7000-8000-000000070099")
+	require.ErrorIs(t, repository.DeleteArchivedGroup(t.Context(), unknownID), domaingroup.ErrGroupNotFound)
 }
 
 func memberNames(members []domaingroup.Member) []string {

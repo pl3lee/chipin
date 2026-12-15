@@ -295,6 +295,12 @@ func (r *GroupRepositoryImpl) DeleteArchivedGroup(ctx context.Context, groupID u
 		return fmt.Errorf("delete group: %w", err)
 	}
 	if rows == 0 {
+		if _, err := r.GetGroup(ctx, groupID); err != nil {
+			if errors.Is(err, domaingroup.ErrGroupNotFound) {
+				return fmt.Errorf("delete group: %w", domaingroup.ErrGroupNotFound)
+			}
+			return fmt.Errorf("delete group: %w", err)
+		}
 		return fmt.Errorf("delete group: %w", domaingroup.ErrGroupNotArchived)
 	}
 

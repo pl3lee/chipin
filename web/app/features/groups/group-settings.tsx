@@ -11,7 +11,7 @@ import type {
   GroupBalancesResponseBody,
   GroupBody,
 } from "@chipin/core/generated/model"
-import { groupDeleteBlocker } from "@chipin/core/group-archive"
+import { groupDeleteState } from "@chipin/core/group-archive"
 import { INVITE_COPY_FAILED } from "@chipin/core/group-invite"
 import { displayName } from "@chipin/core/person"
 import type { SectionState } from "@chipin/core/section-error"
@@ -765,11 +765,11 @@ function DangerZoneCard({
     (balancesData.members ?? []).every((member) =>
       (member.balances ?? []).every((balance) => balance.amount_minor === 0)
     )
-  const deleteBlocker = groupDeleteBlocker({
+  const deleteState = groupDeleteState({
     archived: isArchived,
     balancesSettled,
   })
-  const canDelete = deleteBlocker === null
+  const canDelete = deleteState.allowed
 
   const deleteGroup = async () => {
     setDeleteError(null)
@@ -812,9 +812,7 @@ function DangerZoneCard({
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
           <div>
             <p className="font-medium text-sm">Delete this group</p>
-            <p className="text-muted-foreground text-xs">
-              {deleteBlocker ?? "Only possible when every balance is zero."}
-            </p>
+            <p className="text-muted-foreground text-xs">{deleteState.hint}</p>
           </div>
           <Button
             disabled={!canDelete}
