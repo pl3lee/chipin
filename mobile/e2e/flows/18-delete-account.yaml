@@ -28,6 +28,9 @@ tags: [account]
       ROW: "friend-row"
       NAME: "Wren Diaz"
       VALUE: "Settled up"
+- extendedWaitUntil:
+    notVisible: "Wren Diaz is on your list[.] Add an expense with them, or share an invite so they can sign in[.]"
+    timeout: 15000
 
 # Settings → Delete account states what stays and what goes.
 - tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
