@@ -2,11 +2,17 @@ import type {
   GroupBalancesResponseBody,
   GroupBody,
 } from "@chipin/core/generated/model"
+import {
+  GROUP_UNAVAILABLE_ACTION,
+  GROUP_UNAVAILABLE_BODY,
+  GROUP_UNAVAILABLE_TITLE,
+} from "@chipin/core/group-unavailable"
 import type { SectionState } from "@chipin/core/section-error"
 import { sectionState } from "@chipin/core/section-error"
 import { ArrowLeft } from "lucide-react"
 import { Link, useOutletContext } from "react-router"
 import { EmptyState } from "~/components/empty-state"
+import { SectionError } from "~/components/section-error"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import type { ShellMe } from "~/features/shell/shell-data"
@@ -14,6 +20,7 @@ import {
   useGetV1GroupsByGroupId,
   useGetV1GroupsByGroupIdBalances,
 } from "~/generated/api/client"
+import { ApiError } from "~/lib/orval-fetch"
 import type { AppShellContext } from "~/routes/app-layout"
 
 export type GroupPageContext = AppShellContext & {
@@ -25,10 +32,17 @@ export type BalancesSection = SectionState<GroupBalancesResponseBody>
 export type GroupPageData = {
   balances: BalancesSection
   group: GroupBody | null
+  groupFailed: boolean
   groupId: string
+  groupRetrying: boolean
   isLoading: boolean
   me: ShellMe
+  retryGroup: () => void
+  unavailable: boolean
 }
+
+const isNotFound = (error: unknown): boolean =>
+  error instanceof ApiError && error.status === 404
 
 export const useGroupPage = (): GroupPageData => {
   const { groupId, shell } = useOutletContext<GroupPageContext>()
@@ -45,10 +59,22 @@ export const useGroupPage = (): GroupPageData => {
       retry: () => void balancesQuery.refetch(),
       retrying: balancesQuery.isFetching,
     }),
-    group: groupQuery.data?.status === 200 ? groupQuery.data.data : null,
+    group:
+      groupQuery.data?.status === 200 && !isNotFound(groupQuery.error)
+        ? groupQuery.data.data
+        : null,
+    groupFailed:
+      groupQuery.isError &&
+      groupQuery.data?.status !== 200 &&
+      !isNotFound(groupQuery.error),
     groupId,
+    groupRetrying: groupQuery.isFetching,
     isLoading: groupQuery.isLoading,
     me: shell.me,
+    retryGroup: () => {
+      void groupQuery.refetch()
+    },
+    unavailable: isNotFound(groupQuery.error),
   }
 }
 
@@ -74,6 +100,20 @@ export function GroupPageSkeleton() {
   )
 }
 
+export function GroupPageFailed({
+  onRetry,
+  retrying,
+}: {
+  onRetry: () => void
+  retrying: boolean
+}) {
+  return (
+    <div className="py-8">
+      <SectionError onRetry={onRetry} retrying={retrying} section="group" />
+    </div>
+  )
+}
+
 export function GroupPageUnavailable() {
   return (
     <div className="py-8">
@@ -84,11 +124,11 @@ export function GroupPageUnavailable() {
             render={<Link to="/app/groups" />}
             variant="outline"
           >
-            Back to groups
+            {GROUP_UNAVAILABLE_ACTION}
           </Button>
         }
-        description="It may have been deleted, or you are not a member any more."
-        title="This group is not available"
+        description={GROUP_UNAVAILABLE_BODY}
+        title={GROUP_UNAVAILABLE_TITLE}
       />
     </div>
   )

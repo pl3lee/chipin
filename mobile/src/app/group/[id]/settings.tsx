@@ -1,4 +1,9 @@
 import type { DebtBody } from "@chipin/core/generated/model"
+import {
+  GROUP_UNAVAILABLE_ACTION,
+  GROUP_UNAVAILABLE_BODY,
+  GROUP_UNAVAILABLE_TITLE,
+} from "@chipin/core/group-unavailable"
 import { sectionState } from "@chipin/core/section-error"
 import type { SimplifyRead } from "@chipin/core/simplify-debts"
 import { useLocalSearchParams, useRouter } from "expo-router"
@@ -30,12 +35,12 @@ import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import {
-  useGetV1GroupsByGroupId,
   useGetV1GroupsByGroupIdBalances,
   useGetV1Me,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError, isNotFoundError } from "@/lib/errors"
+import { useGroup } from "@/lib/use-group"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { radii } from "@/theme/tokens"
@@ -49,14 +54,11 @@ export default function GroupSettingsScreen() {
 
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
-  const groupQuery = useGetV1GroupsByGroupId(groupId, {
-    query: { subscribed },
-  })
+  const { group, query: groupQuery, unavailable } = useGroup(groupId)
   const balancesQuery = useGetV1GroupsByGroupIdBalances(groupId, undefined, {
     query: { subscribed },
   })
   const me = successData(meQuery.data?.data)
-  const group = successData(groupQuery.data?.data)
   const balances = successData(balancesQuery.data?.data)
   const balancesSection = sectionState({
     data: balances,
@@ -93,6 +95,20 @@ export default function GroupSettingsScreen() {
     meQuery.refetch,
   ])
 
+  if (unavailable) {
+    return (
+      <Screen>
+        <ScreenHeader onBack={() => router.back()} title="Settings" />
+        <EmptyState
+          actionLabel={GROUP_UNAVAILABLE_ACTION}
+          body={GROUP_UNAVAILABLE_BODY}
+          onAction={() => router.replace("/(tabs)/groups")}
+          title={GROUP_UNAVAILABLE_TITLE}
+        />
+      </Screen>
+    )
+  }
+
   return (
     <Screen refresh={refresh}>
       <ScreenHeader
@@ -114,15 +130,6 @@ export default function GroupSettingsScreen() {
 
       {error && !isNotFoundError(error) ? (
         <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />
-      ) : null}
-
-      {!groupQuery.isLoading && !group ? (
-        <EmptyState
-          actionLabel="Back to groups"
-          body="It may have been deleted, or you are not a member any more."
-          onAction={() => router.replace("/(tabs)/groups")}
-          title="This group is not available"
-        />
       ) : null}
 
       {group ? (

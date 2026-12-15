@@ -111,7 +111,12 @@ Mobile conventions, applied on every screen:
 - **Modal forms.** New group, Join a group, Add expense and Edit expense share one header: the
   display title on the left gutter and **Cancel** as a 44dp text action on the right, in every
   editor state including loading and load failure, so there is always a way out. Settle up is
-  a pushed screen with a back chevron; its form pins **Record payment** in a footer bar.
+  a pushed screen with a back chevron; its form pins **Record payment** in a footer bar, and
+  New group's **Create group** button is pinned in a footer too — on mobile the footer stays
+  above the keyboard. Cancelling, Back, the iOS swipe (mobile) and dialog close and browser
+  Back (web) ask before discarding a changed new-group form: "Discard this group?" with
+  **Discard** (destructive) and **Keep editing**; an unchanged form closes at once, and while
+  the create request runs nothing closes the form.
 - **Money.** Every amount is Geist Mono, at any size, also inside a sentence ("You paid
   $2,400.00"); only the big balance figures use Bricolage Grotesque. Amount input fields use the
   same mono face. Color marks only my own money: other people's amounts stay ink.
@@ -258,6 +263,20 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
   group." No balance card, no "pairwise/simplified" badge on this page.
 - The page body is the expense list. A single search field sits above it, aligned right and
   compact; no category filter here.
+- The expense list on the group and friend screens: when the query has data, show the data
+  even if the latest refetch failed; show the section error with Retry only when the query
+  failed and has no data; show the empty state only after a successful response with no rows.
+  The error and the empty state never appear together. A failed next page keeps the rows and
+  shows "Couldn't load more." with Retry under them, and never retries by itself.
+- Right after creating a group, the group screen shows an **Invite people** card above
+  **Add expense**: "Share a link so {names} can join." naming the group's placeholders, or
+  "Share a link so people can join." with none, and a **Share invite link** button. It shows
+  only on the visit that follows creation and goes away after a successful share or copy.
+- Archiving runs at once from the group menu or Settings and shows a toast "Archived
+  {name}." with an **Undo** action that unarchives; there is no confirm dialog. Delete group
+  keeps its confirm dialog.
+- A group that answers 404 shows "This group is not available." with a link back to Groups
+  and no Retry, even when an older group response is cached.
 - **Balances & totals** (`/app/groups/:id/balances`): everyone's balance, the debts list with a
   one-line note about simplified debts, and the spending charts (my share is never an invented
   amount; when some currencies had no rate, one muted line under my share names them: "Leaves

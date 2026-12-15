@@ -1,7 +1,8 @@
+import { INVITE_COPY_FAILED } from "@chipin/core/group-invite"
 import { Search, X } from "lucide-react"
 import { useMemo, useState } from "react"
+import { useSearchParams } from "react-router"
 import { toast } from "sonner"
-
 import { ExpenseList, type ListExpensesParams } from "~/components/expense-list"
 import { SectionError } from "~/components/section-error"
 import {
@@ -16,8 +17,10 @@ import { useSettleUp } from "~/features/settle-up/settle-up-context"
 import { useDebouncedValue } from "~/hooks/use-debounced-value"
 import { toDebtLines } from "./group-balance"
 import { GroupHeader } from "./group-header"
+import { GroupInviteCard } from "./group-invite-card"
 import { copyToClipboard } from "./group-links"
 import {
+  GroupPageFailed,
   GroupPageSkeleton,
   GroupPageUnavailable,
   useGroupPage,
@@ -27,10 +30,24 @@ import { useGroupArchive } from "./use-group-archive"
 import { useGroupInviteUrl } from "./use-invite-url"
 
 export function GroupDetail() {
-  const { balances, group, groupId, isLoading, me } = useGroupPage()
+  const {
+    balances,
+    group,
+    groupFailed,
+    groupId,
+    groupRetrying,
+    isLoading,
+    me,
+    retryGroup,
+    unavailable,
+  } = useGroupPage()
+  const [searchParams, setSearchParams] = useSearchParams()
   const expenseEditor = useExpenseEditor()
   const settleUp = useSettleUp()
-  const { isPending: isArchiving, setArchived } = useGroupArchive(groupId)
+  const { isPending: isArchiving, setArchived } = useGroupArchive(
+    groupId,
+    group?.name ?? ""
+  )
   const inviteUrl = useGroupInviteUrl(group?.invite_url ?? "")
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebouncedValue(search.trim(), 250)
@@ -51,14 +68,29 @@ export function GroupDetail() {
 
     try {
       await copyToClipboard(inviteUrl)
+      setSearchParams(
+        (prev) => {
+          prev.delete("invite")
+          return prev
+        },
+        { replace: true }
+      )
       toast.success("Invite link copied.")
     } catch {
-      toast.error("Could not copy the link. Open Settings to copy it.")
+      toast.error(INVITE_COPY_FAILED)
     }
+  }
+
+  if (unavailable) {
+    return <GroupPageUnavailable />
   }
 
   if (isLoading) {
     return <GroupPageSkeleton />
+  }
+
+  if (!group && groupFailed) {
+    return <GroupPageFailed onRetry={retryGroup} retrying={groupRetrying} />
   }
 
   if (!group) {
@@ -82,6 +114,19 @@ export function GroupDetail() {
           void setArchived(false)
         }}
       />
+
+      {searchParams.get("invite") === "1" ? (
+        <div className="mt-5">
+          <GroupInviteCard
+            onShare={() => {
+              void copyInvite()
+            }}
+            placeholderNames={(group.members ?? [])
+              .filter((member) => member.is_placeholder)
+              .map((member) => member.name)}
+          />
+        </div>
+      ) : null}
 
       {balances.state === "loading" ? (
         <Skeleton className="h-24 w-full" />

@@ -86,6 +86,9 @@ tags: [groups]
 - assertVisible: "Beach house"
 - assertVisible: "Trip · 2 people"
 - assertVisible: "You.re settled up in this group[.]"
+- assertVisible: "Invite people"
+- assertVisible: "Share a link so Zoe.* can join[.]"
+- assertVisible: "Share invite link"
 - assertVisible: "No expenses yet[.]"
 
 # A new expense starts with the weights the group was created with.
@@ -179,3 +182,59 @@ tags: [groups]
     env:
       ROW: "group-row"
       NAME: "Beach house"
+
+# Cancelling a changed new-group form asks first, and Keep editing keeps the draft.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "New group"
+- tapOn: "New group"
+- tapOn:
+    id: "Name"
+- runFlow: ../subflows/warm-keyboard.yaml
+- inputText: "Discard house"
+- pressKey: Enter
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Cancel"
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Discard this group[?]"
+    timeout: 20000
+- assertVisible: "The group you started will not be created[.]"
+- tapOn: "Keep editing"
+- assertVisible: "Discard house"
+- tapOn: "Cancel"
+- tapOn: "Discard"
+- extendedWaitUntil:
+    visible: "New group"
+    timeout: 20000
+
+# Archiving shows the group name with Undo, and Undo brings the group back.
+- runFlow:
+    file: ../subflows/open-row.yaml
+    env:
+      ROW: "group-row"
+      NAME: "Lisbon trip"
+      VALUE: "€127[.]73"
+- tapOn: "More group actions"
+- tapOn: "Archive group"
+- extendedWaitUntil:
+    visible: "Archived Lisbon trip[.]"
+    timeout: 20000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "Unarchived Lisbon trip[.]"
+    timeout: 20000
+- assertNotVisible: "· Archived"
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "New group"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "group-row"
+      NAME: "Lisbon trip"
+      VALUE: "€127[.]73"
