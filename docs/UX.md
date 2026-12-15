@@ -275,6 +275,9 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 - Archiving runs at once from the group menu or Settings and shows a toast "Archived
   {name}." with an **Undo** action that unarchives; there is no confirm dialog. Delete group
   keeps its confirm dialog.
+- Only an archived group can be deleted. In Settings, **Delete group** is disabled on an
+  active group with the line "Archive this group before you delete it.", and on an archived
+  group with an open balance with the line "Only possible when every balance is zero."
 - A group that answers 404 shows "This group is not available." with a link back to Groups
   and no Retry, even when an older group response is cached.
 - **Balances & totals** (`/app/groups/:id/balances`): everyone's balance, the debts list with a

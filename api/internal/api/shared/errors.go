@@ -35,6 +35,7 @@ const (
 
 	ErrorKeyRatesUnavailable  ErrorKey = "rates_unavailable"
 	ErrorKeyBalanceNotSettled ErrorKey = "balance_not_settled"
+	ErrorKeyGroupNotArchived  ErrorKey = "group_not_archived"
 	ErrorKeyInvalidName       ErrorKey = "invalid_name"
 	ErrorKeyInvalidConfirm    ErrorKey = "invalid_confirm"
 	ErrorKeySessionRequired   ErrorKey = "session_required"

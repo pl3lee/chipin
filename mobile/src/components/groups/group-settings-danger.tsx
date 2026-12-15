@@ -77,10 +77,12 @@ export function GroupSettingsDanger({
       <View style={{ gap: 8 }}>
         <AppText variant="small">Delete this group</AppText>
         <AppText tone="muted" variant="caption">
-          Only possible when every balance is zero.
+          {isArchived
+            ? "Only possible when every balance is zero."
+            : "Archive this group before you delete it."}
         </AppText>
         <Button
-          disabled={remove.isPending || !canDelete}
+          disabled={remove.isPending || !isArchived || !canDelete}
           label={remove.isPending ? "Deleting…" : "Delete group"}
           onPress={confirmDelete}
           variant="destructive"

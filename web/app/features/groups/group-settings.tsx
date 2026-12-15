@@ -760,6 +760,7 @@ function DangerZoneCard({
   const isArchived = group.archived_at !== null
   const balancesData = balances.state === "ready" ? balances.data : null
   const canDelete =
+    isArchived &&
     balancesData !== null &&
     (balancesData.members ?? []).every((member) =>
       (member.balances ?? []).every((balance) => balance.amount_minor === 0)
@@ -807,7 +808,9 @@ function DangerZoneCard({
           <div>
             <p className="font-medium text-sm">Delete this group</p>
             <p className="text-muted-foreground text-xs">
-              Only possible when every balance is zero.
+              {isArchived
+                ? "Only possible when every balance is zero."
+                : "Archive this group before you delete it."}
             </p>
           </div>
           <Button

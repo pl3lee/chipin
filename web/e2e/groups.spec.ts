@@ -109,7 +109,7 @@ test.describe("groups", () => {
     page,
   }) => {
     await openApp(page, await groupPath("Sunday suppers"))
-    await page.getByRole("button", { name: "More group actions" }).click()
+    await page.getByRole("button", { name: "More actions" }).click()
     await page.getByRole("menuitem", { name: "Balances & totals" }).click()
 
     await expect(
@@ -131,7 +131,7 @@ test.describe("groups", () => {
     ).toContainText("386.21")
 
     await openApp(page, await groupPath("Maple Street"))
-    await page.getByRole("button", { name: "More group actions" }).click()
+    await page.getByRole("button", { name: "More actions" }).click()
     await page.getByRole("menuitem", { name: "Balances & totals" }).click()
     await expect(
       page.getByText("Each expense creates a debt back to whoever paid it.")
@@ -232,7 +232,7 @@ test.describe("groups", () => {
   test("archives a group and unarchives it again", async ({ page }) => {
     await openApp(page, await groupPath("Lisbon trip"))
 
-    await page.getByRole("button", { name: "More group actions" }).click()
+    await page.getByRole("button", { name: "More actions" }).click()
     await page.getByRole("menuitem", { name: "Archive group" }).click()
     await expectToast(page, "Archived Lisbon trip.")
     await expect(page.getByText("Archived", { exact: true })).toBeVisible()
@@ -241,7 +241,7 @@ test.describe("groups", () => {
     await expectToast(page, "Unarchived Lisbon trip.")
     await expect(page.getByText("Archived", { exact: true })).toBeHidden()
 
-    await page.getByRole("button", { name: "More group actions" }).click()
+    await page.getByRole("button", { name: "More actions" }).click()
     await page.getByRole("menuitem", { name: "Archive group" }).click()
     await expectToast(page, "Archived Lisbon trip.")
 
@@ -249,7 +249,7 @@ test.describe("groups", () => {
     await expect(page.getByRole("link", { name: /Lisbon trip/ })).toBeHidden()
 
     await openApp(page, await groupPath("Lisbon trip"))
-    await page.getByRole("button", { name: "More group actions" }).click()
+    await page.getByRole("button", { name: "More actions" }).click()
     await page.getByRole("menuitem", { name: "Unarchive group" }).click()
     await expectToast(page, "Unarchived Lisbon trip.")
     await expect(page.getByText("Archived", { exact: true })).toBeHidden()
@@ -264,8 +264,16 @@ test.describe("groups", () => {
     await expectToast(page, "Temporary group created.")
     await expect(page).toHaveURL(/\/app\/groups\/[0-9a-f-]+\?invite=1$/)
 
-    await page.getByRole("button", { name: "More group actions" }).click()
+    await page.getByRole("button", { name: "More actions" }).click()
     await page.getByRole("menuitem", { name: "Settings" }).click()
+    await expect(
+      page.getByRole("button", { name: "Delete group" })
+    ).toBeDisabled()
+    await expect(
+      page.getByText("Archive this group before you delete it.")
+    ).toBeVisible()
+    await page.getByRole("button", { name: "Archive", exact: true }).click()
+    await expectToast(page, "Archived Temporary group.")
     await page.getByRole("button", { name: "Delete group" }).click()
     const confirm = page.getByRole("alertdialog")
     await expect(

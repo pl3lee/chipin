@@ -158,6 +158,14 @@ tags: [groups]
 - runFlow:
     file: ../subflows/down.yaml
     env:
+      TARGET: "Archive group"
+- tapOn: "Archive group"
+- extendedWaitUntil:
+    visible: "Unarchive group"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
       TARGET: "Delete group"
 - tapOn: "Delete group"
 - tapOn:

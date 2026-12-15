@@ -167,6 +167,25 @@ func TestGroupsRoutes_DeleteUnsettled(t *testing.T) {
 	}, body))
 }
 
+func TestGroupsRoutes_DeleteNotArchived(t *testing.T) {
+	t.Parallel()
+
+	service := groupsapi.NewServiceMock(t)
+	service.EXPECT().DeleteGroup(mock.Anything, groupservice.DeleteGroupInput{UserID: meID, GroupID: groupID}).Return(domaingroup.ErrGroupNotArchived)
+
+	handler := newHandler(t, service, newAuth(t))
+
+	var body sharedapi.ErrorModel
+	resp := apitest.DoJSON(t, handler, http.MethodDelete, "/v1/groups/"+groupID.String(), nil, &body, apitest.WithHeader("Authorization", "Bearer unit-token"))
+	require.Equal(t, http.StatusConflict, resp.StatusCode)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusConflict,
+		Title:  "Conflict",
+		Detail: "Archive this group before you delete it.",
+		Key:    sharedapi.ErrorKeyGroupNotArchived,
+	}, body))
+}
+
 func TestGroupsRoutes_DeleteUnsettledMember(t *testing.T) {
 	t.Parallel()
 
