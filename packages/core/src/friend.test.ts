@@ -3,10 +3,12 @@ import {
   friendBalanceClaims,
   friendBalanceDirection,
   friendBalanceLines,
+  friendHistoryHasMore,
   friendRemindAmounts,
   friendRemindLabel,
   friendRemindLabelParts,
   friendSections,
+  friendSeeAllExpensesLabel,
   friendShortName,
   outstandingBalances,
 } from "./friend"
@@ -175,6 +177,17 @@ describe("friendSections", () => {
   it("omits the You owe section when nobody is only owed by me", () => {
     const sections = friendSections([{ id: "even" }], [line("even", [])])
     expect(sections.map((section) => section.title)).toEqual(["Settled"])
+  })
+})
+
+describe("friend history more", () => {
+  it("has more only when the next page cursor is present", () => {
+    expect(friendHistoryHasMore({ next_cursor: "cursor-1" })).toBe(true)
+    expect(friendHistoryHasMore({ next_cursor: null })).toBe(false)
+    expect(friendHistoryHasMore({})).toBe(false)
+    expect(friendHistoryHasMore(null)).toBe(false)
+    expect(friendHistoryHasMore(undefined)).toBe(false)
+    expect(friendSeeAllExpensesLabel).toBe("See all expenses")
   })
 })
 

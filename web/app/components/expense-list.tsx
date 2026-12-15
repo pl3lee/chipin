@@ -1,3 +1,7 @@
+import {
+  expenseSearchEmptyDescription,
+  expenseSearchEmptyTitle,
+} from "@chipin/core/expense-search"
 import type {
   Expense,
   GetV1ExpensesParams,
@@ -214,8 +218,9 @@ export function ExpenseList({
     return (
       <EmptyState
         action={filteredEmptyAction}
+        description={expenseSearchEmptyDescription}
         icon={SearchX}
-        title="No matching expenses"
+        title={expenseSearchEmptyTitle}
       />
     )
   }

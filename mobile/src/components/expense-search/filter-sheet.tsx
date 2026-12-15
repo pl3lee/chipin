@@ -1,4 +1,8 @@
-import { expenseSearchDateError } from "@chipin/core/expense-search"
+import {
+  clearExpenseSearchFilters,
+  expenseSearchClearFiltersLabel,
+  expenseSearchDateError,
+} from "@chipin/core/expense-search"
 import { Ionicons } from "@expo/vector-icons"
 import type { DateTimePickerEvent } from "@react-native-community/datetimepicker"
 import DateTimePicker from "@react-native-community/datetimepicker"
@@ -19,7 +23,6 @@ import { Divider } from "@/components/divider"
 import { AppText } from "@/components/text"
 import { dateToISO, formatShortDate, parseISODate } from "@/lib/date"
 import {
-  EMPTY_EXPENSE_SEARCH_FILTERS,
   type ExpenseSearchFilters,
   hasExpenseFilters,
   isKind,
@@ -138,12 +141,14 @@ function FilterRow({
 export function ExpenseFilterSheet({
   choices,
   filters,
+  initialPicker,
   onChange,
   onClose,
   visible,
 }: {
   choices: ExpenseFilterChoices
   filters: ExpenseSearchFilters
+  initialPicker?: PickerKind
   onChange: (next: ExpenseSearchFilters) => void
   onClose: () => void
   visible: boolean
@@ -159,10 +164,10 @@ export function ExpenseFilterSheet({
     if (!visible) {
       return
     }
-    setPicker(null)
+    setPicker(initialPicker ?? null)
     setDateField(null)
     setPendingDate(null)
-  }, [visible])
+  }, [visible, initialPicker])
 
   const dateError = expenseSearchDateError({
     ...filters,
@@ -316,15 +321,6 @@ export function ExpenseFilterSheet({
           keyboardShouldPersistTaps="handled"
           style={{ flexShrink: 1 }}
         >
-          {dateError ? (
-            <AppText
-              accessibilityLiveRegion="polite"
-              tone="owe"
-              variant="small"
-            >
-              {dateError}
-            </AppText>
-          ) : null}
           {picker !== null ? (
             optionsFor(picker, choices).map((option) => {
               const selected = selectedId(picker, filters) === option.id
@@ -367,6 +363,15 @@ export function ExpenseFilterSheet({
                 onChange={onDateChange}
                 value={pendingDate ?? new Date()}
               />
+              {dateError ? (
+                <AppText
+                  accessibilityLiveRegion="polite"
+                  tone="owe"
+                  variant="small"
+                >
+                  {dateError}
+                </AppText>
+              ) : null}
               {Platform.OS === "ios" ? (
                 <Button
                   label="Done"
@@ -439,6 +444,16 @@ export function ExpenseFilterSheet({
                     : formatShortDate(filters.dateTo)
                 }
               />
+              {dateError ? (
+                <AppText
+                  accessibilityLiveRegion="polite"
+                  style={{ paddingTop: 8 }}
+                  tone="owe"
+                  variant="small"
+                >
+                  {dateError}
+                </AppText>
+              ) : null}
               <View
                 style={{
                   alignItems: "center",
@@ -463,13 +478,8 @@ export function ExpenseFilterSheet({
               </View>
               <Button
                 disabled={!hasExpenseFilters({ ...filters, q: "" })}
-                label="Clear filters"
-                onPress={() => {
-                  onChange({
-                    ...EMPTY_EXPENSE_SEARCH_FILTERS,
-                    q: filters.q,
-                  })
-                }}
+                label={expenseSearchClearFiltersLabel}
+                onPress={() => onChange(clearExpenseSearchFilters(filters))}
                 style={{ marginTop: 10 }}
                 variant="ghost"
               />

@@ -1,4 +1,5 @@
 import { expenseEffect } from "@chipin/core/expense-effect"
+import { deletedExpenseLabel } from "@chipin/core/expense-search"
 import type { Expense } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
 import { displayName, midSentenceName } from "@chipin/core/person"
@@ -296,7 +297,7 @@ function RowFrame({
         {children}
       </Link>
       <Badge className="shrink-0" variant="secondary">
-        In the bin
+        {deletedExpenseLabel}
       </Badge>
       {restore}
     </div>

@@ -4,8 +4,10 @@ import {
   type FriendBalanceLine,
   friendBalanceClaims,
   friendBalanceLines,
+  friendHistoryHasMore,
   friendRemindLabel,
   friendRemindLabelParts,
+  friendSeeAllExpensesLabel,
   friendShortName,
 } from "@chipin/core/friend"
 import { canRemind } from "@chipin/core/person"
@@ -56,6 +58,7 @@ import { errorMessage } from "~/features/shell/error-message"
 import { useMe } from "~/features/shell/use-me"
 import {
   useDeleteV1FriendsByPersonId,
+  useGetV1Expenses,
   useGetV1FriendsByPersonIdBalance,
   usePostV1Reminders,
 } from "~/generated/api/client"
@@ -136,6 +139,10 @@ export function FriendView() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const balanceQuery = useGetV1FriendsByPersonIdBalance(personId ?? "")
+  const historyQuery = useGetV1Expenses({
+    limit: "50",
+    person_id: personId ?? "",
+  })
   const { open: openExpenseEditor } = useExpenseEditor()
   const { open: openSettleUp } = useSettleUp()
   const remindMutation = usePostV1Reminders()
@@ -146,6 +153,7 @@ export function FriendView() {
   const [convertOpen, setConvertOpen] = useState(false)
 
   const body = successData(balanceQuery.data?.data)
+  const history = successData(historyQuery.data?.data)
 
   if (!personId) {
     return (
@@ -281,6 +289,15 @@ export function FriendView() {
               <HandCoins />
               Settle up
             </Button>
+            {person.is_deleted ? null : (
+              <Button
+                onClick={() => openExpenseEditor({ personIds: [person.id] })}
+                variant="outline"
+              >
+                <CalendarPlus />
+                Add expense
+              </Button>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -294,16 +311,6 @@ export function FriendView() {
                 <MoreHorizontal />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {person.is_deleted ? null : (
-                  <DropdownMenuItem
-                    onClick={() =>
-                      openExpenseEditor({ personIds: [person.id] })
-                    }
-                  >
-                    <CalendarPlus />
-                    Add expense with {firstName}
-                  </DropdownMenuItem>
-                )}
                 {holdsConvertibleBalance(
                   [{ balances: body.direct }],
                   me.defaultCurrency
@@ -368,6 +375,16 @@ export function FriendView() {
 
       <div className="mt-8">
         <ExpenseList filters={{ person_id: person.id }} showGroup />
+        {friendHistoryHasMore(history) ? (
+          <p className="mt-4 text-center">
+            <Link
+              className="font-medium text-primary text-sm underline-offset-2 hover:underline"
+              to={`/app/expenses?person=${person.id}`}
+            >
+              {friendSeeAllExpensesLabel}
+            </Link>
+          </p>
+        ) : null}
       </div>
 
       {person.is_placeholder && (

@@ -1,5 +1,15 @@
 import { expenseCategories } from "@chipin/core/category"
-import { expenseSearchDateError } from "@chipin/core/expense-search"
+import {
+  clearExpenseSearchFilters,
+  clearExpenseSearchText,
+  expenseSearchClearFiltersLabel,
+  expenseSearchClearSearchLabel,
+  expenseSearchDateError,
+  expenseSearchEmptyActions,
+  expenseSearchPeopleFilterLabel,
+  expenseSearchPeopleHint,
+  expenseSearchPlaceholder,
+} from "@chipin/core/expense-search"
 import {
   Download,
   MoreHorizontal,
@@ -7,7 +17,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 
 import { ExpenseList } from "~/components/expense-list"
@@ -28,7 +38,6 @@ import {
 import {
   activeExpenseFilterChips,
   csvExportHref,
-  EMPTY_EXPENSES_FILTERS,
   type ExpenseFilterNames,
   type ExpensesFilters,
   expenseListFilters,
@@ -63,6 +72,15 @@ export default function AllExpensesRoute() {
     [searchParams]
   )
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [focusPersonFilter, setFocusPersonFilter] = useState(false)
+  const personSelectRef = useRef<HTMLSelectElement | null>(null)
+
+  useEffect(() => {
+    if (filtersOpen && focusPersonFilter) {
+      personSelectRef.current?.focus()
+      setFocusPersonFilter(false)
+    }
+  }, [filtersOpen, focusPersonFilter])
 
   const groupsQuery = useGetV1Groups({ include_archived: false })
   const friendsQuery = useGetV1Friends()
@@ -104,7 +122,8 @@ export default function AllExpensesRoute() {
     })
   }
 
-  const clearFilters = () => update({ ...EMPTY_EXPENSES_FILTERS, q: filters.q })
+  const clearFilters = () => update(clearExpenseSearchFilters(filters))
+  const emptyActions = expenseSearchEmptyActions(filters)
 
   return (
     <div className="space-y-4 pt-6 pb-16 lg:pb-0">
@@ -126,7 +145,7 @@ export default function AllExpensesRoute() {
                 event.currentTarget.blur()
               }
             }}
-            placeholder="Search descriptions and notes"
+            placeholder={expenseSearchPlaceholder}
             value={filters.q}
           />
         </div>
@@ -173,6 +192,7 @@ export default function AllExpensesRoute() {
                 <select
                   className={selectClassName}
                   onChange={(event) => update({ personId: event.target.value })}
+                  ref={personSelectRef}
                   value={filters.personId}
                 >
                   <option value="">Anyone</option>
@@ -298,7 +318,17 @@ export default function AllExpensesRoute() {
         </DropdownMenu>
       </div>
       <p className="text-muted-foreground text-xs" id="expense-search-hint">
-        To find expenses by person, choose Person in Filters.
+        {expenseSearchPeopleHint}{" "}
+        <button
+          className="font-medium text-primary underline underline-offset-2 hover:opacity-80"
+          onClick={() => {
+            setFocusPersonFilter(true)
+            setFiltersOpen(true)
+          }}
+          type="button"
+        >
+          {expenseSearchPeopleFilterLabel}
+        </button>
       </p>
 
       {chips.length > 0 ? (
@@ -325,7 +355,7 @@ export default function AllExpensesRoute() {
             type="button"
             variant="ghost"
           >
-            Clear filters
+            {expenseSearchClearFiltersLabel}
           </Button>
         </div>
       ) : null}
@@ -341,14 +371,17 @@ export default function AllExpensesRoute() {
           filtered={chips.length > 0 || filters.q.trim() !== ""}
           filteredEmptyAction={
             <div className="flex flex-wrap justify-center gap-2">
-              {filters.q.trim() !== "" ? (
-                <Button onClick={() => update({ q: "" })} variant="outline">
-                  Clear search
+              {emptyActions.clearSearch ? (
+                <Button
+                  onClick={() => update(clearExpenseSearchText(filters))}
+                  variant="outline"
+                >
+                  {expenseSearchClearSearchLabel}
                 </Button>
               ) : null}
-              {chips.length > 0 ? (
+              {emptyActions.clearFilters ? (
                 <Button onClick={clearFilters} variant="outline">
-                  Clear filters
+                  {expenseSearchClearFiltersLabel}
                 </Button>
               ) : null}
             </div>

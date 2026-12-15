@@ -177,6 +177,12 @@ export const friendSections = <Friend extends { id: string }>(
     .filter((section) => section.rows.length > 0)
 }
 
+export const friendSeeAllExpensesLabel = "See all expenses"
+
+export const friendHistoryHasMore = (
+  history: { next_cursor?: string | null } | null | undefined
+): boolean => Boolean(history?.next_cursor)
+
 export const friendBalanceLines = (
   body: FriendBalanceResponseBody
 ): FriendBalanceLine[] => {

@@ -1,3 +1,9 @@
+import {
+  expenseSearchClearFiltersLabel,
+  expenseSearchClearSearchLabel,
+  expenseSearchEmptyDescription,
+  expenseSearchEmptyTitle,
+} from "@chipin/core/expense-search"
 import type { Expense } from "@chipin/core/generated/model"
 import type { ListState } from "@chipin/core/list-state"
 import { ActivityIndicator, SectionList, View } from "react-native"
@@ -107,21 +113,22 @@ export function ExpenseSearchList({
             >
               {onClearSearch ? (
                 <Button
-                  label="Clear search"
+                  label={expenseSearchClearSearchLabel}
                   onPress={onClearSearch}
                   variant="secondary"
                 />
               ) : null}
               {onClearFilters ? (
                 <Button
-                  label="Clear filters"
+                  label={expenseSearchClearFiltersLabel}
                   onPress={onClearFilters}
                   variant="secondary"
                 />
               ) : null}
             </View>
           }
-          title="No matching expenses."
+          body={expenseSearchEmptyDescription}
+          title={expenseSearchEmptyTitle}
         />
       )
     }

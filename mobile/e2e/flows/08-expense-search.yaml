@@ -13,6 +13,22 @@ tags: [expenses]
     visible: "(Household supplies|Household supplies, .*)"
     timeout: 20000
 - assertVisible: "(Sunday roast|Sunday roast, .*)"
+- assertVisible: "Looking for a person?"
+- assertVisible: "Filter by people"
+
+# The people hint opens the person picker directly.
+- tapOn: "Filter by people"
+- extendedWaitUntil:
+    visible: "Anyone"
+    timeout: 20000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Person: Anyone"
+    timeout: 20000
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "(Sunday roast|Sunday roast, .*)"
+    timeout: 20000
 
 # Free text search.
 - tapOn: "Search expenses"
@@ -210,8 +226,10 @@ tags: [expenses]
     visible: "Remove Conversions filter"
     timeout: 20000
 - extendedWaitUntil:
-    visible: "No matching expenses[.]"
+    visible: "No matching expenses"
     timeout: 20000
+- assertVisible: "Try another search or clear the filters."
+- assertVisible: "Clear filters"
 - tapOn: "Remove Conversions filter"
 - extendedWaitUntil:
     notVisible: "Remove Conversions filter"
@@ -279,7 +297,7 @@ tags: [expenses]
       platform: iOS
     commands:
       - extendedWaitUntil:
-          visible: "No matching expenses[.]"
+          visible: "No matching expenses"
           timeout: 20000
 - tapOn: "Remove since .* filter"
 - runFlow:
@@ -353,7 +371,7 @@ tags: [expenses]
       platform: iOS
     commands:
       - extendedWaitUntil:
-          visible: "No matching expenses[.]"
+          visible: "No matching expenses"
           timeout: 20000
 - tapOn: "Remove until .* filter"
 - runFlow:

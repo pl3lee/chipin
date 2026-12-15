@@ -310,14 +310,16 @@ signs in is an ordinary person afterwards: nothing in the app marks them as a re
 ### Friend `/app/friends/:id`
 
 - Header: avatar, name, the balance as a sentence ("Alex owes you €127.73 and you owe Alex
-  $780.31"), actions **Settle up** (primary), `⋯` (Add expense with Alex, Edit details for
-  placeholders, Remove friend). When they owe you in at least one currency, a **Remind Alex
+  $780.31"), actions **Settle up** (primary) and **Add expense** (secondary, next to it;
+  hidden for a deleted person), `⋯` (Edit details for placeholders, Remove friend). When
+  they owe you in at least one currency, a **Remind Alex
   about $45.00** row sits under the action buttons, with a bell icon and each amount they owe
   you joined with "and"; a settled friend has no such row.
 - "Why" breakdown: up to one muted line per group/direct under the header ("Maple Street: you
   owe $780.31 · Lisbon trip: owes you €127.73"), not a card.
-- The shared expense list.
-- On mobile, the list shows **See all expenses** when the next page exists and offers **Add expense** when the history is empty.
+- The shared expense list. When the friend has more expenses than the first page shows, a
+  **See all expenses** link under the list opens All expenses filtered to that person. An empty
+  history offers an **Add expense** button with the same action as the header button.
 
 ### Friends `/app/friends`
 
@@ -360,11 +362,18 @@ changed.
 
 ### Search `/app/expenses`
 
-A field searches expense descriptions and notes. The **Filters** button opens group, person,
-category, date range, kind and include-deleted filters. Each active filter shows as a removable
-chip. **Clear search** clears the text, and **Clear filters** preserves it. A reversed date range
-shows an error before the query runs. Deleted entries are labeled **In the bin**. Export CSV lives
-in a `⋯` menu next to Filters.
+A field searches expense descriptions and notes (placeholder "Search descriptions and notes").
+Under it, "Looking for a person?" with a **Filter by people** link opens the people filter. The
+**Filters** button opens group, person, category, date range, kind and include-deleted filters.
+Each active filter shows as a removable chip; a chip's × removes only that filter. **Clear search**
+clears the text and keeps the filters, and **Clear filters** (in the filter sheet, beside the
+chips, and in the empty state) removes every filter and keeps the text. The filtered empty state
+says "No matching expenses" with "Try another search or clear the filters." and shows **Clear
+search** only with search text and **Clear filters** only with a filter on. A reversed date range
+shows "The To date must be on or after the From date." under the dates before any request runs.
+Deleted entries carry an "In the bin" pill and a muted, struck-through amount. Export CSV lives
+in a `⋯` menu next to Filters (web) / the header share action (mobile), disabled while the date
+range is reversed.
 
 ### Expense detail (sheet, URL `?expense=<id>` on any app page)
 

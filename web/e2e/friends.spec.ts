@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test"
 
 import { expectToast, openApp } from "./support/app"
-import { createTestUser, devApi, resetSeed } from "./support/harness"
+import { todayIso } from "./support/dates"
+import { apiJson, createTestUser, devApi, resetSeed } from "./support/harness"
 
 test.beforeAll(async () => {
   await resetSeed()
@@ -190,5 +191,63 @@ test.describe("friends", () => {
     expect(
       friends.find((friend) => friend.email === "priya@example.com")?.name
     ).toBe("Priya N.")
+  })
+
+  test("offers Add expense beside Settle up, not in More actions", async ({
+    page,
+  }) => {
+    await openApp(page, "/app/friends")
+    await friendRow(page, "Sam Rivera")
+      .getByRole("link", { name: /Sam Rivera/ })
+      .click()
+    const header = page.locator("header").filter({
+      has: page.getByRole("button", { name: "Settle up" }),
+    })
+    await header.getByRole("button", { name: "Add expense" }).click()
+    await expect(
+      page.getByRole("dialog", { name: "Add expense" })
+    ).toBeVisible()
+    await page.keyboard.press("Escape")
+    await page.getByRole("button", { name: "More actions" }).click()
+    await expect(
+      page.getByRole("menuitem", { name: /Add expense/ })
+    ).toHaveCount(0)
+  })
+
+  test("links to every expense with a friend who has more than one page", async ({
+    page,
+  }) => {
+    const me = await devApi.me()
+    const sam = (await devApi.friends()).find(
+      (friend) => friend.name === "Sam Rivera"
+    )
+    if (!sam) {
+      throw new Error("the seed has no friend named Sam Rivera")
+    }
+    for (let index = 0; index < 51; index += 1) {
+      await apiJson("/v1/expenses", {
+        body: JSON.stringify({
+          category: "dining",
+          currency: "USD",
+          date: todayIso(),
+          description: `E2E see-all coffee ${index}`,
+          payers: [{ paid_minor: 100, person_id: me.id }],
+          split: {
+            method: "equal",
+            participants: [{ person_id: me.id }, { person_id: sam.id }],
+          },
+          total_minor: 100,
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      })
+    }
+    await openApp(page, `/app/friends/${sam.id}`)
+    await page.getByRole("link", { name: "See all expenses" }).click()
+    await expect(page).toHaveURL(/\/app\/expenses\?person=/)
+    await expect(
+      page.getByRole("heading", { level: 1, name: "All expenses" })
+    ).toBeVisible()
+    await expect(page.getByText("with Sam Rivera")).toBeVisible()
   })
 })

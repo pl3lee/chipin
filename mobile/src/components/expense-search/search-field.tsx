@@ -1,3 +1,8 @@
+import {
+  expenseSearchPeopleFilterLabel,
+  expenseSearchPeopleHint,
+  expenseSearchPlaceholder,
+} from "@chipin/core/expense-search"
 import { Ionicons } from "@expo/vector-icons"
 import { Pressable, TextInput, View } from "react-native"
 
@@ -31,12 +36,12 @@ export function ExpenseSearchField({
     >
       <Ionicons color={colors.muted} name="search" size={18} />
       <TextInput
-        accessibilityHint="Searches descriptions and notes. Choose Person in Filters to find expenses by person."
+        accessibilityHint={`${expenseSearchPlaceholder}. ${expenseSearchPeopleHint} ${expenseSearchPeopleFilterLabel}.`}
         accessibilityLabel="Search expenses"
         autoCapitalize="none"
         autoCorrect={false}
         onChangeText={onChangeText}
-        placeholder="Search descriptions and notes"
+        placeholder={expenseSearchPlaceholder}
         placeholderTextColor={colors.muted}
         returnKeyType="search"
         selectionColor={colors.accent}
