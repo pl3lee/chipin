@@ -1,10 +1,6 @@
 import type { ConvertedAmount } from "@chipin/core/conversion"
-import type {
-  ConvertedExpense,
-  Expense,
-  MoneyBody,
-} from "@chipin/core/generated/model"
-import { formatMoney, normalizeCurrency } from "@chipin/core/money"
+import type { ConvertedExpense, Expense } from "@chipin/core/generated/model"
+import { formatMoney } from "@chipin/core/money"
 import { formatLongISODate } from "./date"
 
 export const formatRatesDate = (ratesDate: string): string =>
@@ -30,19 +26,6 @@ export const approximateMoneyLabel = (
 
 export const conversionTitle = (currency: string): string =>
   `Converted to ${currency}`
-
-export const shouldOfferConversion = (
-  balances: readonly MoneyBody[] | null | undefined,
-  target: string
-): boolean => {
-  const targetCurrency = normalizeCurrency(target)
-
-  return (balances ?? []).some(
-    (balance) =>
-      balance.amount_minor !== 0 &&
-      normalizeCurrency(balance.currency) !== targetCurrency
-  )
-}
 
 // A row shows my effect when it reports one, the total otherwise. The effect is
 // a magnitude under a "you lent" or "you borrowed" label.

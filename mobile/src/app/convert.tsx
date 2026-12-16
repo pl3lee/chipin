@@ -1,13 +1,16 @@
 import {
+  balancesAlreadyInCurrency,
   type ConversionLegScope,
+  conversionAlreadyInCurrencyNotice,
   conversionHeading,
   conversionPreviewNote,
   conversionRateLine,
   conversionToastMessage,
+  debtBalances,
 } from "@chipin/core/conversion"
 import { todayISO } from "@chipin/core/date"
 import { isRetryableError } from "@chipin/core/errors"
-import type { ConvertBody } from "@chipin/core/generated/model"
+import type { ConvertBody, MoneyBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { useLocalSearchParams, useRouter } from "expo-router"
@@ -33,7 +36,9 @@ import {
   getGetV1ConversionsPreviewQueryKey,
   useDeleteV1ConversionsByConversionId,
   useGetV1ConversionsPreview,
+  useGetV1FriendsByPersonIdBalance,
   useGetV1GroupsByGroupId,
+  useGetV1GroupsByGroupIdBalances,
   useGetV1Me,
   usePostV1Conversions,
 } from "@/generated/api/client"
@@ -69,8 +74,16 @@ export default function ConvertScreen() {
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const groupQuery = useGetV1GroupsByGroupId(groupId, {
-    query: { subscribed },
+    query: { enabled: groupId !== "", subscribed },
   })
+  const friendBalanceQuery = useGetV1FriendsByPersonIdBalance(personId, {
+    query: { enabled: personId !== "", subscribed },
+  })
+  const groupBalancesQuery = useGetV1GroupsByGroupIdBalances(
+    groupId,
+    undefined,
+    { query: { enabled: groupId !== "", subscribed } }
+  )
   const create = usePostV1Conversions()
   const remove = useDeleteV1ConversionsByConversionId()
 
@@ -85,18 +98,43 @@ export default function ConvertScreen() {
       : (me?.default_currency ?? "")
   const currency = chosen ?? target
 
+  const friendBalance = successData(friendBalanceQuery.data?.data)
+  const groupBalances = successData(groupBalancesQuery.data?.data)
+  const scopeBalances: readonly MoneyBody[] =
+    personId !== ""
+      ? (friendBalance?.direct ?? [])
+      : debtBalances(groupBalances?.debts)
+  const balancesLoaded =
+    personId !== ""
+      ? friendBalanceQuery.data !== undefined || friendBalanceQuery.isError
+      : groupId !== ""
+        ? groupBalancesQuery.data !== undefined || groupBalancesQuery.isError
+        : false
+  const alreadyInCurrency =
+    balancesLoaded && balancesAlreadyInCurrency(scopeBalances, currency)
+
   const previewQuery = useGetV1ConversionsPreview(
     {
       currency,
       group_id: groupId === "" ? undefined : groupId,
       person_id: personId === "" ? undefined : personId,
     },
-    { query: { enabled: currency !== "", subscribed } }
+    {
+      query: {
+        enabled: currency !== "" && balancesLoaded && !alreadyInCurrency,
+        subscribed,
+      },
+    }
   )
 
   const preview = successData(previewQuery.data?.data)
   const legs = preview?.legs ?? []
-  const loading = meQuery.isLoading || groupQuery.isLoading
+  const loading =
+    meQuery.isLoading ||
+    groupQuery.isLoading ||
+    (personId !== ""
+      ? friendBalanceQuery.isLoading
+      : groupBalancesQuery.isLoading)
   const rateLines = preview
     ? (preview.rates ?? []).flatMap((rate) => {
         const line = conversionRateLine(rate, currency)
@@ -181,8 +219,9 @@ export default function ConvertScreen() {
           {failure ? <Notice message={failure} tone="error" /> : null}
           <Button
             disabled={
+              alreadyInCurrency ||
+              !balancesLoaded ||
               preview === null ||
-              legs.length === 0 ||
               !previewQuery.isSuccess ||
               previewQuery.isFetching
             }
@@ -221,11 +260,18 @@ export default function ConvertScreen() {
         />
       )}
 
-      {previewQuery.isLoading && !loading ? (
+      {alreadyInCurrency ? (
+        <Notice
+          message={conversionAlreadyInCurrencyNotice(currency)}
+          tone="info"
+        />
+      ) : null}
+
+      {previewQuery.isLoading && !loading && !alreadyInCurrency ? (
         <ConversionPreviewSkeleton />
       ) : null}
 
-      {previewQuery.error ? (
+      {previewQuery.error && !alreadyInCurrency ? (
         <Notice
           message={describeError(previewQuery.error)}
           onRetry={
@@ -238,7 +284,7 @@ export default function ConvertScreen() {
         />
       ) : null}
 
-      {preview && !previewQuery.isError ? (
+      {preview && !alreadyInCurrency && !previewQuery.isError ? (
         <View style={{ gap: 12 }}>
           <AppText variant="heading">
             {conversionHeading(legScope, preview.currency)}

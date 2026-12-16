@@ -1,4 +1,4 @@
-import { toConvertedAmount } from "@chipin/core/conversion"
+import { canConvertBalances, toConvertedAmount } from "@chipin/core/conversion"
 import {
   friendBalanceClaims,
   friendBalanceSentenceParts,
@@ -47,7 +47,6 @@ import {
 } from "~/components/ui/dropdown-menu"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
-import { holdsConvertibleBalance } from "~/features/conversion/conversion"
 import { ConvertDialog } from "~/features/conversion/convert-dialog"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import { useSettleUp } from "~/features/settle-up/settle-up-context"
@@ -287,10 +286,7 @@ export function FriendView() {
               <MoreHorizontal />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {holdsConvertibleBalance(
-                [{ balances: body.direct }],
-                me.defaultCurrency
-              ) ? (
+              {canConvertBalances(body.direct) ? (
                 <DropdownMenuItem onClick={() => setConvertOpen(true)}>
                   <ArrowLeftRight />
                   Convert balances
@@ -377,6 +373,7 @@ export function FriendView() {
       )}
 
       <ConvertDialog
+        balances={body.direct ?? []}
         defaultCurrency={me.defaultCurrency}
         meId={me.id}
         onClose={() => setConvertOpen(false)}

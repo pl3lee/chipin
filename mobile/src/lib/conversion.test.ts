@@ -1,7 +1,6 @@
 import type {
   ConvertedExpense,
   Expense,
-  MoneyBody,
   Person,
 } from "@chipin/core/generated/model"
 import { describe, expect, it } from "vitest"
@@ -14,7 +13,6 @@ import {
   expenseConvertedAmount,
   formatRatesDate,
   ratesSentence,
-  shouldOfferConversion,
 } from "./conversion"
 
 const person = (id: string, name: string): Person => ({
@@ -24,11 +22,6 @@ const person = (id: string, name: string): Person => ({
   is_deleted: false,
   is_placeholder: false,
   name,
-})
-
-const balance = (currency: string, amountMinor: number): MoneyBody => ({
-  amount_minor: amountMinor,
-  currency,
 })
 
 const expense = (overrides: Partial<Expense>): Expense => ({
@@ -87,25 +80,6 @@ describe("approximateMoneyLabel", () => {
     expect(approximateMoneyLabel(-29860, "USD", "2026-11-27")).toBe(
       "≈ -$298.60. Converted at rates of November 27, 2026"
     )
-  })
-})
-
-describe("shouldOfferConversion", () => {
-  it("offers a conversion when a balance sits in another currency", () => {
-    expect(shouldOfferConversion([balance("EUR", 14773)], "USD")).toBe(true)
-    expect(
-      shouldOfferConversion([balance("usd", 0), balance("EUR", -500)], "USD")
-    ).toBe(true)
-  })
-
-  it("stays quiet when every balance is already the target currency", () => {
-    expect(shouldOfferConversion([balance("USD", 68031)], "USD")).toBe(false)
-    expect(shouldOfferConversion([balance("USD", 0)], "USD")).toBe(false)
-  })
-
-  it("stays quiet with nothing to convert", () => {
-    expect(shouldOfferConversion([], "CAD")).toBe(false)
-    expect(shouldOfferConversion(null, "CAD")).toBe(false)
   })
 })
 

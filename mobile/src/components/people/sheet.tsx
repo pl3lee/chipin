@@ -87,17 +87,13 @@ function SheetPanel({
           screenY: keyboardMetrics.screenY,
         })
       : activityLift
-  const keyboardOpen = keyboardMetrics.height > 0
   const { releaseOnBlur, remember, revealOnFocus, scrollRef } =
     useScrollToFocused(keyboardLift)
   const availableHeight = Math.max(
     0,
     (modalHeight > 0 ? modalHeight : height) - keyboardLift
   )
-  const maxHeight = Math.max(
-    180,
-    Math.min(availableHeight - (keyboardOpen ? 0 : 8), height * 0.92)
-  )
+  const maxHeight = Math.max(180, Math.min(availableHeight, height * 0.92))
 
   return (
     <View style={{ paddingBottom: keyboardLift }}>
@@ -107,12 +103,9 @@ function SheetPanel({
           alignSelf: "center",
           backgroundColor: colors.page,
           borderColor: colors.border,
-          borderBottomLeftRadius: 20,
-          borderBottomRightRadius: 20,
           borderTopLeftRadius: 20,
           borderTopRightRadius: 20,
           borderTopWidth: 1,
-          marginBottom: keyboardOpen ? 0 : 8,
           maxHeight,
           maxWidth: SHEET_MAX_WIDTH,
           width: "100%",

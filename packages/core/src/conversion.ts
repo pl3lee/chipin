@@ -4,8 +4,11 @@ import type {
   ConversionMoney,
   ConversionRate,
   ConvertedBalancesBody,
+  DebtBody,
   LegBody,
+  MoneyBody,
 } from "./generated/model"
+import { normalizeCurrency } from "./money"
 
 const DECIMAL_PATTERN = /^([+-]?)(\d*)(?:\.(\d+))?$/
 
@@ -86,6 +89,38 @@ export const conversionRateLine = (
 
 export const conversionPreviewNote =
   "No money moves. Past expenses keep their currency. You can undo this."
+
+/** True when any balance is non-zero, so a conversion should be offered. */
+export const canConvertBalances = (
+  balances: readonly MoneyBody[] | null | undefined
+): boolean => (balances ?? []).some((balance) => balance.amount_minor !== 0)
+
+/** The balances a group conversion moves: one money entry per group debt. */
+export const debtBalances = (
+  debts: readonly DebtBody[] | null | undefined
+): MoneyBody[] =>
+  (debts ?? []).map((debt) => ({
+    amount_minor: debt.amount_minor,
+    currency: debt.currency,
+  }))
+
+/** True when a non-zero balance exists and every non-zero balance is already in the given currency, compared without regard to letter case. */
+export const balancesAlreadyInCurrency = (
+  balances: readonly MoneyBody[] | null | undefined,
+  currency: string
+): boolean => {
+  const target = normalizeCurrency(currency)
+  const nonZero = (balances ?? []).filter(
+    (balance) => balance.amount_minor !== 0
+  )
+  return (
+    nonZero.length > 0 &&
+    nonZero.every((balance) => normalizeCurrency(balance.currency) === target)
+  )
+}
+
+export const conversionAlreadyInCurrencyNotice = (currency: string): string =>
+  `These balances are already in ${currencyPluralName(normalizeCurrency(currency))}. Pick another currency to convert them.`
 
 export type ConvertedAmount = {
   amountMinor: number

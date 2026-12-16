@@ -29,8 +29,8 @@ Warm, calm, precise. It should feel like a well-made paper ledger, not a SaaS da
   outline marks a placeholder.
 - Category icons: lucide icon in a 32px rounded square tinted by section.
 - Motion: on web, 150ms ease-out for hovers and sheet entry; numbers do not animate. On
-  mobile a bottom sheet fades its backdrop in place while the panel slides up from the bottom
-  edge, over 250ms eased out, and leaves over 200ms eased in, the panel sliding back down; with
+  mobile a bottom sheet sits on the bottom edge with no gap under it, fades
+  its backdrop in place while the panel slides up from the bottom edge, over 250ms eased out, and leaves over 200ms eased in, the panel sliding back down; with
   reduce motion the panel fades instead of sliding. Respect `prefers-reduced-motion` on web and
   the system's reduce-motion setting on mobile.
 - Dates in lists: a date "stub" on the left (month abbreviation over day number), like a receipt.
@@ -543,6 +543,21 @@ Cancelling, Back, the iOS swipe (mobile) and dialog close (web) ask before disca
 Every entry point says **Convert balances** (group balances; the friend menu on web and the
 friend sheet on mobile). The dialog and screen title name the target: "Convert balances to USD".
 Until the mobile screen knows the target it reads "Convert balances" and its button stays disabled.
+
+The entry point shows whenever the scope holds any non-zero balance, in any currency: for a
+group, any debt between members (the group's settle-up debts when it simplifies, its pairwise debts
+when it does not, which is what a conversion moves, so a cycle whose nets are zero still counts);
+for a friend, the direct balance (group balances are converted on the group). It does not depend on the default currency, because the person can convert into any
+currency. The target picker starts on the group's currency (group) or my default currency
+(friend), and the person can pick any other. One shared rule in `packages/core` decides both
+cases, and currency codes compare without regard to letter case.
+
+When every non-zero balance (for a group, every debt) in the scope is already in the picked
+currency, there is nothing to convert: no preview is requested, an info notice says "These balances are already in US
+dollars. Pick another currency to convert them.", and the convert button stays disabled. When the
+scope opens with its balances all in the starting target, this notice is what the person sees
+first, next to the picker. This state wins over any earlier preview result: no stale preview,
+error or **Retry** shows beside it, and web returns to the currency step.
 
 The preview is the confirmation step: there is no second dialog. Its heading says what will
 hold the target currency ("After converting, this group holds USD"; for a friend, "After

@@ -6,7 +6,6 @@ import {
   convertedAtRates,
   convertedOnLabel,
   expenseConvertedAmount,
-  holdsConvertibleBalance,
   ratesDateLabel,
 } from "./conversion"
 
@@ -47,59 +46,6 @@ describe("conversion copy", () => {
     expect(
       conversionScopeParams({ name: "Alex Chen", personId: "p1" }, "CAD")
     ).toEqual({ currency: "CAD", person_id: "p1" })
-  })
-})
-
-describe("holdsConvertibleBalance", () => {
-  const line = (balances: { amount_minor: number; currency: string }[]) => ({
-    balances,
-  })
-
-  it("offers the action when a balance sits outside the target currency", () => {
-    expect(
-      holdsConvertibleBalance(
-        [line([{ amount_minor: 14773, currency: "EUR" }])],
-        "USD"
-      )
-    ).toBe(true)
-  })
-
-  it("hides it when every balance is already in the target", () => {
-    expect(
-      holdsConvertibleBalance(
-        [line([{ amount_minor: 14773, currency: "USD" }])],
-        "USD"
-      )
-    ).toBe(false)
-    expect(holdsConvertibleBalance([], "USD")).toBe(false)
-    expect(holdsConvertibleBalance(null, "USD")).toBe(false)
-  })
-
-  it("offers it even when the foreign currency cancels out across people", () => {
-    expect(
-      holdsConvertibleBalance(
-        [
-          line([
-            { amount_minor: 5000, currency: "EUR" },
-            { amount_minor: 2000, currency: "USD" },
-          ]),
-          line([{ amount_minor: -5000, currency: "EUR" }]),
-        ],
-        "USD"
-      )
-    ).toBe(true)
-  })
-
-  it("ignores zero balances", () => {
-    expect(
-      holdsConvertibleBalance(
-        [
-          line([{ amount_minor: 0, currency: "EUR" }]),
-          line([{ amount_minor: 0, currency: "USD" }]),
-        ],
-        "USD"
-      )
-    ).toBe(false)
   })
 })
 
