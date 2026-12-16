@@ -17,6 +17,8 @@ func TestMask(t *testing.T) {
 		{"real names and products", "Dick Johnson, Scunthorpe, Bass Pro Shops, Assassin's Creed", "Dick Johnson, Scunthorpe, Bass Pro Shops, Assassin's Creed", ""},
 		{"Unicode", "José 🌶: SHIT; 加点酱. shít shıт", "José 🌶: ****; 加点酱. shít shıт", "comment"},
 		{"masked text", "Already ****.", "Already ****.", ""},
+		{"slurs and insults", "Faggot dumbass, retard. Twat whore slut wanker dickhead", "****** *******, ******. **** ***** **** ****** ********", "comment"},
+		{"everyday receipt words", "Jerk chicken, garden hoe, pork butt, flange, Naked juice, queer eye", "Jerk chicken, garden hoe, pork butt, flange, Naked juice, queer eye", ""},
 		{"word boundaries", "bullshit (fuck) godmotherfucker", "******** (****) godmotherfucker", "comment"},
 	}
 	for _, test := range tests {
