@@ -15,6 +15,11 @@ mkdir -p "$OUT"
 export MAESTRO_CLI_NO_ANALYTICS=1
 export MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 
+usage() {
+	printf 'usage: run.sh [android|ios]\n' >&2
+	exit 2
+}
+
 # SystemUI handles demo commands asynchronously, and without the pauses it draws no Wi-Fi icon or two.
 # https://android.googlesource.com/platform/frameworks/base/+/master/packages/SystemUI/docs/demo_mode.md
 demo() {
@@ -37,19 +42,38 @@ demo_exit() {
 	demo_command exit || true
 }
 
-trap demo_exit EXIT
+PLATFORM="${1:-android}"
+case "$PLATFORM" in
+	android)
+		trap demo_exit EXIT
+		SERVER_URL="$E2E_ANDROID_WEB_URL"
+		log "seeding the App Review ledger"
+		"$ROOT_DIR/e2e/reset.sh" -review
 
-log "seeding the App Review ledger"
-"$ROOT_DIR/e2e/reset.sh" -review
+		adb wait-for-device
+		adb shell cmd uimode night no >/dev/null
+		demo
+		FLOW="$STORE_DIR/android-screenshots.yaml"
+		;;
+	ios)
+		SERVER_URL="${E2E_IOS_ORIGIN:-$E2E_WEB_URL}"
+		log "seeding the App Review ledger"
+		"$ROOT_DIR/e2e/reset.sh" -review
+		FLOW="$STORE_DIR/ios-screenshots.yaml"
+		;;
+	*) usage ;;
+esac
 
-adb wait-for-device
-adb shell cmd uimode night no >/dev/null
-demo
+DEVICE_ARGS=()
+if [ -n "${MAESTRO_UDID:-}" ]; then
+	DEVICE_ARGS=(--udid "$MAESTRO_UDID")
+fi
 
 log "taking the screenshots"
-"$MAESTRO" test "$STORE_DIR/android-screenshots.yaml" \
-	-e "PLATFORM=android" \
-	-e "SERVER_URL=$E2E_ANDROID_WEB_URL" \
+"$MAESTRO" test "$FLOW" \
+	${DEVICE_ARGS[@]+"${DEVICE_ARGS[@]}"} \
+	-e "PLATFORM=$PLATFORM" \
+	-e "SERVER_URL=$SERVER_URL" \
 	--test-output-dir "$OUT"
 
 shots="$(find "$OUT" -type d -name screenshots -print -quit)"
