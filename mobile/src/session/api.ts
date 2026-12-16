@@ -2,8 +2,8 @@
 // on any anonymous request.
 
 import { parseTelemetry, type Telemetry } from "@chipin/core/telemetry"
+import { emailErrorMessage } from "@/lib/email-sign-in"
 import type { SignupMode } from "@/lib/server-check"
-
 import type { AppleSignInRequest } from "./apple"
 import { readAppleSession } from "./apple"
 
@@ -302,30 +302,6 @@ const readEmailError = async (response: Response): Promise<string> => {
     return ""
   }
 }
-
-export type EmailErrorKey =
-  | "invalid_email"
-  | "invalid_code"
-  | "code_expired"
-  | "too_many_attempts"
-  | "email_unavailable"
-  | "signup_closed"
-const emailErrorMessages: Record<EmailErrorKey, string> = {
-  invalid_email: "Enter a valid email address.",
-  invalid_code: "That code is not right. Check the email and try again.",
-  code_expired: "That code has expired. Send a new code.",
-  too_many_attempts: "Too many codes. Wait a few minutes and try again.",
-  email_unavailable: "We could not send the email. Try again in a moment.",
-  signup_closed:
-    "This server is invite-only. You need an invite to create an account.",
-}
-export const emailErrorMessage = (key: string): string => {
-  return Object.hasOwn(emailErrorMessages, key)
-    ? emailErrorMessages[key as EmailErrorKey]
-    : "Sign-in failed. Try again."
-}
-export const emailCodeDigits = (value: string): string =>
-  value.replace(/\D/g, "").slice(0, 6)
 
 const extractBearerToken = (value: string | null): string | null => {
   if (!value?.startsWith("Bearer ")) {

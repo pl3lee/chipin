@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-
+import { emailCodeDigits, emailErrorMessage } from "@/lib/email-sign-in"
 import {
-  emailCodeDigits,
-  emailErrorMessage,
   exchangeCodeForToken,
   fetchLocalBypassToken,
   REVIEW_RATE_LIMITED_MESSAGE,

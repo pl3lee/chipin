@@ -1,14 +1,29 @@
 import { describe, expect, it } from "vitest"
 
 import { ApiError } from "@/api/api-error"
+import { emailErrorMessage } from "@/lib/email-sign-in"
 
 import {
   appleConnectRequest,
   connectResultMessage,
   methodDetail,
+  offeredSignInMethodsLabel,
   readConnectReturn,
   signInMethodErrorMessage,
 } from "./sign-in-methods"
+
+describe("email connect copy", () => {
+  it("maps identity conflicts", () => {
+    expect(emailErrorMessage("identity_in_use")).toBe(
+      "That email already signs in to another ChipIn account."
+    )
+  })
+  it("labels the offered providers", () => {
+    expect(offeredSignInMethodsLabel(["google", "apple", "email"])).toBe(
+      "Google, Apple and Email"
+    )
+  })
+})
 
 const refusal = (key: string, status = 409) =>
   new ApiError({

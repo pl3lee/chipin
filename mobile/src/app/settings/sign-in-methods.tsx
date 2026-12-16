@@ -13,7 +13,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query"
 import * as AppleAuthentication from "expo-apple-authentication"
 import * as Linking from "expo-linking"
-import { useRouter } from "expo-router"
+import { useLocalSearchParams, useRouter } from "expo-router"
 import * as WebBrowser from "expo-web-browser"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Alert, Platform } from "react-native"
@@ -61,6 +61,7 @@ const ACTION_HEIGHT = 44
 
 export default function SignInMethodsScreen() {
   const router = useRouter()
+  const params = useLocalSearchParams<{ email_connected?: string }>()
   const queryClient = useQueryClient()
   const session = useSession()
   const subscribed = useScreenSubscribed()
@@ -81,6 +82,12 @@ export default function SignInMethodsScreen() {
   const handledUrl = useRef<string | null>(null)
 
   const methods = successData(methodsQuery.data?.data)?.methods ?? []
+  useEffect(() => {
+    if (params.email_connected === "1") {
+      setMessage({ text: CONNECTED_MESSAGE, tone: "success" })
+      router.setParams({ email_connected: undefined })
+    }
+  }, [params.email_connected, router])
   const connectedCount = methods.filter((method) => method.connected).length
   const unavailable =
     methodsQuery.isError && isSignInMethodsUnavailable(methodsQuery.error)
@@ -363,6 +370,10 @@ export default function SignInMethodsScreen() {
                       onPress={() => {
                         if (method.connected) {
                           confirmDisconnect(method)
+                          return
+                        }
+                        if (method.provider === "email") {
+                          router.push("/settings/email-connect")
                           return
                         }
                         void connect(method.provider)

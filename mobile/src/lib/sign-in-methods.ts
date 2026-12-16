@@ -4,6 +4,21 @@ import { describeError } from "@/lib/errors"
 
 export const CONNECT_CODE_PARAM = "connect_code"
 export const CONNECTED_MESSAGE = "Connected. You can sign in with it now."
+const providerNames: Record<"google" | "apple" | "email", string> = {
+  google: "Google",
+  apple: "Apple",
+  email: "Email",
+}
+export const offeredSignInMethodsLabel = (providers: string[]): string => {
+  const names = providers
+    .filter(
+      (provider): provider is keyof typeof providerNames =>
+        provider in providerNames
+    )
+    .map((provider) => providerNames[provider])
+  if (names.length < 2) return names[0] ?? ""
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
+}
 
 export const methodDetail = (method: SignInMethodBody): string => {
   if (!method.connected) {
@@ -37,7 +52,7 @@ export const connectResultMessage = (result: string | null): string | null => {
   return refusalMessages[result] ?? null
 }
 
-const errorKey = (error: unknown): string | null => {
+export const errorKey = (error: unknown): string | null => {
   if (!(error instanceof ApiError)) {
     return null
   }

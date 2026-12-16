@@ -151,6 +151,7 @@ function RootNavigator() {
             <Stack.Screen name="settings/import-export" />
             <Stack.Screen name="settings/agents" />
             <Stack.Screen name="settings/sign-in-methods" />
+            <Stack.Screen name="settings/email-connect" />
             <Stack.Screen name="settings/notifications" />
             <Stack.Screen name="settings/delete-account" />
           </Stack.Protected>
