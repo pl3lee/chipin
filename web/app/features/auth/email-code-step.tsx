@@ -1,5 +1,6 @@
 import { Button } from "~/components/ui/button"
 import { FieldSet } from "~/components/ui/field"
+import { cn } from "~/lib/utils"
 import { EmailCodeInput } from "./email-code-input"
 
 type Props = {
@@ -14,6 +15,7 @@ type Props = {
   submitLabel: string
   onResend: () => void
   onDifferentEmail: () => void
+  className?: string
 }
 
 export function EmailCodeStep({
@@ -28,9 +30,10 @@ export function EmailCodeStep({
   submitLabel,
   onResend,
   onDifferentEmail,
+  className,
 }: Props) {
   return (
-    <FieldSet>
+    <FieldSet className={cn(className)}>
       <strong>Check your email</strong>
       <p className="text-muted-foreground text-sm">
         We sent a code to <b>{email}</b>. It expires in 10 minutes.

@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog"
-import { Field, FieldLabel, FieldSet } from "~/components/ui/field"
+import { Field, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { useEmailCodeCountdown } from "~/features/auth/email-code-input"
 import { EmailCodeStep } from "~/features/auth/email-code-step"
@@ -91,10 +91,18 @@ export function EmailMethodDialog({ open, onOpenChange, onConnected }: Props) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Connect Email</DialogTitle>
-          <DialogDescription>Email is connected with a code.</DialogDescription>
+          <DialogDescription>
+            We email you a 6-digit code to confirm the address.
+          </DialogDescription>
         </DialogHeader>
         {step === "email" ? (
-          <FieldSet>
+          <form
+            className="flex flex-col gap-4 px-6 pb-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void sendCode()
+            }}
+          >
             <Field>
               <FieldLabel htmlFor="email-method-address">Email</FieldLabel>
               <Input
@@ -112,20 +120,17 @@ export function EmailMethodDialog({ open, onOpenChange, onConnected }: Props) {
                 {error}
               </p>
             )}
-            <DialogFooter>
-              <Button
-                disabled={busy || !email}
-                onClick={() => void sendCode()}
-                type="button"
-              >
+            <DialogFooter className="-mx-6 mt-1 -mb-4">
+              <Button disabled={busy || !email} type="submit">
                 Send code
               </Button>
             </DialogFooter>
-          </FieldSet>
+          </form>
         ) : (
           <EmailCodeStep
             busy={busy}
             code={code}
+            className="px-6 pb-4"
             email={email}
             error={error}
             onCodeChange={setCode}
