@@ -12,18 +12,13 @@ import { Ionicons } from "@expo/vector-icons"
 import type { StyleProp, ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
 
-import { Button } from "@/components/button"
 import { FlowBack } from "@/components/onboarding/flow-back"
 import { useTarget } from "@/components/onboarding/target"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import {
-  choiceDestination,
-  introSkip,
-  type OnboardingChoice,
-} from "@/lib/onboarding"
+import { choiceDestination, type OnboardingChoice } from "@/lib/onboarding"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useFinishOnboarding } from "@/session/onboarding"
 import { radii } from "@/theme/tokens"
@@ -67,11 +62,6 @@ export default function StartScreen() {
     target(choiceDestination(choice))
   }
 
-  const skip = () => {
-    finish(me)
-    target(introSkip(false))
-  }
-
   return (
     <Screen contentStyle={{ paddingTop: 16 }}>
       <FlowBack onPress={() => target({ kind: "back" })} />
@@ -93,8 +83,6 @@ export default function StartScreen() {
             />
           ))}
         </View>
-
-        <Button label="Skip" onPress={skip} variant="ghost" />
       </View>
     </Screen>
   )

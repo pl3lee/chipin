@@ -412,9 +412,6 @@ function StartStep({ meId, returnTo }: { meId: string; returnTo: string }) {
           label={START_LOOK_AROUND_LABEL}
           value="complete"
         />
-        <div>
-          <SkipButton label="Skip" />
-        </div>
         {pending ? (
           <p className="text-muted-foreground text-sm" role="status">
             Opening ChipIn...

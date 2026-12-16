@@ -303,8 +303,7 @@ test.describe("expenses", () => {
 
     await openApp(page, await groupPath("Maple Street"))
     const detail = await openExpenseDetail(page, "E2E edit me")
-    await detail.getByRole("button", { name: "More actions" }).click()
-    await page.getByRole("menuitem", { name: "Edit" }).click()
+    await detail.getByRole("button", { name: "Edit", exact: true }).click()
 
     const dialog = page.getByRole("dialog", { name: "Edit expense" })
     await expect(dialog).toBeVisible()

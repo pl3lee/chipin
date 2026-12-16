@@ -28,7 +28,6 @@ import {
   SOURCE_DIRECTION_OWE,
   SOURCE_DIRECTION_OWED,
 } from "@chipin/core/home"
-import { personAccessibleName } from "@chipin/core/person"
 import { Info, Plus, UsersRound, X } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router"
@@ -36,6 +35,7 @@ import { toast } from "sonner"
 import { EmptyState } from "~/components/empty-state"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
+import { PersonName } from "~/components/person-name"
 import { Button, buttonVariants } from "~/components/ui/button"
 import {
   Popover,
@@ -323,16 +323,7 @@ function PersonRow({ entry }: { entry: HomePerson }) {
         />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium text-sm">
-            {entry.person.is_placeholder ? (
-              <>
-                <span aria-hidden="true">{entry.person.name}</span>
-                <span className="sr-only">
-                  {personAccessibleName(entry.person)}
-                </span>
-              </>
-            ) : (
-              entry.person.name
-            )}
+            <PersonName person={entry.person} />
           </span>
           <span className="mt-0.5 block text-sm">
             {balanceParts.map((part, index) =>

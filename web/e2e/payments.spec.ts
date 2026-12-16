@@ -67,8 +67,7 @@ test.describe("payments", () => {
       .click()
     const detail = page.getByRole("dialog", { name: "You paid Alex" })
     await expect(detail).toBeVisible()
-    await detail.getByRole("button", { name: "More actions" }).click()
-    await page.getByRole("menuitem", { name: "Edit" }).click()
+    await detail.getByRole("button", { name: "Edit", exact: true }).click()
 
     const editor = page.getByRole("dialog", { name: "Edit payment" })
     await expect(editor.getByLabel("Amount")).toHaveValue("120.00")

@@ -691,7 +691,7 @@ function InviteCard({ group }: { group: GroupBody }) {
     <SettingsCard title="Invite link">
       <div className="flex flex-col gap-2 sm:flex-row">
         <div
-          className="flex h-11 min-w-0 flex-1 items-center overflow-hidden rounded-md border border-input bg-card px-3 sm:h-10"
+          className="flex h-11 min-w-0 flex-1 items-center overflow-hidden rounded-md border border-input bg-card px-3 transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25 sm:h-10"
           title={inviteUrl}
         >
           <input

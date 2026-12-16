@@ -5,13 +5,13 @@ import {
   friendSections,
   outstandingBalances,
 } from "@chipin/core/friend"
-import { personAccessibleName } from "@chipin/core/person"
 import { RefreshCw, UserPlus, UsersRound } from "lucide-react"
 import { useState } from "react"
 import { Link, useSearchParams } from "react-router"
 import { EmptyState } from "~/components/empty-state"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
+import { PersonName } from "~/components/person-name"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
@@ -167,16 +167,7 @@ export function FriendsPage() {
                           />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium text-sm">
-                              {friend.is_placeholder ? (
-                                <>
-                                  <span aria-hidden="true">{friend.name}</span>
-                                  <span className="sr-only">
-                                    {personAccessibleName(friend)}
-                                  </span>
-                                </>
-                              ) : (
-                                friend.name
-                              )}
+                              <PersonName person={friend} />
                             </span>
                             {friend.email ? (
                               <span className="block truncate text-muted-foreground text-xs">

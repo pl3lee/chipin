@@ -41,7 +41,7 @@ test.describe("search", () => {
     await page.getByRole("button", { name: "Filter by people" }).click()
     await expect(
       page.getByRole("combobox", { name: "Person", exact: true })
-    ).toBeVisible()
+    ).toBeFocused()
   })
 
   test("clears filters from the empty state and keeps the search text", async ({

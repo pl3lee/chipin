@@ -97,7 +97,9 @@ test.describe("friends", () => {
       "Zoe Quinn is on your list. Add an expense with them, or share an invite so they can sign in."
     )
     const row = friendRow(page, "Zoe Quinn")
-    await expect(row.getByText("Zoe Quinn, not signed up yet")).toBeVisible()
+    await expect(
+      row.getByRole("link", { name: /Zoe Quinn, not signed up yet/ })
+    ).toBeVisible()
     await expect(row).toContainText("Settled up")
     const friends = await devApi.friends()
     expect(

@@ -22,8 +22,12 @@ import {
   homeNetGroups,
   homePeople,
   homePersonBalanceParts,
+  homePersonSourcesLine,
+  homePersonSourcesMixed,
   homeStanding,
   homeSummaryGroups,
+  SOURCE_DIRECTION_OWE,
+  SOURCE_DIRECTION_OWED,
 } from "@chipin/core/home"
 import { personAccessibleName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
@@ -312,6 +316,7 @@ function PersonRow({
   const stacked = useStackedRows()
   const name = entry.person.name.trim() || "Someone"
   const balanceParts = homePersonBalanceParts(entry)
+  const sourcesMixed = homePersonSourcesMixed(entry)
 
   const settleUp = (
     <Pressable
@@ -334,6 +339,7 @@ function PersonRow({
       <View style={personLineFrame}>
         <Pressable
           accessibilityHint="Opens this person"
+          collapsable={false}
           accessibilityRole="button"
           onPress={onOpen}
           style={({ pressed }) => ({
@@ -375,6 +381,37 @@ function PersonRow({
               )}
             </AppText>
             <ConvertedAmount converted={entry.converted} direction="fragment" />
+            {entry.sources.length > 0 ? (
+              <AppText
+                accessibilityLabel={homePersonSourcesLine(entry)}
+                tone="muted"
+                variant="caption"
+              >
+                {entry.sources.map((source, index) => (
+                  <AppText
+                    key={`${source.groupId ?? "direct"}-${source.currency}`}
+                    tone="muted"
+                    variant="caption"
+                  >
+                    {index > 0 ? HOME_SOURCES_SEPARATOR : ""}
+                    {source.label}
+                    {sourcesMixed
+                      ? `, ${
+                          source.amountMinor > 0
+                            ? SOURCE_DIRECTION_OWED
+                            : SOURCE_DIRECTION_OWE
+                        } `
+                      : " "}
+                    <Money
+                      amountMinor={Math.abs(source.amountMinor)}
+                      currency={source.currency}
+                      tone={source.amountMinor > 0 ? "owed" : "owe"}
+                      variant="caption"
+                    />
+                  </AppText>
+                ))}
+              </AppText>
+            ) : null}
           </View>
         </Pressable>
         {stacked ? null : settleUp}
