@@ -12,13 +12,6 @@ import (
 	domainresult "github.com/pl3lee/chipin/api/internal/domain/signincode"
 )
 
-var (
-	ErrTooManyAttempts = errors.New("too many sign-in code attempts")
-	ErrUnavailable     = errors.New("sign-in email unavailable")
-	ErrInvalidCode     = errors.New("invalid sign-in code")
-	ErrExpired         = errors.New("sign-in code expired")
-)
-
 type CodeRepository interface {
 	Issue(context.Context, string, string) error
 	Verify(context.Context, string, string) (domainresult.VerifyResult, error)
@@ -45,12 +38,15 @@ func (s *SignInCodeServiceImpl) Send(ctx context.Context, rawEmail string) (stri
 	if err != nil {
 		return "", err
 	}
+	if address == "" {
+		return "", domainperson.ErrInvalidEmail
+	}
 	allowed, err := s.limits.Allow(ctx, address)
 	if err != nil {
 		return "", fmt.Errorf("check sign-in code limit: %w", err)
 	}
 	if allowed != domainresult.LimitAllowed {
-		return "", ErrTooManyAttempts
+		return "", domainresult.ErrTooManyAttempts
 	}
 	number, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
 	if err != nil {
@@ -62,9 +58,9 @@ func (s *SignInCodeServiceImpl) Send(ctx context.Context, rawEmail string) (stri
 	}
 	if err := s.gateway.SendSignInCode(ctx, address, code); err != nil {
 		if deleteErr := s.codes.Delete(ctx, address); deleteErr != nil {
-			return "", fmt.Errorf("send sign-in code: %w", errors.Join(ErrUnavailable, err, deleteErr))
+			return "", fmt.Errorf("send sign-in code: %w", errors.Join(domainresult.ErrUnavailable, err, deleteErr))
 		}
-		return "", fmt.Errorf("send sign-in code: %w", errors.Join(ErrUnavailable, err))
+		return "", fmt.Errorf("send sign-in code: %w", errors.Join(domainresult.ErrUnavailable, err))
 	}
 	return address, nil
 }
@@ -73,6 +69,9 @@ func (s *SignInCodeServiceImpl) Check(ctx context.Context, rawEmail, rawCode str
 	address, err := domainperson.NormalizeEmail(rawEmail)
 	if err != nil {
 		return "", err
+	}
+	if address == "" {
+		return "", domainperson.ErrInvalidEmail
 	}
 	code := strings.NewReplacer(" ", "", "-", "").Replace(rawCode)
 	result, err := s.codes.Verify(ctx, address, code)
@@ -83,8 +82,8 @@ func (s *SignInCodeServiceImpl) Check(ctx context.Context, rawEmail, rawCode str
 	case domainresult.VerifyCorrect:
 		return address, nil
 	case domainresult.VerifyExpired:
-		return "", ErrExpired
+		return "", domainresult.ErrExpired
 	default:
-		return "", ErrInvalidCode
+		return "", domainresult.ErrInvalidCode
 	}
 }

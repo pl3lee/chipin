@@ -194,19 +194,13 @@ func (h Handler) emailStart(ctx context.Context, input *EmailStartInput) (*struc
 		return nil, sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "not found")
 	}
 	err := h.authService.StartEmailSignIn(ctx, input.Body.Email)
-	switch {
-	case err == nil:
+	if err == nil {
 		return nil, nil
-	case errors.Is(err, domainuser.ErrInvalidEmail):
-		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidEmail, "email is invalid")
-	case errors.Is(err, authservice.ErrEmailTooManyAttempts):
-		return nil, sharedapi.TooManyRequests(sharedapi.ErrorKeyTooManyAttempts, "too many sign-in attempts")
-	case errors.Is(err, authservice.ErrEmailUnavailable):
-		slog.ErrorContext(ctx, "email sign-in message could not be sent", "error", err)
-		return nil, sharedapi.ServiceUnavailable(sharedapi.ErrorKeyEmailUnavailable, "email is unavailable")
-	default:
-		return nil, sharedapi.InternalError(ctx, err)
 	}
+	if mapped := emailCodeError(ctx, err, nil); mapped != nil {
+		return nil, mapped
+	}
+	return nil, sharedapi.InternalError(ctx, err)
 }
 
 func (h Handler) emailVerify(ctx context.Context, input *EmailVerifyInput) (*EmailVerifyOutput, error) {
@@ -214,17 +208,13 @@ func (h Handler) emailVerify(ctx context.Context, input *EmailVerifyInput) (*Ema
 		return nil, sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "not found")
 	}
 	result, err := h.authService.LoginWithEmail(ctx, authservice.LoginWithEmailInput{Email: input.Body.Email, Code: input.Body.Code, InviteToken: input.Body.Invite})
-	switch {
-	case err == nil:
-	case errors.Is(err, domainuser.ErrInvalidEmail):
-		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidEmail, "email is invalid")
-	case errors.Is(err, authservice.ErrEmailInvalidCode):
-		return nil, sharedapi.Unauthorized(sharedapi.ErrorKeyInvalidCode, "sign-in code is invalid")
-	case errors.Is(err, authservice.ErrEmailCodeExpired):
-		return nil, sharedapi.Gone(sharedapi.ErrorKeyCodeExpired, "sign-in code expired")
-	case errors.Is(err, domainuser.ErrSignupClosed):
+	if err != nil && errors.Is(err, domainuser.ErrSignupClosed) {
 		return nil, sharedapi.Forbidden(sharedapi.ErrorKeySignupClosed, "sign-up is closed")
-	default:
+	}
+	if err != nil {
+		if mapped := emailCodeError(ctx, err, sharedapi.Unauthorized(sharedapi.ErrorKeyInvalidCode, "sign-in code is invalid")); mapped != nil {
+			return nil, mapped
+		}
 		return nil, sharedapi.InternalError(ctx, err)
 	}
 	return &EmailVerifyOutput{Body: EmailVerifyResponseBody{SessionToken: result.SessionToken}}, nil

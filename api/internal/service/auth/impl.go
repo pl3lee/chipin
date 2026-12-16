@@ -18,7 +18,6 @@ import (
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
-	signincode "github.com/pl3lee/chipin/api/internal/service/signincode"
 	"github.com/pl3lee/chipin/api/internal/token"
 )
 
@@ -45,12 +44,6 @@ func (s *AuthServiceImpl) StartEmailSignIn(ctx context.Context, rawAddress strin
 		return errors.New("email sign-in is not configured")
 	}
 	_, err := s.emailCodes.Send(ctx, rawAddress)
-	if errors.Is(err, signincode.ErrTooManyAttempts) {
-		return ErrEmailTooManyAttempts
-	}
-	if errors.Is(err, signincode.ErrUnavailable) {
-		return fmt.Errorf("send email sign-in: %w", ErrEmailUnavailable)
-	}
 	return err
 }
 
@@ -59,12 +52,6 @@ func (s *AuthServiceImpl) LoginWithEmail(ctx context.Context, input LoginWithEma
 		return LoginOutput{}, errors.New("email sign-in is not configured")
 	}
 	address, err := s.emailCodes.Check(ctx, input.Email, input.Code)
-	if errors.Is(err, signincode.ErrExpired) {
-		return LoginOutput{}, ErrEmailCodeExpired
-	}
-	if errors.Is(err, signincode.ErrInvalidCode) {
-		return LoginOutput{}, ErrEmailInvalidCode
-	}
 	if err != nil {
 		return LoginOutput{}, err
 	}
@@ -83,7 +70,7 @@ func NewAuthService(
 	sessionTTL time.Duration,
 	analytics domainanalytics.Recorder,
 	emailCodes EmailSignInCodes) *AuthServiceImpl {
-	service := &AuthServiceImpl{
+	return &AuthServiceImpl{
 		userRepository:    userRepository,
 		oauthRepository:   oauthRepository,
 		sessionRepository: sessionRepository,
@@ -94,9 +81,8 @@ func NewAuthService(
 		sessionTTL:        sessionTTL,
 		analytics:         analytics,
 		now:               func() time.Time { return time.Now().UTC() },
+		emailCodes:        emailCodes,
 	}
-	service.emailCodes = emailCodes
-	return service
 }
 
 func (s *AuthServiceImpl) LoginWithGoogle(ctx context.Context, input LoginWithGoogleInput) (LoginWithGoogleOutput, error) {

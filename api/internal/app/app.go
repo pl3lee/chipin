@@ -71,7 +71,7 @@ type FXGateway interface {
 }
 
 type EmailGateway interface {
-	SendSignInCode(context.Context, string, string) error
+	SendSignInCode(ctx context.Context, address, code string) error
 }
 
 // Options swaps the gateways a test cannot build from configuration. Every field

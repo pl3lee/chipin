@@ -52,8 +52,9 @@ type SessionRepository interface {
 }
 
 type EmailSignInCodes interface {
-	Send(context.Context, string) (string, error)
-	Check(context.Context, string, string) (string, error)
+	Send(ctx context.Context, rawEmail string) (address string, err error)
+	// Check returns the normalized address the code was issued for.
+	Check(ctx context.Context, rawEmail, code string) (address string, err error)
 }
 
 type LocalBypassUserRepository interface {

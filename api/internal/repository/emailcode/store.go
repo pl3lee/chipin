@@ -48,10 +48,11 @@ return 1
 
 func (s *SignInCodeRepositoryImpl) Issue(ctx context.Context, address, code string) error {
 	key := addressKey(address)
-	if err := s.redis.HSet(ctx, key, "hash", codeHash(code), "tries", 0).Err(); err != nil {
-		return fmt.Errorf("write sign-in code: %w", err)
-	}
-	_, err := s.redis.Expire(ctx, key, 10*time.Minute).Result()
+	_, err := s.redis.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
+		pipe.HSet(ctx, key, "hash", codeHash(code), "tries", 0)
+		pipe.Expire(ctx, key, 10*time.Minute)
+		return nil
+	})
 	if err != nil {
 		return fmt.Errorf("issue sign-in code: %w", err)
 	}

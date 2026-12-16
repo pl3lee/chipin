@@ -4,14 +4,12 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
-	signincode "github.com/pl3lee/chipin/api/internal/service/signincode"
 )
 
 type SignInMethodServiceImpl struct {
@@ -38,12 +36,6 @@ func (s *SignInMethodServiceImpl) StartEmailConnect(ctx context.Context, input E
 		return fmt.Errorf("email connect is not configured")
 	}
 	_, err = s.emailCodes.Send(ctx, input.Email)
-	if errors.Is(err, signincode.ErrTooManyAttempts) {
-		return ErrEmailConnectRateLimited
-	}
-	if errors.Is(err, signincode.ErrUnavailable) {
-		return fmt.Errorf("send email connect: %w", errors.Join(ErrEmailConnectUnavailable, err))
-	}
 	return err
 }
 
@@ -52,12 +44,6 @@ func (s *SignInMethodServiceImpl) VerifyEmailConnect(ctx context.Context, input 
 		return ConnectOutput{}, fmt.Errorf("email connect is not configured")
 	}
 	address, err := s.emailCodes.Check(ctx, input.Email, input.Code)
-	if errors.Is(err, signincode.ErrExpired) {
-		return ConnectOutput{}, ErrEmailConnectExpired
-	}
-	if errors.Is(err, signincode.ErrInvalidCode) {
-		return ConnectOutput{}, ErrEmailConnectInvalidCode
-	}
 	if err != nil {
 		return ConnectOutput{}, err
 	}
@@ -65,16 +51,15 @@ func (s *SignInMethodServiceImpl) VerifyEmailConnect(ctx context.Context, input 
 }
 
 func NewSignInMethodService(identities IdentityRepository, intents ConnectIntentRepository, grants ConnectGrantRepository, emailCodes EmailSignInCodes) *SignInMethodServiceImpl {
-	service := &SignInMethodServiceImpl{
+	return &SignInMethodServiceImpl{
 		grants:     grants,
 		grantTTL:   ConnectGrantTTL,
 		identities: identities,
 		intents:    intents,
 		intentTTL:  ConnectIntentTTL,
 		now:        func() time.Time { return time.Now().UTC() },
+		emailCodes: emailCodes,
 	}
-	service.emailCodes = emailCodes
-	return service
 }
 
 func (s *SignInMethodServiceImpl) ListSignInMethods(ctx context.Context, input ListSignInMethodsInput) (ListSignInMethodsOutput, error) {

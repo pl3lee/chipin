@@ -107,6 +107,34 @@ func TestEmailRoutesNotFoundWhenDisabled(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, resp.StatusCode)
 }
 
+func TestEmailStartRejectsInvalidAddresses(t *testing.T) {
+	for _, email := range []string{"", "foo"} {
+		t.Run(email, func(t *testing.T) {
+			s, mail := emailServer(t)
+			var failure sharedapi.ErrorModel
+			resp := s.RequestJSON(t, nil, http.MethodPost, "/v1/auth/email/start", authapi.EmailStartRequestBody{Email: email}, &failure)
+			require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+			require.Equal(t, sharedapi.ErrorKeyInvalidEmail, failure.Key)
+			require.Empty(t, mail.Code())
+		})
+	}
+}
+
+func TestSettingsEmailVerifyWrongCodeIsUnprocessable(t *testing.T) {
+	s, mail := emailServer(t)
+	person := s.NewAuthenticatedClient(t, "person@example.test", "Person")
+	resp := person.RequestJSON(t, http.MethodPost, "/v1/me/sign-in-methods/email/start", map[string]string{"email": "other@example.test"}, nil)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	wrongCode := "000000"
+	if mail.Code() == wrongCode {
+		wrongCode = "000001"
+	}
+	var failure sharedapi.ErrorModel
+	resp = person.RequestJSON(t, http.MethodPost, "/v1/me/sign-in-methods/email/verify", map[string]string{"email": "other@example.test", "code": wrongCode}, &failure)
+	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
+	require.Equal(t, sharedapi.ErrorKeyInvalidCode, failure.Key)
+}
+
 func TestServerInfoOffersEmailOnlyWhenConfigured(t *testing.T) {
 	type info struct {
 		AuthProviders []string `json:"auth_providers"`

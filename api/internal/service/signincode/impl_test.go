@@ -5,13 +5,13 @@ import (
 	"errors"
 	"testing"
 
-	domainresult "github.com/pl3lee/chipin/api/internal/domain/signincode"
+	domainsignincode "github.com/pl3lee/chipin/api/internal/domain/signincode"
 	"github.com/stretchr/testify/require"
 )
 
 type codesFake struct {
 	address, code                  string
-	result                         domainresult.VerifyResult
+	result                         domainsignincode.VerifyResult
 	issueErr, verifyErr, deleteErr error
 }
 
@@ -19,18 +19,18 @@ func (f *codesFake) Issue(_ context.Context, address, code string) error {
 	f.address, f.code = address, code
 	return f.issueErr
 }
-func (f *codesFake) Verify(_ context.Context, address, code string) (domainresult.VerifyResult, error) {
+func (f *codesFake) Verify(_ context.Context, address, code string) (domainsignincode.VerifyResult, error) {
 	f.address, f.code = address, code
 	return f.result, f.verifyErr
 }
 func (f *codesFake) Delete(context.Context, string) error { return f.deleteErr }
 
 type limiterFake struct {
-	result domainresult.LimitResult
+	result domainsignincode.LimitResult
 	err    error
 }
 
-func (f limiterFake) Allow(context.Context, string) (domainresult.LimitResult, error) {
+func (f limiterFake) Allow(context.Context, string) (domainsignincode.LimitResult, error) {
 	return f.result, f.err
 }
 
@@ -47,7 +47,7 @@ func (f *mailFake) SendSignInCode(_ context.Context, address, code string) error
 func TestSendNormalizesIssuesAndMails(t *testing.T) {
 	store := &codesFake{}
 	mail := &mailFake{}
-	service := NewSignInCodeService(store, limiterFake{result: domainresult.LimitAllowed}, mail)
+	service := NewSignInCodeService(store, limiterFake{result: domainsignincode.LimitAllowed}, mail)
 	address, err := service.Send(context.Background(), " Person@Example.com ")
 	require.NoError(t, err)
 	require.Equal(t, "person@example.com", address)
@@ -58,21 +58,21 @@ func TestSendNormalizesIssuesAndMails(t *testing.T) {
 func TestSendLimitRefusalAndMailFailure(t *testing.T) {
 	store := &codesFake{}
 	mail := &mailFake{}
-	service := NewSignInCodeService(store, limiterFake{result: domainresult.LimitRefused}, mail)
+	service := NewSignInCodeService(store, limiterFake{result: domainsignincode.LimitRefused}, mail)
 	_, err := service.Send(context.Background(), "a@example.com")
-	require.ErrorIs(t, err, ErrTooManyAttempts)
+	require.ErrorIs(t, err, domainsignincode.ErrTooManyAttempts)
 	require.Empty(t, store.code)
 	mail.err = errors.New("smtp")
-	service = NewSignInCodeService(store, limiterFake{result: domainresult.LimitAllowed}, mail)
+	service = NewSignInCodeService(store, limiterFake{result: domainsignincode.LimitAllowed}, mail)
 	_, err = service.Send(context.Background(), "a@example.com")
-	require.ErrorIs(t, err, ErrUnavailable)
+	require.ErrorIs(t, err, domainsignincode.ErrUnavailable)
 }
 func TestCheckNormalizesStripsAndMapsResults(t *testing.T) {
 	tests := []struct {
-		result domainresult.VerifyResult
+		result domainsignincode.VerifyResult
 		want   error
 	}{
-		{domainresult.VerifyCorrect, nil}, {domainresult.VerifyWrong, ErrInvalidCode}, {domainresult.VerifyExpired, ErrExpired},
+		{domainsignincode.VerifyCorrect, nil}, {domainsignincode.VerifyWrong, domainsignincode.ErrInvalidCode}, {domainsignincode.VerifyExpired, domainsignincode.ErrExpired},
 	}
 	for _, test := range tests {
 		store := &codesFake{result: test.result}

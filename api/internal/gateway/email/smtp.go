@@ -41,7 +41,7 @@ func (g *EmailGatewayImpl) SendSignInCode(ctx context.Context, address, code str
 	html := "<!doctype html><html><body><p>Your ChipIn code is</p><p style=\"font-family:monospace;font-size:2.5rem\">" + code + "</p><p>It expires in 10 minutes. If you did not ask for it, you can ignore this email.</p></body></html>"
 	message.SetBodyString(gomail.TypeTextPlain, plain)
 	message.AddAlternativeString(gomail.TypeTextHTML, html)
-	options := []gomail.Option{gomail.WithPort(g.config.Port), gomail.WithTimeout(15 * time.Second), gomail.WithTLSConfig(&tls.Config{MinVersion: tls.VersionTLS12})}
+	options := []gomail.Option{gomail.WithPort(g.config.Port), gomail.WithTimeout(15 * time.Second), gomail.WithTLSConfig(&tls.Config{ServerName: g.config.Host, MinVersion: tls.VersionTLS12})}
 	switch g.config.TLS {
 	case config.SMTPTLSModeTLS:
 		options = append(options, gomail.WithSSL())

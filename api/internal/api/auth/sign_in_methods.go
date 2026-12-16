@@ -312,20 +312,13 @@ func (h Handler) verifyEmailConnect(ctx context.Context, input *EmailMethodInput
 }
 
 func signInMethodEmailError(ctx context.Context, err error) error {
-	switch {
-	case errors.Is(err, domainidentity.ErrAlreadyConnected):
+	if errors.Is(err, domainidentity.ErrAlreadyConnected) {
 		return sharedapi.Conflict(sharedapi.ErrorKeyAlreadyConnected, "email is already connected")
-	case errors.Is(err, signinmethodservice.ErrEmailConnectInvalidCode):
-		return sharedapi.Unauthorized(sharedapi.ErrorKeyInvalidCode, "sign-in code is invalid")
-	case errors.Is(err, signinmethodservice.ErrEmailConnectExpired):
-		return sharedapi.Gone(sharedapi.ErrorKeyCodeExpired, "sign-in code expired")
-	case errors.Is(err, signinmethodservice.ErrEmailConnectRateLimited):
-		return sharedapi.TooManyRequests(sharedapi.ErrorKeyTooManyAttempts, "too many sign-in attempts")
-	case errors.Is(err, signinmethodservice.ErrEmailConnectUnavailable):
-		return sharedapi.ServiceUnavailable(sharedapi.ErrorKeyEmailUnavailable, "email is unavailable")
-	default:
-		return signInMethodError(ctx, err)
 	}
+	if mapped := emailCodeError(ctx, err, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidCode, "sign-in code is invalid")); mapped != nil {
+		return mapped
+	}
+	return signInMethodError(ctx, err)
 }
 
 func signInMethodError(ctx context.Context, err error) error {
