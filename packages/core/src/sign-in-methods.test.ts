@@ -71,6 +71,7 @@ describe("sign-in method copy", () => {
   it("names the providers", () => {
     expect(signInProviderLabel("google")).toBe("Google")
     expect(signInProviderLabel("apple")).toBe("Apple")
+    expect(signInProviderLabel("email")).toBe("Email")
     expect(signInProviderLabel("github")).toBe("github")
   })
 
