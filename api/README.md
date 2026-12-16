@@ -26,7 +26,9 @@ REST and MCP with a token a person approved.
 ## Environment
 
 The API reads `api/.env` when present, then the process environment. Every variable and its
-default comes from `internal/config`:
+default comes from `internal/config`. Google credentials are optional, but must be set together;
+without them Google is omitted and `/v1/auth/google/*` answers 404. Without Google, Apple and
+email sign-in, the API refuses to start unless the local auth bypass is on:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -43,8 +45,8 @@ default comes from `internal/config`:
 | `REDIS_ADDR` | `localhost:63799` | Redis address for sessions, the unread cache and FX rates |
 | `REDIS_PASSWORD` | empty | Redis password |
 | `SESSION_TTL` | `168h` | Browser session lifetime |
-| `GOOGLE_CLIENT_ID` | empty | Google OAuth client id; required for browser sign-in |
-| `GOOGLE_CLIENT_SECRET` | empty | Google OAuth client secret |
+| `GOOGLE_CLIENT_ID` | empty | Optional Google OAuth client id; set with the secret or leave both empty |
+| `GOOGLE_CLIENT_SECRET` | empty | Optional Google OAuth client secret; set with the id or leave both empty |
 | `GOOGLE_REDIRECT_URL` | `http://localhost:8080/v1/auth/google/callback` | OAuth callback |
 | `GOOGLE_AUTH_SUCCESS_REDIRECT` | `http://localhost:5173/auth/callback` | Where the web app lands after sign-in |
 | `GOOGLE_AUTH_FAILURE_REDIRECT` | `http://localhost:5173/auth/callback` | Where a failed sign-in lands |

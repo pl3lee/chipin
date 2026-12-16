@@ -1,71 +1,48 @@
 package config
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/joho/godotenv"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/crypto/bcrypt"
 )
 
-func testReviewHash(t *testing.T) string {
-	t.Helper()
-
-	hash, err := bcrypt.GenerateFromPassword([]byte("review-password"), 12)
-	require.NoError(t, err)
-
-	return string(hash)
-}
-
-func TestLoadLeavesTheReviewAccountOffWhenNeitherSettingIsSet(t *testing.T) {
-	t.Setenv("REVIEW_ACCOUNT_EMAIL", "")
-	t.Setenv("REVIEW_ACCOUNT_PASSWORD_HASH", "")
-
-	cfg, err := Load()
-	require.NoError(t, err)
-	require.Empty(t, cfg.ReviewAccountEmail)
-	require.Empty(t, cfg.ReviewAccountPasswordHash)
-	require.False(t, cfg.ReviewAccountConfigured())
-}
-
-func TestLoadReadsTheReviewAccount(t *testing.T) {
-	hash := testReviewHash(t)
-	t.Setenv("REVIEW_ACCOUNT_EMAIL", "  Review@Example.com ")
-	t.Setenv("REVIEW_ACCOUNT_PASSWORD_HASH", " "+hash+" ")
-
-	cfg, err := Load()
-	require.NoError(t, err)
-	require.Equal(t, "review@example.com", cfg.ReviewAccountEmail)
-	require.Equal(t, hash, cfg.ReviewAccountPasswordHash)
-	require.True(t, cfg.ReviewAccountConfigured())
-}
-
-func TestLoadRefusesAnUnusableReviewAccount(t *testing.T) {
-	hash := testReviewHash(t)
-	weakHash, err := bcrypt.GenerateFromPassword([]byte("review-password"), 10)
-	require.NoError(t, err)
-
+func TestLoadReviewAccount(t *testing.T) {
 	tests := []struct {
-		name  string
-		email string
-		hash  string
+		name, email, code string
+		wantErr           string
+		wantConfigured    bool
 	}{
-		{name: "email alone", email: "review@example.com"},
-		{name: "hash alone", hash: hash},
-		{name: "not an email", email: "review-at-example.com", hash: hash},
-		{name: "no domain dot", email: "review@example", hash: hash},
-		{name: "not bcrypt", email: "review@example.com", hash: "not-a-bcrypt-hash"},
-		{name: "bcrypt below cost 12", email: "review@example.com", hash: string(weakHash)},
+		{name: "off"},
+		{name: "valid", email: " Review@Example.com ", code: "012345", wantConfigured: true},
+		{name: "email alone", email: "review@example.com", wantErr: "REVIEW_ACCOUNT_EMAIL and REVIEW_ACCOUNT_CODE must be set together"},
+		{name: "code alone", code: "123456", wantErr: "REVIEW_ACCOUNT_EMAIL and REVIEW_ACCOUNT_CODE must be set together"},
+		{name: "bad address", email: "review-at-example.com", code: "123456", wantErr: "REVIEW_ACCOUNT_EMAIL must be an email address"},
+		{name: "short code", email: "review@example.com", code: "12345", wantErr: "REVIEW_ACCOUNT_CODE must be six digits"},
+		{name: "unicode digit", email: "review@example.com", code: "１２３４５６", wantErr: "REVIEW_ACCOUNT_CODE must be six digits"},
+		{name: "no smtp", email: "review@example.com", code: "123456", wantErr: "REVIEW_ACCOUNT_EMAIL needs email sign-in: set SMTP_HOST"},
 	}
-
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Setenv("REVIEW_ACCOUNT_EMAIL", test.email)
-			t.Setenv("REVIEW_ACCOUNT_PASSWORD_HASH", test.hash)
-
-			_, loadErr := Load()
-			require.Error(t, loadErr)
+			t.Setenv("REVIEW_ACCOUNT_CODE", test.code)
+			t.Setenv("SMTP_HOST", "")
+			t.Setenv("EMAIL_FROM", "")
+			if test.wantConfigured {
+				t.Setenv("SMTP_HOST", "smtp.example.com")
+				t.Setenv("EMAIL_FROM", "noreply@example.com")
+			}
+			cfg, err := Load()
+			if test.wantErr != "" {
+				require.ErrorContains(t, err, test.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, test.wantConfigured, cfg.ReviewAccountConfigured())
+			if test.wantConfigured {
+				require.Equal(t, "review@example.com", cfg.ReviewAccountEmail)
+				require.Equal(t, "012345", cfg.ReviewAccountCode)
+			}
 		})
 	}
 }
@@ -75,18 +52,11 @@ func TestDeployExamplesLoadTheReviewAccountOff(t *testing.T) {
 		"../../../deploy/.env.api.example",
 		"../../../deploy/production/.env.api.example",
 	} {
-		values, err := godotenv.Read(path)
-		require.NoError(t, err, path)
-
-		email := strings.TrimSpace(values["REVIEW_ACCOUNT_EMAIL"])
-		hash := strings.TrimSpace(values["REVIEW_ACCOUNT_PASSWORD_HASH"])
-		require.Empty(t, email, "%s sets REVIEW_ACCOUNT_EMAIL", path)
-		require.Empty(t, hash, "%s sets REVIEW_ACCOUNT_PASSWORD_HASH", path)
-
-		t.Setenv("REVIEW_ACCOUNT_EMAIL", email)
-		t.Setenv("REVIEW_ACCOUNT_PASSWORD_HASH", hash)
-		cfg, loadErr := Load()
-		require.NoError(t, loadErr, path)
-		require.False(t, cfg.ReviewAccountConfigured(), path)
+		t.Run(path, func(t *testing.T) {
+			values, err := godotenv.Read(path)
+			require.NoError(t, err)
+			require.Empty(t, values["REVIEW_ACCOUNT_EMAIL"])
+			require.Empty(t, values["REVIEW_ACCOUNT_CODE"])
+		})
 	}
 }

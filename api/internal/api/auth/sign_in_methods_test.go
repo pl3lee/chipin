@@ -85,6 +85,7 @@ func newSignInMethodHandler(t *testing.T, cfg config.Config) (http.Handler, sign
 
 func offeredConfig() config.Config {
 	return config.Config{
+		GoogleClientID: "id", GoogleClientSecret: "secret",
 		AppEnv:                    "test",
 		AppleBundleID:             "app.chipin.mobile",
 		AppleKeyID:                "KEY1234567",

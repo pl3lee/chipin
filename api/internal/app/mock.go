@@ -151,8 +151,8 @@ func (_m *EmailGatewayMock) EXPECT() *EmailGatewayMock_Expecter {
 }
 
 // SendSignInCode provides a mock function for the type EmailGatewayMock
-func (_mock *EmailGatewayMock) SendSignInCode(context1 context.Context, s string, s1 string) error {
-	ret := _mock.Called(context1, s, s1)
+func (_mock *EmailGatewayMock) SendSignInCode(ctx context.Context, address string, code string) error {
+	ret := _mock.Called(ctx, address, code)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SendSignInCode")
@@ -160,7 +160,7 @@ func (_mock *EmailGatewayMock) SendSignInCode(context1 context.Context, s string
 
 	var r0 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
-		r0 = returnFunc(context1, s, s1)
+		r0 = returnFunc(ctx, address, code)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -173,14 +173,14 @@ type EmailGatewayMock_SendSignInCode_Call struct {
 }
 
 // SendSignInCode is a helper method to define mock.On call
-//   - context1 context.Context
-//   - s string
-//   - s1 string
-func (_e *EmailGatewayMock_Expecter) SendSignInCode(context1 any, s any, s1 any) *EmailGatewayMock_SendSignInCode_Call {
-	return &EmailGatewayMock_SendSignInCode_Call{Call: _e.mock.On("SendSignInCode", context1, s, s1)}
+//   - ctx context.Context
+//   - address string
+//   - code string
+func (_e *EmailGatewayMock_Expecter) SendSignInCode(ctx any, address any, code any) *EmailGatewayMock_SendSignInCode_Call {
+	return &EmailGatewayMock_SendSignInCode_Call{Call: _e.mock.On("SendSignInCode", ctx, address, code)}
 }
 
-func (_c *EmailGatewayMock_SendSignInCode_Call) Run(run func(context1 context.Context, s string, s1 string)) *EmailGatewayMock_SendSignInCode_Call {
+func (_c *EmailGatewayMock_SendSignInCode_Call) Run(run func(ctx context.Context, address string, code string)) *EmailGatewayMock_SendSignInCode_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -208,7 +208,7 @@ func (_c *EmailGatewayMock_SendSignInCode_Call) Return(err error) *EmailGatewayM
 	return _c
 }
 
-func (_c *EmailGatewayMock_SendSignInCode_Call) RunAndReturn(run func(context1 context.Context, s string, s1 string) error) *EmailGatewayMock_SendSignInCode_Call {
+func (_c *EmailGatewayMock_SendSignInCode_Call) RunAndReturn(run func(ctx context.Context, address string, code string) error) *EmailGatewayMock_SendSignInCode_Call {
 	_c.Call.Return(run)
 	return _c
 }

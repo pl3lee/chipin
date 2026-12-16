@@ -22,7 +22,6 @@ type Handler struct {
 	authService   sharedapi.AuthService
 	config        config.Config
 	googleSignIn  googleSignInProtocol
-	reviewSignIn  sharedapi.ReviewSignInService
 	signInMethods SignInMethodService
 }
 
@@ -144,11 +143,11 @@ type SignupOutput struct {
 }
 
 func RegisterRoutes(api huma.API, authService sharedapi.AuthService, signInMethods SignInMethodService) {
-	RegisterRoutesWithConfig(api, config.Config{}, nil, authService, nil, signInMethods)
+	RegisterRoutesWithConfig(api, config.Config{}, nil, authService, signInMethods)
 }
 
-func RegisterRoutesWithConfig(api huma.API, cfg config.Config, apple AppleIdentityProvider, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService, signInMethods SignInMethodService) {
-	h := newHandler(cfg, apple, authService, reviewSignIn, signInMethods)
+func RegisterRoutesWithConfig(api huma.API, cfg config.Config, apple AppleIdentityProvider, authService sharedapi.AuthService, signInMethods SignInMethodService) {
+	h := newHandler(cfg, apple, authService, signInMethods)
 	registerRoutes(api, h)
 }
 
@@ -162,10 +161,6 @@ func registerRoutes(api huma.API, h Handler) {
 	// needs to repeat, so the operation stays out of the generated clients.
 	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/auth/apple/callback", DefaultStatus: http.StatusSeeOther, Hidden: true}, h.appleCallback)
 	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/auth/apple/mobile", DefaultStatus: http.StatusOK}, h.appleMobileSignIn)
-	// Registered always: the handler answers 404 without the review account.
-	huma.Post(api, "/v1/auth/review/session", h.reviewSession, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
-		Response: map[string]any{"session_token": "chs_session_example"},
-	}))
 	huma.Post(api, "/v1/auth/logout", h.logout, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
 		Response: map[string]any{"status": "ok"},
 	}))
@@ -178,13 +173,12 @@ func registerRoutes(api huma.API, h Handler) {
 	}))
 }
 
-func newHandler(cfg config.Config, apple AppleIdentityProvider, authService sharedapi.AuthService, reviewSignIn sharedapi.ReviewSignInService, signInMethods SignInMethodService) Handler {
+func newHandler(cfg config.Config, apple AppleIdentityProvider, authService sharedapi.AuthService, signInMethods SignInMethodService) Handler {
 	return Handler{
 		appleSignIn:   newAppleSignIn(apple, cfg, authService, signInMethods),
 		authService:   authService,
 		config:        cfg,
 		googleSignIn:  newGoogleSignIn(cfg, authService, signInMethods),
-		reviewSignIn:  reviewSignIn,
 		signInMethods: signInMethods,
 	}
 }
@@ -237,6 +231,9 @@ func (h Handler) logout(ctx context.Context, input *LogoutInput) (*LogoutOutput,
 }
 
 func (h Handler) googleStart(_ context.Context, input *GoogleStartInput) (*RedirectOutput, error) {
+	if !h.config.GoogleConfigured() {
+		return nil, sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "not found")
+	}
 	return h.redirect(h.googleSignIn.Begin(googleSignInStart{
 		WebState: input.WebState,
 		Invite:   input.Invite,
@@ -244,6 +241,9 @@ func (h Handler) googleStart(_ context.Context, input *GoogleStartInput) (*Redir
 }
 
 func (h Handler) googleCallback(ctx context.Context, input *GoogleCallbackInput) (*RedirectOutput, error) {
+	if !h.config.GoogleConfigured() {
+		return nil, sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "not found")
+	}
 	return h.redirect(h.googleSignIn.Complete(ctx, googleSignInCallback{
 		State:      input.State,
 		Code:       input.Code,

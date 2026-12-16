@@ -12,6 +12,7 @@ import (
 	"github.com/pl3lee/chipin/api/internal/api/apitest"
 	authapi "github.com/pl3lee/chipin/api/internal/api/auth"
 	"github.com/pl3lee/chipin/api/internal/api/me"
+	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -86,12 +87,11 @@ func TestAuthRoutes_Integration_AuthRouteEdges(t *testing.T) {
 func TestAuthRoutes_Integration_GoogleStartWithoutConfigurationFailsClosed(t *testing.T) {
 	t.Parallel()
 
-	server := apitest.NewServer(t)
-	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
-	}}
-
-	resp := server.RequestRaw(t, client, http.MethodGet, "/v1/auth/google/start", nil)
-	require.Equal(t, http.StatusFound, resp.StatusCode)
-	require.Contains(t, resp.Header.Get("Location"), "error=google_auth_failed")
+	server := apitest.NewServer(t, apitest.WithoutGoogle(), apitest.WithLocalAuthBypass())
+	for _, path := range []string{"/v1/auth/google/start", "/v1/auth/google/callback"} {
+		var body sharedapi.ErrorModel
+		resp := server.RequestJSON(t, nil, http.MethodGet, path, nil, &body)
+		require.Equal(t, http.StatusNotFound, resp.StatusCode)
+		require.Empty(t, cmp.Diff(sharedapi.ErrorModel{Title: "Not Found", Status: 404, Detail: "not found", Key: sharedapi.ErrorKeyNotFound}, body))
+	}
 }

@@ -4,7 +4,7 @@ import type { AnalyticsTarget } from "~/lib/analytics"
 import { env } from "~/lib/env.server"
 
 // AuthProvider is a sign-in method this server offers, from GET /v1/server.
-export type AuthProvider = "apple" | "email" | "google" | "review"
+export type AuthProvider = "apple" | "email" | "google"
 
 export type ServerInfo = {
   analytics: AnalyticsTarget | null
@@ -14,11 +14,10 @@ export type ServerInfo = {
   telemetry: Telemetry | null
 }
 
-// An older API without /v1/server still signs people in with Google, so that is
-// the only provider and the only analytics target a failed lookup claims: none.
+// A failed lookup cannot establish which sign-in methods the server offers.
 const FALLBACK_SERVER_INFO: ServerInfo = {
   analytics: null,
-  authProviders: ["google"],
+  authProviders: [],
   service: "chipin",
   signupMode: "open",
   telemetry: null,
@@ -46,12 +45,7 @@ const parseAnalytics = (value: unknown): AnalyticsTarget | null => {
 }
 
 const authProvider = (value: string): AuthProvider | null => {
-  if (
-    value === "google" ||
-    value === "apple" ||
-    value === "review" ||
-    value === "email"
-  ) {
+  if (value === "google" || value === "apple" || value === "email") {
     return value
   }
 
@@ -93,7 +87,7 @@ const parseServerInfo = (data: unknown): ServerInfo | null => {
 
 // The root loader asks for this on every document, including the public policy
 // pages, so a stalled API must not hold a page hostage: past the deadline the
-// answer is the fallback, with analytics off and Google as the only provider.
+// answer is the fallback, with analytics and sign-in methods off.
 const SERVER_INFO_TIMEOUT_MS = 3000
 
 export const readServerInfo = async (): Promise<ServerInfo> => {

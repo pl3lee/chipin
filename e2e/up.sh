@@ -30,6 +30,8 @@ detect_platform() {
 }
 
 start_docker_datastores() {
+	docker rm -fv "$E2E_MAILPIT_CONTAINER" >/dev/null 2>&1 || true
+	docker run -d --name "$E2E_MAILPIT_CONTAINER" -p "127.0.0.1:${E2E_MAILPIT_SMTP_PORT}:1025" -p "127.0.0.1:${E2E_MAILPIT_HTTP_PORT}:8025" axllent/mailpit:v1.27.0 >/dev/null
 	docker rm -fv "$E2E_POSTGRES_CONTAINER" "$E2E_REDIS_CONTAINER" >/dev/null 2>&1 || true
 	log "starting postgres and redis in docker"
 	docker run -d --name "$E2E_POSTGRES_CONTAINER" \
@@ -78,6 +80,12 @@ start_brew_datastores() {
 		brew install redis >> "$LOG_DIR/brew-install.log" 2>&1 ||
 			fail_with_log "brew install redis failed" "$LOG_DIR/brew-install.log"
 	fi
+	if ! command -v mailpit >/dev/null 2>&1; then
+		brew install mailpit >> "$LOG_DIR/brew-install.log" 2>&1 ||
+			fail_with_log "brew install mailpit failed" "$LOG_DIR/brew-install.log"
+	fi
+	mailpit --smtp "127.0.0.1:${E2E_MAILPIT_SMTP_PORT}" --listen "127.0.0.1:${E2E_MAILPIT_HTTP_PORT}" --database "$RUN_DIR/mailpit.db" >> "$LOG_DIR/mailpit.log" 2>&1 &
+	write_pid mailpit "$!"
 
 	rm -rf "$RUN_DIR/pgdata" "$RUN_DIR/redis-data"
 	mkdir -p "$RUN_DIR/pgdata" "$RUN_DIR/redis-data"
@@ -165,21 +173,17 @@ seed_data() {
 	log "seeding data"
 	(
 		cd "$ROOT_DIR/api"
-		env LOCAL_AUTH_BYPASS=true DATABASE_URL="$E2E_DATABASE_URL" "$BIN_DIR/seed" -reset
+		env \
+			LOCAL_AUTH_BYPASS=true \
+			DATABASE_URL="$E2E_DATABASE_URL" \
+			SMTP_HOST=127.0.0.1 SMTP_PORT="$E2E_MAILPIT_SMTP_PORT" SMTP_TLS=none SMTP_USERNAME= SMTP_PASSWORD= EMAIL_FROM='ChipIn <no-reply@chipin.test>' \
+			REVIEW_ACCOUNT_EMAIL="$E2E_REVIEW_EMAIL" REVIEW_ACCOUNT_CODE="$E2E_REVIEW_CODE" \
+			"$BIN_DIR/seed" -reset
 	) > "$LOG_DIR/seed.log" 2>&1 || fail_with_log "seeding failed" "$LOG_DIR/seed.log"
 }
 
-# Runs between migrations and start_api, and leaves the hash in RUN_DIR.
 seed_review_account() {
 	log "seeding the App Review account"
-
-	local line hash
-	line="$(printf '%s\n' "$E2E_REVIEW_PASSWORD" | "$BIN_DIR/review-account" hash)" ||
-		fail_with_log "hashing the App Review password failed"
-	hash=${line#REVIEW_ACCOUNT_PASSWORD_HASH=}
-	hash=${hash#\'}
-	hash=${hash%\'}
-	printf '%s\n' "$hash" > "$E2E_REVIEW_PASSWORD_HASH_FILE"
 
 	(
 		cd "$ROOT_DIR/api"
@@ -187,7 +191,8 @@ seed_review_account() {
 			DATABASE_URL="$E2E_DATABASE_URL" \
 			REDIS_ADDR="127.0.0.1:${E2E_REDIS_PORT}" \
 			REVIEW_ACCOUNT_EMAIL="$E2E_REVIEW_EMAIL" \
-			REVIEW_ACCOUNT_PASSWORD_HASH="$hash" \
+			REVIEW_ACCOUNT_CODE="$E2E_REVIEW_CODE" SMTP_HOST=127.0.0.1 SMTP_PORT="$E2E_MAILPIT_SMTP_PORT" SMTP_TLS=none SMTP_USERNAME= SMTP_PASSWORD= EMAIL_FROM='ChipIn <no-reply@chipin.test>' \
+			GOOGLE_CLIENT_ID=e2e-google-client GOOGLE_CLIENT_SECRET=e2e-google-secret \
 			FX_BASE_URL="$E2E_FX_URL" \
 			FX_FALLBACK_BASE_URL="$E2E_FX_URL/v1/currencies" \
 			"$BIN_DIR/review-account" seed
@@ -222,7 +227,8 @@ start_api() {
 			FX_FALLBACK_BASE_URL="$E2E_FX_URL/v1/currencies" \
 			E2E_AUTH_SECRET="$E2E_AUTH_SECRET" \
 			REVIEW_ACCOUNT_EMAIL="$E2E_REVIEW_EMAIL" \
-			REVIEW_ACCOUNT_PASSWORD_HASH="$(cat "$E2E_REVIEW_PASSWORD_HASH_FILE")" \
+			REVIEW_ACCOUNT_CODE="$E2E_REVIEW_CODE" SMTP_HOST=127.0.0.1 SMTP_PORT="$E2E_MAILPIT_SMTP_PORT" SMTP_TLS=none SMTP_USERNAME= SMTP_PASSWORD= EMAIL_FROM='ChipIn <no-reply@chipin.test>' \
+			GOOGLE_CLIENT_ID=e2e-google-client GOOGLE_CLIENT_SECRET=e2e-google-secret \
 			APPLE_KEY_ID="$E2E_APPLE_KEY_ID" \
 			APPLE_TEAM_ID="$E2E_APPLE_TEAM_ID" \
 			APPLE_SERVICES_ID="$E2E_APPLE_SERVICES_ID" \
@@ -250,6 +256,9 @@ start_invited_api() {
 			APP_ADDR="127.0.0.1:${E2E_INVITED_API_PORT}" \
 			DATABASE_URL="$E2E_DATABASE_URL" \
 			REDIS_ADDR="127.0.0.1:${E2E_REDIS_PORT}" \
+			SMTP_HOST=127.0.0.1 SMTP_PORT="$E2E_MAILPIT_SMTP_PORT" SMTP_TLS=none SMTP_USERNAME= SMTP_PASSWORD= EMAIL_FROM='ChipIn <no-reply@chipin.test>' \
+			REVIEW_ACCOUNT_EMAIL="$E2E_REVIEW_EMAIL" REVIEW_ACCOUNT_CODE="$E2E_REVIEW_CODE" \
+			GOOGLE_CLIENT_ID=e2e-google-client GOOGLE_CLIENT_SECRET=e2e-google-secret \
 			FX_BASE_URL="$E2E_FX_URL" \
 			FX_FALLBACK_BASE_URL="$E2E_FX_URL/v1/currencies" \
 			E2E_AUTH_SECRET="$E2E_AUTH_SECRET" \

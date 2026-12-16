@@ -48,8 +48,8 @@ The same five as the Android set, from the App Review account, in this order.
 
 ## Steps
 
-1. Sign in on the official server with the App Review account. The account is issue #24, and its
-   credentials are not in this repository. Reset its data first if somebody changed it.
+1. Sign in on the official server with **Continue with email** and `review@getchipin.app`. Enter
+   the six-digit code provided in App Store Connect where it asks for the password; no mailbox is needed.
 2. Set the light appearance, turn on Do Not Disturb, and charge the phone. Open Activity once, so no
    badge shows on the tab bar.
 3. Take the five pictures: side button and volume up.

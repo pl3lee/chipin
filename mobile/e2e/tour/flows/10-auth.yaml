@@ -1,5 +1,5 @@
 appId: app.chipin.mobile
-name: Tour - the sign-in screen and the App Review form
+name: Tour - the sign-in screen and email sign-in
 ---
 - launchApp:
     stopApp: true
@@ -28,16 +28,21 @@ name: Tour - the sign-in screen and the App Review form
 - waitForAnimationToEnd
 - takeScreenshot: 43-sign-in
 
-- scrollUntilVisible:
-    element:
-      text: "App Review sign-in"
-    direction: DOWN
-    speed: 40
-    timeout: 20000
-- tapOn: "App Review sign-in"
+- tapOn: "Continue with email"
 - extendedWaitUntil:
-    visible: "Password"
+    visible: "Sign in with email"
     timeout: 30000
+- tapOn: "Email"
+- inputText: ${E2E_REVIEW_EMAIL}
 - hideKeyboard
 - waitForAnimationToEnd
-- takeScreenshot: 44-review-sign-in
+- takeScreenshot: 44-email-sign-in
+- tapOn: "Email me a code"
+- extendedWaitUntil:
+    visible: "Code"
+    timeout: 30000
+- tapOn: "Code"
+- inputText: ${E2E_REVIEW_CODE}
+- extendedWaitUntil:
+    visible: "Search expenses"
+    timeout: 30000

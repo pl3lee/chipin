@@ -37,13 +37,12 @@ describe("readServerInfo", () => {
 
     expect(serverInfo).toEqual({
       analytics: null,
-      authProviders: ["google", "apple", "review"],
+      authProviders: ["google", "apple"],
       service: "chipin",
       signupMode: "invited",
       telemetry: null,
     })
     expect(offersAuthProvider(serverInfo, "apple")).toBe(true)
-    expect(offersAuthProvider(serverInfo, "review")).toBe(true)
   })
 
   it("hides Apple on a server that only signs people in with Google", async () => {
@@ -60,15 +59,15 @@ describe("readServerInfo", () => {
 
     expect(offersAuthProvider(serverInfo, "apple")).toBe(false)
     expect(offersAuthProvider(serverInfo, "google")).toBe(true)
-    expect(offersAuthProvider(serverInfo, "review")).toBe(false)
+    expect(offersAuthProvider(serverInfo, "email")).toBe(false)
   })
 
-  it("falls back to Google when the server has no /v1/server", async () => {
+  it("fails closed when the server has no /v1/server", async () => {
     stubFetch(jsonResponse({ detail: "not found" }, 404))
 
     expect(await readServerInfo()).toEqual({
       analytics: null,
-      authProviders: ["google"],
+      authProviders: [],
       service: "chipin",
       signupMode: "open",
       telemetry: null,
@@ -141,10 +140,10 @@ describe("readServerInfo", () => {
     expect((await readServerInfo()).telemetry).toBeNull()
   })
 
-  it("falls back to Google when the API cannot be reached", async () => {
+  it("fails closed when the API cannot be reached", async () => {
     stubFetch(new Error("connection refused"))
 
-    expect((await readServerInfo()).authProviders).toEqual(["google"])
+    expect((await readServerInfo()).authProviders).toEqual([])
   })
 
   it("gives the lookup a deadline so a stalled API cannot block a page", async () => {

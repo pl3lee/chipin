@@ -22,7 +22,7 @@ func TestLoginWithEmailResolvesIdentity(t *testing.T) {
 	})).Return(domainidentity.Resolved{User: domainuser.User{ID: personID, HasIdentity: true}}, nil)
 	sessions.EXPECT().CreateSession(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, input domainsession.Session) (domainsession.Session, error) { return input, nil })
 	codes.EXPECT().Check(mock.Anything, "ada@example.com", "123456").Return("ada@example.com", nil)
-	service := NewAuthService(nil, nil, sessions, nil, identities, nil, domainuser.SignupPolicy{}, 0, nil, codes)
+	service := NewAuthService(nil, nil, sessions, nil, identities, nil, domainuser.SignupPolicy{}, 0, nil, codes, nil)
 	_, err := service.LoginWithEmail(context.Background(), LoginWithEmailInput{Email: "ada@example.com", Code: "123456"})
 	require.NoError(t, err)
 }

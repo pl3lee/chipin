@@ -17,7 +17,7 @@ type Provider string
 const (
 	ProviderGoogle Provider = "google"
 	ProviderApple  Provider = "apple"
-	// ProviderReview is the App Review password sign-in.
+	// ProviderReview is the App Review fixed-code sign-in.
 	ProviderReview Provider = "review"
 	ProviderEmail  Provider = "email"
 )

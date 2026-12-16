@@ -127,8 +127,6 @@ export * from './removeMemberOutputBody';
 export * from './reportBody';
 export * from './reportBodyEvent';
 export * from './reportBodyPlatform';
-export * from './reviewSessionRequestBody';
-export * from './reviewSessionResponseBody';
 export * from './rotateInviteResponseBody';
 export * from './scheduleBody';
 export * from './sendReminderOutputBody';

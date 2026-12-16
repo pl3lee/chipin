@@ -109,8 +109,6 @@ import type {
   RemoveFriendOutputBody,
   RemoveMemberOutputBody,
   ReportBody,
-  ReviewSessionRequestBody,
-  ReviewSessionResponseBody,
   RotateInviteResponseBody,
   SendReminderOutputBody,
   SendReminderRequestBody,
@@ -1384,97 +1382,6 @@ export const usePostV1AuthLogout = <TError = ErrorType<ErrorModel>,
         TContext
       > => {
       return useMutation(getPostV1AuthLogoutMutationOptions(options), queryClient);
-    }
-
-export type postV1AuthReviewSessionResponse200 = {
-  data: ReviewSessionResponseBody
-  status: 200
-}
-
-export type postV1AuthReviewSessionResponseDefault = {
-  data: ErrorModel
-  status: Exclude<HTTPStatusCodes, 200>
-}
-
-export type postV1AuthReviewSessionResponseSuccess = (postV1AuthReviewSessionResponse200) & {
-  headers: Headers;
-};
-export type postV1AuthReviewSessionResponseError = (postV1AuthReviewSessionResponseDefault) & {
-  headers: Headers;
-};
-
-export type postV1AuthReviewSessionResponse = (postV1AuthReviewSessionResponseSuccess | postV1AuthReviewSessionResponseError)
-
-export const getPostV1AuthReviewSessionUrl = () => {
-
-
-
-
-  return `/v1/auth/review/session`
-}
-
-/**
- * @summary Post v1 auth review session
- */
-export const postV1AuthReviewSession = async (reviewSessionRequestBody: NonReadonly<ReviewSessionRequestBody>, options?: Parameters<typeof customFetch>[1]): Promise<postV1AuthReviewSessionResponse> => {
-
-  return customFetch<postV1AuthReviewSessionResponse>(getPostV1AuthReviewSessionUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reviewSessionRequestBody)
-  }
-);}
-
-
-
-
-
-export const getPostV1AuthReviewSessionMutationKey = () => ['postV1AuthReviewSession'] as const;
-
-export const getPostV1AuthReviewSessionMutationOptions = <TError = ErrorType<ErrorModel>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AuthReviewSession>>, TError,PostV1AuthReviewSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof postV1AuthReviewSession>>, TError,PostV1AuthReviewSessionMutationVariables, TContext> => {
-
-const mutationKey = getPostV1AuthReviewSessionMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1AuthReviewSession>>, PostV1AuthReviewSessionMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  postV1AuthReviewSession(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PostV1AuthReviewSessionMutationResult = NonNullable<Awaited<ReturnType<typeof postV1AuthReviewSession>>>
-    export type PostV1AuthReviewSessionMutationBody = BodyType<NonReadonly<ReviewSessionRequestBody>>
-    export type PostV1AuthReviewSessionMutationError = ErrorType<ErrorModel>
-    export type PostV1AuthReviewSessionMutationVariables = {data: BodyType<NonReadonly<ReviewSessionRequestBody>>}
-
-    /** @summary Post v1 auth review session */
-export const usePostV1AuthReviewSession = <TError = ErrorType<ErrorModel>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AuthReviewSession>>, TError,PostV1AuthReviewSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof postV1AuthReviewSession>>,
-        TError,
-        PostV1AuthReviewSessionMutationVariables,
-        TContext
-      > => {
-      return useMutation(getPostV1AuthReviewSessionMutationOptions(options), queryClient);
     }
 
 export type getV1AuthSignupResponse200 = {

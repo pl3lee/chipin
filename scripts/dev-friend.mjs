@@ -1,14 +1,17 @@
 // Makes the dev stack's second user a member of a group with Dev User, by
 // claiming one of Dev User's placeholders through the group's invite link.
 //
-// usage: node scripts/dev-friend.mjs <api url> <email> <password> <placeholder name> <api dir>
+// usage: REVIEW_ACCOUNT_CODE=424242 node scripts/dev-friend.mjs <api url> <email> <placeholder name> <api dir>
 
 import { spawnSync } from "node:child_process"
 
-const [apiURL, email, password, placeholderName, apiDir] = process.argv.slice(2)
+const [apiURL, email, placeholderName, apiDir] = process.argv.slice(2)
+const code = process.env.REVIEW_ACCOUNT_CODE
 
-if (!apiDir) {
-  console.error("usage: dev-friend.mjs <api url> <email> <password> <placeholder name> <api dir>")
+if (!apiDir || !code) {
+  console.error(
+    "usage: REVIEW_ACCOUNT_CODE=424242 node scripts/dev-friend.mjs <api url> <email> <placeholder name> <api dir>"
+  )
   process.exit(1)
 }
 
@@ -43,9 +46,16 @@ const expectOK = async (response, what) => {
 
 /** @returns {Promise<string | null>} */
 const signIn = async () => {
-  const response = await request("/v1/auth/review/session", {
+  const start = await request("/v1/auth/email/start", {
     method: "POST",
-    body: { email, password },
+    body: { email },
+  })
+  if (!start.ok) {
+    throw new Error(`start email sign-in: ${start.status} ${await start.text()}`)
+  }
+  const response = await request("/v1/auth/email/verify", {
+    method: "POST",
+    body: { email, code },
   })
   if (response.status === 401) {
     return null

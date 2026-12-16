@@ -66,7 +66,6 @@ type Dependencies struct {
 	BlockService        blocksapi.Service
 	PushService         pushapi.Service
 	CSVService          csvexchangeapi.Service
-	ReviewSignInService sharedapi.ReviewSignInService
 	SignInMethodService authapi.SignInMethodService
 	LocalSession        LocalSessionCreator
 	// Analytics is where product events and unexpected server errors go. Nil or
@@ -79,7 +78,7 @@ func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
 	healthapi.RegisterRoutes(api)
 	serverapi.RegisterRoutes(api, cfg, deps.AppleSignIn)
 	telemetryapi.RegisterRoutes(api, cfg, deps.AuthService, deps.Analytics)
-	authapi.RegisterRoutesWithConfig(api, cfg, deps.AppleSignIn, deps.AuthService, deps.ReviewSignInService, deps.SignInMethodService)
+	authapi.RegisterRoutesWithConfig(api, cfg, deps.AppleSignIn, deps.AuthService, deps.SignInMethodService)
 	meapi.RegisterRoutes(api, deps.AuthService, deps.AccountService)
 	oauthapi.RegisterRoutes(api, deps.AuthService, deps.OAuthService)
 	peopleapi.RegisterRoutes(api, deps.PeopleService, deps.AuthService)

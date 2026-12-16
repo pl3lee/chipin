@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/danielgtaylor/huma/v2/humatest"
+	"github.com/pl3lee/chipin/api/internal/config"
 	"github.com/stretchr/testify/require"
 )
 
@@ -42,7 +43,7 @@ func TestGoogleRoutesDelegateToGoogleSignInProtocol(t *testing.T) {
 		completeTarget: "https://app.example.test/auth/callback?sessionToken=session-token",
 	}
 	_, api := humatest.New(t)
-	registerRoutes(api, Handler{googleSignIn: protocol})
+	registerRoutes(api, Handler{googleSignIn: protocol, config: config.Config{GoogleClientID: "id", GoogleClientSecret: "secret"}})
 
 	startResponse := api.Get("/v1/auth/google/start?web_state=" + url.QueryEscape("return / dashboard") + "&invite=invite-token")
 	require.Equal(t, http.StatusFound, startResponse.Code)

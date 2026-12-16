@@ -55,6 +55,7 @@ weight_for() {
 	sign-in-methods.spec.ts) printf '17' ;;
 	item-claim-confirmation.spec.ts) printf '17' ;;
 	review-sign-in.spec.ts) printf '14' ;;
+	email-sign-in.spec.ts) printf '14' ;;
 	settings.spec.ts) printf '13' ;;
 	activity.spec.ts) printf '12' ;;
 	search.spec.ts) printf '9' ;;

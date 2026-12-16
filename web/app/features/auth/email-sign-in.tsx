@@ -7,10 +7,10 @@ import { Input } from "~/components/ui/input"
 import { useEmailCodeCountdown } from "./email-code-input"
 import { EmailCodeStep } from "./email-code-step"
 
-type Props = { invite?: string | null; returnTo?: string }
+type Props = { invite?: string | null; returnTo?: string; showOr?: boolean }
 type Result = { intent?: string; email?: string; error?: string | null }
 
-export function EmailSignIn({ invite, returnTo }: Props) {
+export function EmailSignIn({ invite, returnTo, showOr = true }: Props) {
   const fetcher = useFetcher<Result>()
   const [email, setEmail] = useState("")
   const [code, setCode] = useState("")
@@ -54,9 +54,11 @@ export function EmailSignIn({ invite, returnTo }: Props) {
 
   return (
     <div className="mt-4 w-full max-w-xs">
-      <div className="relative mb-4 text-center text-muted-foreground text-xs before:absolute before:top-1/2 before:left-0 before:w-full before:border-border before:border-t">
-        <span className="relative bg-background px-3">or</span>
-      </div>
+      {showOr && (
+        <div className="relative mb-4 text-center text-muted-foreground text-xs before:absolute before:top-1/2 before:left-0 before:w-full before:border-border before:border-t">
+          <span className="relative bg-background px-3">or</span>
+        </div>
+      )}
       {step === "email" ? (
         <fetcher.Form
           action="/auth/email"

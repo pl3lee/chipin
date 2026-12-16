@@ -37,7 +37,7 @@ func TestServerRoutes_Info(t *testing.T) {
 			t.Parallel()
 
 			handler := apitest.NewHumaHandler(func(api huma.API) {
-				serverapi.RegisterRoutes(api, config.Config{SignupMode: test.mode}, nil)
+				serverapi.RegisterRoutes(api, config.Config{SignupMode: test.mode, GoogleClientID: "id", GoogleClientSecret: "secret"}, nil)
 			})
 
 			var body serverapi.ServerInfoBody
@@ -56,13 +56,8 @@ func TestServerRoutes_Info(t *testing.T) {
 	}
 }
 
-func TestServerRoutes_InfoAdvertisesReviewLast(t *testing.T) {
+func TestServerRoutes_AuthProviders(t *testing.T) {
 	t.Parallel()
-
-	review := config.Config{
-		ReviewAccountEmail:        "review@example.com",
-		ReviewAccountPasswordHash: "test-hash",
-	}
 
 	tests := []struct {
 		name     string
@@ -70,9 +65,9 @@ func TestServerRoutes_InfoAdvertisesReviewLast(t *testing.T) {
 		appleOn  bool
 		expected []string
 	}{
-		{name: "no review account", cfg: config.Config{}, expected: []string{"google"}},
-		{name: "review alone", cfg: review, expected: []string{"google", "review"}},
-		{name: "review after apple", cfg: review, appleOn: true, expected: []string{"google", "apple", "review"}},
+		{name: "google apple email", cfg: config.Config{GoogleClientID: "id", GoogleClientSecret: "secret", SMTPHost: "smtp"}, appleOn: true, expected: []string{"google", "apple", "email"}},
+		{name: "email only", cfg: config.Config{SMTPHost: "smtp"}, expected: []string{"email"}},
+		{name: "apple only", appleOn: true, expected: []string{"apple"}},
 	}
 
 	for _, test := range tests {
@@ -127,9 +122,9 @@ func TestServerRoutes_InfoHidesAppleWhenTheGatewayCannotSignIn(t *testing.T) {
 		cfg      config.Config
 		expected []string
 	}{
-		{name: "usable credentials", cfg: usable, expected: []string{"google", "apple"}},
-		{name: "key that does not parse", cfg: unparsableKey, expected: []string{"google"}},
-		{name: "no bundle id", cfg: noBundleID, expected: []string{"google"}},
+		{name: "usable credentials", cfg: withGoogle(usable), expected: []string{"google", "apple"}},
+		{name: "key that does not parse", cfg: withGoogle(unparsableKey), expected: []string{"google"}},
+		{name: "no bundle id", cfg: withGoogle(noBundleID), expected: []string{"google"}},
 	}
 
 	for _, test := range tests {
@@ -165,6 +160,11 @@ func appleGateway(cfg config.Config) *applegateway.Client {
 		ServicesID:    cfg.AppleServicesID,
 		TeamID:        cfg.AppleTeamID,
 	})
+}
+
+func withGoogle(cfg config.Config) config.Config {
+	cfg.GoogleClientID, cfg.GoogleClientSecret = "id", "secret"
+	return cfg
 }
 
 func testApplePrivateKey(t *testing.T) string {

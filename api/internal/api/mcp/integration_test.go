@@ -106,7 +106,7 @@ func newServer(t *testing.T) *server {
 		nil,
 		domainuser.SignupPolicy{Mode: cfg.SignupMode, AllowedEmails: cfg.SignupAllowedEmails},
 		cfg.SessionTTL,
-		domainanalytics.Noop{}, nil)
+		domainanalytics.Noop{}, nil, nil)
 	oauthSvc := oauthservice.NewOAuthService(
 		oauthRepository,
 		oauthRepository,

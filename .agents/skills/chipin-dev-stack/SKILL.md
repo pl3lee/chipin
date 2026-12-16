@@ -16,7 +16,7 @@ Ports, variables and the full behaviour are in [`README.md`](../../../README.md)
 phone" section of [`mobile/README.md`](../../../mobile/README.md) and [`e2e/README.md`](../../../e2e/README.md).
 `scripts/dev-phone.sh` is the source of truth for the dev stack: read it rather than trusting a
 summary.
-Email sign-in codes from the dev stack arrive in Mailpit at <http://localhost:18025>.
+Email sign-in codes from the dev stack arrive in Mailpit at <http://localhost:18125>.
 
 ## Start it detached
 
@@ -70,13 +70,11 @@ auth bypass is open to this network. Without a TTY Metro prints no QR code, so g
   <http://localhost:5173> is already signed in as them. The stack serves that bypass on the LAN
   (web on `0.0.0.0:5173`), so anyone on the same network or tailnet can act as Dev User: use a
   trusted network.
-- **App Review** (`friend@chipin.local` / `chipin-friend`). The second user, with data of its own.
-  Sign in through the **App Review sign-in** link on the app's sign-in screen, or at `/app-review`
-  on web. To switch users on the phone, sign out in Settings, then use that link. The stack claims
-  Dev User's placeholder **Priya Nair** for this account, so one group and its expenses are shared
-  and both people see them.
+- **App Review** (`friend@chipin.local`). Sign in with **Continue with email** and the fixed code
+  shown by `DEV_FRIEND_CODE` (default `424242`); Mailpit runs at <http://localhost:18125>.
+  To switch users on the phone, sign out in Settings, then use **Continue with email**.
 
-Both are fixtures. `DEV_FRIEND_EMAIL`, `DEV_FRIEND_PASSWORD` and `DEV_FRIEND_CLAIMS` override
+Both are fixtures. `DEV_FRIEND_EMAIL` and `DEV_FRIEND_CODE` override
 them.
 
 ## Make test data
@@ -93,9 +91,12 @@ curl -s -X POST http://127.0.0.1:8080/v1/friends \
 The second user is one header away (this sample needs `jq`):
 
 ```bash
-token=$(curl -s -X POST http://127.0.0.1:8080/v1/auth/review/session \
+curl -s -X POST http://127.0.0.1:8080/v1/auth/email/start \
   -H 'Content-Type: application/json' \
-  -d '{"email":"friend@chipin.local","password":"chipin-friend"}' | jq -r .session_token)
+  -d '{"email":"friend@chipin.local"}'
+token=$(curl -s -X POST http://127.0.0.1:8080/v1/auth/email/verify \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"friend@chipin.local","code":"424242"}' | jq -r .session_token)
 
 curl -s http://127.0.0.1:8080/v1/me -H "Authorization: Bearer $token"
 ```

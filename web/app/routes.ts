@@ -24,7 +24,6 @@ export default [
   ]),
   route("welcome", "routes/welcome.tsx"),
   route("join/:token", "routes/join.$token.tsx"),
-  route("app-review", "routes/app-review.tsx"),
   route("auth/google/start", "routes/auth.google.start.ts"),
   route("auth/apple/start", "routes/auth.apple.start.ts"),
   route("auth/email", "routes/auth.email.ts"),

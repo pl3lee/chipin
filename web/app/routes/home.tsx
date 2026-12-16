@@ -1,6 +1,6 @@
 import { Server, ShieldCheck, Sparkles, TriangleAlert } from "lucide-react"
 import type { LoaderFunctionArgs } from "react-router"
-import { data, Link, redirect, useLoaderData } from "react-router"
+import { data, redirect, useLoaderData } from "react-router"
 
 import { AppleSignInButton } from "~/components/apple-sign-in-button"
 import { BrandLogo } from "~/components/brand-mark"
@@ -13,7 +13,6 @@ import { PublicFooter } from "~/features/legal/public-footer"
 import { getOptionalUser } from "~/lib/auth.server"
 import { APP_STORE_ID, isInviteToken } from "~/lib/open-in-app"
 import { safeReturnToPath } from "~/lib/return-to"
-import { reviewSignInPath } from "~/lib/review-sign-in"
 import { offersAuthProvider, readServerInfo } from "~/lib/server-info.server"
 import { signInPath } from "~/lib/sign-in-links"
 import { cn } from "~/lib/utils"
@@ -41,10 +40,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return data(
     {
       appleEnabled: offersAuthProvider(serverInfo, "apple"),
+      googleEnabled: offersAuthProvider(serverInfo, "google"),
       emailEnabled: offersAuthProvider(serverInfo, "email"),
       authError: signInError(requestUrl.searchParams.get("error")),
       invite: requestUrl.searchParams.get("invite"),
-      reviewEnabled: offersAuthProvider(serverInfo, "review"),
       returnTo: safeReturnToPath(requestUrl.searchParams.get("return_to")),
     },
     { headers: result.headers }
@@ -117,9 +116,9 @@ const barcodeLines = [
 export default function Home() {
   const {
     appleEnabled,
+    googleEnabled,
     authError,
     invite,
-    reviewEnabled,
     returnTo,
     emailEnabled,
   } = useLoaderData<typeof loader>()
@@ -168,15 +167,17 @@ export default function Home() {
                 appInvite ? "mt-3" : "mt-8"
               )}
             >
-              <a
-                className={buttonVariants({
-                  className: "relative w-full",
-                  size: "lg",
-                })}
-                href={signInPath("google", returnTo, invite)}
-              >
-                Continue with Google
-              </a>
+              {googleEnabled && (
+                <a
+                  className={buttonVariants({
+                    className: "relative w-full",
+                    size: "lg",
+                  })}
+                  href={signInPath("google", returnTo, invite)}
+                >
+                  Continue with Google
+                </a>
+              )}
               {appleEnabled && (
                 <AppleSignInButton
                   className="w-full"
@@ -185,15 +186,11 @@ export default function Home() {
                 />
               )}
               {emailEnabled && (
-                <EmailSignIn invite={invite} returnTo={returnTo ?? undefined} />
-              )}
-              {reviewEnabled && (
-                <Link
-                  className="inline-flex min-h-11 w-fit items-center text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline"
-                  to={reviewSignInPath}
-                >
-                  App Review sign-in
-                </Link>
+                <EmailSignIn
+                  invite={invite}
+                  returnTo={returnTo ?? undefined}
+                  showOr={googleEnabled || appleEnabled}
+                />
               )}
             </div>
 

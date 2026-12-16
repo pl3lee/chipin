@@ -68,7 +68,7 @@ func (s *SignInCodeServiceImpl) Check(ctx context.Context, rawEmail, rawCode str
 	if err != nil {
 		return "", err
 	}
-	code := strings.NewReplacer(" ", "", "-", "").Replace(rawCode)
+	code := domainresult.NormalizeCode(rawCode)
 	result, err := s.codes.Verify(ctx, address, code)
 	if err != nil {
 		return "", fmt.Errorf("verify sign-in code: %w", err)

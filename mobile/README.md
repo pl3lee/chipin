@@ -306,21 +306,20 @@ builds the Release app on a macOS runner, runs the Maestro flows on a simulator 
 
 ### The second user
 
-The script turns on the App Review sign-in for this stack and creates one account. It shows as
-"App Review" and has sample data of its own. The script also makes it claim Dev User's placeholder
-**Priya Nair**, through the group's invite link, so the two people share a group and its expenses.
+The script configures the fixed-code review account for this stack. It shows as
+"App Review" and has sample data of its own. It also claims Dev User's placeholder
+**Priya Nair** through the group's invite link, so the two people share a group and its expenses.
 
 | What | Value |
 | --- | --- |
 | Email | `friend@chipin.local` (`DEV_FRIEND_EMAIL`) |
-| Password | `chipin-friend` (`DEV_FRIEND_PASSWORD`) |
+| Sign-in code | `424242` (`DEV_FRIEND_CODE`) |
 | Placeholder it claims | `Priya Nair` (`DEV_FRIEND_CLAIMS`) |
 
-Sign in as that person with the **App Review sign-in** link on the app's sign-in screen, or at
-`/app-review` on the web app. To switch users on the phone, sign out in Settings, then use that
-link. The route behind it is
-`POST /v1/auth/review/session {email,password}`, which answers `session_token`; send that as
-`Authorization: Bearer <token>`. A request with no credential still acts as Dev User.
+Sign in as that person with **Continue with email**, then enter the fixed code `424242`. Mailpit
+runs with the dev stack at <http://localhost:18125>; its message API is available for ordinary
+email sign-in tests. To switch users on the phone, sign out in Settings and use **Continue with email**.
+A request with no credential still acts as Dev User.
 
 ### Stop the stack
 
@@ -331,7 +330,8 @@ name:
 pnpm dev:phone:down
 ```
 
-PostgreSQL and Redis keep running for the next run; `cd api && make down` stops them. The logs
+`pnpm dev:phone:down` stops Mailpit; PostgreSQL and Redis keep running for the next run, and
+`cd api && make down` stops them. The logs
 are in `.dev-phone/logs/`. A rerun is safe: the script stops the earlier run first, and the
 second-user step does nothing once the account shares a group.
 
@@ -340,7 +340,7 @@ second-user step does nothing once the account shares a group.
 `e2e/up.sh` starts a second stack with its own ports (`E2E_API_PORT` 18080, `E2E_WEB_PORT`
 15173), a production build of the web app and a fresh tmpfs database that it reseeds on each run.
 It does not hot-reload, so it suits a parallel run or a branch to try without touching the dev
-stack. Its review account is `review@example.com` / `app-review-password`, and it shares nothing
+stack. Its review account is `review@example.com` / fixed code `424242`, and it shares nothing
 with Dev User. Point a phone at it:
 
 ```bash

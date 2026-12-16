@@ -8,7 +8,7 @@ stop_datastores() {
 	case "$platform" in
 		Linux)
 			if command -v docker >/dev/null 2>&1; then
-				docker rm -fv "$E2E_POSTGRES_CONTAINER" "$E2E_REDIS_CONTAINER" >/dev/null 2>&1 || true
+				docker rm -fv "$E2E_POSTGRES_CONTAINER" "$E2E_REDIS_CONTAINER" "$E2E_MAILPIT_CONTAINER" >/dev/null 2>&1 || true
 			fi
 			;;
 		Darwin)
@@ -21,6 +21,7 @@ stop_datastores() {
 }
 
 stop_process fx
+stop_process mailpit
 stop_process web
 stop_process api-invited
 stop_process api

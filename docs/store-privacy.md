@@ -169,7 +169,7 @@ is described in the reviewer note above.
 | Is all collected data encrypted in transit? | Yes. The site is HTTPS-only: `getchipin.app` is a `.app` domain, which is on the HSTS preload list; Cloudflare terminates TLS, Caddy serves the origin (`deploy/Caddyfile`), and the session cookie is `Secure` in production (`web/app/lib/env.server.ts:35`, `deploy/.env.web.example:10`). |
 | Do you provide a way for users to request that their data be deleted? | Yes, in the app (Settings → Delete account) and on the web at https://getchipin.app/delete-account |
 | Deletion request URL for the Play listing | `https://getchipin.app/delete-account` |
-| Does the app create accounts? | Yes, through Google or Apple sign-in, and ordinary accounts have no password. The App Review account (#24) signs in with an email and a password on `/app-review`; a server without that account answers 404 there, so the page never advertises a way in that the API would refuse (`web/app/routes/app-review.tsx`, `mobile/src/app/review-sign-in.tsx`). |
+| Does the app create accounts? | Yes, through Google or Apple sign-in, and ordinary accounts have no password. The App Review account signs in through email with a fixed six-digit code supplied in App Store Connect; no mailbox is needed. |
 | Is a copy of the data available? | Yes, CSV export in Settings → Import & export. |
 | Data retention after deletion | Personal details are erased, sessions, agent connections and their tokens are revoked, an Apple refresh token is sent to Apple for revocation and dropped once Apple accepts it (or after 7 days), shared records stay under "Deleted user" so other members' balances keep adding up (issue #25), and backups age out within 30 days. |
 | Children | Not directed at children under 13. |

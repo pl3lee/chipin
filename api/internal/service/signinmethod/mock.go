@@ -286,8 +286,8 @@ func (_m *EmailSignInCodesMock) EXPECT() *EmailSignInCodesMock_Expecter {
 }
 
 // Check provides a mock function for the type EmailSignInCodesMock
-func (_mock *EmailSignInCodesMock) Check(context1 context.Context, s string, s1 string) (string, error) {
-	ret := _mock.Called(context1, s, s1)
+func (_mock *EmailSignInCodesMock) Check(ctx context.Context, rawEmail string, code string) (string, error) {
+	ret := _mock.Called(ctx, rawEmail, code)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Check")
@@ -296,15 +296,15 @@ func (_mock *EmailSignInCodesMock) Check(context1 context.Context, s string, s1 
 	var r0 string
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (string, error)); ok {
-		return returnFunc(context1, s, s1)
+		return returnFunc(ctx, rawEmail, code)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) string); ok {
-		r0 = returnFunc(context1, s, s1)
+		r0 = returnFunc(ctx, rawEmail, code)
 	} else {
 		r0 = ret.Get(0).(string)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
-		r1 = returnFunc(context1, s, s1)
+		r1 = returnFunc(ctx, rawEmail, code)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -317,14 +317,14 @@ type EmailSignInCodesMock_Check_Call struct {
 }
 
 // Check is a helper method to define mock.On call
-//   - context1 context.Context
-//   - s string
-//   - s1 string
-func (_e *EmailSignInCodesMock_Expecter) Check(context1 any, s any, s1 any) *EmailSignInCodesMock_Check_Call {
-	return &EmailSignInCodesMock_Check_Call{Call: _e.mock.On("Check", context1, s, s1)}
+//   - ctx context.Context
+//   - rawEmail string
+//   - code string
+func (_e *EmailSignInCodesMock_Expecter) Check(ctx any, rawEmail any, code any) *EmailSignInCodesMock_Check_Call {
+	return &EmailSignInCodesMock_Check_Call{Call: _e.mock.On("Check", ctx, rawEmail, code)}
 }
 
-func (_c *EmailSignInCodesMock_Check_Call) Run(run func(context1 context.Context, s string, s1 string)) *EmailSignInCodesMock_Check_Call {
+func (_c *EmailSignInCodesMock_Check_Call) Run(run func(ctx context.Context, rawEmail string, code string)) *EmailSignInCodesMock_Check_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -347,19 +347,19 @@ func (_c *EmailSignInCodesMock_Check_Call) Run(run func(context1 context.Context
 	return _c
 }
 
-func (_c *EmailSignInCodesMock_Check_Call) Return(s2 string, err error) *EmailSignInCodesMock_Check_Call {
-	_c.Call.Return(s2, err)
+func (_c *EmailSignInCodesMock_Check_Call) Return(address string, err error) *EmailSignInCodesMock_Check_Call {
+	_c.Call.Return(address, err)
 	return _c
 }
 
-func (_c *EmailSignInCodesMock_Check_Call) RunAndReturn(run func(context1 context.Context, s string, s1 string) (string, error)) *EmailSignInCodesMock_Check_Call {
+func (_c *EmailSignInCodesMock_Check_Call) RunAndReturn(run func(ctx context.Context, rawEmail string, code string) (string, error)) *EmailSignInCodesMock_Check_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // Send provides a mock function for the type EmailSignInCodesMock
-func (_mock *EmailSignInCodesMock) Send(context1 context.Context, s string) (string, error) {
-	ret := _mock.Called(context1, s)
+func (_mock *EmailSignInCodesMock) Send(ctx context.Context, rawEmail string) (string, error) {
+	ret := _mock.Called(ctx, rawEmail)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Send")
@@ -368,15 +368,15 @@ func (_mock *EmailSignInCodesMock) Send(context1 context.Context, s string) (str
 	var r0 string
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (string, error)); ok {
-		return returnFunc(context1, s)
+		return returnFunc(ctx, rawEmail)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string) string); ok {
-		r0 = returnFunc(context1, s)
+		r0 = returnFunc(ctx, rawEmail)
 	} else {
 		r0 = ret.Get(0).(string)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
-		r1 = returnFunc(context1, s)
+		r1 = returnFunc(ctx, rawEmail)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -389,13 +389,13 @@ type EmailSignInCodesMock_Send_Call struct {
 }
 
 // Send is a helper method to define mock.On call
-//   - context1 context.Context
-//   - s string
-func (_e *EmailSignInCodesMock_Expecter) Send(context1 any, s any) *EmailSignInCodesMock_Send_Call {
-	return &EmailSignInCodesMock_Send_Call{Call: _e.mock.On("Send", context1, s)}
+//   - ctx context.Context
+//   - rawEmail string
+func (_e *EmailSignInCodesMock_Expecter) Send(ctx any, rawEmail any) *EmailSignInCodesMock_Send_Call {
+	return &EmailSignInCodesMock_Send_Call{Call: _e.mock.On("Send", ctx, rawEmail)}
 }
 
-func (_c *EmailSignInCodesMock_Send_Call) Run(run func(context1 context.Context, s string)) *EmailSignInCodesMock_Send_Call {
+func (_c *EmailSignInCodesMock_Send_Call) Run(run func(ctx context.Context, rawEmail string)) *EmailSignInCodesMock_Send_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -413,12 +413,12 @@ func (_c *EmailSignInCodesMock_Send_Call) Run(run func(context1 context.Context,
 	return _c
 }
 
-func (_c *EmailSignInCodesMock_Send_Call) Return(s1 string, err error) *EmailSignInCodesMock_Send_Call {
-	_c.Call.Return(s1, err)
+func (_c *EmailSignInCodesMock_Send_Call) Return(address string, err error) *EmailSignInCodesMock_Send_Call {
+	_c.Call.Return(address, err)
 	return _c
 }
 
-func (_c *EmailSignInCodesMock_Send_Call) RunAndReturn(run func(context1 context.Context, s string) (string, error)) *EmailSignInCodesMock_Send_Call {
+func (_c *EmailSignInCodesMock_Send_Call) RunAndReturn(run func(ctx context.Context, rawEmail string) (string, error)) *EmailSignInCodesMock_Send_Call {
 	_c.Call.Return(run)
 	return _c
 }

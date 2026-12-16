@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -185,6 +186,9 @@ func Build(
 	} else if appleGateway.ConfigError() != nil {
 		slog.Warn("apple sign-in disabled by an unusable private key", "error", appleGateway.ConfigError())
 	}
+	if !cfg.LocalAuthBypass && !cfg.GoogleConfigured() && !appleGateway.Configured() && !cfg.EmailConfigured() {
+		return App{}, errors.New("no sign-in method: the Apple key is unusable and neither Google nor SMTP is set")
+	}
 
 	var emailCodesService authservice.EmailSignInCodes
 	if cfg.EmailConfigured() {
@@ -194,6 +198,10 @@ func Build(
 		}
 		emailCodesService = signincodeservice.NewSignInCodeService(emailcoderepo.NewSignInCodeRepository(redisClient), emailcoderepo.NewSendLimitRepository(redisClient), gateway)
 	}
+	reviewSignIn := authservice.NewReviewSignInService(
+		authservice.ReviewAccount{Email: cfg.ReviewAccountEmail, Code: cfg.ReviewAccountCode},
+		ratelimitgateway.NewFailureCounter(redisClient), userRepository, signInRepository, sessionRepository, cfg.SessionTTL,
+	)
 	authSvc := authservice.NewAuthService(
 		userRepository,
 		oauthRepository,
@@ -205,17 +213,7 @@ func Build(
 		cfg.SessionTTL,
 		analytics,
 		emailCodesService,
-	)
-	reviewSignIn := authservice.NewReviewSignInService(
-		authservice.ReviewAccount{
-			Email:        cfg.ReviewAccountEmail,
-			PasswordHash: cfg.ReviewAccountPasswordHash,
-		},
-		ratelimitgateway.NewFailureCounter(redisClient),
-		userRepository,
-		signInRepository,
-		sessionRepository,
-		cfg.SessionTTL,
+		reviewSignIn,
 	)
 	if cfg.ReviewAccountConfigured() {
 		slog.Info("app review sign-in enabled")
@@ -308,7 +306,6 @@ func Build(
 		BlockService:        blockService,
 		PushService:         pushService,
 		CSVService:          exchangeService,
-		ReviewSignInService: reviewSignIn,
 		SignInMethodService: signInMethodService,
 		AppleSignIn:         appleGateway,
 		LocalSession:        localSession,

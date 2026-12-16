@@ -299,16 +299,17 @@ func TestSignInMethods_Integration_AnAgentTokenCannotManageMethods(t *testing.T)
 func TestSignInMethods_Integration_TheReviewPersonCannotManageMethods(t *testing.T) {
 	t.Parallel()
 
-	server := newReviewServer(t)
+	server, _ := newReviewServer(t, true)
 	ensureReviewPerson(t, server)
 
 	var session struct {
 		SessionToken string `json:"session_token"`
 	}
-	resp := server.RequestJSON(t, nil, http.MethodPost, "/v1/auth/review/session", map[string]string{
-		"email":    reviewITEmail,
-		"password": reviewITPassword,
-	}, &session)
+	resp := server.RequestJSON(t, nil, http.MethodPost, "/v1/auth/email/start", authapi.EmailStartRequestBody{Email: reviewITEmail}, nil)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	var verified authapi.EmailVerifyResponseBody
+	resp = server.RequestJSON(t, nil, http.MethodPost, "/v1/auth/email/verify", authapi.EmailVerifyRequestBody{Email: reviewITEmail, Code: reviewITCode}, &verified)
+	session.SessionToken = verified.SessionToken
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
 	var body sharedapi.ErrorModel

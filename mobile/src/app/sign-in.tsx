@@ -66,7 +66,6 @@ export default function SignInScreen() {
   const isLocal = session.signIn === "local-bypass"
   const appleAvailable = useAppleSignInAvailable()
   const showApple = appleAvailable && session.authProviders.includes("apple")
-  const showReview = session.authProviders.includes("review")
   const showEmail = session.authProviders.includes("email")
   const serverMessage = session.message
   const unreachable = serverMessage !== null
@@ -145,15 +144,25 @@ export default function SignInScreen() {
             loading={busy}
             onPress={() => void run(actions.continueLocal)}
           />
+          {showEmail ? (
+            <ProviderButton
+              busy={busy}
+              icon="mail-outline"
+              label="Continue with email"
+              onPress={() => router.push("/email-sign-in")}
+            />
+          ) : null}
         </View>
       ) : session.signIn === "google" ? (
         <View style={{ gap: 12 }}>
-          <ProviderButton
-            busy={busy}
-            icon="logo-google"
-            label="Continue with Google"
-            onPress={() => void run(actions.signInWithGoogle)}
-          />
+          {session.authProviders.includes("google") ? (
+            <ProviderButton
+              busy={busy}
+              icon="logo-google"
+              label="Continue with Google"
+              onPress={() => void run(actions.signInWithGoogle)}
+            />
+          ) : null}
           {showApple ? (
             <AppleSignInButton
               busy={busy}
@@ -182,12 +191,6 @@ export default function SignInScreen() {
       {message ? <ErrorNotice message={message} /> : null}
 
       <View style={{ gap: 16, marginTop: 4 }}>
-        {showReview ? (
-          <SignInLink
-            label="App Review sign-in"
-            onPress={() => router.push("/review-sign-in")}
-          />
-        ) : null}
         <SignInLink
           disabled={busy}
           label="Change server"
