@@ -19,12 +19,12 @@ tags: [store]
 - extendedWaitUntil:
     visible: "(.*, )?Overall, you are owed [$]684[.]63( *≈)?(, .*)?"
     timeout: 45000
-- tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
+- tapOn: "(.*, )?Activity(, .*)?"
 - extendedWaitUntil:
     visible: "Today"
     timeout: 45000
 - waitForAnimationToEnd
-- tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
+- tapOn: "(.*, )?Home(, .*)?"
 - extendedWaitUntil:
     visible: "(.*, )?Overall, you are owed [$]684[.]63( *≈)?(, .*)?"
     timeout: 60000
@@ -77,7 +77,7 @@ tags: [store]
 - waitForAnimationToEnd
 - takeScreenshot: 04-currency
 - runFlow: ../subflows/back.yaml
-- tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
+- tapOn: "(.*, )?Home(, .*)?"
 - extendedWaitUntil:
     visible: "(.*, )?Overall, you are owed [$]684[.]63( *≈)?(, .*)?"
     timeout: 60000
