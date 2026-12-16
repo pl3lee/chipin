@@ -212,7 +212,7 @@ test.describe("conversions", () => {
     await page.unroute("**/v1/conversions/preview*")
     await dialog.getByRole("button", { name: "Retry" }).click()
     await expect(
-      dialog.getByText("After converting, this group holds USD")
+      dialog.getByText("You will owe in US dollars only.")
     ).toBeVisible()
     await expect(
       dialog.getByRole("button", { name: "Convert to USD" })
@@ -228,7 +228,7 @@ test.describe("conversions", () => {
     })
     await dialog.getByRole("button", { name: "Preview" }).click()
     await expect(
-      dialog.getByText("After converting, this group holds USD")
+      dialog.getByText("You will owe in US dollars only.")
     ).toBeVisible()
 
     const liveBefore = (await conversionRows()).expenses.filter(

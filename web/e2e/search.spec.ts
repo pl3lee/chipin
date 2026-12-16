@@ -37,7 +37,8 @@ test.describe("search", () => {
   test("points a person search at the people filter", async ({ page }) => {
     await openApp(page, "/app/expenses")
     await expect(page.getByPlaceholder("Search expenses")).toBeVisible()
-    await page.getByRole("button", { name: /Filters/ }).click()
+    await expect(page.getByText("Looking for a person?")).toBeVisible()
+    await page.getByRole("button", { name: "Filter by people" }).click()
     await expect(
       page.getByRole("combobox", { name: "Person", exact: true })
     ).toBeVisible()
@@ -72,9 +73,9 @@ test.describe("search", () => {
     await openApp(page, "/app/expenses")
     await page.getByRole("button", { name: /Filters/ }).click()
     await page.getByLabel("From date").fill("2026-10-02")
-    await expect(page.getByLabel("From date")).toHaveValue("2026-10-02")
+    await expect(page).toHaveURL(/from=2026-10-02/)
     await page.getByLabel("To date").fill("2026-10-01")
-    await expect(page.getByLabel("From date")).toHaveValue("2026-10-02")
+    await expect(page.getByLabel("To date")).toHaveValue("2026-10-01")
     await expect(
       page.getByText("The To date must be on or after the From date.")
     ).toBeVisible()

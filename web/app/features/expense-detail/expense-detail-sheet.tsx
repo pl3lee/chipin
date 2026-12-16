@@ -393,18 +393,6 @@ function ExpenseDetail({
               </SheetTitle>
               {!deleted ? (
                 <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    className="min-h-11 px-2 sm:h-8"
-                    disabled={!editor || menuLocked}
-                    onClick={openEdit}
-                    size="sm"
-                    type="button"
-                    variant="ghost"
-                  >
-                    <Pencil />
-                    <span className="hidden sm:inline">Edit</span>
-                    <span className="sr-only sm:hidden">Edit</span>
-                  </Button>
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       render={
@@ -421,6 +409,13 @@ function ExpenseDetail({
                       <MoreHorizontal />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        disabled={!editor || menuLocked}
+                        onClick={openEdit}
+                      >
+                        <Pencil />
+                        Edit
+                      </DropdownMenuItem>
                       {!isPayment ? (
                         <DropdownMenuItem
                           disabled={!editor}

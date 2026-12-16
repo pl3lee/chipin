@@ -54,7 +54,9 @@ const shareLine = (detail: Locator) =>
   detail.locator("p").filter({ hasText: "Your share so far" })
 
 const unclaimedSummary = (detail: Locator, count: number) =>
-  detail.getByText(`${count} of 3 lines unclaimed`)
+  detail.getByText(
+    `${count} of 3 lines unclaimed · they count toward Sam Rivera until claimed`
+  )
 
 const claimFor = async (page: Page, detail: Locator, name: string) => {
   await line(detail, name)
@@ -136,7 +138,8 @@ test.describe("item claims", () => {
     await expect(
       line(detail, "Wine").getByRole("img", { name: "Grandma" })
     ).toBeVisible()
-    await detail.getByRole("button", { name: "Edit", exact: true }).click()
+    await detail.getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: "Edit" }).click()
 
     const dialog = page.getByRole("dialog", { name: "Edit expense" })
     await expect(dialog).toBeVisible()
@@ -170,7 +173,8 @@ test.describe("item claims", () => {
     await openApp(page, `/app/groups/${group.id}`)
 
     const detail = await openExpenseDetail(page, "E2E repeating claim")
-    await detail.getByRole("button", { name: "Edit", exact: true }).click()
+    await detail.getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: "Edit" }).click()
 
     const dialog = page.getByRole("dialog", { name: "Edit expense" })
     await expect(dialog).toBeVisible()

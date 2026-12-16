@@ -303,7 +303,8 @@ test.describe("expenses", () => {
 
     await openApp(page, await groupPath("Maple Street"))
     const detail = await openExpenseDetail(page, "E2E edit me")
-    await detail.getByRole("button", { name: "Edit", exact: true }).click()
+    await detail.getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: "Edit" }).click()
 
     const dialog = page.getByRole("dialog", { name: "Edit expense" })
     await expect(dialog).toBeVisible()
@@ -409,11 +410,10 @@ test.describe("expenses", () => {
       "The To date must be on or after the From date."
     )
     await expect(page.getByText("No matching expenses")).toHaveCount(0)
-    await page.getByRole("button", { name: /Filters/ }).click()
+    await expect(page.getByText("Looking for a person?")).toBeVisible()
     await expect(
-      page.getByRole("combobox", { name: "Person", exact: true })
+      page.getByRole("button", { name: "Filter by people" })
     ).toBeVisible()
-    await page.getByRole("button", { name: /Filters/ }).click()
     await page.getByRole("button", { name: "More actions" }).click()
     await expect(
       page.getByRole("menuitem", { name: "Export CSV" })

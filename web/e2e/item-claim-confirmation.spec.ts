@@ -115,7 +115,8 @@ test("creates an item claim checklist and pins it until that person confirms", a
     ).toBeVisible()
 
     const alexDetail = await openExpenseDetail(alex.page, "Dinner for claiming")
-    await alexDetail.getByRole("button", { name: "Edit", exact: true }).click()
+    await alexDetail.getByRole("button", { name: "More actions" }).click()
+    await alex.page.getByRole("menuitem", { name: "Edit" }).click()
     const edit = alex.page.getByRole("dialog", { name: "Edit expense" })
     await expect(edit.getByRole("textbox", { name: "Item name" })).toHaveValue(
       "Salad"

@@ -280,7 +280,10 @@ export function ImportExportTab() {
 
         {preview && (
           <div className="mt-6 border-border border-t pt-4">
-            <p className="font-medium text-sm">Preview</p>
+            <p className="font-medium text-sm">Import preview</p>
+            <p className="text-muted-foreground text-xs">
+              Nothing has been imported yet.
+            </p>
             {preview.sample_rows?.length ? (
               <div className="mt-4 border-border border-t pt-4">
                 <p className="pb-1 font-medium text-xs">First rows</p>

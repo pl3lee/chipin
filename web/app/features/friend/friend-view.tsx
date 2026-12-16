@@ -1,6 +1,8 @@
 import { canConvertBalances, toConvertedAmount } from "@chipin/core/conversion"
 import {
+  type FriendBalanceLine,
   friendBalanceClaims,
+  friendBalanceLines,
   friendBalanceSentenceParts,
   friendRemindLabel,
   friendRemindLabelParts,
@@ -96,6 +98,42 @@ function BalanceSentence({
   )
 }
 
+function WhyLines({ lines }: { lines: FriendBalanceLine[] }) {
+  if (lines.length === 0) {
+    return null
+  }
+
+  return (
+    <div className="mt-2 space-y-0.5">
+      {lines.map((line) => (
+        <p
+          className="text-muted-foreground text-sm"
+          key={line.groupId ?? "direct"}
+        >
+          {line.groupName ?? "Direct"}:{" "}
+          {line.balances.map((balance, index) => (
+            <span key={balance.currency}>
+              {index > 0 ? " · " : ""}
+              {balance.amount_minor > 0 ? "owes you" : "you owe"}{" "}
+              <Money
+                amountMinor={Math.abs(balance.amount_minor)}
+                currency={balance.currency}
+                tone={balance.amount_minor > 0 ? "owed" : "owe"}
+              />
+            </span>
+          ))}
+          {line.converted ? (
+            <>
+              {" · "}
+              <ApproxAmount converted={line.converted} />
+            </>
+          ) : null}
+        </p>
+      ))}
+    </div>
+  )
+}
+
 export function FriendView() {
   const { personId } = useParams<{ personId: string }>()
   const me = useMe()
@@ -175,6 +213,7 @@ export function FriendView() {
 
   const person = body.person
   const claims = friendBalanceClaims(body.balances)
+  const lines = friendBalanceLines(body)
   const converted = toConvertedAmount(body.converted)
   const firstName = friendShortName(person)
   const remindParts = canRemind(person)
@@ -249,6 +288,7 @@ export function FriendView() {
                   : null
               }
             />
+            <WhyLines lines={lines} />
           </div>
         </div>
 

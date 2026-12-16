@@ -55,6 +55,8 @@ test.describe("friends", () => {
     ).toBeVisible()
     await expect(page.getByText(/Alex owes you CA\$200\.00/)).toBeVisible()
     await expect(page.getByText(/you owe Alex \$780\.31/)).toBeVisible()
+    await expect(page.getByText("Maple Street: you owe $780.31")).toBeVisible()
+    await expect(page.getByText("Direct: owes you CA$200.00")).toBeVisible()
     await expect(
       page.getByRole("link", { name: /You paid Alex Chen.*\$120\.00/ })
     ).toBeVisible()
@@ -95,10 +97,7 @@ test.describe("friends", () => {
       "Zoe Quinn is on your list. Add an expense with them, or share an invite so they can sign in."
     )
     const row = friendRow(page, "Zoe Quinn")
-    // A placeholder's avatar carries the dashed outline instead of a status line.
-    await expect(row.locator("[aria-label='Zoe Quinn']")).toHaveClass(
-      /border-dashed/
-    )
+    await expect(row.getByText("Zoe Quinn, not signed up yet")).toBeVisible()
     await expect(row).toContainText("Settled up")
     const friends = await devApi.friends()
     expect(

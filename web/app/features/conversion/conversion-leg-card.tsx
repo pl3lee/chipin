@@ -81,11 +81,9 @@ export function ConversionLegCard({
           </span>
         </div>
       </div>
-      {detail ? (
-        <p className="border-border border-t pt-3 text-muted-foreground text-xs">
-          {text.explanation}
-        </p>
-      ) : null}
+      <p className="border-border border-t pt-3 text-muted-foreground text-xs">
+        {text.explanation}
+      </p>
     </div>
   )
 }

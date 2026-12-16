@@ -31,7 +31,7 @@ test.describe("group settings", () => {
     await page.getByRole("combobox", { name: "Default currency" }).click()
     await page.getByRole("option", { name: /EUR/ }).click()
     await page
-      .locator("form")
+      .getByRole("region", { name: "Group details" })
       .getByRole("button", { name: "Save changes" })
       .click()
 
@@ -70,8 +70,8 @@ test.describe("group settings", () => {
       .getByRole("textbox", { name: "Default weight for You" })
       .fill("2")
     const saveSplit = page
-      .locator("button[type='button']")
-      .filter({ hasText: "Save changes" })
+      .getByRole("region", { name: "Default split" })
+      .getByRole("button", { name: "Save changes" })
     await saveSplit.click()
     await expectToast(page, "Default split weights saved.")
 
@@ -117,9 +117,9 @@ test.describe("group settings", () => {
       })
     })
     await openSettings(page, "Maple Street")
-    const invite = page.locator("div[title*='/join/'] > span")
-    await expect(invite).toContainText(/\/join\//)
-    const before = (await invite.textContent())?.trim() ?? ""
+    const invite = page.getByRole("textbox", { name: "Invite link" })
+    await expect(invite).toHaveValue(/^https?:\/\/.+\/join\//)
+    const before = await invite.inputValue()
 
     await page.getByRole("button", { name: "Copy", exact: true }).click()
     await expectToast(page, "Invite link copied.")
@@ -138,7 +138,7 @@ test.describe("group settings", () => {
       page,
       "Invite link rotated. The old link no longer works."
     )
-    await expect(invite).not.toContainText(before)
+    await expect(invite).not.toHaveValue(before)
 
     const oldToken = before.split("/join/")[1] ?? ""
     const response = await e2eFetch(`/v1/invites/${oldToken}`)

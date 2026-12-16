@@ -11,7 +11,9 @@ import {
   expenseSearchEmptyActions,
   expenseSearchHasFilters,
   expenseSearchIsFiltered,
-  expenseSearchShortPlaceholder,
+  expenseSearchPeopleFilterLabel,
+  expenseSearchPeopleHint,
+  expenseSearchPlaceholder,
   isExpenseKind,
 } from "@chipin/core/expense-search"
 import type {
@@ -27,7 +29,13 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react"
-import { useMemo, useState, useSyncExternalStore } from "react"
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { useSearchParams } from "react-router"
 
 import { ExpenseList } from "~/components/expense-list"
@@ -107,6 +115,7 @@ function FilterFields({
   friends,
   groups,
   me,
+  personSelectRef,
   stacked,
   update,
 }: {
@@ -116,6 +125,7 @@ function FilterFields({
   friends: readonly Person[]
   groups: readonly GroupBody[]
   me: MeResponseBody | null | undefined
+  personSelectRef: React.RefObject<HTMLSelectElement | null>
   stacked: boolean
   update: OnFilterChange
 }) {
@@ -142,6 +152,7 @@ function FilterFields({
         <select
           className={nativeControlClassName}
           onChange={(event) => update({ personId: event.target.value })}
+          ref={personSelectRef}
           value={filters.personId}
         >
           <option value="">Anyone</option>
@@ -241,7 +252,16 @@ export default function AllExpensesRoute() {
     [searchParams]
   )
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [focusPersonFilter, setFocusPersonFilter] = useState(false)
+  const personSelectRef = useRef<HTMLSelectElement | null>(null)
   const isPhone = useIsPhone()
+
+  useEffect(() => {
+    if (filtersOpen && focusPersonFilter) {
+      personSelectRef.current?.focus()
+      setFocusPersonFilter(false)
+    }
+  }, [filtersOpen, focusPersonFilter])
 
   const groupsQuery = useGetV1Groups({ include_archived: false })
   const friendsQuery = useGetV1Friends()
@@ -296,6 +316,7 @@ export default function AllExpensesRoute() {
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            aria-describedby="expense-search-hint"
             aria-label="Search expenses"
             className="h-11 pl-9"
             data-search-input
@@ -305,7 +326,7 @@ export default function AllExpensesRoute() {
                 event.currentTarget.blur()
               }
             }}
-            placeholder={expenseSearchShortPlaceholder}
+            placeholder={expenseSearchPlaceholder}
             value={filters.q}
           />
         </div>
@@ -340,6 +361,7 @@ export default function AllExpensesRoute() {
                     friends={friends}
                     groups={groups}
                     me={me}
+                    personSelectRef={personSelectRef}
                     stacked
                     update={update}
                   />
@@ -392,6 +414,7 @@ export default function AllExpensesRoute() {
                   friends={friends}
                   groups={groups}
                   me={me}
+                  personSelectRef={personSelectRef}
                   stacked={false}
                   update={update}
                 />
@@ -445,6 +468,19 @@ export default function AllExpensesRoute() {
           </DropdownMenu>
         </div>
       </div>
+      <p className="text-muted-foreground text-xs" id="expense-search-hint">
+        {expenseSearchPeopleHint}{" "}
+        <button
+          className="font-medium text-primary underline underline-offset-2 hover:opacity-80"
+          onClick={() => {
+            setFocusPersonFilter(true)
+            setFiltersOpen(true)
+          }}
+          type="button"
+        >
+          {expenseSearchPeopleFilterLabel}
+        </button>
+      </p>
       {chips.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
           {chips.map((chip) => (

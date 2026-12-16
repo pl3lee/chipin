@@ -85,7 +85,7 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
     directory[member.id] = member
   }
 
-  const summary = unclaimedSummary(expense, meId)?.split(" · ")[0]
+  const summary = unclaimedSummary(expense, meId)
   const iClaimed = items.some((item) => itemPeople(item).includes(meId))
 
   return (

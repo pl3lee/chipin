@@ -132,8 +132,10 @@ test.describe("groups", () => {
     await page.getByRole("button", { name: "More actions" }).click()
     await page.getByRole("menuitem", { name: "Balances & totals" }).click()
     await expect(
-      page.getByRole("heading", { level: 2, name: "Debts" })
-    ).toBeVisible()
+      page.getByText(
+        "Netted across the group, so the fewest payments settle everyone."
+      )
+    ).toHaveCount(0)
     await expect(
       page.getByRole("listitem").filter({ hasText: "You owe" })
     ).toContainText("780.31")
