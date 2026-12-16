@@ -1,18 +1,26 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  balancesAlreadyInCurrency,
   type ConversionLegAmount,
   type ConversionLegScope,
   conversionActivityLine,
+  conversionAlreadyInCurrencyNotice,
   conversionDirectionLabels,
   conversionHeading,
   conversionLegText,
   conversionRateLine,
   conversionRateText,
   conversionToastMessage,
+  hasNonZeroBalance,
   visibleConversionLegs,
 } from "./conversion"
-import type { ConversionMoney, LegBody, Person } from "./generated/model"
+import type {
+  ConversionMoney,
+  LegBody,
+  MoneyBody,
+  Person,
+} from "./generated/model"
 
 const meId = "me"
 const group: ConversionLegScope = { kind: "group" }
@@ -31,6 +39,11 @@ const person = (id: string, name: string): Person => ({
 })
 
 const money = (currency: string, amountMinor: number): ConversionMoney => ({
+  amount_minor: amountMinor,
+  currency,
+})
+
+const balance = (currency: string, amountMinor: number): MoneyBody => ({
   amount_minor: amountMinor,
   currency,
 })
@@ -365,5 +378,63 @@ describe("conversionRateLine", () => {
     expect(
       conversionRateLine({ currency: "CAD", rate: "nope" }, "USD")
     ).toBeNull()
+  })
+})
+
+describe("hasNonZeroBalance", () => {
+  it("is true when any balance is non-zero, in any currency", () => {
+    expect(hasNonZeroBalance([balance("USD", 100)])).toBe(true)
+    expect(hasNonZeroBalance([balance("USD", 0), balance("EUR", -500)])).toBe(
+      true
+    )
+  })
+
+  it("is false when every balance is zero or the list is empty", () => {
+    expect(hasNonZeroBalance([balance("USD", 0), balance("EUR", 0)])).toBe(
+      false
+    )
+    expect(hasNonZeroBalance([])).toBe(false)
+    expect(hasNonZeroBalance(null)).toBe(false)
+    expect(hasNonZeroBalance(undefined)).toBe(false)
+  })
+})
+
+describe("balancesAlreadyInCurrency", () => {
+  it("is true when every non-zero balance is in the currency, ignoring letter case and zero balances", () => {
+    expect(balancesAlreadyInCurrency([balance("USD", 100)], "USD")).toBe(true)
+    expect(balancesAlreadyInCurrency([balance("usd", 100)], "USD")).toBe(true)
+    expect(
+      balancesAlreadyInCurrency(
+        [balance("Usd", -100), balance("EUR", 0)],
+        "usd"
+      )
+    ).toBe(true)
+  })
+
+  it("is false when a non-zero balance sits in another currency", () => {
+    expect(
+      balancesAlreadyInCurrency(
+        [balance("USD", 100), balance("EUR", 100)],
+        "USD"
+      )
+    ).toBe(false)
+    expect(balancesAlreadyInCurrency([balance("EUR", 100)], "USD")).toBe(false)
+  })
+
+  it("is false with no non-zero balance", () => {
+    expect(balancesAlreadyInCurrency([], "USD")).toBe(false)
+    expect(balancesAlreadyInCurrency([balance("USD", 0)], "USD")).toBe(false)
+    expect(balancesAlreadyInCurrency(null, "USD")).toBe(false)
+  })
+})
+
+describe("conversionAlreadyInCurrencyNotice", () => {
+  it("names the picked currency in its plural form", () => {
+    expect(conversionAlreadyInCurrencyNotice("USD")).toBe(
+      "These balances are already in US dollars. Pick another currency to convert them."
+    )
+    expect(conversionAlreadyInCurrencyNotice("eur")).toBe(
+      "These balances are already in euros. Pick another currency to convert them."
+    )
   })
 })

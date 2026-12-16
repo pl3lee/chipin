@@ -1,4 +1,4 @@
-import { toConvertedAmount } from "@chipin/core/conversion"
+import { hasNonZeroBalance, toConvertedAmount } from "@chipin/core/conversion"
 import {
   friendBalanceLines,
   friendBalanceSentenceParts,
@@ -9,7 +9,6 @@ import {
   friendShortName,
 } from "@chipin/core/friend"
 import { listState } from "@chipin/core/list-state"
-import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { canRemind, PLACEHOLDER_STATUS_LABEL } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
@@ -45,7 +44,6 @@ import {
   usePostV1Reminders,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { shouldOfferConversion } from "@/lib/conversion"
 import { describeError } from "@/lib/errors"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
@@ -168,10 +166,7 @@ export default function FriendScreen() {
     isError: expensesQuery.isError,
   })
   const person = body?.person
-  const canConvertDirect = shouldOfferConversion(
-    body?.direct,
-    me?.default_currency ?? DEFAULT_CURRENCY
-  )
+  const canConvertDirect = hasNonZeroBalance(body?.direct)
   const lines = body ? friendBalanceLines(body) : []
   const firstName = person ? friendShortName(person) : ""
   const sentenceParts = friendBalanceSentenceParts(

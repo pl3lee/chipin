@@ -1,5 +1,6 @@
 import {
   type ConvertedAmount,
+  hasNonZeroBalance,
   toConvertedAmount,
 } from "@chipin/core/conversion"
 import type { GroupBalancesResponseBody } from "@chipin/core/generated/model"
@@ -12,7 +13,6 @@ import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
-import { holdsConvertibleBalance } from "~/features/conversion/conversion"
 import { ConvertDialog } from "~/features/conversion/convert-dialog"
 import { errorMessage } from "~/features/shell/error-message"
 import { usePostV1Reminders } from "~/generated/api/client"
@@ -180,6 +180,7 @@ export function GroupBalances({
   const [remindingId, setRemindingId] = useState<string | null>(null)
   const [convertOpen, setConvertOpen] = useState(false)
   const members = balances.members ?? []
+  const scopeBalances = members.flatMap((member) => member.balances ?? [])
   const debts = toDebtLines(balances.debts)
   const simplified = balances.simplified
 
@@ -205,7 +206,7 @@ export function GroupBalances({
           <h2 className="font-heading font-semibold text-lg tracking-tight">
             Balances
           </h2>
-          {holdsConvertibleBalance(members, defaultCurrency) ? (
+          {hasNonZeroBalance(scopeBalances) ? (
             <Button
               onClick={() => setConvertOpen(true)}
               size="sm"
@@ -282,6 +283,7 @@ export function GroupBalances({
       </section>
 
       <ConvertDialog
+        balances={scopeBalances}
         defaultCurrency={defaultCurrency}
         meId={meId}
         onClose={() => setConvertOpen(false)}

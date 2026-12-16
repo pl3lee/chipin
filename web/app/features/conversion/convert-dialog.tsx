@@ -1,5 +1,7 @@
 import {
+  balancesAlreadyInCurrency,
   type ConversionLegScope,
+  conversionAlreadyInCurrencyNotice,
   conversionHeading,
   conversionPreviewNote,
   conversionRateLine,
@@ -8,6 +10,7 @@ import {
 } from "@chipin/core/conversion"
 import { todayISO } from "@chipin/core/date"
 import { isRetryableError } from "@chipin/core/errors"
+import type { MoneyBody } from "@chipin/core/generated/model"
 import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { Info, Loader2 } from "lucide-react"
 import { useEffect, useState } from "react"
@@ -42,6 +45,7 @@ import {
 import { ConversionLegCard } from "./conversion-leg-card"
 
 export type ConvertDialogProps = {
+  balances: readonly MoneyBody[]
   defaultCurrency: string
   meId: string
   onClose: () => void
@@ -60,6 +64,7 @@ const forgetConsumedPreview = (
 }
 
 export function ConvertDialog({
+  balances,
   defaultCurrency,
   meId,
   onClose,
@@ -84,11 +89,12 @@ export function ConvertDialog({
     }
   }, [defaultCurrency, open])
 
+  const alreadyInCurrency = balancesAlreadyInCurrency(balances, target)
   const preview = useGetV1ConversionsPreview(
     conversionScopeParams(scope, target),
     {
       query: {
-        enabled: open && step === "preview",
+        enabled: open && step === "preview" && !alreadyInCurrency,
         networkMode: "always",
         retry: false,
       },
@@ -185,15 +191,23 @@ export function ConvertDialog({
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {step === "currency" ? (
-            <div className="space-y-1">
-              <span className="block text-muted-foreground text-xs">
-                Target currency
-              </span>
-              <CurrencyCombobox
-                label="Target currency"
-                onChange={setTarget}
-                value={target}
-              />
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <span className="block text-muted-foreground text-xs">
+                  Target currency
+                </span>
+                <CurrencyCombobox
+                  label="Target currency"
+                  onChange={setTarget}
+                  value={target}
+                />
+              </div>
+              {alreadyInCurrency ? (
+                <div className="flex items-start gap-2 rounded-md border border-accent-foreground/30 bg-accent px-3 py-2 text-accent-foreground text-sm">
+                  <Info className="mt-0.5 size-4 shrink-0" />
+                  <span>{conversionAlreadyInCurrencyNotice(target)}</span>
+                </div>
+              ) : null}
             </div>
           ) : preview.isLoading ? (
             <div className="space-y-2">
@@ -259,6 +273,7 @@ export function ConvertDialog({
                   Cancel
                 </Button>
                 <Button
+                  disabled={alreadyInCurrency}
                   onClick={() => setStep("preview")}
                   type="button"
                   variant="default"
@@ -280,6 +295,7 @@ export function ConvertDialog({
                 </Button>
                 <Button
                   disabled={
+                    alreadyInCurrency ||
                     convert.isPending ||
                     preview.isLoading ||
                     previewError !== null ||

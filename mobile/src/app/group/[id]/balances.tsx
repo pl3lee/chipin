@@ -1,3 +1,4 @@
+import { hasNonZeroBalance } from "@chipin/core/conversion"
 import {
   GROUP_UNAVAILABLE_ACTION,
   GROUP_UNAVAILABLE_BODY,
@@ -27,7 +28,6 @@ import {
   useGetV1Me,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
-import { shouldOfferConversion } from "@/lib/conversion"
 import { describeError, isNotFoundError } from "@/lib/errors"
 import { useGroup } from "@/lib/use-group"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
@@ -65,11 +65,10 @@ export default function GroupBalancesScreen() {
     group !== undefined &&
     group !== null &&
     balancesSection.state === "ready" &&
-    shouldOfferConversion(
+    hasNonZeroBalance(
       (balancesSection.data.members ?? []).flatMap(
         (member) => member.balances ?? []
-      ),
-      group.default_currency
+      )
     )
 
   if (unavailable) {

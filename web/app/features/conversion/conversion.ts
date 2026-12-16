@@ -2,7 +2,6 @@ import type { ConvertedAmount } from "@chipin/core/conversion"
 import type {
   ConvertedExpense,
   GetV1ConversionsPreviewParams,
-  MoneyBody,
 } from "@chipin/core/generated/model"
 
 export type ConversionScope =
@@ -66,19 +65,3 @@ export const conversionScopeParams = (
   "personId" in scope
     ? { currency, person_id: scope.personId }
     : { currency, group_id: scope.groupId }
-
-export type ScopeBalanceLine = {
-  balances: readonly MoneyBody[] | null
-}
-
-// A conversion has work to do whenever somebody holds a non-zero balance in a
-// currency other than the target, even if the scope's totals cancel out.
-export const holdsConvertibleBalance = (
-  people: readonly ScopeBalanceLine[] | null | undefined,
-  target: string
-): boolean =>
-  (people ?? []).some((person) =>
-    (person.balances ?? []).some(
-      (balance) => balance.amount_minor !== 0 && balance.currency !== target
-    )
-  )
