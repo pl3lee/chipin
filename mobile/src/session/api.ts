@@ -258,6 +258,75 @@ export const requestReviewSession = async (
   return data.session_token
 }
 
+export const requestEmailCode = async (
+  origin: string,
+  email: string
+): Promise<void> => {
+  const result = await fetchWithTimeout(`${origin}/v1/auth/email/start`, {
+    body: JSON.stringify({ email }),
+    credentials: "omit",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    method: "POST",
+  })
+  if (!result.ok) throw result.error
+  if (result.response.status === 204) return
+  throw new Error(emailErrorMessage(await readEmailError(result.response)))
+}
+
+export const requestEmailSession = async (
+  origin: string,
+  email: string,
+  code: string,
+  invite: string | null
+): Promise<string> => {
+  const result = await fetchWithTimeout(`${origin}/v1/auth/email/verify`, {
+    body: JSON.stringify({ email, code, ...(invite ? { invite } : {}) }),
+    credentials: "omit",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    method: "POST",
+  })
+  if (!result.ok) throw result.error
+  if (!result.response.ok)
+    throw new Error(emailErrorMessage(await readEmailError(result.response)))
+  const data: { session_token?: unknown } = await result.response.json()
+  if (typeof data.session_token !== "string" || data.session_token === "")
+    throw new Error("Sign-in failed. Try again.")
+  return data.session_token
+}
+
+const readEmailError = async (response: Response): Promise<string> => {
+  try {
+    const data: { key?: unknown } = await response.json()
+    return typeof data.key === "string" ? data.key : ""
+  } catch {
+    return ""
+  }
+}
+
+export type EmailErrorKey =
+  | "invalid_email"
+  | "invalid_code"
+  | "code_expired"
+  | "too_many_attempts"
+  | "email_unavailable"
+  | "signup_closed"
+const emailErrorMessages: Record<EmailErrorKey, string> = {
+  invalid_email: "Enter a valid email address.",
+  invalid_code: "That code is not right. Check the email and try again.",
+  code_expired: "That code has expired. Send a new code.",
+  too_many_attempts: "Too many codes. Wait a few minutes and try again.",
+  email_unavailable: "We could not send the email. Try again in a moment.",
+  signup_closed:
+    "This server is invite-only. You need an invite to create an account.",
+}
+export const emailErrorMessage = (key: string): string => {
+  return Object.hasOwn(emailErrorMessages, key)
+    ? emailErrorMessages[key as EmailErrorKey]
+    : "Sign-in failed. Try again."
+}
+export const emailCodeDigits = (value: string): string =>
+  value.replace(/\D/g, "").slice(0, 6)
+
 const extractBearerToken = (value: string | null): string | null => {
   if (!value?.startsWith("Bearer ")) {
     return null

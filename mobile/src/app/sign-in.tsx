@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import { Pressable, View } from "react-native"
@@ -10,6 +9,7 @@ import {
 import { Button } from "@/components/button"
 import { ConfirmSheet } from "@/components/confirm-sheet"
 import { ErrorNotice } from "@/components/error-notice"
+import { ProviderButton } from "@/components/provider-button"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { describeError } from "@/lib/errors"
@@ -67,6 +67,7 @@ export default function SignInScreen() {
   const appleAvailable = useAppleSignInAvailable()
   const showApple = appleAvailable && session.authProviders.includes("apple")
   const showReview = session.authProviders.includes("review")
+  const showEmail = session.authProviders.includes("email")
   const serverMessage = session.message
   const unreachable = serverMessage !== null
 
@@ -147,31 +148,24 @@ export default function SignInScreen() {
         </View>
       ) : session.signIn === "google" ? (
         <View style={{ gap: 12 }}>
-          <Pressable
-            accessibilityRole="button"
-            disabled={busy}
+          <ProviderButton
+            busy={busy}
+            icon="logo-google"
+            label="Continue with Google"
             onPress={() => void run(actions.signInWithGoogle)}
-            style={({ pressed }) => ({
-              alignItems: "center",
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderRadius: 10,
-              borderWidth: 1,
-              flexDirection: "row",
-              gap: 10,
-              justifyContent: "center",
-              minHeight: 48,
-              opacity: pressed || busy ? 0.65 : 1,
-              paddingHorizontal: 18,
-            })}
-          >
-            <Ionicons color={colors.ink} name="logo-google" size={18} />
-            <AppText variant="heading">Continue with Google</AppText>
-          </Pressable>
+          />
           {showApple ? (
             <AppleSignInButton
               busy={busy}
               onPress={() => void run(actions.signInWithApple)}
+            />
+          ) : null}
+          {showEmail ? (
+            <ProviderButton
+              busy={busy}
+              icon="mail-outline"
+              label="Continue with email"
+              onPress={() => router.push("/email-sign-in")}
             />
           ) : null}
         </View>
