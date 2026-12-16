@@ -34,7 +34,7 @@ test.describe("groups", () => {
     ).toBeVisible()
     await expect(
       page.getByRole("link", {
-        name: /Trip Lisbon trip 5 people You're owed €127\.73/,
+        name: /Trip Lisbon trip 5 people You are owed €127\.73/,
       })
     ).toBeVisible()
   })
@@ -50,9 +50,7 @@ test.describe("groups", () => {
     await dialog.getByLabel("Name").fill("Kyoto spring")
     await dialog.getByRole("button", { name: "Trip" }).click()
 
-    const people = dialog.getByPlaceholder(
-      "Search people, or add someone by name"
-    )
+    const people = dialog.getByPlaceholder("Search or add people")
     await people.fill("Zoe Quinn")
     await people.press("Enter")
     await expect(dialog.getByText("Zoe Quinn").first()).toBeVisible()
@@ -134,8 +132,10 @@ test.describe("groups", () => {
     await page.getByRole("button", { name: "More actions" }).click()
     await page.getByRole("menuitem", { name: "Balances & totals" }).click()
     await expect(
-      page.getByText("Each expense creates a debt back to whoever paid it.")
-    ).toBeVisible()
+      page.getByText(
+        "Netted across the group, so the fewest payments settle everyone."
+      )
+    ).toHaveCount(0)
     await expect(
       page.getByRole("listitem").filter({ hasText: "You owe" })
     ).toContainText("780.31")
@@ -348,7 +348,7 @@ test.describe("groups", () => {
     page,
   }) => {
     await openApp(page, "/app/groups/11111111-1111-1111-1111-111111111111")
-    await expect(page.getByText("This group is not available.")).toBeVisible()
+    await expect(page.getByText("This group is not available")).toBeVisible()
     await expect(
       page.getByRole("button", { name: "Back to groups" })
     ).toBeVisible()
@@ -381,7 +381,7 @@ test.describe("groups", () => {
   test("discards a changed form on the new-group route with one question", async ({
     page,
   }) => {
-    await openApp(page, "/app/groups/new")
+    await page.goto("/app/groups/new")
     const dialog = page.getByRole("dialog", { name: "New group" })
     await expect(dialog).toBeVisible()
     await dialog.getByLabel("Name").fill("Discard me")

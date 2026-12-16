@@ -10,7 +10,7 @@ tags: [currency]
     file: ../subflows/open-group.yaml
     env:
       NAME: "Lisbon trip"
-      VALUE: "€127[.]73"
+      VALUE: ".*€127[.]73.*"
 - runFlow:
     file: ../subflows/start-expense.yaml
     env:

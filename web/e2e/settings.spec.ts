@@ -139,7 +139,9 @@ test.describe("settings", () => {
     ).toBeVisible()
     await expect(page.locator("pre")).not.toContainText("Authorization")
 
-    const deviceButton = page.getByRole("link", { name: "Approve a device" })
+    const deviceButton = page.getByRole("link", {
+      name: "Open device approval",
+    })
     // The section's action is a secondary button, not a line of bold text.
     await expect(deviceButton).not.toHaveCSS(
       "border-top-color",

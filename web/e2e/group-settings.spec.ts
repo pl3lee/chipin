@@ -30,7 +30,10 @@ test.describe("group settings", () => {
     await page.getByRole("button", { name: "Couple" }).click()
     await page.getByRole("combobox", { name: "Default currency" }).click()
     await page.getByRole("option", { name: /EUR/ }).click()
-    await page.getByRole("button", { name: "Save changes" }).click()
+    await page
+      .getByRole("region", { name: "Group details" })
+      .getByRole("button", { name: "Save changes" })
+      .click()
 
     await expectToast(page, "Group updated.")
     const groups = await devApi.groups()
@@ -62,22 +65,24 @@ test.describe("group settings", () => {
     await expectToast(page, "Debts are now simplified.")
     await expect(simplify).toBeChecked()
 
+    await page.getByRole("button", { name: "Weighted" }).click()
     await page
       .getByRole("textbox", { name: "Default weight for You" })
       .fill("2")
-    await page.getByRole("button", { name: "Save weights" }).click()
+    const saveSplit = page
+      .getByRole("region", { name: "Default split" })
+      .getByRole("button", { name: "Save changes" })
+    await saveSplit.click()
     await expectToast(page, "Default split weights saved.")
 
     await page.getByRole("button", { name: "Equal" }).click()
-    await page.getByRole("button", { name: "Save weights" }).click()
+    await saveSplit.click()
     await expectToast(page, "Default split is equal.")
   })
 
   test("adds a member and removes them again", async ({ page }) => {
     await openSettings(page, "Maple Street")
-    const search = page.getByPlaceholder(
-      "Search people, or add someone by name"
-    )
+    const search = page.getByPlaceholder("Search people or add by name")
     await search.fill("Grandma")
     await page
       .getByRole("button", { name: /^Grandma Grandma Placeholder$/ })

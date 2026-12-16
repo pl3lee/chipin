@@ -24,7 +24,7 @@ test.describe("friends", () => {
       page.getByRole("heading", { level: 1, name: "Friends" })
     ).toBeVisible()
     const alex = friendRow(page, "Alex Chen")
-    await expect(alex).toContainText("you are owed")
+    await expect(alex).toContainText("You are owed")
     await expect(alex).toContainText("CA$200.00")
     await expect(alex).toContainText("€127.73")
     await expect(alex).toContainText("you owe")
@@ -58,7 +58,7 @@ test.describe("friends", () => {
     await expect(page.getByText("Maple Street: you owe $780.31")).toBeVisible()
     await expect(page.getByText("Direct: owes you CA$200.00")).toBeVisible()
     await expect(
-      page.getByRole("link", { name: /You paid Alex Chen \$120\.00/ })
+      page.getByRole("link", { name: /You paid Alex Chen.*\$120\.00/ })
     ).toBeVisible()
   })
 
@@ -73,7 +73,7 @@ test.describe("friends", () => {
     const dialog = page.getByRole("dialog", { name: "Add a friend" })
     await dialog.getByLabel("Name").fill(name)
     await dialog.getByLabel("Email (optional)").fill(email)
-    await dialog.getByRole("button", { name: "Add friend" }).click()
+    await dialog.getByRole("button", { name: "Add a friend" }).click()
 
     await expectToast(
       page,
@@ -90,14 +90,16 @@ test.describe("friends", () => {
     await page.getByRole("button", { name: "Add friend" }).click()
     const dialog = page.getByRole("dialog", { name: "Add a friend" })
     await dialog.getByLabel("Name").fill("Zoe Quinn")
-    await dialog.getByRole("button", { name: "Add friend" }).click()
+    await dialog.getByRole("button", { name: "Add a friend" }).click()
 
     await expectToast(
       page,
       "Zoe Quinn is on your list. Add an expense with them, or share an invite so they can sign in."
     )
     const row = friendRow(page, "Zoe Quinn")
-    await expect(row).toContainText("Not signed up yet")
+    await expect(
+      row.getByRole("link", { name: /Zoe Quinn, not signed up yet/ })
+    ).toBeVisible()
     await expect(row).toContainText("Settled up")
     const friends = await devApi.friends()
     expect(

@@ -29,7 +29,7 @@ import {
   TriangleAlert,
   Undo2,
 } from "lucide-react"
-import { type ReactNode, useEffect, useState } from "react"
+import { type ReactNode, useEffect, useId, useState } from "react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import { Money } from "~/components/money"
@@ -89,11 +89,13 @@ function SettingsCard({
   children: ReactNode
   title: string
 }) {
+  const titleId = useId()
+
   return (
-    <Card className="gap-4 py-5">
+    <Card aria-labelledby={titleId} className="gap-4 py-5" role="region">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>{title}</CardTitle>
+          <CardTitle id={titleId}>{title}</CardTitle>
           {action}
         </div>
       </CardHeader>
@@ -689,10 +691,15 @@ function InviteCard({ group }: { group: GroupBody }) {
     <SettingsCard title="Invite link">
       <div className="flex flex-col gap-2 sm:flex-row">
         <div
-          className="flex h-11 min-w-0 flex-1 items-center overflow-hidden rounded-md border border-input bg-card px-3 sm:h-10"
+          className="flex h-11 min-w-0 flex-1 items-center overflow-hidden rounded-md border border-input bg-card px-3 transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25 sm:h-10"
           title={inviteUrl}
         >
-          <span className="truncate font-mono text-xs">{inviteUrl}</span>
+          <input
+            aria-label="Invite link"
+            className="min-w-0 flex-1 bg-transparent font-mono text-xs outline-none"
+            readOnly
+            value={inviteUrl}
+          />
         </div>
         <div className="flex gap-2">
           <Button

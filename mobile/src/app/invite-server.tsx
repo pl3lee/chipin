@@ -152,6 +152,7 @@ export default function InviteServerScreen() {
       : `This invite is for a group on ${host}. You will sign out of ${signedInHost} and sign in there.`
 
   const leave = () => {
+    redirected.current = true
     dismissInviteLink(decision.origin, decision.token)
     if (session.pendingInvite?.token === decision.token) {
       void clearPendingInvite()

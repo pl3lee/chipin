@@ -56,7 +56,9 @@ test.describe("first-run onboarding", () => {
     await person.context.close()
   })
 
-  test("returns a deep link after Continue and Skip", async ({ browser }) => {
+  test("returns a deep link after Continue and Look around", async ({
+    browser,
+  }) => {
     const person = await signInAs(
       browser,
       personEmail("welcome-deep"),
@@ -84,7 +86,7 @@ test.describe("first-run onboarding", () => {
     await person.page.getByRole("button", { name: "Continue" }).click()
 
     await expect(startHeading(person.page)).toBeVisible()
-    await person.page.getByRole("button", { name: "Skip" }).click()
+    await person.page.getByRole("button", { name: /Look around/ }).click()
 
     await expect(person.page).toHaveURL(deepLink)
     await expect(

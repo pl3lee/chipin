@@ -81,7 +81,7 @@ tags: [settings, agents]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "No agents connected yet[.]"
+      TARGET: "No agents connected yet[.]?"
 - extendedWaitUntil:
-    visible: "No agents connected yet[.]"
+    visible: "No agents connected yet[.]?"
     timeout: 20000

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test"
 
+import { openApp } from "./support/app"
 import { openEditorInGroup } from "./support/expense"
 import { type ApiPerson, apiJson, resetSeed, signInAs } from "./support/harness"
 
@@ -63,7 +64,7 @@ const confirmDeleteAccount = async (dialog: Locator, page: Page) => {
 // deleteAccountFromSettings walks the Settings card and the dialog that delete
 // the signed-in person's account, and waits for the confirmation page.
 const deleteAccountFromSettings = async (page: Page) => {
-  await page.goto("/app/settings")
+  await openApp(page, "/app/settings")
   await page.getByRole("button", { name: "Delete account" }).click()
 
   const dialog = page.getByRole("dialog", { name: "Delete account?" })
@@ -203,8 +204,7 @@ test("editing a direct expense still shows the deleted person", async ({
   await page.goto(`/app?expense=${expense.id}`)
   const detail = page.getByRole("dialog", { name: "Direct dinner" })
   await expect(detail).toBeVisible()
-  await detail.getByRole("button", { name: "More actions" }).click()
-  await page.getByRole("menuitem", { name: "Edit" }).click()
+  await detail.getByRole("button", { name: "Edit", exact: true }).click()
 
   const editor = page.getByRole("dialog", { name: "Edit expense" })
   await expect(editor).toBeVisible()

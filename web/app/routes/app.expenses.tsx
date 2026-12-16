@@ -11,7 +11,9 @@ import {
   expenseSearchEmptyActions,
   expenseSearchHasFilters,
   expenseSearchIsFiltered,
-  expenseSearchShortPlaceholder,
+  expenseSearchPeopleFilterLabel,
+  expenseSearchPeopleHint,
+  expenseSearchPlaceholder,
   isExpenseKind,
 } from "@chipin/core/expense-search"
 import type {
@@ -27,7 +29,13 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react"
-import { useMemo, useState, useSyncExternalStore } from "react"
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { useSearchParams } from "react-router"
 
 import { ExpenseList } from "~/components/expense-list"
@@ -107,6 +115,7 @@ function FilterFields({
   friends,
   groups,
   me,
+  personSelectRef,
   stacked,
   update,
 }: {
@@ -116,6 +125,7 @@ function FilterFields({
   friends: readonly Person[]
   groups: readonly GroupBody[]
   me: MeResponseBody | null | undefined
+  personSelectRef: React.RefObject<HTMLSelectElement | null>
   stacked: boolean
   update: OnFilterChange
 }) {
@@ -142,6 +152,7 @@ function FilterFields({
         <select
           className={nativeControlClassName}
           onChange={(event) => update({ personId: event.target.value })}
+          ref={personSelectRef}
           value={filters.personId}
         >
           <option value="">Anyone</option>
@@ -240,8 +251,26 @@ export default function AllExpensesRoute() {
     () => parseExpensesSearch(searchParams),
     [searchParams]
   )
+  const filtersRef = useRef(filters)
+  useEffect(() => {
+    filtersRef.current = filters
+  }, [filters])
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [personShortcut, setPersonShortcut] = useState(false)
+  const personSelectRef = useRef<HTMLSelectElement | null>(null)
   const isPhone = useIsPhone()
+
+  const onFiltersOpenChange = (open: boolean) => {
+    setFiltersOpen(open)
+    if (!open) {
+      setPersonShortcut(false)
+    }
+  }
+
+  const openFilters = (fromPeopleHint: boolean) => {
+    setPersonShortcut(fromPeopleHint)
+    setFiltersOpen(true)
+  }
 
   const groupsQuery = useGetV1Groups({ include_archived: false })
   const friendsQuery = useGetV1Friends()
@@ -276,14 +305,21 @@ export default function AllExpensesRoute() {
   const chips = activeExpenseFilterChips(filters, names)
   const dateError = expenseSearchDateError(filters)
 
-  const update = (patch: Partial<ExpenseSearchFilters>) => {
-    setSearchParams(expensesSearchParams({ ...filters, ...patch }), {
+  const replaceFilters = (
+    change: (current: ExpenseSearchFilters) => ExpenseSearchFilters
+  ) => {
+    const next = change(filtersRef.current)
+    filtersRef.current = next
+    setSearchParams(expensesSearchParams(next), {
       preventScrollReset: true,
       replace: true,
     })
   }
 
-  const clearFilters = () => update(clearExpenseSearchFilters(filters))
+  const update = (patch: Partial<ExpenseSearchFilters>) =>
+    replaceFilters((current) => ({ ...current, ...patch }))
+
+  const clearFilters = () => replaceFilters(clearExpenseSearchFilters)
   const emptyActions = expenseSearchEmptyActions(filters)
 
   return (
@@ -296,6 +332,7 @@ export default function AllExpensesRoute() {
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            aria-describedby="expense-search-hint"
             aria-label="Search expenses"
             className="h-11 pl-9"
             data-search-input
@@ -305,18 +342,18 @@ export default function AllExpensesRoute() {
                 event.currentTarget.blur()
               }
             }}
-            placeholder={expenseSearchShortPlaceholder}
+            placeholder={expenseSearchPlaceholder}
             value={filters.q}
           />
         </div>
 
         <div className="flex items-center gap-2">
           {isPhone ? (
-            <Sheet onOpenChange={setFiltersOpen} open={filtersOpen}>
+            <Sheet onOpenChange={onFiltersOpenChange} open={filtersOpen}>
               <Button
                 aria-expanded={filtersOpen}
                 className="h-11 flex-1"
-                onClick={() => setFiltersOpen(true)}
+                onClick={() => openFilters(false)}
                 type="button"
                 variant="outline"
               >
@@ -328,7 +365,11 @@ export default function AllExpensesRoute() {
                   </span>
                 ) : null}
               </Button>
-              <SheetContent className="max-h-[85svh]" side="bottom">
+              <SheetContent
+                className="max-h-[85svh]"
+                initialFocus={personShortcut ? personSelectRef : undefined}
+                side="bottom"
+              >
                 <SheetHeader className="shrink-0">
                   <SheetTitle>Filters</SheetTitle>
                 </SheetHeader>
@@ -340,6 +381,7 @@ export default function AllExpensesRoute() {
                     friends={friends}
                     groups={groups}
                     me={me}
+                    personSelectRef={personSelectRef}
                     stacked
                     update={update}
                   />
@@ -356,7 +398,7 @@ export default function AllExpensesRoute() {
                   </Button>
                   <Button
                     className="flex-1"
-                    onClick={() => setFiltersOpen(false)}
+                    onClick={() => onFiltersOpenChange(false)}
                     type="button"
                   >
                     Show results
@@ -365,7 +407,7 @@ export default function AllExpensesRoute() {
               </SheetContent>
             </Sheet>
           ) : (
-            <Popover onOpenChange={setFiltersOpen} open={filtersOpen}>
+            <Popover onOpenChange={onFiltersOpenChange} open={filtersOpen}>
               <PopoverTrigger
                 render={
                   <Button
@@ -384,7 +426,11 @@ export default function AllExpensesRoute() {
                   </span>
                 ) : null}
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-80">
+              <PopoverContent
+                align="end"
+                className="w-80"
+                initialFocus={personShortcut ? personSelectRef : undefined}
+              >
                 <FilterFields
                   categories={categories}
                   dateError={dateError}
@@ -392,6 +438,7 @@ export default function AllExpensesRoute() {
                   friends={friends}
                   groups={groups}
                   me={me}
+                  personSelectRef={personSelectRef}
                   stacked={false}
                   update={update}
                 />
@@ -445,6 +492,16 @@ export default function AllExpensesRoute() {
           </DropdownMenu>
         </div>
       </div>
+      <p className="text-muted-foreground text-xs" id="expense-search-hint">
+        {expenseSearchPeopleHint}{" "}
+        <button
+          className="font-medium text-primary underline underline-offset-2 hover:opacity-80"
+          onClick={() => openFilters(true)}
+          type="button"
+        >
+          {expenseSearchPeopleFilterLabel}
+        </button>
+      </p>
       {chips.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
           {chips.map((chip) => (
@@ -456,7 +513,11 @@ export default function AllExpensesRoute() {
               <button
                 aria-label={`Remove ${chip.label} filter`}
                 className="flex size-9 items-center justify-center rounded-full hover:bg-background/60 sm:size-5"
-                onClick={() => update(removeExpenseFilter(filters, chip.key))}
+                onClick={() =>
+                  replaceFilters((current) =>
+                    removeExpenseFilter(current, chip.key)
+                  )
+                }
                 type="button"
               >
                 <X className="size-3" />
@@ -489,7 +550,7 @@ export default function AllExpensesRoute() {
               <div className="flex flex-wrap justify-center gap-2">
                 {emptyActions.clearSearch ? (
                   <Button
-                    onClick={() => update(clearExpenseSearchText(filters))}
+                    onClick={() => replaceFilters(clearExpenseSearchText)}
                     variant="outline"
                   >
                     {expenseSearchClearSearchLabel}

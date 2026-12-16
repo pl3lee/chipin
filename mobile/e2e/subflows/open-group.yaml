@@ -2,15 +2,20 @@ appId: app.chipin.mobile
 ---
 # Opens the group NAME from Home, through the Groups tab. VALUE is its balance.
 - tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
+- runFlow:
+    when:
+      visible: "Join a group"
+    commands:
+      - pressKey: BACK
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "New group or join a group"
     timeout: 45000
 - runFlow:
     file: open-row.yaml
     env:
       ROW: "group-row"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More (group )?actions"
     timeout: 30000
 # The pushed header moves up once its safe area is known, and a tap that aims
 # before that misses it.

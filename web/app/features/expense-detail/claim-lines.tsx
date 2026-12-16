@@ -85,7 +85,7 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
     directory[member.id] = member
   }
 
-  const summary = unclaimedSummary(expense, meId)?.split(" · ")[0]
+  const summary = unclaimedSummary(expense, meId)
   const iClaimed = items.some((item) => itemPeople(item).includes(meId))
 
   return (
@@ -120,18 +120,20 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
       {summary ? (
         <p className="text-muted-foreground text-xs">{summary}</p>
       ) : null}
-      {expense.let_people_claim_items &&
-      !readOnly &&
-      expense.needs_item_claim_confirmation ? (
-        <Button
-          className="min-h-11 sm:h-8"
-          disabled={pending !== null || confirm.isPending}
-          onClick={() => confirm.mutate({ expenseId: expense.id })}
-          size="sm"
-          variant={iClaimed ? "default" : "outline"}
-        >
-          Done claiming
-        </Button>
+      {expense.let_people_claim_items && !readOnly ? (
+        expense.needs_item_claim_confirmation ? (
+          <Button
+            className="min-h-11 sm:h-8"
+            disabled={pending !== null || confirm.isPending}
+            onClick={() => confirm.mutate({ expenseId: expense.id })}
+            size="sm"
+            variant={iClaimed ? "default" : "outline"}
+          >
+            Done claiming
+          </Button>
+        ) : (
+          <p className="text-muted-foreground text-xs">Claims confirmed</p>
+        )
       ) : null}
       {expense.extras_minor > 0 ? (
         <div className="flex items-center justify-between border-border border-t pt-2 text-sm">

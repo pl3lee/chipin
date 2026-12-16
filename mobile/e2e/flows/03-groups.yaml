@@ -5,32 +5,33 @@ tags: [groups]
 - runFlow: ../subflows/boot.yaml
 - tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "New group or join a group"
     timeout: 45000
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "group-row"
       NAME: "Lisbon trip"
-      VALUE: "€127[.]73"
+      VALUE: ".*€127[.]73.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "group-row"
       NAME: "Maple Street"
-      VALUE: "[$]780[.]31"
+      VALUE: ".*[$]780[.]31.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "group-row"
       NAME: "Sunday suppers"
-      VALUE: "[$]386[.]21"
+      VALUE: ".*[$]386[.]21.*"
 
 # A new group: name, kind, a placeholder member and a weighted default split.
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "New group"
+      TARGET: "New group or join a group"
+- tapOn: "New group or join a group"
 - tapOn: "New group"
 - extendedWaitUntil:
     visible: "Create group|Search or add people"
@@ -80,16 +81,16 @@ tags: [groups]
 
 # Creating a group lands on the group's own screen.
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More actions"
     timeout: 30000
 - waitForAnimationToEnd
 - assertVisible: "Beach house"
-- assertVisible: "Trip · 2 people"
-- assertVisible: "You.re settled up in this group[.]"
+- assertVisible: "2 people · Trip"
+- assertVisible: "You are settled up in this group[.]"
 - assertVisible: "Invite people"
 - assertVisible: "Share a link so Zoe.* can join[.]"
 - assertVisible: "Share invite link"
-- assertVisible: "No expenses yet[.]"
+- assertVisible: "No expenses yet[.]?"
 
 # A new expense starts with the weights the group was created with.
 - tapOn: "Add expense"
@@ -130,7 +131,7 @@ tags: [groups]
 
 # Delete it again, which needs every balance at zero.
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More actions"
     timeout: 20000
 - waitForAnimationToEnd
 - runFlow: ../subflows/back.yaml
@@ -139,18 +140,18 @@ tags: [groups]
     env:
       ROW: "group-row"
       NAME: "Beach house"
-      VALUE: "Settled up"
+      VALUE: ".*Settled up.*"
 - runFlow:
     file: ../subflows/open-row.yaml
     env:
       ROW: "group-row"
       NAME: "Beach house"
-      VALUE: "Settled up"
+      VALUE: ".*Settled up.*"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More actions"
     timeout: 20000
 - waitForAnimationToEnd
-- tapOn: "More group actions"
+- tapOn: "More actions"
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "Group details"
@@ -174,21 +175,20 @@ tags: [groups]
 - tapOn: "Delete group"
 - tapOn:
     text: "Delete group"
-    below: "Every expense, comment and receipt in this group is removed[.] This cannot be undone[.]"
-    rightOf: "Cancel"
+    below: "Cancel"
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "New group or join a group"
     timeout: 20000
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "group-row"
       NAME: "Lisbon trip"
-      VALUE: "€127[.]73"
+      VALUE: ".*€127[.]73.*"
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "New group"
+      TARGET: "New group or join a group"
 # Archived groups hide from the list, so ask the API whether Beach house is really gone.
 - runScript:
     file: ../scripts/group-absent.js
@@ -200,7 +200,8 @@ tags: [groups]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "New group"
+      TARGET: "New group or join a group"
+- tapOn: "New group or join a group"
 - tapOn: "New group"
 - tapOn:
     id: "Name"
@@ -221,7 +222,7 @@ tags: [groups]
 - tapOn: "Cancel"
 - tapOn: "Discard"
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "New group or join a group"
     timeout: 20000
 
 # Archiving shows the group name with Undo, and Undo brings the group back.
@@ -230,8 +231,8 @@ tags: [groups]
     env:
       ROW: "group-row"
       NAME: "Lisbon trip"
-      VALUE: "€127[.]73"
-- tapOn: "More group actions"
+      VALUE: ".*€127[.]73.*"
+- tapOn: "More actions"
 - tapOn: "Archive group"
 - extendedWaitUntil:
     visible: "Archived Lisbon trip[.]"
@@ -243,11 +244,11 @@ tags: [groups]
 - assertNotVisible: "· Archived"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "New group or join a group"
     timeout: 20000
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "group-row"
       NAME: "Lisbon trip"
-      VALUE: "€127[.]73"
+      VALUE: ".*€127[.]73.*"

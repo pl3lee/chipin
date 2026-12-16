@@ -138,8 +138,7 @@ test.describe("item claims", () => {
     await expect(
       line(detail, "Wine").getByRole("img", { name: "Grandma" })
     ).toBeVisible()
-    await detail.getByRole("button", { name: "More actions" }).click()
-    await page.getByRole("menuitem", { name: "Edit" }).click()
+    await detail.getByRole("button", { name: "Edit", exact: true }).click()
 
     const dialog = page.getByRole("dialog", { name: "Edit expense" })
     await expect(dialog).toBeVisible()
@@ -173,8 +172,7 @@ test.describe("item claims", () => {
     await openApp(page, `/app/groups/${group.id}`)
 
     const detail = await openExpenseDetail(page, "E2E repeating claim")
-    await detail.getByRole("button", { name: "More actions" }).click()
-    await page.getByRole("menuitem", { name: "Edit" }).click()
+    await detail.getByRole("button", { name: "Edit", exact: true }).click()
 
     const dialog = page.getByRole("dialog", { name: "Edit expense" })
     await expect(dialog).toBeVisible()

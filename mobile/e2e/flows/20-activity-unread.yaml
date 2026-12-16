@@ -14,7 +14,7 @@ tags: [activity]
 
 # The unread rows sit under the divider and stay unread while the screen is open.
 - extendedWaitUntil:
-    visible: ".*(SINCE YOUR LAST VISIT|since your last visit).*"
+    visible: ".*[Nn][Ee][Ww] [Ss]ince your last visit.*"
     timeout: 45000
 - assertVisible: ".*Mia Park commented on Moving van: .Trip 51..*"
 - assertVisible: "Unread[.] .*Trip 51.*"
@@ -26,7 +26,7 @@ tags: [activity]
 - extendedWaitUntil:
     notVisible: "Unread[.] .*Trip 51.*"
     timeout: 45000
-- assertNotVisible: ".*(SINCE YOUR LAST VISIT|since your last visit).*"
+- assertNotVisible: ".*[Nn][Ee][Ww] [Ss]ince your last visit.*"
 - tapOn: "Mark all read"
 
 # A comment row opens the expense it is on.
@@ -75,5 +75,5 @@ tags: [activity]
 - extendedWaitUntil:
     visible: "(Today|Yesterday)"
     timeout: 45000
-- assertNotVisible: ".*(SINCE YOUR LAST VISIT|since your last visit).*"
+- assertNotVisible: ".*[Nn][Ee][Ww] [Ss]ince your last visit.*"
 - assertVisible: ".*Mia Park commented on Moving van: .Trip 51..*"

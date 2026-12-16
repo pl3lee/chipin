@@ -104,11 +104,9 @@ export function ConversionLegs({
                     key={part.currency}
                     style={{ flexDirection: "row", gap: 6 }}
                   >
-                    {detail ? (
-                      <AppText tone="muted" variant="small">
-                        {conversionDirectionLabels[part.direction]}
-                      </AppText>
-                    ) : null}
+                    <AppText tone="muted" variant="small">
+                      {conversionDirectionLabels[part.direction]}
+                    </AppText>
                     <LegAmount mine={mine} part={part} />
                   </View>
                 ))}
@@ -123,29 +121,18 @@ export function ConversionLegs({
                 <AppText tone="muted" variant="caption">
                   {detail ? "After" : "After converting"}
                 </AppText>
-                <View style={{ flexDirection: "row", gap: 6 }}>
-                  {detail ? (
-                    <AppText tone="muted" variant="small">
-                      {conversionDirectionLabels[text.after.direction]}
-                    </AppText>
-                  ) : null}
-                  <LegAmount mine={mine} part={text.after} />
-                </View>
+                <LegAmount mine={mine} part={text.after} />
               </View>
             </View>
-            {detail ? (
-              <>
-                <View
-                  style={{
-                    backgroundColor: colors.border,
-                    height: 1,
-                  }}
-                />
-                <AppText tone="muted" variant="small">
-                  {text.explanation}
-                </AppText>
-              </>
-            ) : null}
+            <View
+              style={{
+                backgroundColor: colors.border,
+                height: 1,
+              }}
+            />
+            <AppText tone="muted" variant="small">
+              {text.explanation}
+            </AppText>
           </View>
         )
       })}

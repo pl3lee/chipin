@@ -6,6 +6,8 @@ import {
   expenseSearchDateError,
   expenseSearchEmptyActions,
   expenseSearchIsFiltered,
+  expenseSearchPeopleFilterLabel,
+  expenseSearchPeopleHint,
 } from "@chipin/core/expense-search"
 import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
 import {
@@ -270,6 +272,25 @@ export default function ExpensesSearchScreen() {
               count={chips.length}
               onPress={() => setFiltersOpen(true)}
             />
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
+            <AppText tone="muted" variant="caption">
+              {expenseSearchPeopleHint}
+            </AppText>
+            <Pressable
+              accessibilityLabel={expenseSearchPeopleFilterLabel}
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => {
+                setPeoplePicker(true)
+                setFiltersOpen(true)
+              }}
+              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            >
+              <AppText tone="accent" variant="caption">
+                {expenseSearchPeopleFilterLabel}
+              </AppText>
+            </Pressable>
           </View>
           <ExpenseFilterChips
             chips={chips}

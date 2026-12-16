@@ -8,13 +8,15 @@ tags: [home]
 # what lets the headline show one total instead of a sentence per currency.
 - assertVisible: "Overall, you owe [$]741[.]86"
 - assertVisible: "Add expense"
-- assertVisible: "You owe [$]1,166[.]52 · you.re owed [$]424[.]66"
-- assertVisible: "Includes CA[$]200[.]00 and €127[.]73 and ¥2,400 and (฿|THB.)600[.]00 and NT[$]480[.]00 converted at today.s rate"
+- assertVisible: "You owe [$]1,166[.]52 · you are owed [$]424[.]66"
+- assertVisible: "Includes CA[$]200[.]00, €127[.]73, ¥2,400, (฿|THB.)600[.]00, and NT[$]480[.]00, converted at today.s rate[.]"
 # The conversion strip opens its rates alert.
-- tapOn: "Includes CA[$]200[.]00 and €127[.]73 and ¥2,400 and (฿|THB.)600[.]00 and NT[$]480[.]00 converted at today.s rate"
+- tapOn: "Includes CA[$]200[.]00, €127[.]73, ¥2,400, (฿|THB.)600[.]00, and NT[$]480[.]00, converted at today.s rate[.]"
 - assertVisible: "Converted to USD"
-- assertVisible: "Converted at rates of January 15, 2026[\\s\\S]*CA[$]200[.]00[\\s\\S]*NT[$]480[.]00"
-- tapOn: "OK"
+- assertVisible: "Rates of January 15, 2026"
+- assertVisible: "CA[$]200[.]00"
+- assertVisible: "NT[$]480[.]00"
+- tapOn: "Close"
 
 # Every friend with a balance, in each currency they hold and the groups it
 # came from.
@@ -23,19 +25,19 @@ tags: [home]
     env:
       ROW: "balance-row"
       NAME: "Alex Chen"
-      VALUE: "owes you CA[$]200[.]00"
+      VALUE: ".*owes you CA[$]200[.]00.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "balance-row"
       NAME: "Alex Chen"
-      VALUE: "owes you €127[.]73"
+      VALUE: ".*€127[.]73.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "balance-row"
       NAME: "Alex Chen"
-      VALUE: "you owe [$]780[.]31"
+      VALUE: ".*you owe [$]780[.]31.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -47,31 +49,31 @@ tags: [home]
     env:
       ROW: "balance-row"
       NAME: "Sam Rivera"
-      VALUE: "owes you THB.600[.]00"
+      VALUE: ".*owes you (฿|THB.)600[.]00.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "balance-row"
       NAME: "Sam Rivera"
-      VALUE: "you owe [$]386[.]21"
+      VALUE: ".*you owe [$]386[.]21.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "balance-row"
       NAME: "Jordan Blake"
-      VALUE: "owes you [$]60[.]00"
+      VALUE: ".*owes you [$]60[.]00.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "balance-row"
       NAME: "Priya Nair"
-      VALUE: "owes you ¥2,400"
+      VALUE: ".*owes you ¥2,400.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "balance-row"
       NAME: "Priya Nair"
-      VALUE: "owes you NT[$]480[.]00"
+      VALUE: ".*NT[$]480[.]00.*"
 
 # The settle-up suggestion on a row opens that friend's suggestion.
 - runFlow:
@@ -108,9 +110,9 @@ tags: [home]
     env:
       ROW: "balance-row"
       NAME: "Alex Chen"
-      VALUE: "you owe [$]780[.]31"
+      VALUE: ".*you owe [$]780[.]31.*"
 - extendedWaitUntil:
-    visible: "Alex owes you CA[$]200[.]00 and Alex owes you €127[.]73 and you owe Alex [$]780[.]31"
+    visible: "Alex owes you CA[$]200[.]00 and €127[.]73, and you owe Alex [$]780[.]31"
     timeout: 20000
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:

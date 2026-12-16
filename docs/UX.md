@@ -189,7 +189,7 @@ Both clients then ask the same two questions, web at `/welcome` and mobile as a 
   app asks again later after the first action with other people. The invite path hides the switch
   and keeps its rule: the join screen asks after joining.
 - **Start with something** — three choices: **Create a group** (a household, a trip, or a couple),
-  **Add a friend** (someone you split costs with), and **Look around** — then **Skip**. Each choice
+  **Add a friend** (someone you split costs with), and **Look around**, with no Skip. Each choice
   finishes the flow with `POST /v1/me/onboarding/complete` and opens that screen. **Look around**
   returns to the page the person asked for on web, and to Home on mobile. On mobile, finishing
   removes setup from the back stack. **Add a friend** opens the form directly on both clients.
@@ -200,8 +200,7 @@ currency." with a button that opens **About you** on its own (finishing it retur
 removes the card) and a close button that removes the card for good. Each client records "setup
 skipped" on the device for that person next to the finished record (the app's session store, web
 `localStorage` keyed by user id); no API change. The card never shows for a person who finished
-**About you**, and **Skip** on **Start with something** never leaves one, because **About you**
-is already done by then.
+**About you**.
 
 Finishing is idempotent, and a failure never traps anyone. Both clients record on the device that
 this person finished, open the screen they chose at once, and send the completion without waiting.
@@ -378,7 +377,7 @@ changed.
 
 ### Search `/app/expenses`
 
-A field searches expense descriptions and notes (placeholder "Search descriptions and notes").
+A field searches expense descriptions and notes (placeholder "Search expenses").
 Under it, "Looking for a person?" with a **Filter by people** link opens the people filter. The
 **Filters** button opens group, person, category, date range, kind and include-deleted filters.
 Each active filter shows as a removable chip; a chip's × removes only that filter. **Clear search**
@@ -398,9 +397,9 @@ Right-side sheet (full screen on mobile): category icon, description, total, dat
 person's share with method shown ("split by percent"), itemized lines with assignees (above the
 shares while they are a claim checklist), notes, receipt preview (image inline, PDF
 link), recurrence ("repeats monthly, next on Dec 20 · Stop"), comments thread with composer,
-history timeline (from `/history`). Edit, Delete (with its confirm on mobile, and an undo toast
-that calls restore) and Duplicate live in a "⋯" More actions menu in the header, never as
-buttons on the page. While a delete runs the menu is locked, and the detail closes only if it
+history timeline (from `/history`). On web, **Edit** is a button in the header, and Delete (with an undo
+toast that calls restore) and Duplicate live in a "⋯" More actions menu beside it. On mobile all
+three (Delete with its confirm) live in the "⋯" action sheet. While a delete runs the menu is locked, and the detail closes only if it
 is still the one in front. A deleted expense shows its restore action in place.
 
 **Payment detail** (web and mobile). The title names the direction: "Avery paid you" when I
@@ -579,7 +578,8 @@ Each leg is a card, built by one shared function in `packages/core` that returns
   (owe / owed); on other people's legs they are ink, and the words carry the direction. The
   rate lines name only the converted currencies.
 - Under a divider, one line: "You will owe Zoe Park in US dollars instead of euros." Several
-  source currencies are listed ("instead of euros and British pounds"). When the Now parts mix owe
+  source currencies are listed ("instead of euros and British pounds"). When the target currency is already one of the Now balances, the line ends in
+  "only" instead: "You will owe Zoe Park in US dollars only." When the Now parts mix owe
   and owed, the line is neutral instead: "Your balances in Canadian dollars become one
   balance in US dollars." A leg that lands on zero keeps the phrase form: "Zoe will be
   settled up in US dollars instead of euros." On the conversion detail (history) the columns
@@ -808,7 +808,8 @@ same way as the connect screen's field, with the server the app uses.
   Desktop and Cursor. No key, token or header appears in any snippet: the agent opens the sign-in
   itself. One line under them: "Agents without a browser show a code. Enter it under **Approve a
   device**." plus a link to `/auth.md` for agent authors.
-- **Approve a device**: a button. Web opens `/device`; mobile opens a native sheet (below).
+- **Approve a device**: a section with a button. Web labels it **Open device approval** and opens
+  `/device`; mobile labels it **Approve a device** and opens a native sheet (below).
 - **Connected agents**: one row per connection (spec: `GET /v1/oauth/connections`): the client
   name, its host as a muted line, "Can read" or "Can read and change", "Connected <date>" and
   "Last used <relative time>" (relative under a week, then a date; or "Not used yet"), and

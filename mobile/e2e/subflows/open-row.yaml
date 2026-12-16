@@ -6,6 +6,10 @@ appId: app.chipin.mobile
     when:
       platform: iOS
     commands:
+      - extendedWaitUntil:
+          notVisible:
+            id: "toast"
+          timeout: 10000
       - tapOn:
           id: "${ROW}"
           text: "${NAME}, (.*, )?${VALUE}(, .*)?"
@@ -13,8 +17,12 @@ appId: app.chipin.mobile
     when:
       platform: Android
     commands:
+      - extendedWaitUntil:
+          notVisible:
+            id: "toast"
+          timeout: 10000
       - tapOn:
           id: "${ROW}"
           containsDescendants:
-            - text: "${NAME}"
-            - text: "${VALUE}"
+            - text: ".*${NAME}.*"
+            - text: ".*${VALUE}.*"

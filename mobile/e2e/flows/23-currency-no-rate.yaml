@@ -9,7 +9,7 @@ tags: [currency]
     env:
       ROW: "friend-row"
       NAME: "Alex Chen"
-      VALUE: "CA[$]200[.]00"
+      VALUE: ".*CA[$]200[.]00.*"
 - extendedWaitUntil:
     visible: "Direct: owes you CA[$]200[.]00"
     timeout: 20000
@@ -113,11 +113,11 @@ tags: [currency]
 # Each step is in the activity, and a row opens the conversion.
 - tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
 - extendedWaitUntil:
-    visible: ".*You converted the direct balance to USD.*"
+    visible: ".*You converted your balance to USD.*"
     timeout: 20000
-- assertVisible: ".*You undid the conversion of the direct balance to USD.*"
-- assertVisible: ".*You restored the conversion of the direct balance to USD.*"
-- tapOn: ".*You restored the conversion of the direct balance to USD.*"
+- assertVisible: ".*You undid a USD conversion.*"
+- assertVisible: ".*You restored a USD conversion.*"
+- tapOn: ".*You restored a USD conversion.*"
 - extendedWaitUntil:
     visible: "Undo conversion"
     timeout: 20000
