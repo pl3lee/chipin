@@ -1,9 +1,9 @@
 // React Native keeps cookies, and a local-bypass server sets a session cookie
 // on any anonymous request.
 
+import { emailSignInMessage } from "@chipin/core/email-sign-in"
 import { parseTelemetry, type Telemetry } from "@chipin/core/telemetry"
 import type { SignupMode } from "@/lib/server-check"
-
 import type { AppleSignInRequest } from "./apple"
 import { readAppleSession } from "./apple"
 
@@ -256,6 +256,51 @@ export const requestReviewSession = async (
   }
 
   return data.session_token
+}
+
+export const requestEmailCode = async (
+  origin: string,
+  email: string
+): Promise<void> => {
+  const result = await fetchWithTimeout(`${origin}/v1/auth/email/start`, {
+    body: JSON.stringify({ email }),
+    credentials: "omit",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    method: "POST",
+  })
+  if (!result.ok) throw result.error
+  if (result.response.status === 204) return
+  throw new Error(emailSignInMessage(await readEmailError(result.response)))
+}
+
+export const requestEmailSession = async (
+  origin: string,
+  email: string,
+  code: string,
+  invite: string | null
+): Promise<string> => {
+  const result = await fetchWithTimeout(`${origin}/v1/auth/email/verify`, {
+    body: JSON.stringify({ email, code, ...(invite ? { invite } : {}) }),
+    credentials: "omit",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    method: "POST",
+  })
+  if (!result.ok) throw result.error
+  if (!result.response.ok)
+    throw new Error(emailSignInMessage(await readEmailError(result.response)))
+  const data: { session_token?: unknown } = await result.response.json()
+  if (typeof data.session_token !== "string" || data.session_token === "")
+    throw new Error("Sign-in failed. Try again.")
+  return data.session_token
+}
+
+const readEmailError = async (response: Response): Promise<string> => {
+  try {
+    const data: { key?: unknown } = await response.json()
+    return typeof data.key === "string" ? data.key : ""
+  } catch {
+    return ""
+  }
 }
 
 const extractBearerToken = (value: string | null): string | null => {

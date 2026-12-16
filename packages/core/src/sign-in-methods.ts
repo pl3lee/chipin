@@ -1,5 +1,6 @@
 const providerLabels: Record<string, string> = {
   apple: "Apple",
+  email: "Email",
   google: "Google",
 }
 

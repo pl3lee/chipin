@@ -2051,3 +2051,126 @@ func (_c *SignInMethodServiceMock_StartConnect_Call) RunAndReturn(run func(ctx c
 	_c.Call.Return(run)
 	return _c
 }
+
+// StartEmailConnect provides a mock function for the type SignInMethodServiceMock
+func (_mock *SignInMethodServiceMock) StartEmailConnect(ctx context.Context, input signinmethod.EmailConnectInput) error {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for StartEmailConnect")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.EmailConnectInput) error); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// SignInMethodServiceMock_StartEmailConnect_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'StartEmailConnect'
+type SignInMethodServiceMock_StartEmailConnect_Call struct {
+	*mock.Call
+}
+
+// StartEmailConnect is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input signinmethod.EmailConnectInput
+func (_e *SignInMethodServiceMock_Expecter) StartEmailConnect(ctx any, input any) *SignInMethodServiceMock_StartEmailConnect_Call {
+	return &SignInMethodServiceMock_StartEmailConnect_Call{Call: _e.mock.On("StartEmailConnect", ctx, input)}
+}
+
+func (_c *SignInMethodServiceMock_StartEmailConnect_Call) Run(run func(ctx context.Context, input signinmethod.EmailConnectInput)) *SignInMethodServiceMock_StartEmailConnect_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 signinmethod.EmailConnectInput
+		if args[1] != nil {
+			arg1 = args[1].(signinmethod.EmailConnectInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *SignInMethodServiceMock_StartEmailConnect_Call) Return(err error) *SignInMethodServiceMock_StartEmailConnect_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *SignInMethodServiceMock_StartEmailConnect_Call) RunAndReturn(run func(ctx context.Context, input signinmethod.EmailConnectInput) error) *SignInMethodServiceMock_StartEmailConnect_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// VerifyEmailConnect provides a mock function for the type SignInMethodServiceMock
+func (_mock *SignInMethodServiceMock) VerifyEmailConnect(ctx context.Context, input signinmethod.EmailConnectInput) (signinmethod.ConnectOutput, error) {
+	ret := _mock.Called(ctx, input)
+
+	if len(ret) == 0 {
+		panic("no return value specified for VerifyEmailConnect")
+	}
+
+	var r0 signinmethod.ConnectOutput
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.EmailConnectInput) (signinmethod.ConnectOutput, error)); ok {
+		return returnFunc(ctx, input)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, signinmethod.EmailConnectInput) signinmethod.ConnectOutput); ok {
+		r0 = returnFunc(ctx, input)
+	} else {
+		r0 = ret.Get(0).(signinmethod.ConnectOutput)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, signinmethod.EmailConnectInput) error); ok {
+		r1 = returnFunc(ctx, input)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// SignInMethodServiceMock_VerifyEmailConnect_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'VerifyEmailConnect'
+type SignInMethodServiceMock_VerifyEmailConnect_Call struct {
+	*mock.Call
+}
+
+// VerifyEmailConnect is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input signinmethod.EmailConnectInput
+func (_e *SignInMethodServiceMock_Expecter) VerifyEmailConnect(ctx any, input any) *SignInMethodServiceMock_VerifyEmailConnect_Call {
+	return &SignInMethodServiceMock_VerifyEmailConnect_Call{Call: _e.mock.On("VerifyEmailConnect", ctx, input)}
+}
+
+func (_c *SignInMethodServiceMock_VerifyEmailConnect_Call) Run(run func(ctx context.Context, input signinmethod.EmailConnectInput)) *SignInMethodServiceMock_VerifyEmailConnect_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 signinmethod.EmailConnectInput
+		if args[1] != nil {
+			arg1 = args[1].(signinmethod.EmailConnectInput)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *SignInMethodServiceMock_VerifyEmailConnect_Call) Return(connectOutput signinmethod.ConnectOutput, err error) *SignInMethodServiceMock_VerifyEmailConnect_Call {
+	_c.Call.Return(connectOutput, err)
+	return _c
+}
+
+func (_c *SignInMethodServiceMock_VerifyEmailConnect_Call) RunAndReturn(run func(ctx context.Context, input signinmethod.EmailConnectInput) (signinmethod.ConnectOutput, error)) *SignInMethodServiceMock_VerifyEmailConnect_Call {
+	_c.Call.Return(run)
+	return _c
+}

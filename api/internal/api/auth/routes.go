@@ -34,6 +34,8 @@ type SignInMethodService interface {
 	FinishConnect(ctx context.Context, input signinmethodservice.FinishConnectInput) (signinmethodservice.FinishConnectOutput, error)
 	Connect(ctx context.Context, input signinmethodservice.ConnectInput) (signinmethodservice.ConnectOutput, error)
 	Disconnect(ctx context.Context, input signinmethodservice.DisconnectInput) (signinmethodservice.DisconnectOutput, error)
+	StartEmailConnect(ctx context.Context, input signinmethodservice.EmailConnectInput) error
+	VerifyEmailConnect(ctx context.Context, input signinmethodservice.EmailConnectInput) (signinmethodservice.ConnectOutput, error)
 }
 
 type LogoutResponseBody struct {
@@ -57,6 +59,21 @@ type AppleStartInput struct {
 	WebState string `query:"web_state"`
 	Invite   string `query:"invite"`
 }
+
+type EmailStartRequestBody struct {
+	Email string `json:"email"`
+}
+type EmailStartInput struct{ Body EmailStartRequestBody }
+type EmailVerifyRequestBody struct {
+	Email  string `json:"email"`
+	Code   string `json:"code"`
+	Invite string `json:"invite,omitempty"`
+}
+type EmailVerifyInput struct{ Body EmailVerifyRequestBody }
+type EmailVerifyResponseBody struct {
+	SessionToken string `json:"session_token"`
+}
+type EmailVerifyOutput struct{ Body EmailVerifyResponseBody }
 
 // AppleCallbackInput is Apple's form_post callback. Apple posts it as
 // application/x-www-form-urlencoded, which is not JSON, so the handler reads the
@@ -136,6 +153,8 @@ func RegisterRoutesWithConfig(api huma.API, cfg config.Config, apple AppleIdenti
 }
 
 func registerRoutes(api huma.API, h Handler) {
+	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/auth/email/start", DefaultStatus: http.StatusNoContent}, h.emailStart)
+	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/auth/email/verify", DefaultStatus: http.StatusOK}, h.emailVerify)
 	huma.Register(api, huma.Operation{Method: http.MethodGet, Path: "/v1/auth/google/start", DefaultStatus: http.StatusFound}, h.googleStart)
 	huma.Register(api, huma.Operation{Method: http.MethodGet, Path: "/v1/auth/google/callback", DefaultStatus: http.StatusFound}, h.googleCallback)
 	huma.Register(api, huma.Operation{Method: http.MethodGet, Path: "/v1/auth/apple/start", DefaultStatus: http.StatusFound}, h.appleStart)
@@ -168,6 +187,37 @@ func newHandler(cfg config.Config, apple AppleIdentityProvider, authService shar
 		reviewSignIn:  reviewSignIn,
 		signInMethods: signInMethods,
 	}
+}
+
+func (h Handler) emailStart(ctx context.Context, input *EmailStartInput) (*struct{}, error) {
+	if !h.config.EmailConfigured() {
+		return nil, sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "not found")
+	}
+	err := h.authService.StartEmailSignIn(ctx, input.Body.Email)
+	if err == nil {
+		return nil, nil
+	}
+	if mapped := emailCodeError(ctx, err, nil); mapped != nil {
+		return nil, mapped
+	}
+	return nil, sharedapi.InternalError(ctx, err)
+}
+
+func (h Handler) emailVerify(ctx context.Context, input *EmailVerifyInput) (*EmailVerifyOutput, error) {
+	if !h.config.EmailConfigured() {
+		return nil, sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "not found")
+	}
+	result, err := h.authService.LoginWithEmail(ctx, authservice.LoginWithEmailInput{Email: input.Body.Email, Code: input.Body.Code, InviteToken: input.Body.Invite})
+	if err != nil && errors.Is(err, domainuser.ErrSignupClosed) {
+		return nil, sharedapi.Forbidden(sharedapi.ErrorKeySignupClosed, "sign-up is closed")
+	}
+	if err != nil {
+		if mapped := emailCodeError(ctx, err, sharedapi.Unauthorized(sharedapi.ErrorKeyInvalidCode, "sign-in code is invalid")); mapped != nil {
+			return nil, mapped
+		}
+		return nil, sharedapi.InternalError(ctx, err)
+	}
+	return &EmailVerifyOutput{Body: EmailVerifyResponseBody{SessionToken: result.SessionToken}}, nil
 }
 
 func (h Handler) logout(ctx context.Context, input *LogoutInput) (*LogoutOutput, error) {

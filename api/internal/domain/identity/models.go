@@ -19,6 +19,7 @@ const (
 	ProviderApple  Provider = "apple"
 	// ProviderReview is the App Review password sign-in.
 	ProviderReview Provider = "review"
+	ProviderEmail  Provider = "email"
 )
 
 // ReviewSubject is the fixed subject of the one App Review identity.
@@ -66,7 +67,7 @@ func (i Identity) IsValid() bool {
 	provider := i.NormalizedProvider()
 
 	return i.NormalizedSubject() != "" &&
-		(provider == ProviderGoogle || provider == ProviderApple || provider == ProviderReview)
+		(provider == ProviderGoogle || provider == ProviderApple || provider == ProviderReview || provider == ProviderEmail)
 }
 
 // ClaimableEmail is the address this identity may claim a placeholder by:
@@ -85,6 +86,10 @@ func (i Identity) ClaimableEmail() string {
 	case ProviderReview:
 		// A review identity never claims a person by address.
 		return ""
+	case ProviderEmail:
+		if !i.EmailAuthoritative {
+			return ""
+		}
 	}
 
 	return email
@@ -108,7 +113,7 @@ type SignInMethod struct {
 // SignInMethodOf answers false for a provider Settings does not offer.
 func (i Identity) SignInMethodOf() (SignInMethod, bool) {
 	switch i.NormalizedProvider() {
-	case ProviderGoogle, ProviderApple:
+	case ProviderGoogle, ProviderApple, ProviderEmail:
 		return SignInMethod{
 			Provider:       i.NormalizedProvider(),
 			Email:          i.NormalizedEmail(),

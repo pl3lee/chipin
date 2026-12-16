@@ -76,6 +76,7 @@ type ServerOptions struct {
 	ReviewAccountEmail        string
 	ReviewAccountPasswordHash string
 	SignupMode                domainuser.SignupMode
+	EmailGateway              app.EmailGateway
 }
 
 // AppleOptions points the server at a fake Apple identity service, so a test
@@ -111,6 +112,10 @@ func WithSignupMode(mode domainuser.SignupMode) ServerOption {
 	return func(options *ServerOptions) {
 		options.SignupMode = mode
 	}
+}
+
+func WithEmailGateway(gateway app.EmailGateway) ServerOption {
+	return func(options *ServerOptions) { options.EmailGateway = gateway }
 }
 
 func WithApple(apple AppleOptions) ServerOption {
@@ -191,6 +196,12 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		OAuthAccessTokenTTL:       time.Hour,
 		OAuthRefreshTokenTTL:      90 * 24 * time.Hour,
 	}
+	if options.EmailGateway != nil {
+		cfg.SMTPHost = "smtp.integration.test"
+		cfg.SMTPPort = 2525
+		cfg.SMTPTLS = config.SMTPTLSModeNone
+		cfg.EmailFrom = "ChipIn <signin@example.test>"
+	}
 	// The harness mints OAuth grants and access tokens straight in the store,
 	// which no service exposes, so it keeps its own handle on the repository.
 	oauthRepository := oauthrepo.NewOAuthRepository(sqlc.New(pool), repositorydb.NewPgxTransactor(pool))
@@ -207,8 +218,9 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		Maybe()
 
 	application, err := app.Build(t.Context(), cfg, pool, redisClient, app.Options{
-		Analytics: domainanalytics.Noop{},
-		FX:        fxGateway,
+		Analytics:    domainanalytics.Noop{},
+		FX:           fxGateway,
+		EmailGateway: options.EmailGateway,
 	})
 	require.NoError(t, err)
 	server := httptest.NewServer(application.Handler)

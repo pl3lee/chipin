@@ -15,6 +15,8 @@ import {
   exchangeCodeForToken,
   fetchLocalBypassToken,
   requestAppleSession,
+  requestEmailCode,
+  requestEmailSession,
   requestReviewSession,
   SIGNUP_CLOSED_MESSAGE,
 } from "./api"
@@ -58,6 +60,8 @@ export type SessionActions = {
   signInWithApple: () => Promise<void>
   signInWithGoogle: () => Promise<void>
   signInWithReview: (email: string, password: string) => Promise<void>
+  sendEmailCode: (email: string) => Promise<void>
+  signInWithEmailCode: (email: string, code: string) => Promise<void>
   signOut: () => Promise<void>
 }
 
@@ -279,6 +283,20 @@ export const createSessionActions = (): SessionActions => {
     await beginSession(token)
   }
 
+  const sendEmailCode = async (email: string) =>
+    requestEmailCode(requireOrigin(), email)
+  const signInWithEmailCode = async (email: string, code: string) => {
+    const { pendingInvite } = getSession()
+    await beginSession(
+      await requestEmailSession(
+        requireOrigin(),
+        email,
+        code,
+        pendingInvite?.token ?? null
+      )
+    )
+  }
+
   return {
     changeServer,
     connect,
@@ -288,6 +306,8 @@ export const createSessionActions = (): SessionActions => {
     signInWithApple,
     signInWithGoogle,
     signInWithReview,
+    sendEmailCode,
+    signInWithEmailCode,
     signOut,
   }
 }

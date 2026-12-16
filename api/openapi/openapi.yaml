@@ -687,6 +687,56 @@ components:
         - scopes
         - expires_at
       type: object
+    EmailStartRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/EmailStartRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        email:
+          type: string
+      required:
+        - email
+      type: object
+    EmailVerifyRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/EmailVerifyRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        code:
+          type: string
+        email:
+          type: string
+        invite:
+          type: string
+      required:
+        - email
+        - code
+      type: object
+    EmailVerifyResponseBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/EmailVerifyResponseBody.json
+          format: uri
+          readOnly: true
+          type: string
+        session_token:
+          type: string
+      required:
+        - session_token
+      type: object
     ErrorModel:
       additionalProperties: false
       properties:
@@ -2316,6 +2366,7 @@ components:
           enum:
             - google
             - apple
+            - email
           type: string
       required:
         - provider
@@ -2364,6 +2415,21 @@ components:
             - "null"
       required:
         - method
+      type: object
+    StartEmailMethodRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/StartEmailMethodRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        email:
+          type: string
+      required:
+        - email
       type: object
     StartSignInMethodConnectRequestBody:
       additionalProperties: false
@@ -2629,6 +2695,24 @@ components:
         payments:
           type: boolean
       type: object
+    VerifyEmailMethodRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/VerifyEmailMethodRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        code:
+          type: string
+        email:
+          type: string
+      required:
+        - email
+        - code
+      type: object
 info:
   title: ChipIn API
   version: 0.1.0
@@ -2832,6 +2916,44 @@ paths:
             Location:
               schema:
                 type: string
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+  /v1/auth/email/start:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailStartRequestBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+  /v1/auth/email/verify:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailVerifyRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailVerifyResponseBody"
+          description: OK
         default:
           content:
             application/problem+json:
@@ -5211,6 +5333,10 @@ paths:
                         email: null
                         is_private_email: false
                         provider: apple
+                      - connected: false
+                        email: null
+                        is_private_email: false
+                        provider: email
               schema:
                 $ref: "#/components/schemas/ListSignInMethodsResponseBody"
           description: OK
@@ -5255,6 +5381,50 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/FinishSignInMethodConnectRequestBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+  /v1/me/sign-in-methods/email/start:
+    post:
+      parameters:
+        - in: header
+          name: Authorization
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartEmailMethodRequestBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+  /v1/me/sign-in-methods/email/verify:
+    post:
+      parameters:
+        - in: header
+          name: Authorization
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyEmailMethodRequestBody"
         required: true
       responses:
         "204":

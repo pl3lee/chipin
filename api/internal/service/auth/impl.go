@@ -36,6 +36,27 @@ type AuthServiceImpl struct {
 	sessionTTL        time.Duration
 	analytics         domainanalytics.Recorder
 	now               func() time.Time
+	emailCodes        EmailSignInCodes
+}
+
+func (s *AuthServiceImpl) StartEmailSignIn(ctx context.Context, rawAddress string) error {
+	if s.emailCodes == nil {
+		return errors.New("email sign-in is not configured")
+	}
+	_, err := s.emailCodes.Send(ctx, rawAddress)
+	return err
+}
+
+func (s *AuthServiceImpl) LoginWithEmail(ctx context.Context, input LoginWithEmailInput) (LoginOutput, error) {
+	if s.emailCodes == nil {
+		return LoginOutput{}, errors.New("email sign-in is not configured")
+	}
+	address, err := s.emailCodes.Check(ctx, input.Email, input.Code)
+	if err != nil {
+		return LoginOutput{}, err
+	}
+	local := strings.SplitN(address, "@", 2)[0]
+	return s.signIn(ctx, signInRequest{identity: domainidentity.Identity{ID: newID(), Provider: domainidentity.ProviderEmail, Subject: address, Email: address, EmailVerified: true, EmailAuthoritative: true}, signupEmail: address, name: local, inviteToken: input.InviteToken})
 }
 
 func NewAuthService(
@@ -48,7 +69,7 @@ func NewAuthService(
 	signupPolicy domainuser.SignupPolicy,
 	sessionTTL time.Duration,
 	analytics domainanalytics.Recorder,
-) *AuthServiceImpl {
+	emailCodes EmailSignInCodes) *AuthServiceImpl {
 	return &AuthServiceImpl{
 		userRepository:    userRepository,
 		oauthRepository:   oauthRepository,
@@ -60,6 +81,7 @@ func NewAuthService(
 		sessionTTL:        sessionTTL,
 		analytics:         analytics,
 		now:               func() time.Time { return time.Now().UTC() },
+		emailCodes:        emailCodes,
 	}
 }
 

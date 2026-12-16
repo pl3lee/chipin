@@ -45,6 +45,9 @@ import type {
   DeleteMeRequestBody,
   DeleteV1MePushDevicesParams,
   DeviceRequestResponseBody,
+  EmailStartRequestBody,
+  EmailVerifyRequestBody,
+  EmailVerifyResponseBody,
   ErrorModel,
   Expense,
   ExpenseHistoryResponseBody,
@@ -110,13 +113,15 @@ import type {
   ServerInfoBody,
   SettleUpResponseBody,
   SignupResponseBody,
+  StartEmailMethodRequestBody,
   StartSignInMethodConnectRequestBody,
   StartSignInMethodConnectResponseBody,
   UnreadCountResponseBody,
   UpdateGroupRequestBody,
   UpdateMeRequestBody,
   UpdatePersonRequestBody,
-  UpdatePreferencesRequestBody
+  UpdatePreferencesRequestBody,
+  VerifyEmailMethodRequestBody
 } from '../../../../packages/core/src/generated/model';
 
 import { customFetch } from '../../api/mutator';
@@ -873,6 +878,180 @@ export function useGetV1AuthAppleStart<TData = Awaited<ReturnType<typeof getV1Au
 
 
 
+
+export type postV1AuthEmailStartResponse204 = {
+  data: void
+  status: 204
+}
+
+export type postV1AuthEmailStartResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+
+export type postV1AuthEmailStartResponseSuccess = (postV1AuthEmailStartResponse204) & {
+  headers: Headers;
+};
+export type postV1AuthEmailStartResponseError = (postV1AuthEmailStartResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1AuthEmailStartResponse = (postV1AuthEmailStartResponseSuccess | postV1AuthEmailStartResponseError)
+
+export const getPostV1AuthEmailStartUrl = () => {
+
+
+
+
+  return `/v1/auth/email/start`
+}
+
+export const postV1AuthEmailStart = async (emailStartRequestBody: NonReadonly<EmailStartRequestBody>, options?: Parameters<typeof customFetch>[1]): Promise<postV1AuthEmailStartResponse> => {
+
+  return customFetch<postV1AuthEmailStartResponse>(getPostV1AuthEmailStartUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(emailStartRequestBody)
+  }
+);}
+
+
+
+
+
+export const getPostV1AuthEmailStartMutationKey = () => ['postV1AuthEmailStart'] as const;
+
+export const getPostV1AuthEmailStartMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AuthEmailStart>>, TError,PostV1AuthEmailStartMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1AuthEmailStart>>, TError,PostV1AuthEmailStartMutationVariables, TContext> => {
+
+const mutationKey = getPostV1AuthEmailStartMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1AuthEmailStart>>, PostV1AuthEmailStartMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  postV1AuthEmailStart(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1AuthEmailStartMutationResult = NonNullable<Awaited<ReturnType<typeof postV1AuthEmailStart>>>
+    export type PostV1AuthEmailStartMutationBody = BodyType<NonReadonly<EmailStartRequestBody>>
+    export type PostV1AuthEmailStartMutationError = ErrorType<ErrorModel>
+    export type PostV1AuthEmailStartMutationVariables = {data: BodyType<NonReadonly<EmailStartRequestBody>>}
+
+    export const usePostV1AuthEmailStart = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AuthEmailStart>>, TError,PostV1AuthEmailStartMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1AuthEmailStart>>,
+        TError,
+        PostV1AuthEmailStartMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostV1AuthEmailStartMutationOptions(options), queryClient);
+    }
+
+export type postV1AuthEmailVerifyResponse200 = {
+  data: EmailVerifyResponseBody
+  status: 200
+}
+
+export type postV1AuthEmailVerifyResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type postV1AuthEmailVerifyResponseSuccess = (postV1AuthEmailVerifyResponse200) & {
+  headers: Headers;
+};
+export type postV1AuthEmailVerifyResponseError = (postV1AuthEmailVerifyResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1AuthEmailVerifyResponse = (postV1AuthEmailVerifyResponseSuccess | postV1AuthEmailVerifyResponseError)
+
+export const getPostV1AuthEmailVerifyUrl = () => {
+
+
+
+
+  return `/v1/auth/email/verify`
+}
+
+export const postV1AuthEmailVerify = async (emailVerifyRequestBody: NonReadonly<EmailVerifyRequestBody>, options?: Parameters<typeof customFetch>[1]): Promise<postV1AuthEmailVerifyResponse> => {
+
+  return customFetch<postV1AuthEmailVerifyResponse>(getPostV1AuthEmailVerifyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(emailVerifyRequestBody)
+  }
+);}
+
+
+
+
+
+export const getPostV1AuthEmailVerifyMutationKey = () => ['postV1AuthEmailVerify'] as const;
+
+export const getPostV1AuthEmailVerifyMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AuthEmailVerify>>, TError,PostV1AuthEmailVerifyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1AuthEmailVerify>>, TError,PostV1AuthEmailVerifyMutationVariables, TContext> => {
+
+const mutationKey = getPostV1AuthEmailVerifyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1AuthEmailVerify>>, PostV1AuthEmailVerifyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  postV1AuthEmailVerify(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1AuthEmailVerifyMutationResult = NonNullable<Awaited<ReturnType<typeof postV1AuthEmailVerify>>>
+    export type PostV1AuthEmailVerifyMutationBody = BodyType<NonReadonly<EmailVerifyRequestBody>>
+    export type PostV1AuthEmailVerifyMutationError = ErrorType<ErrorModel>
+    export type PostV1AuthEmailVerifyMutationVariables = {data: BodyType<NonReadonly<EmailVerifyRequestBody>>}
+
+    export const usePostV1AuthEmailVerify = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1AuthEmailVerify>>, TError,PostV1AuthEmailVerifyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1AuthEmailVerify>>,
+        TError,
+        PostV1AuthEmailVerifyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostV1AuthEmailVerifyMutationOptions(options), queryClient);
+    }
 
 export type getV1AuthGoogleCallbackResponse302 = {
   data: void
@@ -7478,6 +7657,180 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getPostV1MeSignInMethodsConnectFinishMutationOptions(options), queryClient);
+    }
+
+export type postV1MeSignInMethodsEmailStartResponse204 = {
+  data: void
+  status: 204
+}
+
+export type postV1MeSignInMethodsEmailStartResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+
+export type postV1MeSignInMethodsEmailStartResponseSuccess = (postV1MeSignInMethodsEmailStartResponse204) & {
+  headers: Headers;
+};
+export type postV1MeSignInMethodsEmailStartResponseError = (postV1MeSignInMethodsEmailStartResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1MeSignInMethodsEmailStartResponse = (postV1MeSignInMethodsEmailStartResponseSuccess | postV1MeSignInMethodsEmailStartResponseError)
+
+export const getPostV1MeSignInMethodsEmailStartUrl = () => {
+
+
+
+
+  return `/v1/me/sign-in-methods/email/start`
+}
+
+export const postV1MeSignInMethodsEmailStart = async (startEmailMethodRequestBody: NonReadonly<StartEmailMethodRequestBody>, options?: Parameters<typeof customFetch>[1]): Promise<postV1MeSignInMethodsEmailStartResponse> => {
+
+  return customFetch<postV1MeSignInMethodsEmailStartResponse>(getPostV1MeSignInMethodsEmailStartUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(startEmailMethodRequestBody)
+  }
+);}
+
+
+
+
+
+export const getPostV1MeSignInMethodsEmailStartMutationKey = () => ['postV1MeSignInMethodsEmailStart'] as const;
+
+export const getPostV1MeSignInMethodsEmailStartMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsEmailStart>>, TError,PostV1MeSignInMethodsEmailStartMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsEmailStart>>, TError,PostV1MeSignInMethodsEmailStartMutationVariables, TContext> => {
+
+const mutationKey = getPostV1MeSignInMethodsEmailStartMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1MeSignInMethodsEmailStart>>, PostV1MeSignInMethodsEmailStartMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  postV1MeSignInMethodsEmailStart(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1MeSignInMethodsEmailStartMutationResult = NonNullable<Awaited<ReturnType<typeof postV1MeSignInMethodsEmailStart>>>
+    export type PostV1MeSignInMethodsEmailStartMutationBody = BodyType<NonReadonly<StartEmailMethodRequestBody>>
+    export type PostV1MeSignInMethodsEmailStartMutationError = ErrorType<ErrorModel>
+    export type PostV1MeSignInMethodsEmailStartMutationVariables = {data: BodyType<NonReadonly<StartEmailMethodRequestBody>>}
+
+    export const usePostV1MeSignInMethodsEmailStart = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsEmailStart>>, TError,PostV1MeSignInMethodsEmailStartMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1MeSignInMethodsEmailStart>>,
+        TError,
+        PostV1MeSignInMethodsEmailStartMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostV1MeSignInMethodsEmailStartMutationOptions(options), queryClient);
+    }
+
+export type postV1MeSignInMethodsEmailVerifyResponse204 = {
+  data: void
+  status: 204
+}
+
+export type postV1MeSignInMethodsEmailVerifyResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+
+export type postV1MeSignInMethodsEmailVerifyResponseSuccess = (postV1MeSignInMethodsEmailVerifyResponse204) & {
+  headers: Headers;
+};
+export type postV1MeSignInMethodsEmailVerifyResponseError = (postV1MeSignInMethodsEmailVerifyResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1MeSignInMethodsEmailVerifyResponse = (postV1MeSignInMethodsEmailVerifyResponseSuccess | postV1MeSignInMethodsEmailVerifyResponseError)
+
+export const getPostV1MeSignInMethodsEmailVerifyUrl = () => {
+
+
+
+
+  return `/v1/me/sign-in-methods/email/verify`
+}
+
+export const postV1MeSignInMethodsEmailVerify = async (verifyEmailMethodRequestBody: NonReadonly<VerifyEmailMethodRequestBody>, options?: Parameters<typeof customFetch>[1]): Promise<postV1MeSignInMethodsEmailVerifyResponse> => {
+
+  return customFetch<postV1MeSignInMethodsEmailVerifyResponse>(getPostV1MeSignInMethodsEmailVerifyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(verifyEmailMethodRequestBody)
+  }
+);}
+
+
+
+
+
+export const getPostV1MeSignInMethodsEmailVerifyMutationKey = () => ['postV1MeSignInMethodsEmailVerify'] as const;
+
+export const getPostV1MeSignInMethodsEmailVerifyMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsEmailVerify>>, TError,PostV1MeSignInMethodsEmailVerifyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsEmailVerify>>, TError,PostV1MeSignInMethodsEmailVerifyMutationVariables, TContext> => {
+
+const mutationKey = getPostV1MeSignInMethodsEmailVerifyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1MeSignInMethodsEmailVerify>>, PostV1MeSignInMethodsEmailVerifyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  postV1MeSignInMethodsEmailVerify(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1MeSignInMethodsEmailVerifyMutationResult = NonNullable<Awaited<ReturnType<typeof postV1MeSignInMethodsEmailVerify>>>
+    export type PostV1MeSignInMethodsEmailVerifyMutationBody = BodyType<NonReadonly<VerifyEmailMethodRequestBody>>
+    export type PostV1MeSignInMethodsEmailVerifyMutationError = ErrorType<ErrorModel>
+    export type PostV1MeSignInMethodsEmailVerifyMutationVariables = {data: BodyType<NonReadonly<VerifyEmailMethodRequestBody>>}
+
+    export const usePostV1MeSignInMethodsEmailVerify = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsEmailVerify>>, TError,PostV1MeSignInMethodsEmailVerifyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1MeSignInMethodsEmailVerify>>,
+        TError,
+        PostV1MeSignInMethodsEmailVerifyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostV1MeSignInMethodsEmailVerifyMutationOptions(options), queryClient);
     }
 
 export type deleteV1MeSignInMethodsProviderResponse204 = {

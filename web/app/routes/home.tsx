@@ -8,6 +8,7 @@ import { Money } from "~/components/money"
 import { OpenInAppCard } from "~/components/open-in-app-card"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { buttonVariants } from "~/components/ui/button"
+import { EmailSignIn } from "~/features/auth/email-sign-in"
 import { PublicFooter } from "~/features/legal/public-footer"
 import { getOptionalUser } from "~/lib/auth.server"
 import { APP_STORE_ID, isInviteToken } from "~/lib/open-in-app"
@@ -40,6 +41,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return data(
     {
       appleEnabled: offersAuthProvider(serverInfo, "apple"),
+      emailEnabled: offersAuthProvider(serverInfo, "email"),
       authError: signInError(requestUrl.searchParams.get("error")),
       invite: requestUrl.searchParams.get("invite"),
       reviewEnabled: offersAuthProvider(serverInfo, "review"),
@@ -113,8 +115,14 @@ const barcodeLines = [
 ]
 
 export default function Home() {
-  const { appleEnabled, authError, invite, reviewEnabled, returnTo } =
-    useLoaderData<typeof loader>()
+  const {
+    appleEnabled,
+    authError,
+    invite,
+    reviewEnabled,
+    returnTo,
+    emailEnabled,
+  } = useLoaderData<typeof loader>()
   const appInvite = isInviteToken(invite) ? invite : null
 
   return (
@@ -175,6 +183,9 @@ export default function Home() {
                   invite={invite}
                   returnTo={returnTo}
                 />
+              )}
+              {emailEnabled && (
+                <EmailSignIn invite={invite} returnTo={returnTo ?? undefined} />
               )}
               {reviewEnabled && (
                 <Link

@@ -19,9 +19,38 @@ type SignInMethodServiceImpl struct {
 	intents    ConnectIntentRepository
 	intentTTL  time.Duration
 	now        func() time.Time
+	emailCodes EmailSignInCodes
 }
 
-func NewSignInMethodService(identities IdentityRepository, intents ConnectIntentRepository, grants ConnectGrantRepository) *SignInMethodServiceImpl {
+func (s *SignInMethodServiceImpl) StartEmailConnect(ctx context.Context, input EmailConnectInput) error {
+	methods, err := s.methodsOf(ctx, input.UserID)
+	if err != nil {
+		return err
+	}
+	for _, method := range methods {
+		if method.Provider == domainidentity.ProviderEmail {
+			return domainidentity.ErrAlreadyConnected
+		}
+	}
+	if s.emailCodes == nil {
+		return fmt.Errorf("email connect is not configured")
+	}
+	_, err = s.emailCodes.Send(ctx, input.Email)
+	return err
+}
+
+func (s *SignInMethodServiceImpl) VerifyEmailConnect(ctx context.Context, input EmailConnectInput) (ConnectOutput, error) {
+	if s.emailCodes == nil {
+		return ConnectOutput{}, fmt.Errorf("email connect is not configured")
+	}
+	address, err := s.emailCodes.Check(ctx, input.Email, input.Code)
+	if err != nil {
+		return ConnectOutput{}, err
+	}
+	return s.Connect(ctx, ConnectInput{UserID: input.UserID, Identity: domainidentity.Identity{Provider: domainidentity.ProviderEmail, Subject: address, Email: address, EmailVerified: true, EmailAuthoritative: true}})
+}
+
+func NewSignInMethodService(identities IdentityRepository, intents ConnectIntentRepository, grants ConnectGrantRepository, emailCodes EmailSignInCodes) *SignInMethodServiceImpl {
 	return &SignInMethodServiceImpl{
 		grants:     grants,
 		grantTTL:   ConnectGrantTTL,
@@ -29,6 +58,7 @@ func NewSignInMethodService(identities IdentityRepository, intents ConnectIntent
 		intents:    intents,
 		intentTTL:  ConnectIntentTTL,
 		now:        func() time.Time { return time.Now().UTC() },
+		emailCodes: emailCodes,
 	}
 }
 
@@ -206,7 +236,7 @@ func (s *SignInMethodServiceImpl) methodsOf(ctx context.Context, userID uuid.UUI
 func connectableProvider(provider domainidentity.Provider) (domainidentity.Provider, error) {
 	normalized := domainidentity.Provider(strings.TrimSpace(string(provider)))
 	switch normalized {
-	case domainidentity.ProviderGoogle, domainidentity.ProviderApple:
+	case domainidentity.ProviderGoogle, domainidentity.ProviderApple, domainidentity.ProviderEmail:
 		return normalized, nil
 	default:
 		return "", fmt.Errorf("validate sign-in method: %w", domainidentity.ErrUnknownSignInMethod)

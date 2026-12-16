@@ -100,6 +100,7 @@ that Metro prints with a phone that runs Expo Go. `pnpm dev:phone --android` bui
 the development app on a connected Android device or emulator instead of opening Expo Go;
 `pnpm dev:phone --ios` does the same on an iOS simulator and needs macOS. Ctrl-C stops it, and
 `pnpm dev:phone:down` stops a run left in the background.
+The local API starts Mailpit for email sign-in: sign-in codes arrive at <http://localhost:18025>.
 [`mobile/README.md`](mobile/README.md#test-on-your-phone) has the phone steps, the development
 builds and the second user.
 

@@ -156,6 +156,41 @@ Apple's corner radius and no other branding inside the button. The mobile sign-i
 the same button under the Google one: iOS opens Apple's own sheet, while Android opens the same
 browser sheet as Google and keeps Apple's drawing, not ChipIn's pill.
 
+Under the Apple button, when the server lists `email`, a hairline with a centred muted "or" on it,
+then **email sign-in** in two steps on the same spot of the page. The first step is one field
+labelled **Email** (`type=email`, `autocomplete=email`, placeholder "you@example.com") and a
+full-width outline button **Email me a code**; Enter submits. The second step replaces it in
+place: "Check your email" in bold, "We sent a code to **<address>**. It expires in 10 minutes.",
+one code field labelled **Code** (`inputmode=numeric`, `autocomplete=one-time-code`, six digits,
+letter-spaced monospace), a primary **Sign in**, and under it two text buttons: **Send a new code**
+— disabled for 60 seconds after each send and reading "Send a new code in 0:42" meanwhile — and
+**Use a different email**, which goes back to the first step with the address kept. A pasted code
+keeps its digits only, and the sixth digit submits by itself. A new code sent says "We sent a new
+code." under the field. A reload starts again at the first step. Wherever the provider buttons
+sit with an invite (the join page signed out), the email form sits with them and sends the invite
+with the code.
+
+Errors appear under the field of the step, in place, without losing what was typed:
+
+| Answer | Words |
+| --- | --- |
+| 422 `invalid_email` | "Enter a valid email address." |
+| 401 `invalid_code` | "That code is not right. Check the email and try again." |
+| 410 `code_expired` | "That code has expired. Send a new code." |
+| 429 `too_many_attempts` | "Too many codes. Wait a few minutes and try again." |
+| 503 `email_unavailable` | "We could not send the email. Try again in a moment." |
+| 403 `signup_closed` | "This server is invite-only. You need an invite to create an account." |
+| anything else | "Sign-in failed. Try again." |
+
+The mobile sign-in screen draws an outline **Continue with email** button with a mail icon under
+the Apple one, and no field on the screen itself. It pushes a native **Sign in with email** screen
+under its own header with a back button: the **Email** field (email keyboard, email autofill,
+autofocused) and a primary **Email me a code**, with the keyboard's Go key submitting. Sending
+pushes the code screen: the same words as web, one code field with the number pad and iOS's
+one-time-code autofill (which offers the code from Mail), autofocused, the sixth digit signing in,
+**Send a new code** with the same countdown, and back returns to the address with it kept. The
+same answers use the same words, and the invite the person followed goes with the code.
+
 Under the block of provider buttons, a quiet text button **App Review sign-in**, shown only when
 the server lists `review`. It is deliberately the smallest thing on the screen — muted text, no
 border, no icon — because it is for App Review, not for most people. It opens the review page.
@@ -625,7 +660,14 @@ account, so nothing changed." and one that is spent answers "That took too long,
 Try again." A rejected Apple credential in the app's own sheet answers "Apple did not accept that
 sign-in. Try again." and leaves the session alone. The App Review person has no section at all.
 
-On mobile, the Profile group holds a **Sign-in methods** row ("Google and Apple"; absent for the
+Email is connected with a code rather than a browser: **Connect** on the Email row opens a small
+dialog (a pushed screen on mobile) with the two steps of the sign-in form and its words, a primary
+**Send code** and then **Connect**; a 409 `identity_in_use` answers "That email already signs in
+to another ChipIn account." and `already_connected` refreshes the list. Success closes it and says
+"Connected. You can sign in with it now." above the rows.
+
+On mobile, the Profile group holds a **Sign-in methods** row (the offered providers joined, for
+example "Google, Apple and Email"; absent for the
 App Review person, whose pushed screen, if reached, says only "Sign-in methods are not available
 for this account.") that opens a
 pushed screen with the same list — the only-method pill and reason, no **Disconnect** on the last method, and the row error for a non-http(s) start URL — a destructive-style confirmation alert before a disconnect, and Apple's own sheet on iOS. If no browser can be opened on the phone, that provider's row says "Could not open a browser on this phone. Try again." **Sign out** and **Change server** show their progress on the busy row ("Signing out…" / "Changing server…" with a spinner) while both rows stay disabled, so neither can be submitted twice; a failure shows one error notice, the server's words or "Could not sign out. Try again." / "Could not change server. Try again." Settings ends with an **About** group above Sign out: Privacy policy,

@@ -101,6 +101,8 @@ function RootNavigator() {
           >
             <Stack.Screen name="sign-in" />
             <Stack.Screen name="review-sign-in" />
+            <Stack.Screen name="email-sign-in" />
+            <Stack.Screen name="email-sign-in-code" />
           </Stack.Protected>
           <Stack.Protected
             guard={session.origin !== null && session.token !== null}
@@ -149,6 +151,7 @@ function RootNavigator() {
             <Stack.Screen name="settings/import-export" />
             <Stack.Screen name="settings/agents" />
             <Stack.Screen name="settings/sign-in-methods" />
+            <Stack.Screen name="settings/email-connect" />
             <Stack.Screen name="settings/notifications" />
             <Stack.Screen name="settings/delete-account" />
           </Stack.Protected>

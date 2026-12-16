@@ -33,6 +33,14 @@ credentials → OAuth client ID → Web application**.
 Google is the default sign-in. People added before they sign in are placeholders and claim
 their account later. Sign in with Apple (below) is optional and needs its own Apple setup.
 
+### Email sign-in
+
+Email sign-in works with any SMTP provider or operator-managed relay. Set `SMTP_HOST`, sender
+`EMAIL_FROM`, and the matching port and TLS mode in `.env.api`; optional SMTP credentials must
+be supplied as a pair. Configure SPF, DKIM and DMARC for the sender domain using the records
+published by your mail provider. To check delivery and alignment, sign in with an email address
+and inspect the received message headers for SPF, DKIM and DMARC results.
+
 ### Sign in with Apple (optional)
 
 The iOS app offers Sign in with Apple (App Store review rule 4.8), and the web app shows the

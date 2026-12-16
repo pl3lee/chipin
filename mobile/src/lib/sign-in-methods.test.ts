@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest"
-
 import { ApiError } from "@/api/api-error"
 
 import {
   appleConnectRequest,
   connectResultMessage,
   methodDetail,
+  offeredSignInMethodsLabel,
   readConnectReturn,
   signInMethodErrorMessage,
 } from "./sign-in-methods"
+
+describe("email connect copy", () => {
+  it("labels the offered providers", () => {
+    expect(offeredSignInMethodsLabel(["google", "apple", "email"])).toBe(
+      "Google, Apple and Email"
+    )
+  })
+})
 
 const refusal = (key: string, status = 409) =>
   new ApiError({

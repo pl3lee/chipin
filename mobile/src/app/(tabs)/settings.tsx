@@ -18,6 +18,7 @@ import {
 import { useGetV1Me, useGetV1MeSignInMethods } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
+import { offeredSignInMethodsLabel } from "@/lib/sign-in-methods"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useSessionActions } from "@/session/provider"
@@ -159,7 +160,7 @@ export default function SettingsScreen() {
         />
         {hideSignInMethods ? null : (
           <SettingsRow
-            detail="Google and Apple"
+            detail={offeredSignInMethodsLabel(session.authProviders)}
             label="Sign-in methods"
             onPress={() => router.push("/settings/sign-in-methods")}
           />

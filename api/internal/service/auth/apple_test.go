@@ -153,8 +153,7 @@ func TestAuthServiceImpl_LoginWithApple(t *testing.T) {
 				nil,
 				domainuser.SignupPolicy{Mode: tt.signupMode, AllowedEmails: tt.signupAllowedEmails},
 				time.Hour,
-				domainanalytics.NewRecorderMock(t),
-			)
+				domainanalytics.NewRecorderMock(t), nil)
 			service.now = func() time.Time { return now }
 
 			email := strings.ToLower(strings.TrimSpace(tt.input.Email))

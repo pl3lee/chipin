@@ -66,7 +66,21 @@ type Config struct {
 	SignupAllowedEmails       domainuser.SignupAllowlist
 	ReviewAccountEmail        string
 	ReviewAccountPasswordHash string
+	SMTPHost                  string
+	SMTPPort                  int
+	SMTPTLS                   SMTPTLSMode
+	SMTPUsername              string
+	SMTPPassword              string
+	EmailFrom                 string
 }
+
+type SMTPTLSMode string
+
+const (
+	SMTPTLSModeTLS      SMTPTLSMode = "tls"
+	SMTPTLSModeStartTLS SMTPTLSMode = "starttls"
+	SMTPTLSModeNone     SMTPTLSMode = "none"
+)
 
 // reviewAccountMinBcryptCost is the weakest password hash the App Review
 // sign-in accepts.
@@ -74,6 +88,11 @@ const reviewAccountMinBcryptCost = 12
 
 func Load() (Config, error) {
 	_ = godotenv.Load()
+
+	emailConfig, err := loadEmailConfig()
+	if err != nil {
+		return Config{}, err
+	}
 
 	// A personal PostHog key in the public project-token setting would leak a
 	// private credential to every client, so startup refuses it outright. The
@@ -210,8 +229,56 @@ func Load() (Config, error) {
 		SignupAllowedEmails:       signupAllowedEmails,
 		ReviewAccountEmail:        reviewAccountEmail,
 		ReviewAccountPasswordHash: reviewAccountPasswordHash,
+		SMTPHost:                  emailConfig.host,
+		SMTPPort:                  emailConfig.port,
+		SMTPTLS:                   emailConfig.tls,
+		SMTPUsername:              emailConfig.username,
+		SMTPPassword:              emailConfig.password,
+		EmailFrom:                 emailConfig.from,
 	}, nil
 }
+
+type emailConfig struct {
+	host     string
+	port     int
+	tls      SMTPTLSMode
+	username string
+	password string
+	from     string
+}
+
+func loadEmailConfig() (emailConfig, error) {
+	host := strings.TrimSpace(os.Getenv("SMTP_HOST"))
+	if host == "" {
+		return emailConfig{}, nil
+	}
+	port, err := strconv.Atoi(getEnv("SMTP_PORT", "587"))
+	if err != nil || port < 1 || port > 65535 {
+		return emailConfig{}, fmt.Errorf("SMTP_PORT must be between 1 and 65535")
+	}
+	defaultTLS := SMTPTLSModeStartTLS
+	if port == 465 {
+		defaultTLS = SMTPTLSModeTLS
+	}
+	tlsMode := SMTPTLSMode(strings.ToLower(getEnv("SMTP_TLS", string(defaultTLS))))
+	if tlsMode != SMTPTLSModeTLS && tlsMode != SMTPTLSModeStartTLS && tlsMode != SMTPTLSModeNone {
+		return emailConfig{}, fmt.Errorf("SMTP_TLS must be tls, starttls or none")
+	}
+	username, password := os.Getenv("SMTP_USERNAME"), os.Getenv("SMTP_PASSWORD")
+	if (username == "") != (password == "") {
+		return emailConfig{}, fmt.Errorf("SMTP_USERNAME and SMTP_PASSWORD must be set together")
+	}
+	from := strings.TrimSpace(os.Getenv("EMAIL_FROM"))
+	if from == "" {
+		return emailConfig{}, fmt.Errorf("EMAIL_FROM is required when SMTP_HOST is set")
+	}
+	if _, err := mail.ParseAddress(from); err != nil {
+		return emailConfig{}, fmt.Errorf("EMAIL_FROM must be a valid email address")
+	}
+	return emailConfig{host: host, port: port, tls: tlsMode, username: username, password: password, from: from}, nil
+}
+
+func (c Config) EmailConfigured() bool { return c.SMTPHost != "" }
 
 // ReviewAccountConfigured reports whether this server offers the App Review
 // sign-in. Both settings are needed together.

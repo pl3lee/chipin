@@ -163,7 +163,7 @@ WHERE user_id = sqlc.arg(user_id)::uuid
 SELECT count(*)
 FROM sign_in_identities
 WHERE user_id = sqlc.arg(user_id)::uuid
-  AND provider IN ('google', 'apple');
+  AND provider IN ('google', 'apple', 'email');
 
 -- name: DeleteSignInIdentity :execrows
 DELETE FROM sign_in_identities

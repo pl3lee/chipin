@@ -23,9 +23,11 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog"
 import { Skeleton } from "~/components/ui/skeleton"
+import { EmailMethodDialog } from "~/features/settings/email-method-dialog"
 import { SettingsSection } from "~/features/settings/settings-section"
 import { errorMessage } from "~/features/shell/error-message"
 import {
+  getGetV1MeSignInMethodsQueryKey,
   useDeleteV1MeSignInMethodsProvider,
   useGetV1MeSignInMethods,
   usePostV1MeSignInMethodsByProviderConnect,
@@ -52,6 +54,7 @@ export function SignInMethodsSection() {
   const [pendingProvider, setPendingProvider] = useState<string | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<SignInMethod | null>(null)
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false)
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({})
   const settledCode = useRef<string | null>(null)
 
@@ -238,7 +241,11 @@ export function SignInMethodsSection() {
                 ) : (
                   <Button
                     disabled={pendingProvider === method.provider}
-                    onClick={() => void connect(method.provider)}
+                    onClick={() =>
+                      method.provider === "email"
+                        ? setEmailDialogOpen(true)
+                        : void connect(method.provider)
+                    }
                     type="button"
                     variant="outline"
                   >
@@ -256,6 +263,16 @@ export function SignInMethodsSection() {
           {refusal}
         </p>
       )}
+
+      <EmailMethodDialog
+        onConnected={() => {
+          void queryClient.invalidateQueries({
+            queryKey: getGetV1MeSignInMethodsQueryKey(),
+          })
+        }}
+        onOpenChange={setEmailDialogOpen}
+        open={emailDialogOpen}
+      />
 
       <Dialog
         onOpenChange={(open) => {

@@ -28,7 +28,7 @@ func TestListSignInMethodsReturnsGoogleAndAppleOnly(t *testing.T) {
 		{Provider: domainidentity.ProviderApple, Email: "hidden@privaterelay.appleid.com", IsPrivateEmail: true},
 	}, nil)
 
-	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), NewConnectGrantRepositoryMock(t))
+	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), NewConnectGrantRepositoryMock(t), nil)
 
 	out, err := service.ListSignInMethods(t.Context(), ListSignInMethodsInput{UserID: testUserID})
 	require.NoError(t, err)
@@ -46,10 +46,18 @@ func TestListSignInMethodsRefusesTheReviewPerson(t *testing.T) {
 		{Provider: domainidentity.ProviderReview, Subject: domainidentity.ReviewSubject},
 	}, nil)
 
-	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), NewConnectGrantRepositoryMock(t))
+	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), NewConnectGrantRepositoryMock(t), nil)
 
 	_, err := service.ListSignInMethods(t.Context(), ListSignInMethodsInput{UserID: testUserID})
 	require.ErrorIs(t, err, domainidentity.ErrSignInMethodsNotAvailable)
+}
+
+func TestStartEmailConnectRefusesAlreadyConnectedBeforeMail(t *testing.T) {
+	identities := NewIdentityRepositoryMock(t)
+	identities.EXPECT().ListIdentitiesByUser(mock.Anything, testUserID).Return([]domainidentity.Identity{{Provider: domainidentity.ProviderEmail, Email: "person@example.com"}}, nil)
+	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), NewConnectGrantRepositoryMock(t), nil)
+	err := service.StartEmailConnect(t.Context(), EmailConnectInput{UserID: testUserID, Email: "person@example.com"})
+	require.ErrorIs(t, err, domainidentity.ErrAlreadyConnected)
 }
 
 func TestStartConnectStoresTheIntentForThePerson(t *testing.T) {
@@ -70,7 +78,7 @@ func TestStartConnectStoresTheIntentForThePerson(t *testing.T) {
 		}), ConnectIntentTTL).
 		Return(nil)
 
-	service := NewSignInMethodService(identities, intents, NewConnectGrantRepositoryMock(t))
+	service := NewSignInMethodService(identities, intents, NewConnectGrantRepositoryMock(t), nil)
 
 	out, err := service.StartConnect(t.Context(), StartConnectInput{
 		AppRedirect: "chipin://sign-in",
@@ -86,7 +94,7 @@ func TestStartConnectStoresTheIntentForThePerson(t *testing.T) {
 func TestStartConnectRefusesTheReviewProvider(t *testing.T) {
 	t.Parallel()
 
-	service := NewSignInMethodService(NewIdentityRepositoryMock(t), NewConnectIntentRepositoryMock(t), NewConnectGrantRepositoryMock(t))
+	service := NewSignInMethodService(NewIdentityRepositoryMock(t), NewConnectIntentRepositoryMock(t), NewConnectGrantRepositoryMock(t), nil)
 
 	_, err := service.StartConnect(t.Context(), StartConnectInput{
 		Provider: domainidentity.ProviderReview,
@@ -108,7 +116,7 @@ func TestConsumeConnectReturnsTheIntentOfTheCallbackProvider(t *testing.T) {
 			UserID:      testUserID,
 		}, nil)
 
-	service := NewSignInMethodService(NewIdentityRepositoryMock(t), intents, NewConnectGrantRepositoryMock(t))
+	service := NewSignInMethodService(NewIdentityRepositoryMock(t), intents, NewConnectGrantRepositoryMock(t), nil)
 
 	out, err := service.ConsumeConnect(t.Context(), ConsumeConnectInput{
 		IntentID: testIntentID,
@@ -124,7 +132,7 @@ func TestConsumeConnectRefusesAnExpiredIntent(t *testing.T) {
 	intents := NewConnectIntentRepositoryMock(t)
 	intents.EXPECT().Consume(mock.Anything, testIntentID).Return(domainidentity.ConnectIntent{}, domainidentity.ErrConnectIntentNotFound)
 
-	service := NewSignInMethodService(NewIdentityRepositoryMock(t), intents, NewConnectGrantRepositoryMock(t))
+	service := NewSignInMethodService(NewIdentityRepositoryMock(t), intents, NewConnectGrantRepositoryMock(t), nil)
 
 	_, err := service.ConsumeConnect(t.Context(), ConsumeConnectInput{
 		IntentID: testIntentID,
@@ -143,7 +151,7 @@ func TestConsumeConnectRefusesAnIntentOfAnotherProvider(t *testing.T) {
 		UserID:   testUserID,
 	}, nil)
 
-	service := NewSignInMethodService(NewIdentityRepositoryMock(t), intents, NewConnectGrantRepositoryMock(t))
+	service := NewSignInMethodService(NewIdentityRepositoryMock(t), intents, NewConnectGrantRepositoryMock(t), nil)
 
 	_, err := service.ConsumeConnect(t.Context(), ConsumeConnectInput{
 		IntentID: testIntentID,
@@ -174,7 +182,7 @@ func TestConnectAddsTheIdentityToTheIntentPerson(t *testing.T) {
 			IsPrivateEmail: true,
 		}, nil)
 
-	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), NewConnectGrantRepositoryMock(t))
+	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), NewConnectGrantRepositoryMock(t), nil)
 
 	out, err := service.Connect(t.Context(), ConnectInput{
 		UserID: testUserID,
@@ -214,7 +222,7 @@ func TestConnectKeepsTheRepositoryRefusals(t *testing.T) {
 			}, nil)
 			identities.EXPECT().AttachIdentity(mock.Anything, mock.Anything).Return(domainidentity.Identity{}, tt.repoErr)
 
-			service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), NewConnectGrantRepositoryMock(t))
+			service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), NewConnectGrantRepositoryMock(t), nil)
 
 			_, err := service.Connect(t.Context(), ConnectInput{
 				UserID:   testUserID,
@@ -238,7 +246,7 @@ func TestHoldConnectKeepsTheIdentityForTheIntentPerson(t *testing.T) {
 		}), ConnectGrantTTL).
 		Return(nil)
 
-	service := NewSignInMethodService(NewIdentityRepositoryMock(t), NewConnectIntentRepositoryMock(t), grants)
+	service := NewSignInMethodService(NewIdentityRepositoryMock(t), NewConnectIntentRepositoryMock(t), grants, nil)
 
 	out, err := service.HoldConnect(t.Context(), HoldConnectInput{
 		Intent: domainidentity.ConnectIntent{ID: testIntentID, Provider: domainidentity.ProviderApple, UserID: testUserID},
@@ -273,7 +281,7 @@ func TestFinishConnectAddsTheIdentityToItsOwnPerson(t *testing.T) {
 		})).
 		Return(domainidentity.Identity{Provider: domainidentity.ProviderApple, Subject: "apple-subject", Email: "apple@example.com"}, nil)
 
-	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), grants)
+	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), grants, nil)
 
 	out, err := service.FinishConnect(t.Context(), FinishConnectInput{Code: "connect-code", UserID: testUserID})
 	require.NoError(t, err)
@@ -294,7 +302,7 @@ func TestFinishConnectSpendsTheCodeOfAnotherPerson(t *testing.T) {
 		{Provider: domainidentity.ProviderGoogle, Email: "other@example.com"},
 	}, nil)
 
-	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), grants)
+	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), grants, nil)
 
 	_, err := service.FinishConnect(t.Context(), FinishConnectInput{Code: "connect-code", UserID: otherUserID})
 	require.ErrorIs(t, err, domainidentity.ErrConnectNotYours)
@@ -310,7 +318,7 @@ func TestFinishConnectRefusesAnExpiredCode(t *testing.T) {
 		{Provider: domainidentity.ProviderGoogle, Email: "person@example.com"},
 	}, nil)
 
-	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), grants)
+	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), grants, nil)
 
 	_, err := service.FinishConnect(t.Context(), FinishConnectInput{Code: "connect-code", UserID: testUserID})
 	require.ErrorIs(t, err, domainidentity.ErrConnectGrantNotFound)
@@ -332,7 +340,7 @@ func TestDisconnectQueuesTheAppleTokenThroughTheRepository(t *testing.T) {
 		}).
 		Return(domainidentity.Identity{Provider: domainidentity.ProviderApple, Subject: "apple-subject"}, nil)
 
-	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), NewConnectGrantRepositoryMock(t))
+	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), NewConnectGrantRepositoryMock(t), nil)
 	service.now = func() time.Time { return testNow }
 
 	out, err := service.Disconnect(t.Context(), DisconnectInput{Provider: domainidentity.ProviderApple, UserID: testUserID})
@@ -349,7 +357,7 @@ func TestDisconnectKeepsTheLastMethodRefusal(t *testing.T) {
 	}, nil)
 	identities.EXPECT().DetachIdentity(mock.Anything, mock.Anything).Return(domainidentity.Identity{}, domainidentity.ErrLastSignInMethod)
 
-	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), NewConnectGrantRepositoryMock(t))
+	service := NewSignInMethodService(identities, NewConnectIntentRepositoryMock(t), NewConnectGrantRepositoryMock(t), nil)
 
 	_, err := service.Disconnect(t.Context(), DisconnectInput{Provider: domainidentity.ProviderGoogle, UserID: testUserID})
 	require.True(t, errors.Is(err, domainidentity.ErrLastSignInMethod))
