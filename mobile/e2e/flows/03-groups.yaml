@@ -165,7 +165,7 @@ tags: [groups]
     enabled: false
 - tapOn: "Archive group"
 - extendedWaitUntil:
-    visible: "Unarchive group"
+    visible: "Archived Beach house[.]"
     timeout: 20000
 - runFlow:
     file: ../subflows/down.yaml
