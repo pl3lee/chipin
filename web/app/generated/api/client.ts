@@ -31,6 +31,7 @@ import type {
   AppleSignInMethodConnectRequestBody,
   AuthorizationRequestResponseBody,
   BalancesResponseBody,
+  BlockPersonRequestBody,
   ClaimItemRequestBody,
   CommentBody,
   CommentRequestBody,
@@ -38,6 +39,8 @@ import type {
   ConversionResponseBody,
   ConvertBody,
   CreateGroupRequestBody,
+  CreateReportRequestBody,
+  CreateReportResponseBody,
   DecideAuthorizationRequestBody,
   DecideAuthorizationResponseBody,
   DecideDeviceRequestBody,
@@ -77,6 +80,7 @@ import type {
   Input,
   InsightsResponseBody,
   ListActivitiesResponseBody,
+  ListBlocksResponseBody,
   ListCategoriesResponseBody,
   ListCommentsResponseBody,
   ListExpensesResponseBody,
@@ -1714,6 +1718,301 @@ export function useGetV1Balances<TData = Awaited<ReturnType<typeof getV1Balances
 
 
 
+
+export type getV1BlocksResponse200 = {
+  data: ListBlocksResponseBody
+  status: 200
+}
+
+export type getV1BlocksResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type getV1BlocksResponseSuccess = (getV1BlocksResponse200) & {
+  headers: Headers;
+};
+export type getV1BlocksResponseError = (getV1BlocksResponseDefault) & {
+  headers: Headers;
+};
+
+export type getV1BlocksResponse = (getV1BlocksResponseSuccess | getV1BlocksResponseError)
+
+export const getGetV1BlocksUrl = () => {
+
+
+
+
+  return `/v1/blocks`
+}
+
+/**
+ * @summary Get v1 blocks
+ */
+export const getV1Blocks = async ( options?: Parameters<typeof customFetch>[1]): Promise<getV1BlocksResponse> => {
+
+  return customFetch<getV1BlocksResponse>(getGetV1BlocksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetV1BlocksQueryKey = () => {
+    const queryKey = [
+    `/v1/blocks`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getV1Blocks>>, ErrorType<ErrorModel>>;
+    }
+
+
+export const getGetV1BlocksQueryOptions = <TData = Awaited<ReturnType<typeof getV1Blocks>>, TError = ErrorType<ErrorModel>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1Blocks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetV1BlocksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1Blocks>>> = ({ signal }) => getV1Blocks({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getV1Blocks>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1Blocks>>, TError> }
+}
+
+export type GetV1BlocksQueryResult = NonNullable<Awaited<ReturnType<typeof getV1Blocks>>>
+export type GetV1BlocksQueryError = ErrorType<ErrorModel>
+
+
+/** @summary Get v1 blocks */
+export function useGetV1Blocks<TData = Awaited<ReturnType<typeof getV1Blocks>>, TError = ErrorType<ErrorModel>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1Blocks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1Blocks>>,
+          TError,
+          Awaited<ReturnType<typeof getV1Blocks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1Blocks>>, TError> }
+/** @summary Get v1 blocks */
+export function useGetV1Blocks<TData = Awaited<ReturnType<typeof getV1Blocks>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1Blocks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1Blocks>>,
+          TError,
+          Awaited<ReturnType<typeof getV1Blocks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1Blocks>>, TError> }
+/** @summary Get v1 blocks */
+export function useGetV1Blocks<TData = Awaited<ReturnType<typeof getV1Blocks>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1Blocks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1Blocks>>, TError> }
+/** @summary Get v1 blocks */
+export function useGetV1Blocks<TData = Awaited<ReturnType<typeof getV1Blocks>>, TError = ErrorType<ErrorModel>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1Blocks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1Blocks>>, TError> } {
+
+  const queryOptions = getGetV1BlocksQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1Blocks>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type postV1BlocksResponse204 = {
+  data: void
+  status: 204
+}
+
+export type postV1BlocksResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+
+export type postV1BlocksResponseSuccess = (postV1BlocksResponse204) & {
+  headers: Headers;
+};
+export type postV1BlocksResponseError = (postV1BlocksResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1BlocksResponse = (postV1BlocksResponseSuccess | postV1BlocksResponseError)
+
+export const getPostV1BlocksUrl = () => {
+
+
+
+
+  return `/v1/blocks`
+}
+
+export const postV1Blocks = async (blockPersonRequestBody: NonReadonly<BlockPersonRequestBody>, options?: Parameters<typeof customFetch>[1]): Promise<postV1BlocksResponse> => {
+
+  return customFetch<postV1BlocksResponse>(getPostV1BlocksUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(blockPersonRequestBody)
+  }
+);}
+
+
+
+
+
+export const getPostV1BlocksMutationKey = () => ['postV1Blocks'] as const;
+
+export const getPostV1BlocksMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1Blocks>>, TError,PostV1BlocksMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1Blocks>>, TError,PostV1BlocksMutationVariables, TContext> => {
+
+const mutationKey = getPostV1BlocksMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1Blocks>>, PostV1BlocksMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  postV1Blocks(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1BlocksMutationResult = NonNullable<Awaited<ReturnType<typeof postV1Blocks>>>
+    export type PostV1BlocksMutationBody = BodyType<NonReadonly<BlockPersonRequestBody>>
+    export type PostV1BlocksMutationError = ErrorType<ErrorModel>
+    export type PostV1BlocksMutationVariables = {data: BodyType<NonReadonly<BlockPersonRequestBody>>}
+
+    export const usePostV1Blocks = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1Blocks>>, TError,PostV1BlocksMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1Blocks>>,
+        TError,
+        PostV1BlocksMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostV1BlocksMutationOptions(options), queryClient);
+    }
+
+export type deleteV1BlocksPersonIdResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteV1BlocksPersonIdResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+
+export type deleteV1BlocksPersonIdResponseSuccess = (deleteV1BlocksPersonIdResponse204) & {
+  headers: Headers;
+};
+export type deleteV1BlocksPersonIdResponseError = (deleteV1BlocksPersonIdResponseDefault) & {
+  headers: Headers;
+};
+
+export type deleteV1BlocksPersonIdResponse = (deleteV1BlocksPersonIdResponseSuccess | deleteV1BlocksPersonIdResponseError)
+
+export const getDeleteV1BlocksPersonIdUrl = (personId: string,) => {
+
+
+
+
+  return `/v1/blocks/${personId}`
+}
+
+export const deleteV1BlocksPersonId = async (personId: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteV1BlocksPersonIdResponse> => {
+
+  return customFetch<deleteV1BlocksPersonIdResponse>(getDeleteV1BlocksPersonIdUrl(personId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteV1BlocksPersonIdMutationKey = () => ['deleteV1BlocksPersonId'] as const;
+
+export const getDeleteV1BlocksPersonIdMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1BlocksPersonId>>, TError,DeleteV1BlocksPersonIdMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteV1BlocksPersonId>>, TError,DeleteV1BlocksPersonIdMutationVariables, TContext> => {
+
+const mutationKey = getDeleteV1BlocksPersonIdMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteV1BlocksPersonId>>, DeleteV1BlocksPersonIdMutationVariables> = (props) => {
+          const {personId} = props ?? {};
+
+          return  deleteV1BlocksPersonId(personId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteV1BlocksPersonIdMutationResult = NonNullable<Awaited<ReturnType<typeof deleteV1BlocksPersonId>>>
+
+    export type DeleteV1BlocksPersonIdMutationError = ErrorType<ErrorModel>
+    export type DeleteV1BlocksPersonIdMutationVariables = {personId: string}
+
+    export const useDeleteV1BlocksPersonId = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1BlocksPersonId>>, TError,DeleteV1BlocksPersonIdMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteV1BlocksPersonId>>,
+        TError,
+        DeleteV1BlocksPersonIdMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteV1BlocksPersonIdMutationOptions(options), queryClient);
+    }
 
 export type getV1CategoriesResponse200 = {
   data: ListCategoriesResponseBody
@@ -9342,6 +9641,97 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getPostV1RemindersMutationOptions(options), queryClient);
+    }
+
+export type postV1ReportsResponse201 = {
+  data: CreateReportResponseBody
+  status: 201
+}
+
+export type postV1ReportsResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 201>
+}
+
+export type postV1ReportsResponseSuccess = (postV1ReportsResponse201) & {
+  headers: Headers;
+};
+export type postV1ReportsResponseError = (postV1ReportsResponseDefault) & {
+  headers: Headers;
+};
+
+export type postV1ReportsResponse = (postV1ReportsResponseSuccess | postV1ReportsResponseError)
+
+export const getPostV1ReportsUrl = () => {
+
+
+
+
+  return `/v1/reports`
+}
+
+/**
+ * @summary Post v1 reports
+ */
+export const postV1Reports = async (createReportRequestBody: NonReadonly<CreateReportRequestBody>, options?: Parameters<typeof customFetch>[1]): Promise<postV1ReportsResponse> => {
+
+  return customFetch<postV1ReportsResponse>(getPostV1ReportsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createReportRequestBody)
+  }
+);}
+
+
+
+
+
+export const getPostV1ReportsMutationKey = () => ['postV1Reports'] as const;
+
+export const getPostV1ReportsMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1Reports>>, TError,PostV1ReportsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postV1Reports>>, TError,PostV1ReportsMutationVariables, TContext> => {
+
+const mutationKey = getPostV1ReportsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postV1Reports>>, PostV1ReportsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  postV1Reports(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostV1ReportsMutationResult = NonNullable<Awaited<ReturnType<typeof postV1Reports>>>
+    export type PostV1ReportsMutationBody = BodyType<NonReadonly<CreateReportRequestBody>>
+    export type PostV1ReportsMutationError = ErrorType<ErrorModel>
+    export type PostV1ReportsMutationVariables = {data: BodyType<NonReadonly<CreateReportRequestBody>>}
+
+    /** @summary Post v1 reports */
+export const usePostV1Reports = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1Reports>>, TError,PostV1ReportsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postV1Reports>>,
+        TError,
+        PostV1ReportsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostV1ReportsMutationOptions(options), queryClient);
     }
 
 export type getV1ServerResponse200 = {
