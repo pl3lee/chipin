@@ -959,30 +959,6 @@
         ],
         "type": "object"
       },
-      "EmailMethodRequestBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/EmailMethodRequestBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "code": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "email"
-        ],
-        "type": "object"
-      },
       "EmailStartRequestBody": {
         "additionalProperties": false,
         "properties": {
@@ -3397,6 +3373,27 @@
         ],
         "type": "object"
       },
+      "StartEmailMethodRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/StartEmailMethodRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
       "StartSignInMethodConnectRequestBody": {
         "additionalProperties": false,
         "properties": {
@@ -3766,6 +3763,31 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "VerifyEmailMethodRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/VerifyEmailMethodRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "code"
+        ],
         "type": "object"
       }
     }
@@ -8075,7 +8097,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EmailMethodRequestBody"
+                "$ref": "#/components/schemas/StartEmailMethodRequestBody"
               }
             }
           },
@@ -8113,7 +8135,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EmailMethodRequestBody"
+                "$ref": "#/components/schemas/VerifyEmailMethodRequestBody"
               }
             }
           },

@@ -43,7 +43,7 @@ export function EmailCodeStep({
         onChangeText={(value) => {
           const digits = cleanSignInCode(value)
           onCodeChange(digits)
-          if (digits.length === 6) onCodeSubmit(digits)
+          if (digits.length === 6 && digits !== code) onCodeSubmit(digits)
         }}
         onSubmitEditing={() => onCodeSubmit(code)}
         returnKeyType="go"

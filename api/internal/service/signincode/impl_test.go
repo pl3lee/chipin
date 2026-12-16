@@ -5,85 +5,73 @@ import (
 	"errors"
 	"testing"
 
+	domainperson "github.com/pl3lee/chipin/api/internal/domain/person"
 	domainsignincode "github.com/pl3lee/chipin/api/internal/domain/signincode"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
-type codesFake struct {
-	address, code                  string
-	result                         domainsignincode.VerifyResult
-	issueErr, verifyErr, deleteErr error
-}
-
-func (f *codesFake) Issue(_ context.Context, address, code string) error {
-	f.address, f.code = address, code
-	return f.issueErr
-}
-func (f *codesFake) Verify(_ context.Context, address, code string) (domainsignincode.VerifyResult, error) {
-	f.address, f.code = address, code
-	return f.result, f.verifyErr
-}
-func (f *codesFake) Delete(context.Context, string) error { return f.deleteErr }
-
-type limiterFake struct {
-	result domainsignincode.LimitResult
-	err    error
-}
-
-func (f limiterFake) Allow(context.Context, string) (domainsignincode.LimitResult, error) {
-	return f.result, f.err
-}
-
-type mailFake struct {
-	err           error
-	address, code string
-}
-
-func (f *mailFake) SendSignInCode(_ context.Context, address, code string) error {
-	f.address, f.code = address, code
-	return f.err
-}
-
 func TestSendNormalizesIssuesAndMails(t *testing.T) {
-	store := &codesFake{}
-	mail := &mailFake{}
-	service := NewSignInCodeService(store, limiterFake{result: domainsignincode.LimitAllowed}, mail)
-	address, err := service.Send(context.Background(), " Person@Example.com ")
+	codes, limits, gateway := new(CodeRepositoryMock), new(LimiterMock), new(GatewayMock)
+	limits.EXPECT().Allow(mock.Anything, "person@example.com").Return(domainsignincode.LimitAllowed, nil)
+	codes.EXPECT().Issue(mock.Anything, "person@example.com", mock.MatchedBy(func(code string) bool { return len(code) == 6 })).Return(nil)
+	gateway.EXPECT().SendSignInCode(mock.Anything, "person@example.com", mock.MatchedBy(func(code string) bool { return len(code) == 6 })).Return(nil)
+	address, err := NewSignInCodeService(codes, limits, gateway).Send(context.Background(), " Person@Example.com ")
 	require.NoError(t, err)
 	require.Equal(t, "person@example.com", address)
-	require.Equal(t, store.address, mail.address)
-	require.Equal(t, store.code, mail.code)
-	require.Len(t, store.code, 6)
+	codes.AssertExpectations(t)
+	limits.AssertExpectations(t)
+	gateway.AssertExpectations(t)
 }
+
+func TestSendRejectsInvalidMailboxesBeforeDependencies(t *testing.T) {
+	for _, email := range []string{"", "foo", "Name <a@b.co>", "a@b.co, c@d.co"} {
+		t.Run(email, func(t *testing.T) {
+			codes, limits, gateway := new(CodeRepositoryMock), new(LimiterMock), new(GatewayMock)
+			_, err := NewSignInCodeService(codes, limits, gateway).Send(context.Background(), email)
+			require.ErrorIs(t, err, domainperson.ErrInvalidEmail)
+			codes.AssertNotCalled(t, "Issue", mock.Anything, mock.Anything, mock.Anything)
+			codes.AssertNotCalled(t, "Verify", mock.Anything, mock.Anything, mock.Anything)
+			codes.AssertNotCalled(t, "Delete", mock.Anything, mock.Anything)
+			limits.AssertNotCalled(t, "Allow", mock.Anything, mock.Anything)
+			gateway.AssertNotCalled(t, "SendSignInCode", mock.Anything, mock.Anything, mock.Anything)
+		})
+	}
+}
+
 func TestSendLimitRefusalAndMailFailure(t *testing.T) {
-	store := &codesFake{}
-	mail := &mailFake{}
-	service := NewSignInCodeService(store, limiterFake{result: domainsignincode.LimitRefused}, mail)
-	_, err := service.Send(context.Background(), "a@example.com")
-	require.ErrorIs(t, err, domainsignincode.ErrTooManyAttempts)
-	require.Empty(t, store.code)
-	mail.err = errors.New("smtp")
-	service = NewSignInCodeService(store, limiterFake{result: domainsignincode.LimitAllowed}, mail)
-	_, err = service.Send(context.Background(), "a@example.com")
-	require.ErrorIs(t, err, domainsignincode.ErrUnavailable)
+	t.Run("limit refused", func(t *testing.T) {
+		codes, limits, gateway := new(CodeRepositoryMock), new(LimiterMock), new(GatewayMock)
+		limits.EXPECT().Allow(mock.Anything, "a@example.com").Return(domainsignincode.LimitRefused, nil)
+		_, err := NewSignInCodeService(codes, limits, gateway).Send(context.Background(), "a@example.com")
+		require.ErrorIs(t, err, domainsignincode.ErrTooManyAttempts)
+		codes.AssertNotCalled(t, "Issue", mock.Anything, mock.Anything, mock.Anything)
+		gateway.AssertNotCalled(t, "SendSignInCode", mock.Anything, mock.Anything, mock.Anything)
+	})
+	t.Run("mail failure deletes code", func(t *testing.T) {
+		codes, limits, gateway := new(CodeRepositoryMock), new(LimiterMock), new(GatewayMock)
+		limits.EXPECT().Allow(mock.Anything, "a@example.com").Return(domainsignincode.LimitAllowed, nil)
+		codes.EXPECT().Issue(mock.Anything, "a@example.com", mock.Anything).Return(nil)
+		gateway.EXPECT().SendSignInCode(mock.Anything, "a@example.com", mock.Anything).Return(errors.New("smtp"))
+		codes.EXPECT().Delete(mock.Anything, "a@example.com").Return(nil)
+		_, err := NewSignInCodeService(codes, limits, gateway).Send(context.Background(), "a@example.com")
+		require.ErrorIs(t, err, domainsignincode.ErrUnavailable)
+	})
 }
+
 func TestCheckNormalizesStripsAndMapsResults(t *testing.T) {
-	tests := []struct {
+	for _, test := range []struct {
 		result domainsignincode.VerifyResult
 		want   error
-	}{
-		{domainsignincode.VerifyCorrect, nil}, {domainsignincode.VerifyWrong, domainsignincode.ErrInvalidCode}, {domainsignincode.VerifyExpired, domainsignincode.ErrExpired},
-	}
-	for _, test := range tests {
-		store := &codesFake{result: test.result}
-		service := NewSignInCodeService(store, limiterFake{}, &mailFake{})
-		address, err := service.Check(context.Background(), " A@EXAMPLE.COM ", "12-34 56")
-		if test.want == nil {
+	}{{domainsignincode.VerifyCorrect, nil}, {domainsignincode.VerifyWrong, domainsignincode.ErrInvalidCode}, {domainsignincode.VerifyExpired, domainsignincode.ErrExpired}} {
+		codes, limits, gateway := new(CodeRepositoryMock), new(LimiterMock), new(GatewayMock)
+		codes.EXPECT().Verify(mock.Anything, "a@example.com", "123456").Return(test.result, nil)
+		address, err := NewSignInCodeService(codes, limits, gateway).Check(context.Background(), " A@EXAMPLE.COM ", "12-34 56")
+		if test.want != nil {
+			require.ErrorIs(t, err, test.want)
+		} else {
 			require.NoError(t, err)
 			require.Equal(t, "a@example.com", address)
-		} else {
-			require.ErrorIs(t, err, test.want)
 		}
-		require.Equal(t, "123456", store.code)
 	}
 }

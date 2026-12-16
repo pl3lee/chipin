@@ -5,9 +5,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface EmailMethodRequestBody {
+export interface StartEmailMethodRequestBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  code?: string;
   email: string;
 }

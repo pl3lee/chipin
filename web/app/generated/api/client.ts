@@ -45,7 +45,6 @@ import type {
   DeleteMeRequestBody,
   DeleteV1MePushDevicesParams,
   DeviceRequestResponseBody,
-  EmailMethodRequestBody,
   EmailStartRequestBody,
   EmailVerifyRequestBody,
   EmailVerifyResponseBody,
@@ -114,13 +113,15 @@ import type {
   ServerInfoBody,
   SettleUpResponseBody,
   SignupResponseBody,
+  StartEmailMethodRequestBody,
   StartSignInMethodConnectRequestBody,
   StartSignInMethodConnectResponseBody,
   UnreadCountResponseBody,
   UpdateGroupRequestBody,
   UpdateMeRequestBody,
   UpdatePersonRequestBody,
-  UpdatePreferencesRequestBody
+  UpdatePreferencesRequestBody,
+  VerifyEmailMethodRequestBody
 } from '../../../../packages/core/src/generated/model';
 
 import { customFetch } from '../../lib/orval-fetch';
@@ -7685,14 +7686,14 @@ export const getPostV1MeSignInMethodsEmailStartUrl = () => {
   return `/v1/me/sign-in-methods/email/start`
 }
 
-export const postV1MeSignInMethodsEmailStart = async (emailMethodRequestBody: NonReadonly<EmailMethodRequestBody>, options?: Parameters<typeof customFetch>[1]): Promise<postV1MeSignInMethodsEmailStartResponse> => {
+export const postV1MeSignInMethodsEmailStart = async (startEmailMethodRequestBody: NonReadonly<StartEmailMethodRequestBody>, options?: Parameters<typeof customFetch>[1]): Promise<postV1MeSignInMethodsEmailStartResponse> => {
 
   return customFetch<postV1MeSignInMethodsEmailStartResponse>(getPostV1MeSignInMethodsEmailStartUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(emailMethodRequestBody)
+    body: JSON.stringify(startEmailMethodRequestBody)
   }
 );}
 
@@ -7730,9 +7731,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type PostV1MeSignInMethodsEmailStartMutationResult = NonNullable<Awaited<ReturnType<typeof postV1MeSignInMethodsEmailStart>>>
-    export type PostV1MeSignInMethodsEmailStartMutationBody = BodyType<NonReadonly<EmailMethodRequestBody>>
+    export type PostV1MeSignInMethodsEmailStartMutationBody = BodyType<NonReadonly<StartEmailMethodRequestBody>>
     export type PostV1MeSignInMethodsEmailStartMutationError = ErrorType<ErrorModel>
-    export type PostV1MeSignInMethodsEmailStartMutationVariables = {data: BodyType<NonReadonly<EmailMethodRequestBody>>}
+    export type PostV1MeSignInMethodsEmailStartMutationVariables = {data: BodyType<NonReadonly<StartEmailMethodRequestBody>>}
 
     export const usePostV1MeSignInMethodsEmailStart = <TError = ErrorType<ErrorModel>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsEmailStart>>, TError,PostV1MeSignInMethodsEmailStartMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -7772,14 +7773,14 @@ export const getPostV1MeSignInMethodsEmailVerifyUrl = () => {
   return `/v1/me/sign-in-methods/email/verify`
 }
 
-export const postV1MeSignInMethodsEmailVerify = async (emailMethodRequestBody: NonReadonly<EmailMethodRequestBody>, options?: Parameters<typeof customFetch>[1]): Promise<postV1MeSignInMethodsEmailVerifyResponse> => {
+export const postV1MeSignInMethodsEmailVerify = async (verifyEmailMethodRequestBody: NonReadonly<VerifyEmailMethodRequestBody>, options?: Parameters<typeof customFetch>[1]): Promise<postV1MeSignInMethodsEmailVerifyResponse> => {
 
   return customFetch<postV1MeSignInMethodsEmailVerifyResponse>(getPostV1MeSignInMethodsEmailVerifyUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(emailMethodRequestBody)
+    body: JSON.stringify(verifyEmailMethodRequestBody)
   }
 );}
 
@@ -7817,9 +7818,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type PostV1MeSignInMethodsEmailVerifyMutationResult = NonNullable<Awaited<ReturnType<typeof postV1MeSignInMethodsEmailVerify>>>
-    export type PostV1MeSignInMethodsEmailVerifyMutationBody = BodyType<NonReadonly<EmailMethodRequestBody>>
+    export type PostV1MeSignInMethodsEmailVerifyMutationBody = BodyType<NonReadonly<VerifyEmailMethodRequestBody>>
     export type PostV1MeSignInMethodsEmailVerifyMutationError = ErrorType<ErrorModel>
-    export type PostV1MeSignInMethodsEmailVerifyMutationVariables = {data: BodyType<NonReadonly<EmailMethodRequestBody>>}
+    export type PostV1MeSignInMethodsEmailVerifyMutationVariables = {data: BodyType<NonReadonly<VerifyEmailMethodRequestBody>>}
 
     export const usePostV1MeSignInMethodsEmailVerify = <TError = ErrorType<ErrorModel>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postV1MeSignInMethodsEmailVerify>>, TError,PostV1MeSignInMethodsEmailVerifyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}

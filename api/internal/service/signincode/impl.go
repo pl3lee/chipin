@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"net/mail"
 	"strings"
 
 	domainperson "github.com/pl3lee/chipin/api/internal/domain/person"
@@ -34,12 +35,9 @@ func NewSignInCodeService(codes CodeRepository, limits Limiter, gateway Gateway)
 }
 
 func (s *SignInCodeServiceImpl) Send(ctx context.Context, rawEmail string) (string, error) {
-	address, err := domainperson.NormalizeEmail(rawEmail)
+	address, err := normalizeMailbox(rawEmail)
 	if err != nil {
 		return "", err
-	}
-	if address == "" {
-		return "", domainperson.ErrInvalidEmail
 	}
 	allowed, err := s.limits.Allow(ctx, address)
 	if err != nil {
@@ -66,12 +64,9 @@ func (s *SignInCodeServiceImpl) Send(ctx context.Context, rawEmail string) (stri
 }
 
 func (s *SignInCodeServiceImpl) Check(ctx context.Context, rawEmail, rawCode string) (string, error) {
-	address, err := domainperson.NormalizeEmail(rawEmail)
+	address, err := normalizeMailbox(rawEmail)
 	if err != nil {
 		return "", err
-	}
-	if address == "" {
-		return "", domainperson.ErrInvalidEmail
 	}
 	code := strings.NewReplacer(" ", "", "-", "").Replace(rawCode)
 	result, err := s.codes.Verify(ctx, address, code)
@@ -86,4 +81,13 @@ func (s *SignInCodeServiceImpl) Check(ctx context.Context, rawEmail, rawCode str
 	default:
 		return "", domainresult.ErrInvalidCode
 	}
+}
+
+func normalizeMailbox(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	parsed, err := mail.ParseAddress(trimmed)
+	if err != nil || parsed.Name != "" || parsed.Address != trimmed {
+		return "", domainperson.ErrInvalidEmail
+	}
+	return strings.ToLower(trimmed), nil
 }

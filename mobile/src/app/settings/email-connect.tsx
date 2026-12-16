@@ -24,6 +24,7 @@ export default function EmailConnectScreen() {
   const [email, setEmail] = useState("")
   const [code, setCode] = useState("")
   const [sent, setSent] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
   const { seconds, reset } = useCountdown(0)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -44,7 +45,7 @@ export default function EmailConnectScreen() {
       setBusy(false)
     }
   }
-  const send = async () => {
+  const send = async (isResend = false) => {
     const result = await run(() =>
       start.mutateAsync({ data: { email: email.trim() } })
     )
@@ -53,6 +54,8 @@ export default function EmailConnectScreen() {
       router.back()
     } else if (result.ok) {
       setSent(true)
+      setCode("")
+      setNotice(isResend ? "We sent a new code." : null)
       reset(60)
     }
   }
@@ -96,13 +99,15 @@ export default function EmailConnectScreen() {
             error={error}
             busy={busy}
             seconds={seconds}
-            notice={null}
+            notice={notice}
             code={code}
             onCodeChange={setCode}
             onCodeSubmit={(value) => void connect(value)}
-            onResend={() => void send()}
+            onResend={() => void send(true)}
             onDifferentEmail={() => {
               setSent(false)
+              setCode("")
+              setNotice(null)
               setError(null)
             }}
           />

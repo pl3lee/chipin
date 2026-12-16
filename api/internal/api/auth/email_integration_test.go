@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
 	"github.com/pl3lee/chipin/api/internal/api/apitest"
 	authapi "github.com/pl3lee/chipin/api/internal/api/auth"
 	meapi "github.com/pl3lee/chipin/api/internal/api/me"
@@ -90,13 +91,13 @@ func TestEmailSignIn_InviteOnlyChecksCodeBeforeSignup(t *testing.T) {
 	s := apitest.NewServer(t, apitest.WithEmailGateway(mail), apitest.WithSignupMode(domainuser.SignupModeInvited))
 	issueEmailCode(t, s, mail, "wrong@example.test")
 	var failure sharedapi.ErrorModel
-	resp := s.RequestJSON(t, nil, http.MethodPost, "/v1/auth/email/verify", authapi.EmailVerifyRequestBody{Email: "wrong@example.test", Code: "000000"}, &failure)
+	resp := s.RequestJSON(t, nil, http.MethodPost, "/v1/auth/email/verify", authapi.EmailVerifyRequestBody{Email: "wrong@example.test", Code: differentCode(mail.Code())}, &failure)
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
-	require.Equal(t, sharedapi.ErrorKeyInvalidCode, failure.Key)
+	assertEmailError(t, sharedapi.ErrorModel{Title: "Unauthorized", Status: http.StatusUnauthorized, Detail: "sign-in code is invalid", Key: sharedapi.ErrorKeyInvalidCode}, failure)
 	issueEmailCode(t, s, mail, "new@example.test")
 	resp = s.RequestJSON(t, nil, http.MethodPost, "/v1/auth/email/verify", authapi.EmailVerifyRequestBody{Email: "new@example.test", Code: mail.Code()}, &failure)
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
-	require.Equal(t, sharedapi.ErrorKeySignupClosed, failure.Key)
+	assertEmailError(t, sharedapi.ErrorModel{Title: "Forbidden", Status: http.StatusForbidden, Detail: "sign-up is closed", Key: sharedapi.ErrorKeySignupClosed}, failure)
 }
 
 func TestEmailRoutesNotFoundWhenDisabled(t *testing.T) {
@@ -108,13 +109,15 @@ func TestEmailRoutesNotFoundWhenDisabled(t *testing.T) {
 }
 
 func TestEmailStartRejectsInvalidAddresses(t *testing.T) {
-	for _, email := range []string{"", "foo"} {
+	for _, email := range []string{"", "foo", "Name <a@b.co>", "a@b.co, c@d.co"} {
 		t.Run(email, func(t *testing.T) {
 			s, mail := emailServer(t)
 			var failure sharedapi.ErrorModel
 			resp := s.RequestJSON(t, nil, http.MethodPost, "/v1/auth/email/start", authapi.EmailStartRequestBody{Email: email}, &failure)
 			require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
-			require.Equal(t, sharedapi.ErrorKeyInvalidEmail, failure.Key)
+			if diff := cmp.Diff(sharedapi.ErrorModel{Title: "Unprocessable Entity", Status: http.StatusUnprocessableEntity, Detail: "email is invalid", Key: sharedapi.ErrorKeyInvalidEmail}, failure); diff != "" {
+				t.Errorf("response body mismatch (-want +got):\n%s", diff)
+			}
 			require.Empty(t, mail.Code())
 		})
 	}
@@ -125,14 +128,26 @@ func TestSettingsEmailVerifyWrongCodeIsUnprocessable(t *testing.T) {
 	person := s.NewAuthenticatedClient(t, "person@example.test", "Person")
 	resp := person.RequestJSON(t, http.MethodPost, "/v1/me/sign-in-methods/email/start", map[string]string{"email": "other@example.test"}, nil)
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
-	wrongCode := "000000"
-	if mail.Code() == wrongCode {
-		wrongCode = "000001"
-	}
+	wrongCode := differentCode(mail.Code())
 	var failure sharedapi.ErrorModel
 	resp = person.RequestJSON(t, http.MethodPost, "/v1/me/sign-in-methods/email/verify", map[string]string{"email": "other@example.test", "code": wrongCode}, &failure)
 	require.Equal(t, http.StatusUnprocessableEntity, resp.StatusCode)
-	require.Equal(t, sharedapi.ErrorKeyInvalidCode, failure.Key)
+	assertEmailError(t, sharedapi.ErrorModel{Title: "Unprocessable Entity", Status: http.StatusUnprocessableEntity, Detail: "sign-in code is invalid", Key: sharedapi.ErrorKeyInvalidCode}, failure)
+}
+
+func differentCode(code string) string {
+	last := code[len(code)-1]
+	if last == '9' {
+		return code[:len(code)-1] + "0"
+	}
+	return code[:len(code)-1] + string(last+1)
+}
+
+func assertEmailError(t *testing.T, want, got sharedapi.ErrorModel) {
+	t.Helper()
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("response body mismatch (-want +got):\n%s", diff)
+	}
 }
 
 func TestServerInfoOffersEmailOnlyWhenConfigured(t *testing.T) {
@@ -162,7 +177,7 @@ func TestEmailConnectRefusesIdentityOwnedByAnotherPerson(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
 	resp = person.RequestJSON(t, http.MethodPost, "/v1/me/sign-in-methods/email/verify", map[string]string{"email": "shared@example.test", "code": mail.Code()}, &failure)
 	require.Equal(t, http.StatusConflict, resp.StatusCode)
-	require.Equal(t, sharedapi.ErrorKeyIdentityInUse, failure.Key)
+	assertEmailError(t, sharedapi.ErrorModel{Title: "Conflict", Status: http.StatusConflict, Detail: "that sign-in method belongs to another person", Key: sharedapi.ErrorKeyIdentityInUse}, failure)
 }
 
 func TestEmailConnectAddsIdentityAndLastMethodRule(t *testing.T) {
@@ -175,10 +190,10 @@ func TestEmailConnectAddsIdentityAndLastMethodRule(t *testing.T) {
 	var failure sharedapi.ErrorModel
 	resp = person.RequestJSON(t, http.MethodPost, "/v1/me/sign-in-methods/email/start", map[string]string{"email": "other@example.test"}, &failure)
 	require.Equal(t, http.StatusConflict, resp.StatusCode)
-	require.Equal(t, sharedapi.ErrorKeyAlreadyConnected, failure.Key)
+	assertEmailError(t, sharedapi.ErrorModel{Title: "Conflict", Status: http.StatusConflict, Detail: "email is already connected", Key: sharedapi.ErrorKeyAlreadyConnected}, failure)
 	resp = person.RequestJSON(t, http.MethodDelete, "/v1/me/sign-in-methods/email", nil, nil)
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
 	resp = person.RequestJSON(t, http.MethodDelete, "/v1/me/sign-in-methods/google", nil, &failure)
 	require.Equal(t, http.StatusConflict, resp.StatusCode)
-	require.Equal(t, sharedapi.ErrorKeyLastSignInMethod, failure.Key)
+	assertEmailError(t, sharedapi.ErrorModel{Title: "Conflict", Status: http.StatusConflict, Detail: "this is the person's last sign-in method", Key: sharedapi.ErrorKeyLastSignInMethod}, failure)
 }

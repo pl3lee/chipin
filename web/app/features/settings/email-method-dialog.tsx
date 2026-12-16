@@ -77,6 +77,7 @@ export function EmailMethodDialog({ open, onOpenChange, onConnected }: Props) {
   }
 
   const connect = async (value: string) => {
+    if (busy || value.length !== 6) return
     setError(null)
     try {
       await verify.mutateAsync({ data: { email, code: value } })

@@ -4,7 +4,6 @@ import { useFetcher } from "react-router"
 import { Button } from "~/components/ui/button"
 import { Field, FieldLabel, FieldSet } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
-import { isNewEmailStartResult } from "~/lib/email-sign-in"
 import { useEmailCodeCountdown } from "./email-code-input"
 import { EmailCodeStep } from "./email-code-step"
 
@@ -24,9 +23,9 @@ export function EmailSignIn({ invite, returnTo }: Props) {
 
   useEffect(() => {
     const result = fetcher.data
-    if (!isNewEmailStartResult(result, handledData.current) || !result) return
+    if (!result || result.intent !== "sent" || result === handledData.current)
+      return
     handledData.current = result
-    if (result.intent !== "sent") return
     setEmail(result.email ?? "")
     setCode("")
     setStep("code")
@@ -43,6 +42,7 @@ export function EmailSignIn({ invite, returnTo }: Props) {
   }
 
   const submitCode = (value: string) => {
+    if (busy || value.length !== 6) return
     const fields = new FormData()
     fields.set("intent", "verify")
     fields.set("email", email)
@@ -81,7 +81,7 @@ export function EmailSignIn({ invite, returnTo }: Props) {
                 value={email}
               />
             </Field>
-            {fetcher.data?.error && (
+            {fetcher.data?.intent === "start" && fetcher.data.error && (
               <p className="text-destructive text-sm" role="alert">
                 {fetcher.data.error}
               </p>

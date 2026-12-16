@@ -88,13 +88,20 @@ type DisconnectSignInMethodInput struct {
 
 type DisconnectSignInMethodOutput struct{}
 
-type EmailMethodRequestBody struct {
+type StartEmailMethodRequestBody struct {
 	Email string `json:"email"`
-	Code  string `json:"code,omitempty"`
 }
-type EmailMethodInput struct {
+type VerifyEmailMethodRequestBody struct {
+	Email string `json:"email"`
+	Code  string `json:"code"`
+}
+type StartEmailMethodInput struct {
 	Authorization string `header:"Authorization"`
-	Body          EmailMethodRequestBody
+	Body          StartEmailMethodRequestBody
+}
+type VerifyEmailMethodInput struct {
+	Authorization string `header:"Authorization"`
+	Body          VerifyEmailMethodRequestBody
 }
 type EmailMethodOutput struct{}
 
@@ -283,7 +290,7 @@ func (h Handler) connectableProvider(raw string) (domainidentity.Provider, error
 	return "", sharedapi.Forbidden(sharedapi.ErrorKeyNotAvailable, "this server does not offer that sign-in method")
 }
 
-func (h Handler) startEmailConnect(ctx context.Context, input *EmailMethodInput) (*EmailMethodOutput, error) {
+func (h Handler) startEmailConnect(ctx context.Context, input *StartEmailMethodInput) (*EmailMethodOutput, error) {
 	authenticated, err := h.signInMethodSession(ctx, input.Authorization)
 	if err != nil {
 		return nil, err
@@ -297,7 +304,7 @@ func (h Handler) startEmailConnect(ctx context.Context, input *EmailMethodInput)
 	return &EmailMethodOutput{}, nil
 }
 
-func (h Handler) verifyEmailConnect(ctx context.Context, input *EmailMethodInput) (*EmailMethodOutput, error) {
+func (h Handler) verifyEmailConnect(ctx context.Context, input *VerifyEmailMethodInput) (*EmailMethodOutput, error) {
 	authenticated, err := h.signInMethodSession(ctx, input.Authorization)
 	if err != nil {
 		return nil, err

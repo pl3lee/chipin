@@ -1,4 +1,3 @@
-import { emailSignInMessage } from "@chipin/core/email-sign-in"
 import { describe, expect, it } from "vitest"
 import { ApiError } from "@/api/api-error"
 
@@ -12,11 +11,6 @@ import {
 } from "./sign-in-methods"
 
 describe("email connect copy", () => {
-  it("maps identity conflicts", () => {
-    expect(emailSignInMessage("identity_in_use")).toBe(
-      "That email already signs in to another ChipIn account."
-    )
-  })
   it("labels the offered providers", () => {
     expect(offeredSignInMethodsLabel(["google", "apple", "email"])).toBe(
       "Google, Apple and Email"

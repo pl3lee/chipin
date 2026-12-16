@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
+	"net"
 	"net/mail"
 	"time"
 
@@ -41,7 +42,25 @@ func (g *EmailGatewayImpl) SendSignInCode(ctx context.Context, address, code str
 	html := "<!doctype html><html><body><p>Your ChipIn code is</p><p style=\"font-family:monospace;font-size:2.5rem\">" + code + "</p><p>It expires in 10 minutes. If you did not ask for it, you can ignore this email.</p></body></html>"
 	message.SetBodyString(gomail.TypeTextPlain, plain)
 	message.AddAlternativeString(gomail.TypeTextHTML, html)
-	options := []gomail.Option{gomail.WithPort(g.config.Port), gomail.WithTimeout(15 * time.Second), gomail.WithTLSConfig(&tls.Config{ServerName: g.config.Host, MinVersion: tls.VersionTLS12})}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	netDialer := &net.Dialer{}
+	tlsConfig := &tls.Config{ServerName: g.config.Host, MinVersion: tls.VersionTLS12}
+	dial := func(dialCtx context.Context, network, address string) (net.Conn, error) {
+		var conn net.Conn
+		var err error
+		if g.config.TLS == config.SMTPTLSModeTLS {
+			conn, err = (&tls.Dialer{NetDialer: netDialer, Config: tlsConfig}).DialContext(dialCtx, network, address)
+		} else {
+			conn, err = netDialer.DialContext(dialCtx, network, address)
+		}
+		if err != nil {
+			return nil, err
+		}
+		context.AfterFunc(ctx, func() { _ = conn.Close() })
+		return conn, nil
+	}
+	options := []gomail.Option{gomail.WithPort(g.config.Port), gomail.WithTimeout(10 * time.Second), gomail.WithTLSConfig(tlsConfig), gomail.WithDialContextFunc(dial)}
 	switch g.config.TLS {
 	case config.SMTPTLSModeTLS:
 		options = append(options, gomail.WithSSL())
@@ -59,10 +78,14 @@ func (g *EmailGatewayImpl) SendSignInCode(ctx context.Context, address, code str
 	if err != nil {
 		return fmt.Errorf("configure SMTP client: %w", err)
 	}
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	if err := client.DialAndSendWithContext(ctx, message); err != nil {
+	smtpClient, err := client.DialToSMTPClientWithContext(ctx)
+	if err != nil {
 		return fmt.Errorf("send sign-in email: %w", err)
 	}
+	if err := client.SendWithSMTPClient(smtpClient, message); err != nil {
+		_ = client.CloseWithSMTPClient(smtpClient)
+		return fmt.Errorf("send sign-in email: %w", err)
+	}
+	_ = client.CloseWithSMTPClient(smtpClient)
 	return nil
 }

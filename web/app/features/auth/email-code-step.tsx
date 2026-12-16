@@ -39,6 +39,7 @@ export function EmailCodeStep({
         We sent a code to <b>{email}</b>. It expires in 10 minutes.
       </p>
       <EmailCodeInput
+        readOnly={busy}
         onChange={onCodeChange}
         onComplete={onSubmitCode}
         value={code}
@@ -72,6 +73,7 @@ export function EmailCodeStep({
         </button>
         <button
           className="inline-flex min-h-11 items-center text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline"
+          disabled={busy}
           onClick={onDifferentEmail}
           type="button"
         >

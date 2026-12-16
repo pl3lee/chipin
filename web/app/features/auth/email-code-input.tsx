@@ -17,13 +17,19 @@ type Props = {
   value: string
   onChange: (value: string) => void
   onComplete: (value: string) => void
+  readOnly?: boolean
 }
 
-export function EmailCodeInput({ value, onChange, onComplete }: Props) {
+export function EmailCodeInput({
+  value,
+  onChange,
+  onComplete,
+  readOnly,
+}: Props) {
   const clean = (next: string) => {
     const digits = cleanSignInCode(next)
     onChange(digits)
-    if (digits.length === 6) onComplete(digits)
+    if (digits.length === 6 && digits !== value) onComplete(digits)
   }
 
   return (
@@ -31,6 +37,7 @@ export function EmailCodeInput({ value, onChange, onComplete }: Props) {
       <FieldLabel htmlFor="email-code">Code</FieldLabel>
       <Input
         autoComplete="one-time-code"
+        readOnly={readOnly}
         id="email-code"
         inputMode="numeric"
         maxLength={6}

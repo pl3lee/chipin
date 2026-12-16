@@ -12,22 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type emailCodesFake struct {
-	address           string
-	sendErr, checkErr error
-}
-
-func (f *emailCodesFake) Send(_ context.Context, address string) (string, error) {
-	f.address = address
-	return address, f.sendErr
-}
-func (f *emailCodesFake) Check(_ context.Context, address, code string) (string, error) {
-	f.address = address
-	return address, f.checkErr
-}
-
 func TestLoginWithEmailResolvesIdentity(t *testing.T) {
-	codes := &emailCodesFake{}
+	codes := new(EmailSignInCodesMock)
 	identities := new(SignInIdentityRepositoryMock)
 	sessions := new(SessionRepositoryMock)
 	personID := uuid.MustParse("0195df03-b401-7000-8000-000000000001")
@@ -35,8 +21,8 @@ func TestLoginWithEmailResolvesIdentity(t *testing.T) {
 		return input.Identity.Provider == domainidentity.ProviderEmail && input.Identity.EmailVerified && input.Identity.EmailAuthoritative && input.NewUser.Name == "ada"
 	})).Return(domainidentity.Resolved{User: domainuser.User{ID: personID, HasIdentity: true}}, nil)
 	sessions.EXPECT().CreateSession(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, input domainsession.Session) (domainsession.Session, error) { return input, nil })
+	codes.EXPECT().Check(mock.Anything, "ada@example.com", "123456").Return("ada@example.com", nil)
 	service := NewAuthService(nil, nil, sessions, nil, identities, nil, domainuser.SignupPolicy{}, 0, nil, codes)
 	_, err := service.LoginWithEmail(context.Background(), LoginWithEmailInput{Email: "ada@example.com", Code: "123456"})
 	require.NoError(t, err)
-	require.Equal(t, "ada@example.com", codes.address)
 }
