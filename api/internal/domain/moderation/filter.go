@@ -33,9 +33,11 @@ var (
 	// brands, and non-English words that merely contain a match intact.
 	detector = goaway.NewProfanityDetector().
 			WithCustomDictionary([]string{
-			"asshole", "bitch", "bullshit", "cocksucker", "cunt", "dickhead", "dumbass", "fag", "faggot",
-			"fuck", "fucked", "fucking", "motherfucker", "nigga", "nigger", "retard", "shit", "shitty",
-			"slut", "twat", "wanker", "whore",
+			"asshole", "assholes", "bitch", "bitches", "bullshit", "cocksucker", "cunt", "cunts",
+			"dickhead", "dickheads", "dumbass", "dumbasses", "faggot", "faggots", "fuck", "fucked",
+			"fucking", "motherfucker", "nigga", "niggas", "nigger", "niggers", "retard", "retarded",
+			"retards", "shit", "shitty", "slut", "sluts", "twat", "twats", "wanker", "wankers", "whore",
+			"whores",
 		}, nil, nil).
 		WithSanitizeLeetSpeak(false).
 		WithSanitizeSpecialCharacters(false).

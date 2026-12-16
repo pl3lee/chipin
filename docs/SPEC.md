@@ -607,9 +607,11 @@ absolute against their own origin before copying or sharing.
 
 ### Shared text moderation
 
-ChipIn masks a small English profanity list on writes. It matches whole words
+ChipIn masks a small English list of profanity, slurs, and clear insults on writes. It matches whole words
 case-insensitively, replaces each matched letter with an asterisk, and preserves
-punctuation, Unicode text, and words that merely contain a match. The dictionary
+punctuation, Unicode text, and words that merely contain a match. Because matching is
+whole-word, the list names each inflected form, and it leaves out words with everyday or
+identity meanings, such as *fag*, *hoe*, *butt*, and *queer*. The dictionary
 lives in `api/internal/domain/moderation/filter.go`. Add new terms there and
 test representative names and product labels before expanding it.
 
