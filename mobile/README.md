@@ -146,8 +146,8 @@ deliberate exceptions:
   such module and records nothing, and the web app replays through its own browser recorder
   instead. Source map uploads are likewise mobile-build-only and opt-in
   (see "Source map uploads" below); no build embeds a telemetry destination.
-- **iOS end-to-end runs** — a native Release build on macOS 26 with Xcode 26.4.1, the
-  toolchain Expo builds SDK 58 with. Xcode 26 rejects `expo-modules-jsi`'s Swift 6
+- **iOS end-to-end runs** — a native Release build on macOS 27 with Xcode 27.2, the
+  toolchain Expo builds SDK 58 with. Swift 6 rejects `expo-modules-jsi`'s concurrency
   code ("sending 'slot' risks causing data races"), so `patches/` carries Expo's own
   fix for it; Expo Go is not used, so the suite exercises the same bundle users get.
 
@@ -604,7 +604,7 @@ start again: the skipped build number does no harm, and App Store Connect accept
 gaps. If it stops during **Submit iOS**, check the submission on
 [expo.dev](https://expo.dev) before starting again.
 
-iOS builds run on GitHub's `macos-26` runner with `eas build --local`. They are
+iOS builds run on GitHub's `xcode-27` runner with `eas build --local`. They are
 free for a public repository and do not count against the Expo build limit.
 Android builds run on EAS. EAS holds signing credentials and remote build
 numbers for both platforms, and still submits both builds.

@@ -73,7 +73,7 @@ jobs:
     name: Build and submit iOS
     needs: check
     if: ${{ needs.check.outputs.platform != 'android' }}
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 180
     environment: mobile-release
     steps:
@@ -117,7 +117,7 @@ jobs:
       - name: Select Xcode
         # Use the Xcode version that e2e-mobile.yml builds and tests the app with.
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.4.1.app
+          sudo xcode-select -s /Applications/Xcode_27.2.app
           xcodebuild -version
 
       - name: Check local iOS build tools

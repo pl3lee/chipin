@@ -1,6 +1,6 @@
 # iPhone screenshots
 
-The five App Store screenshots are captured on an iPhone 17 Pro Max simulator from the local
+The five App Store screenshots are captured on an iPhone 18 Pro Max simulator from the local
 App Review ledger. Android pictures must never stand in for iPhone ones.
 
 ## What App Store Connect asks for
@@ -66,8 +66,8 @@ Upload each folder to its own display size.
 
 ## Manual fallback
 
-On an iPhone, sign in to the official server with **Continue with email** and
-`review@getchipin.app`; enter the six-digit code from App Store Connect where it asks for the
+On an iPhone, sign in to the official server with **Continue with email** and the review address
+given in App Store Connect's App Review information; enter the six-digit code where it asks for the
 password. Set light appearance, enable Do Not Disturb, open Activity once, then capture the five
 screens above with no keyboard, notification, or server address visible. Copy the PNGs into
 `mobile/store/raw/ios/` and run the compose and check commands above.
