@@ -650,7 +650,7 @@ export function ClaimForSheet({
                     accessibilityLabel={`Claim for ${name}`}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: on }}
-                    disabled={pendingItemId !== null}
+                    disabled={pending}
                     key={person.id}
                     onPress={() => onSetClaim(person.id, !on)}
                     style={({ pressed }) => ({
