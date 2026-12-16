@@ -4,7 +4,9 @@ import { useFetcher } from "react-router"
 import { Button } from "~/components/ui/button"
 import { Field, FieldLabel, FieldSet } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
-import { cleanSignInCode, isNewEmailStartResult } from "~/lib/email-sign-in"
+import { isNewEmailStartResult } from "~/lib/email-sign-in"
+import { useEmailCodeCountdown } from "./email-code-input"
+import { EmailCodeStep } from "./email-code-step"
 
 type Props = { invite?: string | null; returnTo?: string }
 type Result = { intent?: string; email?: string; error?: string | null }
@@ -14,7 +16,7 @@ export function EmailSignIn({ invite, returnTo }: Props) {
   const [email, setEmail] = useState("")
   const [code, setCode] = useState("")
   const [step, setStep] = useState<"email" | "code">("email")
-  const [secondsLeft, setSecondsLeft] = useState(0)
+  const { secondsLeft, startCountdown } = useEmailCodeCountdown()
   const [resent, setResent] = useState(false)
   const handledData = useRef<Result | undefined>(undefined)
   const startKind = useRef<"initial" | "resend">("initial")
@@ -28,15 +30,9 @@ export function EmailSignIn({ invite, returnTo }: Props) {
     setEmail(result.email ?? "")
     setCode("")
     setStep("code")
-    setSecondsLeft(60)
+    startCountdown()
     setResent(startKind.current === "resend")
-  }, [fetcher.data])
-
-  useEffect(() => {
-    if (secondsLeft <= 0) return
-    const timer = window.setTimeout(() => setSecondsLeft(secondsLeft - 1), 1000)
-    return () => window.clearTimeout(timer)
-  }, [secondsLeft])
+  }, [fetcher.data, startCountdown])
 
   const start = (kind: "initial" | "resend" = "initial") => {
     startKind.current = kind
@@ -109,75 +105,23 @@ export function EmailSignIn({ invite, returnTo }: Props) {
             submitCode(code)
           }}
         >
-          <FieldSet>
-            <strong>Check your email</strong>
-            <p className="text-muted-foreground text-sm">
-              We sent a code to <b>{email}</b>. It expires in 10 minutes.
-            </p>
-            <Field>
-              <FieldLabel htmlFor="email-code">Code</FieldLabel>
-              <Input
-                autoComplete="one-time-code"
-                id="email-code"
-                inputMode="numeric"
-                maxLength={6}
-                onChange={(event) => {
-                  const value = cleanSignInCode(event.target.value)
-                  setCode(value)
-                  if (value.length === 6) submitCode(value)
-                }}
-                onPaste={(event) => {
-                  event.preventDefault()
-                  const value = cleanSignInCode(
-                    event.clipboardData.getData("text")
-                  )
-                  setCode(value)
-                  if (value.length === 6) submitCode(value)
-                }}
-                value={code}
-              />
-            </Field>
-            {resent && (
-              <p className="text-muted-foreground text-sm">
-                We sent a new code.
-              </p>
-            )}
-            {fetcher.data?.error && (
-              <p className="text-destructive text-sm" role="alert">
-                {fetcher.data.error}
-              </p>
-            )}
-            <Button
-              className="w-full"
-              disabled={busy || code.length !== 6}
-              type="submit"
-            >
-              Sign in
-            </Button>
-            <div className="flex justify-between text-sm">
-              <button
-                className="inline-flex min-h-11 items-center text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
-                disabled={busy || secondsLeft > 0}
-                onClick={() => start("resend")}
-                type="button"
-              >
-                {secondsLeft
-                  ? `Send a new code in 0:${String(secondsLeft).padStart(2, "0")}`
-                  : "Send a new code"}
-              </button>
-              <button
-                className="inline-flex min-h-11 items-center text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline"
-                onClick={() => {
-                  setStep("email")
-                  setCode("")
-                  setResent(false)
-                }}
-                type="button"
-              >
-                Use a different email
-              </button>
-            </div>
-          </FieldSet>
+          <EmailCodeStep
+            busy={busy}
+            code={code}
+            email={email}
+            error={fetcher.data?.error}
+            onCodeChange={setCode}
+            onDifferentEmail={() => {
+              setStep("email")
+              setCode("")
+              setResent(false)
+            }}
+            onResend={() => start("resend")}
+            onSubmitCode={submitCode}
+            resent={resent}
+            secondsLeft={secondsLeft}
+            submitLabel="Sign in"
+          />
         </fetcher.Form>
       )}
     </div>

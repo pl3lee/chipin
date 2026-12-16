@@ -20,6 +20,10 @@ describe("email sign-in helpers", () => {
       "signup_closed",
       "This server is invite-only. You need an invite to create an account.",
     ],
+    [
+      "identity_in_use",
+      "That email already signs in to another ChipIn account.",
+    ],
   ])("maps %s to its words", (key, message) => {
     expect(emailSignInMessage(key)).toBe(message)
   })

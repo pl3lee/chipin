@@ -5,6 +5,7 @@ export type EmailSignInErrorKey =
   | "too_many_attempts"
   | "email_unavailable"
   | "signup_closed"
+  | "identity_in_use"
 
 const messages: Record<EmailSignInErrorKey, string> = {
   invalid_email: "Enter a valid email address.",
@@ -14,6 +15,7 @@ const messages: Record<EmailSignInErrorKey, string> = {
   email_unavailable: "We could not send the email. Try again in a moment.",
   signup_closed:
     "This server is invite-only. You need an invite to create an account.",
+  identity_in_use: "That email already signs in to another ChipIn account.",
 }
 
 export const emailSignInMessage = (key: string | null): string =>
