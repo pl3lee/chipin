@@ -13,7 +13,7 @@ import {
 } from "~/components/ui/dialog"
 import { Field, FieldDescription, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
-import { SettingsSectionLabel } from "~/features/settings/settings-section-label"
+import { SettingsSection } from "~/features/settings/settings-section"
 
 export const DELETE_CONFIRM_WORD = "DELETE"
 
@@ -63,11 +63,10 @@ export function DeleteAccountSection() {
   }
 
   return (
-    <section className="mt-10 border-border border-t pt-6">
-      <SettingsSectionLabel
-        description="Delete your account and sign out everywhere."
-        title="Delete account"
-      />
+    <SettingsSection
+      description="Delete your account and sign out everywhere."
+      title="Delete account"
+    >
       <div className="mt-4">
         <Button
           onClick={() => setOpen(true)}
@@ -146,6 +145,6 @@ export function DeleteAccountSection() {
           </Form>
         </DialogContent>
       </Dialog>
-    </section>
+    </SettingsSection>
   )
 }

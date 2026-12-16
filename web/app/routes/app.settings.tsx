@@ -95,6 +95,7 @@ export default function SettingsRoute() {
         <TabsContent className="mt-6 min-w-0" value="profile">
           <ProfileTab me={me} telemetry={telemetry} />
           <SignInMethodsSection />
+          <DeleteAccountSection />
         </TabsContent>
         <TabsContent className="mt-6" value="agents">
           <AgentsTab origin={origin} />
@@ -106,8 +107,6 @@ export default function SettingsRoute() {
           <RecurringTab />
         </TabsContent>
       </Tabs>
-
-      {activeTab === "profile" ? <DeleteAccountSection /> : null}
 
       <footer className="mt-10 border-border border-t pt-4">
         <LegalLinks />

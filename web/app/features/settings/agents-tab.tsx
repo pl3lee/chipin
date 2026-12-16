@@ -26,7 +26,7 @@ import {
 } from "~/components/ui/dialog"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
-import { SettingsSectionLabel } from "~/features/settings/settings-section-label"
+import { SettingsSection } from "~/features/settings/settings-section"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1OauthConnectionsConnectionId,
@@ -74,8 +74,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
 
   return (
     <>
-      <section>
-        <SettingsSectionLabel title="Connect an agent" />
+      <SettingsSection title="Connect an agent">
         <div className="mt-4 space-y-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
@@ -159,10 +158,9 @@ export function AgentsTab({ origin }: AgentsTabProps) {
             </p>
           </div>
         </div>
-      </section>
+      </SettingsSection>
 
-      <section className="mt-10 border-border border-t pt-6">
-        <SettingsSectionLabel title="Approve a device" />
+      <SettingsSection title="Approve a device">
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
           <Link
             className={cn(
@@ -174,10 +172,9 @@ export function AgentsTab({ origin }: AgentsTabProps) {
             Open device approval
           </Link>
         </div>
-      </section>
+      </SettingsSection>
 
-      <section className="mt-10 border-border border-t pt-6">
-        <SettingsSectionLabel title="Connected agents" />
+      <SettingsSection title="Connected agents">
         <div className="mt-4 space-y-3">
           {connectionsQuery.isPending ? (
             <div className="space-y-2">
@@ -251,7 +248,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
             </ul>
           )}
         </div>
-      </section>
+      </SettingsSection>
 
       <Dialog
         onOpenChange={(open) => {

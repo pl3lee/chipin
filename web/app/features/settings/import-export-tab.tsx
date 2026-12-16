@@ -26,7 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select"
-import { SettingsSectionLabel } from "~/features/settings/settings-section-label"
+import { SettingsSection } from "~/features/settings/settings-section"
 import { errorMessage } from "~/features/shell/error-message"
 import { useGetV1Groups, useGetV1Me } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
@@ -202,8 +202,7 @@ export function ImportExportTab() {
 
   return (
     <>
-      <section>
-        <SettingsSectionLabel title="Import from Splitwise" />
+      <SettingsSection title="Import from Splitwise">
         <div className="mt-4 space-y-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <label
@@ -417,10 +416,9 @@ export function ImportExportTab() {
             </div>
           </div>
         )}
-      </section>
+      </SettingsSection>
 
-      <section className="mt-10 border-border border-t pt-6">
-        <SettingsSectionLabel title="Export" />
+      <SettingsSection title="Export">
         <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
           <label className="font-medium text-sm sm:w-32" htmlFor="export-group">
             From
@@ -457,7 +455,7 @@ export function ImportExportTab() {
             Export CSV
           </a>
         </div>
-      </section>
+      </SettingsSection>
     </>
   )
 }

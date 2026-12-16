@@ -25,6 +25,7 @@ import { Field, FieldError, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import { ReplayConsentSection } from "~/features/settings/replay-consent-section"
+import { SettingsSection } from "~/features/settings/settings-section"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   type CurrentPerson,
@@ -117,7 +118,7 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
 
   return (
     <>
-      <section>
+      <SettingsSection>
         <form
           className="flex max-w-md flex-col gap-5"
           onSubmit={(event) => {
@@ -178,8 +179,8 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
             )}
           </div>
         </form>
-        <ReplayConsentSection meId={me.id} telemetry={telemetry} />
-      </section>
+      </SettingsSection>
+      <ReplayConsentSection meId={me.id} telemetry={telemetry} />
       <AlertDialog
         onOpenChange={(next) => {
           setDiscardOpen(next)

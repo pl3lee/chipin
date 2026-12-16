@@ -8,6 +8,7 @@ import { Money } from "~/components/money"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
+import { SettingsSection } from "~/features/settings/settings-section"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1RecurringByScheduleId,
@@ -35,9 +36,9 @@ export function RecurringTab() {
   }
 
   return (
-    <section>
+    <SettingsSection>
       {recurringQuery.isPending ? (
-        <div className="mt-4 space-y-2">
+        <div className="space-y-2">
           {[0, 1].map((row) => (
             <div className="flex items-center gap-3" key={row}>
               <Skeleton className="size-8 rounded-[9px]" />
@@ -105,6 +106,6 @@ export function RecurringTab() {
           ))}
         </ul>
       )}
-    </section>
+    </SettingsSection>
   )
 }

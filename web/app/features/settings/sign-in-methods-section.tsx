@@ -23,7 +23,7 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog"
 import { Skeleton } from "~/components/ui/skeleton"
-import { SettingsSectionLabel } from "~/features/settings/settings-section-label"
+import { SettingsSection } from "~/features/settings/settings-section"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1MeSignInMethodsProvider,
@@ -161,16 +161,11 @@ export function SignInMethodsSection() {
   }
 
   return (
-    <section
-      aria-labelledby="sign-in-methods-heading"
-      className="mt-10 border-border border-t pt-6"
+    <SettingsSection
+      description="Every way you can sign in to this ChipIn account."
+      headingId="sign-in-methods-heading"
+      title="Sign-in methods"
     >
-      <SettingsSectionLabel
-        description="Every way you can sign in to this ChipIn account."
-        headingId="sign-in-methods-heading"
-        title="Sign-in methods"
-      />
-
       {methodsQuery.isPending ? (
         <div className="mt-4 space-y-2">
           {[0, 1].map((row) => (
@@ -306,6 +301,6 @@ export function SignInMethodsSection() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </section>
+    </SettingsSection>
   )
 }
