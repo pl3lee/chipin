@@ -119,7 +119,6 @@ export const balancesAlreadyInCurrency = (
   )
 }
 
-/** The notice shown when every non-zero balance is already in the picked currency. */
 export const conversionAlreadyInCurrencyNotice = (currency: string): string =>
   `These balances are already in ${currencyPluralName(normalizeCurrency(currency))}. Pick another currency to convert them.`
 

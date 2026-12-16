@@ -199,7 +199,10 @@ export function ConvertDialog({
                 </span>
                 <CurrencyCombobox
                   label="Target currency"
-                  onChange={setTarget}
+                  onChange={(next) => {
+                    setTarget(next)
+                    setStep("currency")
+                  }}
                   value={target}
                 />
               </div>

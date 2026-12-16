@@ -74,7 +74,7 @@ export default function ConvertScreen() {
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const groupQuery = useGetV1GroupsByGroupId(groupId, {
-    query: { subscribed },
+    query: { enabled: groupId !== "", subscribed },
   })
   const friendBalanceQuery = useGetV1FriendsByPersonIdBalance(personId, {
     query: { enabled: personId !== "", subscribed },
