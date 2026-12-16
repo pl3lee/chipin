@@ -6,6 +6,7 @@ import {
   conversionPreviewNote,
   conversionRateLine,
   conversionToastMessage,
+  debtBalances,
 } from "@chipin/core/conversion"
 import { todayISO } from "@chipin/core/date"
 import { isRetryableError } from "@chipin/core/errors"
@@ -102,9 +103,7 @@ export default function ConvertScreen() {
   const scopeBalances: readonly MoneyBody[] =
     personId !== ""
       ? (friendBalance?.direct ?? [])
-      : (groupBalances?.members ?? []).flatMap(
-          (member) => member.balances ?? []
-        )
+      : debtBalances(groupBalances?.debts)
   const balancesLoaded =
     personId !== ""
       ? friendBalanceQuery.data !== undefined || friendBalanceQuery.isError
@@ -223,7 +222,6 @@ export default function ConvertScreen() {
               alreadyInCurrency ||
               !balancesLoaded ||
               preview === null ||
-              legs.length === 0 ||
               !previewQuery.isSuccess ||
               previewQuery.isFetching
             }
@@ -269,11 +267,11 @@ export default function ConvertScreen() {
         />
       ) : null}
 
-      {previewQuery.isLoading && !loading ? (
+      {previewQuery.isLoading && !loading && !alreadyInCurrency ? (
         <ConversionPreviewSkeleton />
       ) : null}
 
-      {previewQuery.error ? (
+      {previewQuery.error && !alreadyInCurrency ? (
         <Notice
           message={describeError(previewQuery.error)}
           onRetry={

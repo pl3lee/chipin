@@ -1,4 +1,4 @@
-import { hasNonZeroBalance, toConvertedAmount } from "@chipin/core/conversion"
+import { canConvertBalances, toConvertedAmount } from "@chipin/core/conversion"
 import {
   friendBalanceLines,
   friendBalanceSentenceParts,
@@ -166,7 +166,7 @@ export default function FriendScreen() {
     isError: expensesQuery.isError,
   })
   const person = body?.person
-  const canConvertDirect = hasNonZeroBalance(body?.direct)
+  const canConvertDirect = canConvertBalances(body?.direct)
   const lines = body ? friendBalanceLines(body) : []
   const firstName = person ? friendShortName(person) : ""
   const sentenceParts = friendBalanceSentenceParts(

@@ -90,6 +90,7 @@ export function ConvertDialog({
   }, [defaultCurrency, open])
 
   const alreadyInCurrency = balancesAlreadyInCurrency(balances, target)
+  const visibleStep: Step = alreadyInCurrency ? "currency" : step
   const preview = useGetV1ConversionsPreview(
     conversionScopeParams(scope, target),
     {
@@ -190,7 +191,7 @@ export function ConvertDialog({
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-          {step === "currency" ? (
+          {visibleStep === "currency" ? (
             <div className="space-y-3">
               <div className="space-y-1">
                 <span className="block text-muted-foreground text-xs">
@@ -267,7 +268,7 @@ export function ConvertDialog({
 
         <DialogFooter className="shrink-0 flex-col border-border border-t px-5 py-3 sm:flex-col">
           <div className="flex flex-row flex-wrap justify-end gap-2">
-            {step === "currency" ? (
+            {visibleStep === "currency" ? (
               <>
                 <Button onClick={onClose} type="button" variant="outline">
                   Cancel

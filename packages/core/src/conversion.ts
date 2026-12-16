@@ -4,6 +4,7 @@ import type {
   ConversionMoney,
   ConversionRate,
   ConvertedBalancesBody,
+  DebtBody,
   LegBody,
   MoneyBody,
 } from "./generated/model"
@@ -89,10 +90,19 @@ export const conversionRateLine = (
 export const conversionPreviewNote =
   "No money moves. Past expenses keep their currency. You can undo this."
 
-/** True when any balance is non-zero, so a conversion entry point should show. */
-export const hasNonZeroBalance = (
+/** True when any balance is non-zero, so a conversion should be offered. */
+export const canConvertBalances = (
   balances: readonly MoneyBody[] | null | undefined
 ): boolean => (balances ?? []).some((balance) => balance.amount_minor !== 0)
+
+/** The balances a group conversion moves: one money entry per group debt. */
+export const debtBalances = (
+  debts: readonly DebtBody[] | null | undefined
+): MoneyBody[] =>
+  (debts ?? []).map((debt) => ({
+    amount_minor: debt.amount_minor,
+    currency: debt.currency,
+  }))
 
 /** True when a non-zero balance exists and every non-zero balance is already in the given currency, compared without regard to letter case. */
 export const balancesAlreadyInCurrency = (

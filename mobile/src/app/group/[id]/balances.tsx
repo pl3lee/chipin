@@ -1,4 +1,4 @@
-import { hasNonZeroBalance } from "@chipin/core/conversion"
+import { canConvertBalances, debtBalances } from "@chipin/core/conversion"
 import {
   GROUP_UNAVAILABLE_ACTION,
   GROUP_UNAVAILABLE_BODY,
@@ -65,11 +65,7 @@ export default function GroupBalancesScreen() {
     group !== undefined &&
     group !== null &&
     balancesSection.state === "ready" &&
-    hasNonZeroBalance(
-      (balancesSection.data.members ?? []).flatMap(
-        (member) => member.balances ?? []
-      )
-    )
+    canConvertBalances(debtBalances(balancesSection.data.debts))
 
   if (unavailable) {
     return (

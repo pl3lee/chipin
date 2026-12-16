@@ -4,6 +4,7 @@ import {
   balancesAlreadyInCurrency,
   type ConversionLegAmount,
   type ConversionLegScope,
+  canConvertBalances,
   conversionActivityLine,
   conversionAlreadyInCurrencyNotice,
   conversionDirectionLabels,
@@ -12,7 +13,7 @@ import {
   conversionRateLine,
   conversionRateText,
   conversionToastMessage,
-  hasNonZeroBalance,
+  debtBalances,
   visibleConversionLegs,
 } from "./conversion"
 import type {
@@ -381,21 +382,21 @@ describe("conversionRateLine", () => {
   })
 })
 
-describe("hasNonZeroBalance", () => {
+describe("canConvertBalances", () => {
   it("is true when any balance is non-zero, in any currency", () => {
-    expect(hasNonZeroBalance([balance("USD", 100)])).toBe(true)
-    expect(hasNonZeroBalance([balance("USD", 0), balance("EUR", -500)])).toBe(
+    expect(canConvertBalances([balance("USD", 100)])).toBe(true)
+    expect(canConvertBalances([balance("USD", 0), balance("EUR", -500)])).toBe(
       true
     )
   })
 
   it("is false when every balance is zero or the list is empty", () => {
-    expect(hasNonZeroBalance([balance("USD", 0), balance("EUR", 0)])).toBe(
+    expect(canConvertBalances([balance("USD", 0), balance("EUR", 0)])).toBe(
       false
     )
-    expect(hasNonZeroBalance([])).toBe(false)
-    expect(hasNonZeroBalance(null)).toBe(false)
-    expect(hasNonZeroBalance(undefined)).toBe(false)
+    expect(canConvertBalances([])).toBe(false)
+    expect(canConvertBalances(null)).toBe(false)
+    expect(canConvertBalances(undefined)).toBe(false)
   })
 })
 
@@ -425,6 +426,21 @@ describe("balancesAlreadyInCurrency", () => {
     expect(balancesAlreadyInCurrency([], "USD")).toBe(false)
     expect(balancesAlreadyInCurrency([balance("USD", 0)], "USD")).toBe(false)
     expect(balancesAlreadyInCurrency(null, "USD")).toBe(false)
+  })
+})
+
+describe("debtBalances", () => {
+  it("turns a zero-net EUR debt cycle into balances that can convert to USD", () => {
+    const a = person("a", "A")
+    const b = person("b", "B")
+    const c = person("c", "C")
+    const list = debtBalances([
+      { amount_minor: 1000, currency: "EUR", from: a, to: b },
+      { amount_minor: 1000, currency: "EUR", from: b, to: c },
+      { amount_minor: 1000, currency: "EUR", from: c, to: a },
+    ])
+    expect(canConvertBalances(list)).toBe(true)
+    expect(balancesAlreadyInCurrency(list, "USD")).toBe(false)
   })
 })
 

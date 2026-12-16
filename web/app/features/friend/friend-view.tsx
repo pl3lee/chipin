@@ -1,4 +1,4 @@
-import { hasNonZeroBalance, toConvertedAmount } from "@chipin/core/conversion"
+import { canConvertBalances, toConvertedAmount } from "@chipin/core/conversion"
 import {
   friendBalanceClaims,
   friendBalanceSentenceParts,
@@ -286,7 +286,7 @@ export function FriendView() {
               <MoreHorizontal />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {hasNonZeroBalance(body.direct) ? (
+              {canConvertBalances(body.direct) ? (
                 <DropdownMenuItem onClick={() => setConvertOpen(true)}>
                   <ArrowLeftRight />
                   Convert balances

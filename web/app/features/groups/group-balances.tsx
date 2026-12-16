@@ -1,6 +1,7 @@
 import {
   type ConvertedAmount,
-  hasNonZeroBalance,
+  canConvertBalances,
+  debtBalances,
   toConvertedAmount,
 } from "@chipin/core/conversion"
 import type { GroupBalancesResponseBody } from "@chipin/core/generated/model"
@@ -180,7 +181,7 @@ export function GroupBalances({
   const [remindingId, setRemindingId] = useState<string | null>(null)
   const [convertOpen, setConvertOpen] = useState(false)
   const members = balances.members ?? []
-  const scopeBalances = members.flatMap((member) => member.balances ?? [])
+  const scopeBalances = debtBalances(balances.debts)
   const debts = toDebtLines(balances.debts)
   const simplified = balances.simplified
 
@@ -206,7 +207,7 @@ export function GroupBalances({
           <h2 className="font-heading font-semibold text-lg tracking-tight">
             Balances
           </h2>
-          {hasNonZeroBalance(scopeBalances) ? (
+          {canConvertBalances(scopeBalances) ? (
             <Button
               onClick={() => setConvertOpen(true)}
               size="sm"
