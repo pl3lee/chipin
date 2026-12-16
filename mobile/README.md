@@ -146,8 +146,8 @@ deliberate exceptions:
   such module and records nothing, and the web app replays through its own browser recorder
   instead. Source map uploads are likewise mobile-build-only and opt-in
   (see "Source map uploads" below); no build embeds a telemetry destination.
-- **iOS end-to-end runs** — a native Release build on macOS 27 with Xcode 27.2, the
-  toolchain Expo builds SDK 58 with. Swift 6 rejects `expo-modules-jsi`'s concurrency
+- **iOS end-to-end runs** — a native Release build on macOS 27 with Xcode 27.2. Swift 6 rejects
+  `expo-modules-jsi`'s concurrency
   code ("sending 'slot' risks causing data races"), so `patches/` carries Expo's own
   fix for it; Expo Go is not used, so the suite exercises the same bundle users get.
 
