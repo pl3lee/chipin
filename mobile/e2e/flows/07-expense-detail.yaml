@@ -220,7 +220,14 @@ tags: [expenses]
     file: ../subflows/down.yaml
     env:
       TARGET: "Show history(, .)?"
+- waitForAnimationToEnd
 - tapOn: "Show history(, .)?"
+- runFlow:
+    when:
+      visible: "Show history"
+    commands:
+      - tapOn: "Show history"
+      - waitForAnimationToEnd
 - runFlow:
     file: ../subflows/down.yaml
     env:

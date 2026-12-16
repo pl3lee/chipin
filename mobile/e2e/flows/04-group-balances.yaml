@@ -156,4 +156,12 @@ tags: [groups]
       ROW: "debt-line"
       NAME: "You owe Alex Chen"
       VALUE: "[$]780[.]31"
-- assertNotVisible: "Convert balances"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Convert balances"
+- tapOn: "Convert balances"
+- extendedWaitUntil:
+    visible: "These balances are already in US dollars[.] Pick another currency to convert them[.]"
+    timeout: 20000
+- assertVisible: "These balances are already in US dollars[.] Pick another currency to convert them[.]"

@@ -126,7 +126,16 @@ tags: [currency]
       NAME: "You"
       VALUE: "owe [$]760[.]31"
 - assertNotVisible: "are owed €16[.]00"
-- assertNotVisible: "Convert balances"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Convert balances"
+- tapOn: "Convert balances"
+- extendedWaitUntil:
+    visible: "These balances are already in US dollars[.] Pick another currency to convert them[.]"
+    timeout: 20000
+- assertVisible: "These balances are already in US dollars[.] Pick another currency to convert them[.]"
+- runFlow: ../subflows/back.yaml
 - runFlow: ../subflows/back.yaml
 - runFlow:
     file: ../subflows/top.yaml

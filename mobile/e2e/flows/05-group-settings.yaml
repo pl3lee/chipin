@@ -109,10 +109,21 @@ tags: [groups]
       TARGET: "Copy"
 - tapOn:
     text: "Copy"
+    retryTapIfNoChange: false
     waitToSettleTimeoutMs: 500
-- extendedWaitUntil:
-    visible: "Invite link copied[.]"
-    timeout: 20000
+
+# The toast fades before Maestro can assert it on a slow emulator, so prove
+# the copy by its lasting effect: the clipboard now holds the invite link.
+# Paste it into the people search field, which keeps the pasted text.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Search or add people"
+- tapOn: "Search people"
+- pasteText
+- assertVisible: ".*/join/[A-Za-z0-9_-]+"
+- eraseText: 100
+- hideKeyboard
 
 # Sharing hands the link to the platform sheet, which Maestro can only drive
 # by dismissing it again; the link itself is the app's half of the job.
