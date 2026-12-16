@@ -14,9 +14,10 @@ func TestMask(t *testing.T) {
 		fields string
 	}{
 		{"case and punctuation", "SHIT! Fuck, shit.", "****! ****, ****.", "comment"},
-		{"real names and products", "Dick Johnson, Scunthorpe, Bass Pro Shops, Assassin's Creed", "Dick Johnson, Scunthorpe, Bass Pro Shops, Assassin's Creed", ""},
+		{"names, products, and everyday words", "Dick Johnson, Scunthorpe, Bass Pro Shops, Assassin's Creed, jerk chicken, garden hoe, pork butt, fags and milk, Naked juice, Queer Eye", "Dick Johnson, Scunthorpe, Bass Pro Shops, Assassin's Creed, jerk chicken, garden hoe, pork butt, fags and milk, Naked juice, Queer Eye", ""},
 		{"Unicode", "José 🌶: SHIT; 加点酱. shít shıт", "José 🌶: ****; 加点酱. shít shıт", "comment"},
 		{"masked text", "Already ****.", "Already ****.", ""},
+		{"slurs and insults", "Faggots, dumbass, retarded. Twat whores slut wankers dickhead motherfuckers", "*******, *******, ********. **** ****** **** ******* ******** *************", "comment"},
 		{"word boundaries", "bullshit (fuck) godmotherfucker", "******** (****) godmotherfucker", "comment"},
 	}
 	for _, test := range tests {

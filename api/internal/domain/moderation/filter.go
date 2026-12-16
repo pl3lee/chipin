@@ -32,11 +32,18 @@ var (
 	// Use a conservative English dictionary. Whole-word matching leaves names,
 	// brands, and non-English words that merely contain a match intact.
 	detector = goaway.NewProfanityDetector().
-			WithCustomDictionary([]string{"asshole", "bitch", "bullshit", "cocksucker", "cunt", "fuck", "fucked", "fucking", "motherfucker", "shit", "shitty"}, nil, nil).
-			WithSanitizeLeetSpeak(false).
-			WithSanitizeSpecialCharacters(false).
-			WithSanitizeAccents(false).
-			WithExactWord(true)
+			WithCustomDictionary([]string{
+			"asshole", "assholes", "bastard", "bastards", "biatch", "bitch", "bitches", "bitching",
+			"bullshit", "cocksucker", "cocksuckers", "cunt", "cunts", "dickhead", "dickheads",
+			"douchebag", "douchebags", "dumbass", "dumbasses", "faggot", "faggots", "fuck", "fucked",
+			"fucker", "fuckers", "fucking", "fucks", "motherfucker", "motherfuckers", "nigga", "niggas",
+			"nigger", "niggers", "niggu", "retard", "retarded", "retards", "shit", "shits", "shitty",
+			"slut", "sluts", "twat", "twats", "wanker", "wankers", "whore", "whores",
+		}, nil, nil).
+		WithSanitizeLeetSpeak(false).
+		WithSanitizeSpecialCharacters(false).
+		WithSanitizeAccents(false).
+		WithExactWord(true)
 )
 
 type changesKey struct{}
