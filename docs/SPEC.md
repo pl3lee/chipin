@@ -458,8 +458,9 @@ blocks the deletion and a token is not lost with the identity row.
 A person signs in by proving an address: the server mails a six-digit **sign-in code** to it and
 the person types the code back. The server sends mail over SMTP only, so any mail provider or a
 relay of the operator's own works. Email sign-in exists only when the server sets `SMTP_HOST`:
-without it `auth_providers` has no `email` and every route in this section, including the
-Settings routes under "Sign-in methods", answers 404 `not_found`.
+without it `auth_providers` has no `email`, every route in this section answers 404 `not_found`,
+and the Settings routes under "Sign-in methods" answer 403 `not_available` as for any provider the
+server does not offer.
 
 | Setting | Meaning |
 | --- | --- |
@@ -600,7 +601,8 @@ as hidden rather than as the relay address.
   address, whichever route issued it), the same limits and the same answers. It is refused with
   409 `already_connected` before anything is mailed when the person already has an email identity.
 - `POST /v1/me/sign-in-methods/email/verify` `{ email, code }` → 204. Checks the code exactly as
-  `POST /v1/auth/email/verify` does (`invalid_code`, `code_expired`), spends it, and adds the
+  `POST /v1/auth/email/verify` does, except that a wrong code is 422 `invalid_code` (a 401 on a
+  signed-in route means the session ended), spends it, and adds the
   identity `(email, <the address>)` to the signed-in person, nothing else: the person's own email,
   name and placeholders are untouched. 409 `identity_in_use` when another person holds that email
   identity (the code is spent), 409 `already_connected` when this person already has one.
@@ -634,7 +636,7 @@ identity on the same person is a success that changes nothing.
 | 409 `already_connected` | the person already signs in with that provider |
 | 409 `last_sign_in_method` | disconnecting it would leave no Google, Apple or email identity |
 | 422 `invalid_credentials` | the app's own Apple sheet returned a credential Apple rejected |
-| 401 `invalid_code`, 410 `code_expired` | an email connect's code, as in "Email sign-in" |
+| 422 `invalid_code`, 410 `code_expired` | an email connect's code is wrong, or expired as in "Email sign-in" |
 | 403 `connect_mismatch` | the code was issued for a different person; the code is spent |
 | 410 `connect_expired` | the connect intent or the code expired, or the code was already used |
 | 403 `not_available` | the App Review person, or a provider this server does not offer |
