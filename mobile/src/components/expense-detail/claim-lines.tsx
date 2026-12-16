@@ -560,10 +560,10 @@ export function ClaimForSheet({
   const { colors } = useTheme()
   const { height } = useWindowDimensions()
   const claimed = new Set(item ? linePeople(item) : [])
-  const everyoneDisabled =
-    loading ||
-    pendingItemId !== null ||
-    !people.some((person) => !claimed.has(person.id))
+  const pending = pendingItemId !== null
+  const everyoneClaimed = !people.some((person) => !claimed.has(person.id))
+  const everyoneDimmed = loading || everyoneClaimed
+  const everyoneDisabled = everyoneDimmed || pending
   const claimForRow = {
     alignItems: "center",
     backgroundColor: colors.card,
@@ -618,7 +618,7 @@ export function ClaimForSheet({
                 onPress={onSplitAmongEveryone}
                 style={({ pressed }) => ({
                   ...claimForRow,
-                  opacity: everyoneDisabled || pressed ? 0.6 : 1,
+                  opacity: everyoneDimmed || pressed ? 0.6 : 1,
                 })}
               >
                 <View
