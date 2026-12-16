@@ -549,20 +549,24 @@ submits it for Beta App Review, because EAS itself adds only the internal group.
 `mobile/scripts/testflight-publish.mjs` waits for Apple to process the build,
 then makes both calls with the App Store Connect key from step 9 below.
 
-Each production iOS run uploads its signed IPA as the `ChipIn-ipa-<attempt>`
-artifact for 7 days. Preview iOS runs upload nothing: an ad hoc IPA lists the
-testers' device IDs, and artifacts in a public repository are readable by
-anyone signed in to GitHub. A CI preview iOS run proves the build only. To
-install a preview on a device, run a preview build by hand on EAS using the
-commands in [The EAS CLI](#the-eas-cli).
+Each iOS run uploads its signed IPA as the `ChipIn-ipa-<attempt>` artifact for
+7 days unless its provisioning profile lists devices, as an ad hoc build such
+as preview does. An ad hoc IPA lists the testers' device IDs, and artifacts in
+a public repository are readable by anyone signed in to GitHub. A CI preview
+iOS run proves the build only. To install a preview on a device, run a preview
+build by hand on EAS using the commands in [The EAS CLI](#the-eas-cli).
 
 If `eas submit` fails, do not use **Re-run job**: it builds again and takes a
 new build number. First check the submission on [expo.dev](https://expo.dev) and
 the build in App Store Connect. If the upload did not reach Apple, download the
-run's `ChipIn-ipa-<attempt>` artifact and, from `mobile/`, submit it:
+run's `ChipIn-ipa-<attempt>` artifact. From a checkout of the release commit,
+export `EAS_PROJECT_ID` and `EXPO_OWNER` as in [The EAS CLI](#the-eas-cli), and
+log in to EAS with `npx eas-cli@27.11.0 login` or set `EXPO_TOKEN`. Then, from
+`mobile/`, submit it:
 
 ```bash
-npx eas-cli@27.11.0 submit --platform ios --profile production --path <path to ChipIn.ipa> --non-interactive
+export EAS_PROJECT_ID=<project id> EXPO_OWNER=<account>
+npx eas-cli@27.11.0 submit --platform ios --profile production --path "$HOME/Downloads/ChipIn.ipa" --non-interactive
 ```
 
 Then run `testflight-publish.mjs` by hand from the repository root with the

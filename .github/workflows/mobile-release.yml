@@ -136,11 +136,15 @@ jobs:
           set -euo pipefail
           eas build --platform ios --profile "$RELEASE_PROFILE" --local --non-interactive --output "$RUNNER_TEMP/ChipIn.ipa"
 
-      - name: Read iOS build number
+      - name: Read the iOS build
         id: build-number
         run: |
           set -euo pipefail
-          plist="$(unzip -Z1 "$RUNNER_TEMP/ChipIn.ipa" | grep -E '^Payload/[^/]+\.app/Info\.plist$')"
+          plist="$(unzip -Z1 "$RUNNER_TEMP/ChipIn.ipa" | grep -E '^Payload/[^/]+\.app/Info\.plist$' || true)"
+          if [ -z "$plist" ]; then
+            echo 'IPA has no Payload/<app>.app/Info.plist' >&2
+            exit 1
+          fi
           build_number="$(unzip -p "$RUNNER_TEMP/ChipIn.ipa" "$plist" | plutil -extract CFBundleVersion raw -)"
           if [ -z "$build_number" ]; then
             echo "IPA has no CFBundleVersion" >&2
@@ -148,9 +152,18 @@ jobs:
           fi
           echo "iOS build number: $build_number"
           echo "number=$build_number" >> "$GITHUB_OUTPUT"
+          profile="${plist%Info.plist}embedded.mobileprovision"
+          profile_text="$(unzip -p "$RUNNER_TEMP/ChipIn.ipa" "$profile" | LC_ALL=C tr -d '\000')"
+          if printf '%s' "$profile_text" | grep -q '<key>ProvisionedDevices</key>'; then
+            echo "iOS provisioning profile lists devices; skipping IPA upload"
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "iOS provisioning profile has no device list; uploading IPA"
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload iOS build
-        if: ${{ needs.check.outputs.profile == 'production' }}
+        if: ${{ steps.build-number.outputs.upload == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ChipIn-ipa-${{ github.run_attempt }}
