@@ -17,6 +17,16 @@ func TestLoadSignupSettings(t *testing.T) {
 	require.Equal(t, domainuser.SignupAllowlist{"someone@example.com", "@home.example.com"}, cfg.SignupAllowedEmails)
 }
 
+func TestLoadReportWebhookURL(t *testing.T) {
+	t.Setenv("REPORT_WEBHOOK_URL", "https://reports.example.test/hook")
+	cfg, err := Load()
+	require.NoError(t, err)
+	require.Equal(t, "https://reports.example.test/hook", cfg.ReportWebhookURL)
+	t.Setenv("REPORT_WEBHOOK_URL", "ftp://reports.example.test/hook")
+	_, err = Load()
+	require.Error(t, err)
+}
+
 func TestLoadDefaultsToOpenSignup(t *testing.T) {
 	t.Setenv("SIGNUP_MODE", "")
 	t.Setenv("SIGNUP_ALLOWED_EMAILS", "")

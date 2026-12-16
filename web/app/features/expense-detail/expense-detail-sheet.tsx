@@ -31,6 +31,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
 import { Input } from "~/components/ui/input"
@@ -51,6 +52,8 @@ import {
 import { ConversionDetail } from "~/features/conversion/conversion-detail"
 import { useOptionalExpenseEditor } from "~/features/expense-editor/editor-context"
 import { isClaimChecklist } from "~/features/expenses/item-claims"
+import { BlockPersonDialog } from "~/features/people/block-person-dialog"
+import { ReportDialog } from "~/features/people/report-dialog"
 import { useOptionalSettleUp } from "~/features/settle-up/settle-up-context"
 import { errorMessage } from "~/features/shell/error-message"
 import {
@@ -262,6 +265,15 @@ function ExpenseDetail({
   const settleUp = useOptionalSettleUp()
   const queryClient = useQueryClient()
   const [commentDraft, setCommentDraft] = useState("")
+  const [reportTarget, setReportTarget] = useState<{
+    id: string
+    kind: "expense" | "comment"
+    title: string
+    reportedName?: string
+  } | null>(null)
+  const [blocking, setBlocking] = useState<{ id: string; name: string } | null>(
+    null
+  )
   const [showHistory, setShowHistory] = useState(false)
   const [optimisticComments, setOptimisticComments] = useState<CommentBody[]>(
     []
@@ -391,8 +403,8 @@ function ExpenseDetail({
               <SheetTitle className="line-clamp-2 min-w-0 flex-1 break-words text-xl">
                 {payment ? payment.title : expense.description}
               </SheetTitle>
-              {!deleted ? (
-                <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1">
+                {!deleted ? (
                   <Button
                     className="min-h-11 px-2 sm:h-8"
                     disabled={!editor || menuLocked}
@@ -405,34 +417,36 @@ function ExpenseDetail({
                     <span className="hidden sm:inline">Edit</span>
                     <span className="sr-only sm:hidden">Edit</span>
                   </Button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          aria-label="More actions"
-                          className="size-11 sm:size-8"
-                          disabled={menuLocked}
-                          size="icon-sm"
-                          type="button"
-                          variant="ghost"
-                        />
-                      }
-                    >
-                      <MoreHorizontal />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      {!isPayment ? (
-                        <DropdownMenuItem
-                          disabled={!editor}
-                          onClick={() => {
-                            // Keeps the source in the URL so browser Back returns to it.
-                            editor?.open({ duplicateOfId: expense.id })
-                          }}
-                        >
-                          <Copy />
-                          Duplicate
-                        </DropdownMenuItem>
-                      ) : null}
+                ) : null}
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        aria-label="More actions"
+                        className="size-11 sm:size-8"
+                        disabled={menuLocked}
+                        size="icon-sm"
+                        type="button"
+                        variant="ghost"
+                      />
+                    }
+                  >
+                    <MoreHorizontal />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {!deleted && !isPayment ? (
+                      <DropdownMenuItem
+                        disabled={!editor}
+                        onClick={() => {
+                          // Keeps the source in the URL so browser Back returns to it.
+                          editor?.open({ duplicateOfId: expense.id })
+                        }}
+                      >
+                        <Copy />
+                        Duplicate
+                      </DropdownMenuItem>
+                    ) : null}
+                    {!deleted ? (
                       <DropdownMenuItem
                         className="text-destructive"
                         onClick={() => void deleteExpenseWithUndo()}
@@ -440,10 +454,22 @@ function ExpenseDetail({
                         <Trash2 />
                         Delete
                       </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              ) : null}
+                    ) : null}
+                    {!deleted ? <DropdownMenuSeparator /> : null}
+                    <DropdownMenuItem
+                      onClick={() =>
+                        setReportTarget({
+                          id: expense.id,
+                          kind: "expense",
+                          title: "Report expense",
+                        })
+                      }
+                    >
+                      Report
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
             <SheetDescription className="mt-1 break-words">
               {formatDate(expense.date)}
@@ -735,6 +761,49 @@ function ExpenseDetail({
                     <Trash2 />
                   </Button>
                 ) : null}
+                {comment.author.id !== meId &&
+                !comment.id.startsWith("optimistic-") ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          aria-label="Comment actions"
+                          className="size-11 sm:size-7"
+                          size="icon-sm"
+                          variant="ghost"
+                        />
+                      }
+                    >
+                      <MoreHorizontal />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onClick={() =>
+                          setReportTarget({
+                            id: comment.id,
+                            kind: "comment",
+                            title: "Report comment",
+                            reportedName: displayName(comment.author, meId),
+                          })
+                        }
+                      >
+                        Report comment
+                      </DropdownMenuItem>
+                      {!comment.author.is_deleted ? (
+                        <DropdownMenuItem
+                          onClick={() =>
+                            setBlocking({
+                              id: comment.author.id,
+                              name: displayName(comment.author, meId),
+                            })
+                          }
+                        >
+                          Block {displayName(comment.author, meId)}
+                        </DropdownMenuItem>
+                      ) : null}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : null}
               </div>
             ))}
           </div>
@@ -829,6 +898,28 @@ function ExpenseDetail({
           </section>
         ) : null}
       </SheetBody>
+      {reportTarget ? (
+        <ReportDialog
+          kind={reportTarget.kind}
+          onOpenChange={(open) => {
+            if (!open) setReportTarget(null)
+          }}
+          open
+          targetId={reportTarget.id}
+          title={reportTarget.title}
+          reportedName={reportTarget.reportedName}
+        />
+      ) : null}
+      {blocking ? (
+        <BlockPersonDialog
+          name={blocking.name}
+          onOpenChange={(open) => {
+            if (!open) setBlocking(null)
+          }}
+          open
+          personId={blocking.id}
+        />
+      ) : null}
     </div>
   )
 }

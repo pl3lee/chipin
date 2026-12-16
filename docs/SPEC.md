@@ -60,6 +60,18 @@ This file is the contract between the API, the web app and the MCP server. The s
   Any later write that puts both on one live expense or payment (a new one, an edit, a claimed
   line or a restore) makes them friends again.
 - A group can be deleted only by a current member when every member's balance is zero.
+- A block between two people (either one blocked the other, see "Blocks") stops new contact
+  between them: neither can add the other to a group, join a group by invite while the other is a
+  current member, befriend the other, or put both on a direct expense they were not both on
+  before. Each answers 409 `person_blocked`. Groups they already share, their balances, group
+  expenses in those groups and payments between them keep working, so both can still settle up.
+  Accepting an invite to a group the caller is already in returns the group, with no block check.
+  A recurring direct expense skips each occurrence while a block stands between any two of its
+  people; the schedule stays and resumes after an unblock. Claiming a placeholder is checked
+  against the group's live members only: the placeholder's friendships and direct expenses move
+  to the claimer as they are. These rules cover what the two people do themselves: a third person
+  can still put both in one group, which then works like any shared group (and befriends them, as
+  a shared group does), while each stays hidden from the other's people search.
 
 ## Deleted persons
 
@@ -74,8 +86,8 @@ else therefore stays exactly as it was, and the other side can still settle it b
 payment with the deleted person as the sender or receiver.
 
 Removed: name ("Deleted user"), email, avatar, every sign-in identity, default currency,
-sessions, OAuth grants and their tokens, activity read state, and the recurring schedules the
-person owns. Because the identities are gone, the same provider account that signs up again
+sessions, OAuth grants and their tokens, activity read state, the blocks the person made, and the
+recurring schedules the person owns. Because the identities are gone, the same provider account that signs up again
 becomes a new person with a new id, and a placeholder email can no longer claim the deleted row.
 
 A group is deleted entirely, with its expenses and receipts, only when nobody else shared it: no
@@ -721,6 +733,61 @@ email addresses, credentials, URLs and uploaded file bytes, keep their own
 validation and storage behavior. New activity and notifications use the masked
 text from the save.
 
+### Reports
+
+A report tells the server's operator about content or a person that breaks the terms. Reports are
+stored for the operator, who handles them by hand (`deploy/README.md`, "Reports"); nobody else
+sees them, and the reported person is never told.
+
+- `POST /v1/reports` `{ kind, target_id, reason, details? }` → 201 `{ id, created_at }`.
+  - `kind`: `comment` (a live comment on an expense the caller can see), `expense` (an expense or
+    payment the caller can see, deleted ones included: its description, notes, item names and
+    receipt), `person` (a person the caller knows: a friend or a current co-member, whatever
+    blocks there are; not a deleted person), `group` (a group the caller is a current member of).
+  - `reason`: `spam`, `harassment`, `hate`, `sexual`, `violence` or `other`.
+  - `details`: optional, at most 1000 characters (runes) after trimming; empty is the same as left
+    out. It is stored as written (no masking), because the operator needs the reporter's words.
+  - A target the caller cannot see, or that does not exist, answers 404. Reporting the caller's
+    own comment or the caller themselves answers 422 `cannot_report_self`; a `person` report on
+    the caller answers that before any lookup.
+- The server stores `content_reports`: reporter, kind, target id, the reported person (the comment
+  author; the person; nobody for an expense or a group), reason, details, a snapshot of the
+  reported text at that moment (comment body; expense description, notes and item names, plus
+  whether it has a receipt; person name and email; group name), `created_at` and a nullable
+  `resolved_at` the operator sets.
+- After the report commits, when `REPORT_WEBHOOK_URL` is set (http or https, checked at
+  startup), the server posts JSON to it in the background with a 5 second timeout:
+  `{ "text": <summary>, "content": <summary>, "report": { id, kind, reason, target_id,
+  reporter_id, reported_person_id, created_at } }`. `text` (Slack) and `content` (Discord) carry the
+  same summary: `New ChipIn report <id>: <kind>, <reason>.` followed by the snapshot and the
+  details, each cut to 500 characters. The summary pings nobody: Discord gets
+  `"allowed_mentions": { "parse": [] }`, and `&`, `<` and `>` in the snapshot and details are
+  escaped for Slack. The post does not follow redirects. A failed post is logged at warn with the
+  cause but never the URL (Slack and Discord keep their secret in it), and not retried; the
+  stored report is the record. Every report is also logged at info with its id, kind and
+  reason only.
+- MCP has no report tool.
+
+### Blocks
+
+A block is one person hiding another person's comments and stopping new contact with them
+(see "Access rules"). Only the blocker sees it; the blocked person is never told.
+
+- `GET /v1/blocks` → `{ blocked: [Person] }`, the people the caller blocked, sorted by name.
+- `POST /v1/blocks` `{ person_id }` → 204, also when already blocked. The person must be one the
+  caller knows (a friend or a current co-member, whatever blocks there are); anyone else answers
+  404, checked first. A known placeholder (who cannot write anything), a deleted person and the
+  caller answer 422 `cannot_block`.
+- `DELETE /v1/blocks/{person_id}` → 204, also when not blocked.
+- For the blocker, at read time: the comments list, `comment_count`, expense history and the
+  activity feed (and its unread count) leave out comments and `comment_added` activities whose
+  author or actor the caller blocked. Unblocking shows them again.
+- `GET /v1/people` leaves out people in a block with the caller, either direction. Friends lists,
+  group members and expenses still show them.
+- Deleting an account deletes the blocks it made. Blocks against a deleted person stay: they still
+  hide that person's old comments and list them under Blocked people, but no write is refused
+  because of them. MCP has no block tool; the block rules apply to MCP writes as to REST.
+
 ### Expenses and payments
 
 `ExpenseInput`:
@@ -1050,7 +1117,8 @@ expense's currency.
 | `reminder_sent` | the reminded person | `payments` |
 | `comment_added` | involved recipients | `comments` |
 
-Every other kind, and every row that fails its condition, whose preference is off, or that the
+A `comment_added` row whose recipient blocked the actor is skipped as well. Every other kind, and
+every row that fails its condition, whose preference is off, or that the
 recipient already read in the feed before it was sent, becomes `'skipped'`. A person removed from an expense by an edit is not involved afterwards, so the edit
 stays in their feed only.
 

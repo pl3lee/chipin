@@ -185,6 +185,40 @@ func TestProcessNextDueCreatesInstanceAndAdvances(t *testing.T) {
 	require.Equal(t, f.alex.ID, activities[0].actorID)
 }
 
+func TestProcessNextDueSkipsBlockedDirectOccurrenceAndResumesAfterUnblock(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	ctx := context.Background()
+	templateInput := f.template(t)
+	templateInput.GroupID = uuid.Nil
+	templateInput.Description = "Direct dinner"
+	templateInput.Repeat = domainexpense.RepeatMonthly
+	total := templateInput.TotalMinor
+	template, err := f.expenses.CreateExpense(ctx, templateInput, nil, domainactivity.NewActivity{ID: mustV7(t), ActorUserID: f.alex.ID, Kind: domainactivity.KindExpenseCreated, ExpenseID: templateInput.ID, Payload: domainactivity.Payload{ExpenseDescription: templateInput.Description, TotalMinor: &total, Currency: "USD"}, Recipients: []uuid.UUID{f.sam.ID}, CreatedAt: f.now})
+	require.NoError(t, err)
+	due := time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC)
+	schedule := f.schedule(t, template.ID, "monthly", due)
+	err = f.queries.CreateBlock(ctx, sqlc.CreateBlockParams{BlockerID: uuidValue(f.alex.ID), BlockedID: uuidValue(f.sam.ID)})
+	require.NoError(t, err)
+	now := time.Date(2026, time.December, 2, 9, 0, 0, 0, time.UTC)
+	claimed, err := f.repository.ProcessNextDue(ctx, now)
+	require.NoError(t, err)
+	require.True(t, claimed)
+	var count int
+	require.NoError(t, f.pool.QueryRow(ctx, "SELECT count(*) FROM expenses WHERE recurring_schedule_id = $1 AND id <> $2", uuidValue(schedule.ID), uuidValue(template.ID)).Scan(&count))
+	require.Zero(t, count)
+	policy, err := f.queries.GetActiveRecurringScheduleByTemplate(ctx, uuidValue(template.ID))
+	require.NoError(t, err)
+	require.Equal(t, time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC), policy.NextDate)
+	err = f.queries.DeleteBlock(ctx, sqlc.DeleteBlockParams{BlockerID: uuidValue(f.alex.ID), BlockedID: uuidValue(f.sam.ID)})
+	require.NoError(t, err)
+	claimed, err = f.repository.ProcessNextDue(ctx, time.Date(2027, time.January, 2, 9, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	require.True(t, claimed)
+	require.NoError(t, f.pool.QueryRow(ctx, "SELECT count(*) FROM expenses WHERE recurring_schedule_id = $1 AND id <> $2", uuidValue(schedule.ID), uuidValue(template.ID)).Scan(&count))
+	require.Equal(t, 1, count)
+}
+
 func TestProcessNextDueCatchesUpMissedPeriods(t *testing.T) {
 	t.Parallel()
 

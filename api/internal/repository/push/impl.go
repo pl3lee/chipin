@@ -173,7 +173,12 @@ func (r *PushRepositoryImpl) decidePendingRows(ctx context.Context, queries *sql
 
 	pending := make([]domainpush.PendingRow, 0, len(rows))
 	unreadable := make([]uuid.UUID, 0)
+	blockedComments := make([]uuid.UUID, 0)
 	for _, row := range rows {
+		if row.RecipientBlockedActor.Bool {
+			blockedComments = append(blockedComments, uuidFromPgtype(row.ActivityID))
+			continue
+		}
 		pendingRow, mapErr := toPendingRow(row)
 		if mapErr != nil {
 			slog.ErrorContext(ctx, "skip a push row that cannot be read", "error", mapErr, "user_id", userID, "activity_id", uuidFromPgtype(row.ActivityID))
@@ -183,6 +188,9 @@ func (r *PushRepositoryImpl) decidePendingRows(ctx context.Context, queries *sql
 		pending = append(pending, pendingRow)
 	}
 	if err := markRows(ctx, queries, userID, unreadable, "skipped"); err != nil {
+		return domainpush.Push{}, false, err
+	}
+	if err := markRows(ctx, queries, userID, blockedComments, "skipped"); err != nil {
 		return domainpush.Push{}, false, err
 	}
 	if len(pending) == 0 || !domainpush.Due(pending, now) {

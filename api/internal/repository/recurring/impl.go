@@ -161,7 +161,7 @@ func (r *RecurringRepositoryImpl) ProcessNextDue(ctx context.Context, now time.T
 			})
 			return stopErr
 		}
-		if instanceErr != nil {
+		if instanceErr != nil && !errors.Is(instanceErr, domainexpense.ErrRecurringOccurrenceBlocked) {
 			return instanceErr
 		}
 		frequency := domainexpense.Repeat(row.Frequency)

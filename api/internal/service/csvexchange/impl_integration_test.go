@@ -27,6 +27,7 @@ import (
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
+	blockrepo "github.com/pl3lee/chipin/api/internal/repository/block"
 	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
@@ -84,9 +85,9 @@ func newRoundTrip(t *testing.T) *roundTrip {
 	ledgerEntries := ledgerentriesrepo.NewLedgerEntryRepository(queries)
 	balanceService := balanceservice.NewBalanceService(ledgerEntries, nil)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activities)
-	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, domainanalytics.Noop{})
+	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, domainanalytics.Noop{}, blockrepo.NewBlockRepository(sqlc.New(pool)))
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities, peopleRepository, groupRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptstore.NewReceiptStore(t.TempDir()), nil, domainanalytics.Noop{})
+	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptstore.NewReceiptStore(t.TempDir()), nil, domainanalytics.Noop{}, blockrepo.NewBlockRepository(sqlc.New(pool)))
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activities, ledgerEntries)
 	conversionService := conversionservice.NewConversionService(ledgerEntries, conversionRepository, conversionGateway{})
 

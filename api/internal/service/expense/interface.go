@@ -28,10 +28,13 @@ type ExpenseRepository interface {
 	ListExpenses(ctx context.Context, input domainexpense.ListQuery) (domainexpense.Page, error)
 	ListGroupMemberIDs(ctx context.Context, groupID uuid.UUID) ([]uuid.UUID, error)
 	ListPeopleByIDs(ctx context.Context, ids []uuid.UUID) ([]domainuser.User, error)
-	ListComments(ctx context.Context, expenseID uuid.UUID) ([]domainexpense.Comment, error)
+	ListComments(ctx context.Context, userID, expenseID uuid.UUID) ([]domainexpense.Comment, error)
 	GetComment(ctx context.Context, expenseID uuid.UUID, commentID uuid.UUID) (domainexpense.Comment, error)
 	CreateComment(ctx context.Context, input domainexpense.NewComment, record domainactivity.NewActivity) (domainexpense.Comment, error)
 	DeleteComment(ctx context.Context, input domainexpense.CommentDeletion) error
+}
+type BlockChecker interface {
+	BlockedPairsAmong(context.Context, []uuid.UUID) ([][2]uuid.UUID, error)
 }
 
 type FXGateway interface {

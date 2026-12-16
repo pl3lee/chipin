@@ -8,12 +8,15 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
+	domainblock "github.com/pl3lee/chipin/api/internal/domain/block"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
 
 func expenseError(ctx context.Context, err error) error {
 	switch {
+	case errors.Is(err, domainblock.ErrPersonBlocked):
+		return sharedapi.Conflict(sharedapi.ErrorKeyPersonBlocked, "You can't add this person.")
 	case errors.Is(err, domainexpense.ErrExpenseNotFound), errors.Is(err, domainexpense.ErrExpenseForbidden):
 		return sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "expense not found")
 	case errors.Is(err, domainexpense.ErrExpenseChanged):

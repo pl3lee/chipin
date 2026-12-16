@@ -38,6 +38,25 @@ type AppleTokenRevocation struct {
 	LastAttemptAt pgtype.Timestamptz `json:"last_attempt_at"`
 }
 
+type Block struct {
+	BlockerID pgtype.UUID        `json:"blocker_id"`
+	BlockedID pgtype.UUID        `json:"blocked_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type ContentReport struct {
+	ID               pgtype.UUID        `json:"id"`
+	ReporterID       pgtype.UUID        `json:"reporter_id"`
+	Kind             string             `json:"kind"`
+	TargetID         pgtype.UUID        `json:"target_id"`
+	ReportedPersonID pgtype.UUID        `json:"reported_person_id"`
+	Reason           string             `json:"reason"`
+	Details          string             `json:"details"`
+	Snapshot         string             `json:"snapshot"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	ResolvedAt       pgtype.Timestamptz `json:"resolved_at"`
+}
+
 type CurrencyConversion struct {
 	ID               pgtype.UUID        `json:"id"`
 	GroupID          pgtype.UUID        `json:"group_id"`

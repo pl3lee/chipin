@@ -42,6 +42,9 @@ func (r *AccountRepositoryImpl) DeleteAccount(ctx context.Context, input domaina
 
 			return fmt.Errorf("lock account: %w", err)
 		}
+		if err := queries.DeleteBlocksByBlocker(ctx, pgtypeUUID(input.UserID)); err != nil {
+			return fmt.Errorf("delete blocks: %w", err)
+		}
 
 		// The recurring runner locks the schedule row first and then writes the
 		// instance into the group, so the schedule goes before the group locks:

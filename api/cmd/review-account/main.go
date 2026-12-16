@@ -27,6 +27,7 @@ import (
 	fxgateway "github.com/pl3lee/chipin/api/internal/gateway/fx"
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
+	blockrepo "github.com/pl3lee/chipin/api/internal/repository/block"
 	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
@@ -160,10 +161,11 @@ func runSeed(args []string) {
 	activities := activityrepo.NewActivityRepository(queries, transactor)
 	peopleRepository := peoplerepo.NewPeopleRepository(queries, transactor)
 	groupRepository := grouprepo.NewGroupRepository(queries, transactor, activities)
+	blockRepository := blockrepo.NewBlockRepository(queries)
 	ledgerEntries := ledgerentriesrepo.NewLedgerEntryRepository(queries)
-	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceservice.NewBalanceService(ledgerEntries, nil), domainanalytics.Noop{})
+	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceservice.NewBalanceService(ledgerEntries, nil), domainanalytics.Noop{}, blockRepository)
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activities, peopleRepository, groupRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptstore.NewReceiptStore(cfg.UploadDir), nil, domainanalytics.Noop{})
+	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptstore.NewReceiptStore(cfg.UploadDir), nil, domainanalytics.Noop{}, blockRepository)
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activities, ledgerEntries)
 	conversionService := conversionservice.NewConversionService(
 		ledgerEntries,

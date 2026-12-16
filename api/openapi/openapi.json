@@ -334,6 +334,28 @@
         ],
         "type": "object"
       },
+      "BlockPersonRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/BlockPersonRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "person_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
+        ],
+        "type": "object"
+      },
       "CategoryAmountBody": {
         "additionalProperties": false,
         "properties": {
@@ -749,6 +771,79 @@
         "required": [
           "name",
           "default_currency"
+        ],
+        "type": "object"
+      },
+      "CreateReportRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateReportRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "comment",
+              "expense",
+              "person",
+              "group"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "spam",
+              "harassment",
+              "hate",
+              "sexual",
+              "violence",
+              "other"
+            ],
+            "type": "string"
+          },
+          "target_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "target_id",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "CreateReportResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateReportResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at"
         ],
         "type": "object"
       },
@@ -2149,6 +2244,33 @@
         "required": [
           "activities",
           "next_cursor"
+        ],
+        "type": "object"
+      },
+      "ListBlocksResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListBlocksResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "blocked": {
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "blocked"
         ],
         "type": "object"
       },
@@ -4513,6 +4635,143 @@
           }
         },
         "summary": "Get v1 balances"
+      }
+    },
+    "/v1/blocks": {
+      "get": {
+        "operationId": "get-v1-blocks",
+        "parameters": [
+          {
+            "example": "Bearer chs_session_example",
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "default": {
+                    "summary": "Example response",
+                    "value": {
+                      "blocked": [
+                        {
+                          "avatar_url": "",
+                          "email": "sam@example.com",
+                          "id": "019d37b7-0001-7aaa-8aaa-000000000001",
+                          "is_placeholder": false,
+                          "name": "Sam Chen"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ListBlocksResponseBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get v1 blocks"
+      },
+      "post": {
+        "parameters": [
+          {
+            "example": "Bearer chs_session_example",
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "default": {
+                  "summary": "Example request",
+                  "value": {
+                    "person_id": "019d37b7-0001-7aaa-8aaa-000000000001"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/BlockPersonRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        }
+      }
+    },
+    "/v1/blocks/{personId}": {
+      "delete": {
+        "parameters": [
+          {
+            "example": "Bearer chs_session_example",
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "example": "019d37b7-0001-7aaa-8aaa-000000000001",
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        }
       }
     },
     "/v1/categories": {
@@ -9027,6 +9286,65 @@
             "description": "Error"
           }
         }
+      }
+    },
+    "/v1/reports": {
+      "post": {
+        "operationId": "post-v1-reports",
+        "parameters": [
+          {
+            "example": "Bearer chs_session_example",
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "default": {
+                  "summary": "Example request",
+                  "value": {
+                    "details": "Please review this content.",
+                    "kind": "comment",
+                    "reason": "spam",
+                    "target_id": "019d37b7-0003-7aaa-8aaa-000000000040"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateReportRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateReportResponseBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Post v1 reports"
       }
     },
     "/v1/server": {

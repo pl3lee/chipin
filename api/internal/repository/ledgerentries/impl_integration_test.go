@@ -336,7 +336,7 @@ func TestListExpenseRecordsPrefersOwnActiveSchedule(t *testing.T) {
 	_, err = pool.Exec(ctx, "UPDATE expenses SET recurring_schedule_id = $1 WHERE id = $2", oldStoppedID, lisbonExpID)
 	require.NoError(t, err)
 
-	records, err := repo.ListExpenseRecords(ctx, []uuid.UUID{lisbonExpID})
+	records, err := repo.ListExpenseRecords(ctx, meID, []uuid.UUID{lisbonExpID})
 	require.NoError(t, err)
 	require.Len(t, records, 1)
 	require.Equal(t, domainexpense.RepeatWeekly, records[0].Repeat)
@@ -344,7 +344,7 @@ func TestListExpenseRecordsPrefersOwnActiveSchedule(t *testing.T) {
 
 	_, err = pool.Exec(ctx, "UPDATE expenses SET recurring_schedule_id = $1 WHERE id = $2", scheduleID, flatExpID)
 	require.NoError(t, err)
-	records, err = repo.ListExpenseRecords(ctx, []uuid.UUID{flatExpID})
+	records, err = repo.ListExpenseRecords(ctx, meID, []uuid.UUID{flatExpID})
 	require.NoError(t, err)
 	require.Len(t, records, 1)
 	require.Equal(t, domainexpense.RepeatNone, records[0].Repeat)
@@ -355,7 +355,7 @@ func TestListExpenseRecords(t *testing.T) {
 	t.Parallel()
 
 	repo, _ := newTestRepository(t)
-	records, err := repo.ListExpenseRecords(context.Background(), []uuid.UUID{flatExpID, lisbonExpID})
+	records, err := repo.ListExpenseRecords(context.Background(), meID, []uuid.UUID{flatExpID, lisbonExpID})
 	require.NoError(t, err)
 	require.Len(t, records, 2)
 
@@ -396,7 +396,7 @@ func TestListExpenseRecords(t *testing.T) {
 	require.Equal(t, scheduleID, lisbon.RecurringScheduleID)
 	require.False(t, lisbon.HasReceipt())
 
-	missing, err := repo.ListExpenseRecords(context.Background(), nil)
+	missing, err := repo.ListExpenseRecords(context.Background(), meID, nil)
 	require.NoError(t, err)
 	require.Empty(t, missing)
 }

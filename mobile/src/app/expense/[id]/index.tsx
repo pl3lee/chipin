@@ -2,6 +2,7 @@ import type { ClaimChange } from "@chipin/core/claim-changes"
 import { deleteExpenseMutationKey } from "@chipin/core/delete-expense"
 import type { CommentBody, Expense, Item } from "@chipin/core/generated/model"
 import { paymentDetails } from "@chipin/core/payment"
+import { displayName } from "@chipin/core/person"
 import { useIsMutating, useQueryClient } from "@tanstack/react-query"
 import * as Haptics from "expo-haptics"
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router"
@@ -48,9 +49,11 @@ import { ActionSheet } from "@/components/groups/action-sheet"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { useKeyboardHeight } from "@/components/keyboard"
+import { ReportFormSheet } from "@/components/report-form-sheet"
 import { ContentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { useToast } from "@/components/toast"
+import { useBlockPerson } from "@/components/use-block-person"
 import type {
   getV1ExpensesByExpenseIdResponse,
   getV1ExpensesByExpenseIdResponseSuccess,
@@ -134,6 +137,13 @@ export default function ExpenseDetailScreen() {
     useDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId()
 
   const [menuOpen, setMenuOpen] = useState(false)
+  const [commentMenu, setCommentMenu] = useState<CommentBody | null>(null)
+  const [reportTarget, setReportTarget] = useState<{
+    kind: "comment" | "expense"
+    id: string
+    name?: string
+  } | null>(null)
+  const { confirmBlock } = useBlockPerson()
   const [pendingComments, setPendingComments] = useState<CommentBody[]>([])
   const [claimSheetItemId, setClaimSheetItemId] = useState<string | null>(null)
   const [claimSheetSession, setClaimSheetSession] = useState(0)
@@ -470,7 +480,7 @@ export default function ExpenseDetailScreen() {
           <ScreenHeader
             onBack={goBack}
             right={
-              expense && expense.deleted_at === null && !deletePending ? (
+              expense && (expense.deleted_at !== null || !deletePending) ? (
                 <HeaderAction
                   accessibilityLabel="More actions"
                   name="ellipsis-horizontal"
@@ -602,6 +612,7 @@ export default function ExpenseDetailScreen() {
                   meId={meId}
                   onAdd={submitComment}
                   onDelete={confirmDeleteComment}
+                  onLongPressComment={setCommentMenu}
                   readOnly={expense.deleted_at !== null}
                 />
               )}
@@ -633,40 +644,97 @@ export default function ExpenseDetailScreen() {
           </View>
         ) : null}
 
-        {expense && expense.deleted_at === null ? (
+        {expense ? (
           <ActionSheet
-            actions={[
-              {
-                label: "Edit",
-                onPress: () => {
-                  if (expense.kind === "payment") {
-                    router.push(
-                      `/settle-up?paymentId=${encodeURIComponent(expense.id)}`
-                    )
-                    return
-                  }
-                  router.push(`/expense/${expense.id}/edit`)
-                },
-              },
-              ...(expense.kind !== "payment"
+            actions={
+              expense.deleted_at !== null
                 ? [
                     {
-                      label: "Duplicate",
+                      label: "Report",
                       onPress: () =>
-                        router.push(
-                          `/expense/new?duplicateOf=${encodeURIComponent(expense.id)}`
-                        ),
+                        setReportTarget({ kind: "expense", id: expense.id }),
                     },
                   ]
-                : []),
-              {
-                destructive: true,
-                label: "Delete",
-                onPress: () => confirmDelete(expense.id),
-              },
-            ]}
+                : [
+                    {
+                      label: "Edit",
+                      onPress: () => {
+                        if (expense.kind === "payment") {
+                          router.push(
+                            `/settle-up?paymentId=${encodeURIComponent(expense.id)}`
+                          )
+                          return
+                        }
+                        router.push(`/expense/${expense.id}/edit`)
+                      },
+                    },
+                    ...(expense.kind !== "payment"
+                      ? [
+                          {
+                            label: "Duplicate",
+                            onPress: () =>
+                              router.push(
+                                `/expense/new?duplicateOf=${encodeURIComponent(expense.id)}`
+                              ),
+                          },
+                        ]
+                      : []),
+                    {
+                      destructive: true,
+                      label: "Delete",
+                      onPress: () => confirmDelete(expense.id),
+                    },
+                    {
+                      label: "Report",
+                      onPress: () =>
+                        setReportTarget({ kind: "expense", id: expense.id }),
+                    },
+                  ]
+            }
             onClose={() => setMenuOpen(false)}
             visible={menuOpen}
+          />
+        ) : null}
+
+        <ActionSheet
+          actions={
+            commentMenu
+              ? [
+                  {
+                    label: "Report comment",
+                    onPress: () =>
+                      setReportTarget({
+                        kind: "comment",
+                        id: commentMenu.id,
+                        name: displayName(commentMenu.author, meId),
+                      }),
+                  },
+                  ...(!commentMenu.author.is_deleted
+                    ? [
+                        {
+                          label: `Block ${displayName(commentMenu.author, meId)}`,
+                          onPress: () =>
+                            confirmBlock(
+                              commentMenu.author.id,
+                              displayName(commentMenu.author, meId)
+                            ),
+                        },
+                      ]
+                    : []),
+                ]
+              : []
+          }
+          onClose={() => setCommentMenu(null)}
+          visible={commentMenu !== null}
+        />
+
+        {reportTarget ? (
+          <ReportFormSheet
+            displayName={reportTarget.name}
+            kind={reportTarget.kind}
+            onClose={() => setReportTarget(null)}
+            targetId={reportTarget.id}
+            visible={reportTarget !== null}
           />
         ) : null}
 

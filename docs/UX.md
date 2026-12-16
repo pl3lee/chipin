@@ -710,7 +710,12 @@ no cards, no boxes, no explanatory hero. The ChipIn wordmark at the top links ba
 footer carries the support address and the same three links. Light and dark follow the system
 theme. `/support` is the store's support URL: the email, GitHub issues and a short FAQ (what
 ChipIn is, how to delete the account, how to get data out, how to self-host, whether it moves
-money). The privacy page's Analytics and crash reports section names the official United States
+money, and how to report content or block someone). `/terms` has an **Acceptable use** section:
+ChipIn has no tolerance for objectionable content or abusive behaviour; report it from the app;
+reports to getchipin.app are reviewed within 24 hours, and content that breaks the terms is
+removed; a self-hosted server's operator handles its own reports. `/privacy` says what a report
+stores and that it may be sent to the operator's notification channel, and that a block is seen
+only by the blocker. The privacy page's Analytics and crash reports section names the official United States
 PostHog destination for getchipin.app and the independent destination a self-hosted operator can
 choose, with one provider for events and errors, either a PostHog-compatible destination or
 an OTLP collector, or no provider when the operator turns them off, structured logs on a
@@ -725,6 +730,39 @@ consent scoped to that server, that account and that device and fresh consent fo
 destination after a destination change, server-set sampling, stopping
 on sign-out, a server change or a sensitive screen, and no recording of sign-in, invite and
 claim, receipt or editor screens.
+
+### Report and block (web and mobile)
+
+Report and block are quiet actions in existing menus; no new buttons on a page.
+
+- **Where.** Expense and payment detail: **Report**, last in the `⋯` menu (web) or action sheet
+  (mobile); on a deleted expense or payment the menu still opens with **Report** as its only item.
+  Each comment written by someone else: a small `⋯` (web) or long-press action sheet (mobile)
+  with **Report comment** and **Block {name}** (no Block when the author is a deleted person). Friend page `⋯`: **Report {name}** and
+  **Block {name}** (or **Unblock {name}**); both hidden for a placeholder, a deleted person and
+  me. Group `⋯`: **Report group**. Group settings: each other signed-in member row gets the same
+  two person actions in its own `⋯` (web) or action sheet (mobile).
+- **Report form** (web dialog, mobile form sheet): title "Report comment" / "Report expense" /
+  "Report {name}" / "Report group". "Why are you reporting this?" with one choice from: Spam,
+  Harassment or bullying, Hate speech, Sexual content, Violence or threats, Something else. Then
+  an optional "Anything else we should know?" field (1000 characters). A muted line: "The people
+  who run this ChipIn server read every report. {Name} won't know you reported this." (no name:
+  "Nobody is told who reported it."). **Send report** is disabled until a reason is picked.
+  Success closes the form with the toast "Report sent. Thanks for telling us." A failure keeps the
+  form and the choices, with the error above the button.
+- **Block confirm** (web dialog, mobile alert): "Block {name}?" and "You won't see their comments,
+  and neither of you can add the other to a new group or a new direct expense. Shared groups and
+  balances stay, so you can still settle up. {Name} won't be told." Buttons **Block**
+  (destructive) and **Cancel**. Success toasts "Blocked {name}." with **Undo** (unblocks).
+  Unblock needs no confirm and toasts "Unblocked {name}."
+- **Settings → Blocked people**: web, a section under Sign-in methods in the Profile tab; mobile,
+  a row in the Profile group ("Blocked people", count as the value) that opens a pushed screen.
+  One row per person (avatar, name) with **Unblock**. Empty: "You haven't blocked anyone. Block
+  someone from their comment or their page." Shown for everyone, the App Review person
+  included.
+- Comments from a blocked person are not shown, and the comment count leaves them out.
+- A write refused with `person_blocked` shows "You can't add this person." in the place the error
+  of that form or action already appears.
 
 ### Delete account (Settings, web and mobile)
 

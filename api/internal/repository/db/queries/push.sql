@@ -70,7 +70,14 @@ SELECT
     COALESCE(payment_receiver.user_id, '00000000-0000-0000-0000-000000000000'::uuid) AS payment_receiver_id,
     COALESCE(payment_receiver.name, '') AS payment_receiver_name,
     ar.read_at,
-    a.created_at
+    a.created_at,
+    (
+        a.kind = 'comment_added'
+        AND EXISTS (
+            SELECT 1 FROM blocks b
+            WHERE b.blocker_id = ar.user_id AND b.blocked_id = a.actor_user_id
+        )
+    ) AS recipient_blocked_actor
 FROM activity_recipients ar
 JOIN activities a ON a.id = ar.activity_id
 LEFT JOIN users actor ON actor.id = a.actor_user_id

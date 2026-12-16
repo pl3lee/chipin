@@ -92,6 +92,16 @@ export function SupportPage() {
           happens outside the app with your own bank or payment app.
         </p>
       </LegalSection>
+
+      <LegalSection title="How do I report something or block someone?">
+        <p>
+          In the web app, use the ⋯ beside someone&apos;s comment, on a
+          friend&apos;s page or on a group page. In the app, long-press
+          someone&apos;s comment. You can also open{" "}
+          <strong className="font-medium">Settings → Blocked people</strong>
+          to unblock someone.
+        </p>
+      </LegalSection>
     </>
   )
 }

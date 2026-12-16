@@ -18,7 +18,9 @@ import { Avatar } from "@/components/avatar"
 import { Button } from "@/components/button"
 import { ConfirmSheet } from "@/components/confirm-sheet"
 import { Divider } from "@/components/divider"
+import { ActionSheet } from "@/components/groups/action-sheet"
 import { Money } from "@/components/money"
+import { ReportFormSheet } from "@/components/report-form-sheet"
 import { SectionError } from "@/components/section-error"
 import {
   SkeletonBlock,
@@ -27,10 +29,13 @@ import {
 } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
 import { TextField } from "@/components/text-field"
+import { useBlockPerson } from "@/components/use-block-person"
 import {
   useDeleteV1GroupsByGroupIdMembersByPersonId,
+  useGetV1Blocks,
   usePostV1GroupsByGroupIdMembers,
 } from "@/generated/api/client"
+import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { pluralize } from "@/lib/plural"
 import { radii } from "@/theme/tokens"
@@ -81,6 +86,8 @@ export function GroupSettingsMembers({
   const queryClient = useQueryClient()
   const addMember = usePostV1GroupsByGroupIdMembers()
   const removeMember = useDeleteV1GroupsByGroupIdMembersByPersonId()
+  const blocksQuery = useGetV1Blocks()
+  const { confirmBlock, unblock } = useBlockPerson()
   const members = group.members ?? []
   const me = members.find((member) => member.id === meId)
   const balancesData = balances.state === "ready" ? balances.data : null
@@ -94,6 +101,8 @@ export function GroupSettingsMembers({
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [removeTarget, setRemoveTarget] = useState<GroupMemberBody | null>(null)
   const [leaveOpen, setLeaveOpen] = useState(false)
+  const [actionMember, setActionMember] = useState<GroupMemberBody | null>(null)
+  const [reportMember, setReportMember] = useState<GroupMemberBody | null>(null)
   const [message, setMessage] = useState<{
     text: string
     tone: TextTone
@@ -263,22 +272,40 @@ export function GroupSettingsMembers({
                   </AppText>
                 </Pressable>
               ) : (
-                <Pressable
-                  accessibilityLabel={`Remove ${displayName(member, meId)}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: !canRemove }}
-                  disabled={!canRemove || pendingId === member.id}
-                  onPress={() => confirmRemove(member)}
-                  style={({ pressed }) => ({
-                    ...MEMBER_ACTION,
-                    borderColor: colors.border,
-                    opacity: pressed ? 0.6 : canRemove ? 1 : 0.5,
-                  })}
-                >
-                  <AppText tone={canRemove ? "owe" : "muted"} variant="small">
-                    Remove
-                  </AppText>
-                </Pressable>
+                <View style={{ flexDirection: "row", gap: 4 }}>
+                  <Pressable
+                    accessibilityLabel={`Remove ${displayName(member, meId)}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: !canRemove }}
+                    disabled={!canRemove || pendingId === member.id}
+                    onPress={() => confirmRemove(member)}
+                    style={({ pressed }) => ({
+                      ...MEMBER_ACTION,
+                      borderColor: colors.border,
+                      opacity: pressed ? 0.6 : canRemove ? 1 : 0.5,
+                    })}
+                  >
+                    <AppText tone={canRemove ? "owe" : "muted"} variant="small">
+                      Remove
+                    </AppText>
+                  </Pressable>
+                  {!member.is_placeholder && !member.is_deleted ? (
+                    <Pressable
+                      accessibilityLabel={`More actions for ${displayName(member, meId)}`}
+                      accessibilityRole="button"
+                      onPress={() => setActionMember(member)}
+                      style={({ pressed }) => ({
+                        alignItems: "center",
+                        height: 44,
+                        justifyContent: "center",
+                        opacity: pressed ? 0.6 : 1,
+                        width: 44,
+                      })}
+                    >
+                      <AppText>⋯</AppText>
+                    </Pressable>
+                  ) : null}
+                </View>
               )}
             </View>
           </View>
@@ -382,6 +409,52 @@ export function GroupSettingsMembers({
         title={`Remove ${removeTarget?.name ?? "member"}?`}
         visible={removeTarget !== null}
       />
+      <ActionSheet
+        actions={
+          actionMember
+            ? [
+                {
+                  label: `Report ${displayName(actionMember, meId)}`,
+                  onPress: () => setReportMember(actionMember),
+                },
+                ...((successData(blocksQuery.data?.data)?.blocked ?? []).some(
+                  (person) => person.id === actionMember.id
+                )
+                  ? [
+                      {
+                        label: `Unblock ${displayName(actionMember, meId)}`,
+                        onPress: () =>
+                          void unblock(
+                            actionMember.id,
+                            displayName(actionMember, meId)
+                          ),
+                      },
+                    ]
+                  : [
+                      {
+                        label: `Block ${displayName(actionMember, meId)}`,
+                        onPress: () =>
+                          confirmBlock(
+                            actionMember.id,
+                            displayName(actionMember, meId)
+                          ),
+                      },
+                    ]),
+              ]
+            : []
+        }
+        onClose={() => setActionMember(null)}
+        visible={actionMember !== null}
+      />
+      {reportMember ? (
+        <ReportFormSheet
+          displayName={reportMember.name}
+          kind="person"
+          onClose={() => setReportMember(null)}
+          targetId={reportMember.id}
+          visible={reportMember !== null}
+        />
+      ) : null}
       <ConfirmSheet
         confirmLabel="Leave group"
         destructive

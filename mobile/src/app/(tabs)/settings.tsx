@@ -3,7 +3,7 @@ import { isSignInMethodsUnavailable } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
 import { useState } from "react"
-import { Alert } from "react-native"
+import { Alert, View } from "react-native"
 import { Avatar } from "@/components/avatar"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
@@ -15,7 +15,12 @@ import {
   SettingsRow,
   SettingsRowSkeleton,
 } from "@/components/settings/rows"
-import { useGetV1Me, useGetV1MeSignInMethods } from "@/generated/api/client"
+import { AppText } from "@/components/text"
+import {
+  useGetV1Blocks,
+  useGetV1Me,
+  useGetV1MeSignInMethods,
+} from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { offeredSignInMethodsLabel } from "@/lib/sign-in-methods"
@@ -32,6 +37,8 @@ export default function SettingsScreen() {
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const methodsQuery = useGetV1MeSignInMethods({ query: { subscribed } })
+  const blocksQuery = useGetV1Blocks({ query: { subscribed } })
+  const blockedCount = successData(blocksQuery.data?.data)?.blocked?.length ?? 0
   const hideSignInMethods =
     methodsQuery.isError && isSignInMethodsUnavailable(methodsQuery.error)
   const me = successData(meQuery.data?.data)
@@ -165,6 +172,20 @@ export default function SettingsScreen() {
             onPress={() => router.push("/settings/sign-in-methods")}
           />
         )}
+        <SettingsRow
+          label="Blocked people"
+          right={
+            <View
+              style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
+            >
+              <AppText tone="muted" variant="small">
+                {blockedCount}
+              </AppText>
+              <Ionicons color={colors.muted} name="chevron-forward" size={18} />
+            </View>
+          }
+          onPress={() => router.push("/settings/blocked")}
+        />
         <SettingsRow
           accessibilityHint="Chooses what this phone is told about"
           detail="What this phone is told about"

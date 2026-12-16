@@ -10,6 +10,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { LegalLinks } from "~/features/legal/legal-links"
 import { AgentsTab } from "~/features/settings/agents-tab"
+import { BlockedPeopleSection } from "~/features/settings/blocked-people-section"
 import { DeleteAccountSection } from "~/features/settings/delete-account-section"
 import { ImportExportTab } from "~/features/settings/import-export-tab"
 import { ProfileTab } from "~/features/settings/profile-tab"
@@ -95,6 +96,7 @@ export default function SettingsRoute() {
         <TabsContent className="mt-6 min-w-0" value="profile">
           <ProfileTab me={me} telemetry={telemetry} />
           <SignInMethodsSection />
+          <BlockedPeopleSection />
           <DeleteAccountSection />
         </TabsContent>
         <TabsContent className="mt-6" value="agents">

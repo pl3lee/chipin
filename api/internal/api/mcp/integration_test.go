@@ -30,6 +30,7 @@ import (
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
 	mcpserver "github.com/pl3lee/chipin/api/internal/mcp"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
+	blockrepo "github.com/pl3lee/chipin/api/internal/repository/block"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
@@ -125,12 +126,12 @@ func newServer(t *testing.T) *server {
 	fxGateway := fxgateway.NewFXGateway(cfg.FXBaseURL, cfg.FXFallbackBaseURLs, redisClient, nil)
 	balanceService := balanceservice.NewBalanceService(ledgerEntryRepository, fxGateway)
 	insightsService := insightsservice.NewInsightsService(ledgerEntryRepository, fxGateway)
-	peopleService := peopleservice.NewPeopleService(peopleRepository, groupRepository, activityRepository, balanceService)
-	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, domainanalytics.Noop{})
+	peopleService := peopleservice.NewPeopleService(peopleRepository, groupRepository, activityRepository, balanceService, blockrepo.NewBlockRepository(sqlc.New(pool)))
+	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, domainanalytics.Noop{}, blockrepo.NewBlockRepository(sqlc.New(pool)))
 	activityService := activityservice.NewActivityService(activityRepository)
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository, peopleRepository, groupRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptstore.NewReceiptStore(cfg.UploadDir), fxGateway, domainanalytics.Noop{})
+	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptstore.NewReceiptStore(cfg.UploadDir), fxGateway, domainanalytics.Noop{}, blockrepo.NewBlockRepository(sqlc.New(pool)))
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
 
 	handler := api.New(cfg, api.Dependencies{

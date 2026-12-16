@@ -39,6 +39,14 @@ export function TermsOfUse() {
       </LegalSection>
 
       <LegalSection title="Acceptable use">
+        <p>
+          ChipIn has no tolerance for objectionable content or abusive
+          behaviour. Do not put harassment, hate, sexual content, threats, spam
+          or illegal content in comments, names or expenses. You can report
+          content or block a person in the app. Reports to getchipin.app are
+          reviewed within 24 hours, and content that breaks these terms is
+          removed. The operator of a self-hosted server handles its own reports.
+        </p>
         <p>Do not use ChipIn to:</p>
         <LegalList>
           <li>

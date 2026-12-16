@@ -568,8 +568,11 @@ func (r *ExpenseRepositoryImpl) ListPeopleByIDs(ctx context.Context, ids []uuid.
 	return people, nil
 }
 
-func (r *ExpenseRepositoryImpl) ListComments(ctx context.Context, expenseID uuid.UUID) ([]domainexpense.Comment, error) {
-	rows, err := r.queries.ListExpenseComments(ctx, pgtypeUUID(expenseID))
+func (r *ExpenseRepositoryImpl) ListComments(ctx context.Context, userID, expenseID uuid.UUID) ([]domainexpense.Comment, error) {
+	rows, err := r.queries.ListExpenseComments(ctx, sqlc.ListExpenseCommentsParams{
+		ExpenseID: pgtypeUUID(expenseID),
+		UserID:    pgtypeUUID(userID),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list comments: %w", err)
 	}
@@ -712,6 +715,20 @@ func (r *ExpenseRepositoryImpl) CreateInstanceTx(ctx context.Context, queries *s
 		return domainexpense.Expense{}, buildErr
 	}
 	instance.ModerateText(ctx, nil)
+	if instance.GroupID == uuid.Nil {
+		people := instance.InvolvedPersonIDs()
+		ids := make([]pgtype.UUID, len(people))
+		for i, person := range people {
+			ids[i] = pgtype.UUID{Bytes: person, Valid: true}
+		}
+		blockedPairs, blockErr := queries.ListBlockedPairsAmong(ctx, ids)
+		if blockErr != nil {
+			return domainexpense.Expense{}, blockErr
+		}
+		if len(blockedPairs) > 0 {
+			return domainexpense.Expense{}, domainexpense.ErrRecurringOccurrenceBlocked
+		}
+	}
 	if err := insertExpense(ctx, queries, instance); err != nil {
 		return domainexpense.Expense{}, err
 	}

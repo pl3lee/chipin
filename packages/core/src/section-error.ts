@@ -1,5 +1,6 @@
 export type LoadSection =
   | "balances"
+  | "blocked"
   | "expenses"
   | "group"
   | "preview"
@@ -17,6 +18,8 @@ export function sectionLoadError(section: LoadSection): {
         body: "Your balances are unchanged.",
         title: "Couldn't load balances.",
       }
+    case "blocked":
+      return { body: null, title: "Couldn't load blocked people." }
     case "expenses":
       return { body: null, title: "Couldn't load expenses." }
     case "group":

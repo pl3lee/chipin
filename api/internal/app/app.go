@@ -27,10 +27,12 @@ import (
 	posthoggateway "github.com/pl3lee/chipin/api/internal/gateway/posthog"
 	ratelimitgateway "github.com/pl3lee/chipin/api/internal/gateway/ratelimit"
 	receiptstore "github.com/pl3lee/chipin/api/internal/gateway/receiptstore"
+	reportwebhook "github.com/pl3lee/chipin/api/internal/gateway/reportwebhook"
 	telemetrygateway "github.com/pl3lee/chipin/api/internal/gateway/telemetry"
 	"github.com/pl3lee/chipin/api/internal/observability"
 	accountrepo "github.com/pl3lee/chipin/api/internal/repository/account"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
+	blockrepo "github.com/pl3lee/chipin/api/internal/repository/block"
 	connectgrantrepo "github.com/pl3lee/chipin/api/internal/repository/connectgrant"
 	connectintentrepo "github.com/pl3lee/chipin/api/internal/repository/connectintent"
 	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
@@ -45,12 +47,14 @@ import (
 	peoplerepo "github.com/pl3lee/chipin/api/internal/repository/people"
 	pushrepo "github.com/pl3lee/chipin/api/internal/repository/push"
 	recurringrepo "github.com/pl3lee/chipin/api/internal/repository/recurring"
+	reportrepo "github.com/pl3lee/chipin/api/internal/repository/report"
 	sessionrepo "github.com/pl3lee/chipin/api/internal/repository/session"
 	userrepo "github.com/pl3lee/chipin/api/internal/repository/user"
 	accountservice "github.com/pl3lee/chipin/api/internal/service/account"
 	activityservice "github.com/pl3lee/chipin/api/internal/service/activity"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
+	blockservice "github.com/pl3lee/chipin/api/internal/service/block"
 	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
 	csvexchangeservice "github.com/pl3lee/chipin/api/internal/service/csvexchange"
 	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
@@ -60,6 +64,7 @@ import (
 	peopleservice "github.com/pl3lee/chipin/api/internal/service/people"
 	pushservice "github.com/pl3lee/chipin/api/internal/service/push"
 	recurringservice "github.com/pl3lee/chipin/api/internal/service/recurring"
+	reportservice "github.com/pl3lee/chipin/api/internal/service/report"
 	signincodeservice "github.com/pl3lee/chipin/api/internal/service/signincode"
 	signinmethodservice "github.com/pl3lee/chipin/api/internal/service/signinmethod"
 )
@@ -241,6 +246,7 @@ func Build(
 	)
 
 	peopleRepository := peoplerepo.NewPeopleRepository(queries, transactor)
+	blockRepository := blockrepo.NewBlockRepository(queries)
 	ledgerEntryRepository := ledgerentriesrepo.NewLedgerEntryRepository(queries)
 	fxGateway := options.FX
 	if fxGateway == nil {
@@ -248,12 +254,12 @@ func Build(
 	}
 	balanceService := balanceservice.NewBalanceService(ledgerEntryRepository, fxGateway)
 	insightsService := insightsservice.NewInsightsService(ledgerEntryRepository, fxGateway)
-	peopleService := peopleservice.NewPeopleService(peopleRepository, groupRepository, activityRepository, balanceService)
-	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, analytics)
+	peopleService := peopleservice.NewPeopleService(peopleRepository, groupRepository, activityRepository, balanceService, blockRepository)
+	groupService := groupservice.NewGroupService(groupRepository, peopleRepository, balanceService, analytics, blockRepository)
 	activityService := activityservice.NewActivityService(activityRepository)
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository, peopleRepository, groupRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
-	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptStore, fxGateway, analytics)
+	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptStore, fxGateway, analytics, blockRepository)
 	accountService := accountservice.NewAccountService(accountRepository, sessionRepository, receiptStore, appleGateway)
 	signInMethodService := signinmethodservice.NewSignInMethodService(
 		signInRepository,
@@ -264,6 +270,8 @@ func Build(
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activityRepository, ledgerEntryRepository)
 	conversionService := conversionservice.NewConversionService(ledgerEntryRepository, conversionRepository, fxGateway)
 	recurringService := recurringservice.NewRecurringService(recurringRepository)
+	reportService := reportservice.NewReportService(reportrepo.NewReportRepository(queries), reportwebhook.NewGateway(cfg.ReportWebhookURL))
+	blockService := blockservice.NewBlockService(blockRepository)
 	pushService := pushservice.NewPushService(
 		pushrepo.NewPushRepository(queries, transactor),
 		expopushgateway.NewGateway(expopushgateway.Config{
@@ -296,6 +304,8 @@ func Build(
 		PaymentService:      expenseService,
 		ConversionService:   conversionService,
 		RecurringService:    recurringService,
+		ReportService:       reportService,
+		BlockService:        blockService,
 		PushService:         pushService,
 		CSVService:          exchangeService,
 		ReviewSignInService: reviewSignIn,

@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
+	domainblock "github.com/pl3lee/chipin/api/internal/domain/block"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	"github.com/pl3lee/chipin/api/internal/domain/moderation"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
@@ -23,6 +24,7 @@ type GroupServiceImpl struct {
 	analytics        domainanalytics.Recorder
 	now              func() time.Time
 	newID            func() (uuid.UUID, error)
+	blockChecker     BlockChecker
 }
 
 func NewGroupService(
@@ -30,6 +32,7 @@ func NewGroupService(
 	personRepository PersonRepository,
 	balanceChecker BalanceChecker,
 	analytics domainanalytics.Recorder,
+	blockChecker BlockChecker,
 ) *GroupServiceImpl {
 	return &GroupServiceImpl{
 		groupRepository:  groupRepository,
@@ -38,6 +41,7 @@ func NewGroupService(
 		analytics:        analytics,
 		now:              func() time.Time { return time.Now().UTC() },
 		newID:            uuid.NewV7,
+		blockChecker:     blockChecker,
 	}
 }
 
@@ -74,6 +78,9 @@ func (s *GroupServiceImpl) CreateGroup(ctx context.Context, input CreateGroupInp
 		person, resolveErr := s.resolvePerson(ctx, input.User.ID, spec)
 		if resolveErr != nil {
 			return CreateGroupOutput{}, resolveErr
+		}
+		if err := s.ensureNotBlocked(ctx, input.User.ID, person.ID); err != nil {
+			return CreateGroupOutput{}, err
 		}
 		addMember(person)
 	}
@@ -278,6 +285,9 @@ func (s *GroupServiceImpl) AddMember(ctx context.Context, input AddMemberInput) 
 	if current.IsMember(person.ID) {
 		return AddMemberOutput{}, domaingroup.ErrAlreadyMember
 	}
+	if err := s.ensureNotBlocked(ctx, input.UserID, person.ID); err != nil {
+		return AddMemberOutput{}, err
+	}
 
 	updated, addErr := s.groupRepository.AddMember(ctx, domaingroup.MemberAdd{
 		GroupID:     current.ID,
@@ -384,6 +394,14 @@ func (s *GroupServiceImpl) AcceptInvite(ctx context.Context, input AcceptInviteI
 	group, err := s.groupRepository.GetGroupByInviteToken(ctx, input.Token)
 	if err != nil {
 		return AcceptInviteOutput{}, fmt.Errorf("accept invite: %w", err)
+	}
+
+	if !group.IsMember(input.User.ID) {
+		for _, member := range group.LiveMembers() {
+			if err := s.ensureNotBlocked(ctx, input.User.ID, member.User.ID); err != nil {
+				return AcceptInviteOutput{}, err
+			}
+		}
 	}
 
 	if input.ClaimPersonID != uuid.Nil {
@@ -532,4 +550,15 @@ func validateWeights(group domaingroup.Group, weights []domaingroup.MemberWeight
 	}
 
 	return validated, nil
+}
+
+func (s *GroupServiceImpl) ensureNotBlocked(ctx context.Context, a, b uuid.UUID) error {
+	blocked, err := s.blockChecker.IsBlocked(ctx, a, b)
+	if err != nil {
+		return fmt.Errorf("check person block: %w", err)
+	}
+	if blocked {
+		return domainblock.ErrPersonBlocked
+	}
+	return nil
 }

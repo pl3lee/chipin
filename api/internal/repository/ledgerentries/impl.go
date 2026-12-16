@@ -152,12 +152,15 @@ func (r *LedgerEntryRepositoryImpl) ListPersons(ctx context.Context, personIDs [
 	return persons, nil
 }
 
-func (r *LedgerEntryRepositoryImpl) ListExpenseRecords(ctx context.Context, expenseIDs []uuid.UUID) ([]domainexpense.Expense, error) {
+func (r *LedgerEntryRepositoryImpl) ListExpenseRecords(ctx context.Context, userID uuid.UUID, expenseIDs []uuid.UUID) ([]domainexpense.Expense, error) {
 	if len(expenseIDs) == 0 {
 		return nil, nil
 	}
 	ids := pgtypeUUIDs(expenseIDs)
-	rows, err := r.queries.LedgerListExpenseRecords(ctx, ids)
+	rows, err := r.queries.LedgerListExpenseRecords(ctx, sqlc.LedgerListExpenseRecordsParams{
+		ExpenseIds: ids,
+		UserID:     pgtypeUUID(userID),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list expense records: %w", err)
 	}

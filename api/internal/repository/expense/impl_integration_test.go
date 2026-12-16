@@ -1159,7 +1159,7 @@ func TestComments(t *testing.T) {
 	require.Equal(t, "Sam Chen", comment.Author.Name)
 	require.Equal(t, "I paid the tip", comment.Body)
 
-	comments, err := f.repository.ListComments(ctx, created.ID)
+	comments, err := f.repository.ListComments(ctx, f.alex.ID, created.ID)
 	require.NoError(t, err)
 	require.Equal(t, []domainexpense.Comment{comment}, comments)
 
@@ -1170,7 +1170,7 @@ func TestComments(t *testing.T) {
 	require.NoError(t, f.repository.DeleteComment(ctx, domainexpense.CommentDeletion{
 		ActorUserID: f.sam.ID, ExpenseID: created.ID, CommentID: commentID, DeletedAt: f.now.Add(time.Hour),
 	}))
-	comments, err = f.repository.ListComments(ctx, created.ID)
+	comments, err = f.repository.ListComments(ctx, f.alex.ID, created.ID)
 	require.NoError(t, err)
 	require.Empty(t, comments)
 	_, err = f.repository.GetComment(ctx, created.ID, commentID)

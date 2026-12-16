@@ -3,6 +3,7 @@ package group
 import (
 	"context"
 	"errors"
+	"github.com/google/uuid"
 	"testing"
 	"time"
 
@@ -34,7 +35,7 @@ func newAnalyticsTestService(t *testing.T, recorder *analyticsRecorderMock) (*Gr
 	t.Helper()
 
 	groupRepo := NewGroupRepositoryMock(t)
-	service := NewGroupService(groupRepo, NewPersonRepositoryMock(t), NewBalanceCheckerMock(t), recorder)
+	service := NewGroupService(groupRepo, NewPersonRepositoryMock(t), NewBalanceCheckerMock(t), recorder, blockCheckerFunc(func(context.Context, uuid.UUID, uuid.UUID) (bool, error) { return false, nil }))
 	service.now = func() time.Time { return now }
 
 	return service, groupRepo

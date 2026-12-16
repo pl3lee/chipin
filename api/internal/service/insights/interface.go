@@ -21,7 +21,7 @@ type LedgerEntryRepository interface {
 	ListEntriesByGroup(ctx context.Context, groupID uuid.UUID) ([]domainbalance.Entry, error)
 	GetGroup(ctx context.Context, groupID uuid.UUID) (domaingroup.Group, error)
 	ListGroupMembers(ctx context.Context, groupID uuid.UUID) ([]domainuser.User, error)
-	ListExpenseRecords(ctx context.Context, expenseIDs []uuid.UUID) ([]domainexpense.Expense, error)
+	ListExpenseRecords(ctx context.Context, userID uuid.UUID, expenseIDs []uuid.UUID) ([]domainexpense.Expense, error)
 	ListPersons(ctx context.Context, personIDs []uuid.UUID) ([]domainuser.User, error)
 }
 

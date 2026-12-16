@@ -33,6 +33,11 @@ FROM users u
 JOIN known k ON k.user_id = u.id
 WHERE u.id <> sqlc.arg(user_id)::uuid
   AND u.deleted_at IS NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM blocks b
+      WHERE (b.blocker_id = sqlc.arg(user_id)::uuid AND b.blocked_id = u.id)
+         OR (b.blocker_id = u.id AND b.blocked_id = sqlc.arg(user_id)::uuid)
+  )
   AND (
     sqlc.arg(query)::text = ''
     OR u.name ILIKE '%' || sqlc.arg(query)::text || '%'

@@ -11,6 +11,7 @@ import (
 	activityapi "github.com/pl3lee/chipin/api/internal/api/activity"
 	authapi "github.com/pl3lee/chipin/api/internal/api/auth"
 	balancesapi "github.com/pl3lee/chipin/api/internal/api/balances"
+	blocksapi "github.com/pl3lee/chipin/api/internal/api/blocks"
 	categoriesapi "github.com/pl3lee/chipin/api/internal/api/categories"
 	conversionsapi "github.com/pl3lee/chipin/api/internal/api/conversions"
 	csvexchangeapi "github.com/pl3lee/chipin/api/internal/api/csvexchange"
@@ -29,6 +30,7 @@ import (
 	pushapi "github.com/pl3lee/chipin/api/internal/api/push"
 	recurringapi "github.com/pl3lee/chipin/api/internal/api/recurring"
 	remindersapi "github.com/pl3lee/chipin/api/internal/api/reminders"
+	reportsapi "github.com/pl3lee/chipin/api/internal/api/reports"
 	serverapi "github.com/pl3lee/chipin/api/internal/api/server"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
 	telemetryapi "github.com/pl3lee/chipin/api/internal/api/telemetry"
@@ -60,6 +62,8 @@ type Dependencies struct {
 	PaymentService      paymentsapi.PaymentService
 	ConversionService   conversionsapi.Service
 	RecurringService    recurringapi.RecurringService
+	ReportService       reportsapi.Service
+	BlockService        blocksapi.Service
 	PushService         pushapi.Service
 	CSVService          csvexchangeapi.Service
 	ReviewSignInService sharedapi.ReviewSignInService
@@ -89,6 +93,8 @@ func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
 	paymentsapi.RegisterRoutes(api, deps.AuthService, deps.PaymentService)
 	conversionsapi.RegisterRoutes(api, deps.ConversionService, deps.AuthService)
 	recurringapi.RegisterRoutes(api, deps.AuthService, deps.RecurringService)
+	reportsapi.RegisterRoutes(api, deps.ReportService, deps.AuthService)
+	blocksapi.RegisterRoutes(api, deps.BlockService, deps.AuthService)
 	pushapi.RegisterRoutes(api, deps.PushService, deps.AuthService)
 	categoriesapi.RegisterRoutes(api, deps.AuthService)
 	fxapi.RegisterRoutes(api, deps.FXService, deps.AuthService)

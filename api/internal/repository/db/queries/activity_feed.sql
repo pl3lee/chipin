@@ -103,6 +103,13 @@ WHERE (
     OR a.actor_user_id IS DISTINCT FROM sqlc.arg(user_id)::uuid
   )
   AND (
+    a.kind <> 'comment_added'
+    OR NOT EXISTS (
+        SELECT 1 FROM blocks b
+        WHERE b.blocker_id = sqlc.arg(user_id)::uuid AND b.blocked_id = a.actor_user_id
+    )
+  )
+  AND (
     sqlc.narg('cursor_created_at')::timestamptz IS NULL
     OR (a.created_at, a.id) < (
         sqlc.narg('cursor_created_at')::timestamptz,
@@ -173,6 +180,13 @@ LEFT JOIN (
     GROUP BY expense_id
 ) owed ON owed.expense_id = a.expense_id
 WHERE a.expense_id = sqlc.arg(expense_id)::uuid
+  AND (
+    a.kind <> 'comment_added'
+    OR NOT EXISTS (
+        SELECT 1 FROM blocks b
+        WHERE b.blocker_id = sqlc.arg(user_id)::uuid AND b.blocked_id = a.actor_user_id
+    )
+  )
 ORDER BY a.created_at DESC, a.id DESC;
 
 -- name: CanAccessExpense :one
@@ -209,8 +223,17 @@ SELECT EXISTS (
 
 -- name: CountUnreadActivities :one
 SELECT count(*)
-FROM activity_recipients
-WHERE user_id = sqlc.arg(user_id)::uuid AND read_at IS NULL;
+FROM activity_recipients ar
+JOIN activities a ON a.id = ar.activity_id
+WHERE ar.user_id = sqlc.arg(user_id)::uuid
+  AND ar.read_at IS NULL
+  AND (
+    a.kind <> 'comment_added'
+    OR NOT EXISTS (
+        SELECT 1 FROM blocks b
+        WHERE b.blocker_id = ar.user_id AND b.blocked_id = a.actor_user_id
+    )
+  );
 
 -- name: MarkActivityRead :exec
 UPDATE activity_recipients
