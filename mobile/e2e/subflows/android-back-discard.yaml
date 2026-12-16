@@ -40,7 +40,7 @@ appId: app.chipin.mobile
 - tapOn: "Discard"
 # The friend detail's own balance, because the modal's title is "Settle up" too.
 - extendedWaitUntil:
-    visible: "Sam owes you THB.600[.]00"
+    visible: "Sam owes you (฿|THB.)600[.]00"
     timeout: 20000
 # Discard records nothing: the list is drawn (the $386.21 payment is in it) and
 # the $23.00 payment is not.

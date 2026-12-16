@@ -9,9 +9,9 @@ tags: [currency]
     env:
       ROW: "friend-row"
       NAME: "Alex Chen"
-      VALUE: "CA[$]200[.]00"
+      VALUE: ".*CA[$]200[.]00.*"
 - extendedWaitUntil:
-    visible: "Alex owes you CA[$]200[.]00 and Alex owes you €127[.]73 and you owe Alex [$]780[.]31"
+    visible: "Alex owes you CA[$]200[.]00 and €127[.]73, and you owe Alex [$]780[.]31"
     timeout: 20000
 - assertVisible: "Direct: owes you CA[$]200[.]00"
 
@@ -43,7 +43,7 @@ tags: [currency]
 - extendedWaitUntil:
     visible: "Direct: owes you [$]160[.]00"
     timeout: 20000
-- assertVisible: "Alex owes you €127[.]73 and you owe Alex [$]620[.]31"
+- assertVisible: "Alex owes you €127[.]73, and you owe Alex [$]620[.]31"
 - assertNotVisible: "(Direct: |Alex owes you ).*CA[$]200[.]00.*"
 - runFlow:
     file: ../subflows/down.yaml

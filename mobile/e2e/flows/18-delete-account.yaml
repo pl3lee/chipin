@@ -27,7 +27,7 @@ tags: [account]
     env:
       ROW: "friend-row"
       NAME: "Wren Diaz"
-      VALUE: "Settled up"
+      VALUE: ".*Settled up.*"
 - extendedWaitUntil:
     notVisible: "Wren Diaz is on your list[.] Add an expense with them, or share an invite so they can sign in[.]"
     timeout: 15000
@@ -47,26 +47,28 @@ tags: [account]
 # Any other word does not delete anything.
 - scrollUntilVisible:
     element:
-      id: "Type DELETE to confirm"
+      id: "Type DELETE in capitals to confirm"
     direction: DOWN
 - tapOn:
-    id: "Type DELETE to confirm"
+    id: "Type DELETE in capitals to confirm"
 - inputText: "REMOVE"
 - pressKey: Enter
-- assertVisible: "The word has to match exactly, in capitals[.]"
+- assertVisible:
+    text: "Delete account"
+    enabled: false
 - tapOn:
     text: "Delete account"
-    below: "The word has to match exactly, in capitals[.]"
+    below: "Type DELETE in capitals to confirm"
 - assertVisible: "This deletes your account for good[.]"
 - assertNotVisible: "Your account was deleted[.]"
 - tapOn:
-    id: "Type DELETE to confirm"
+    id: "Type DELETE in capitals to confirm"
 - eraseText: 20
 - inputText: "DELETE"
 - pressKey: Enter
 - tapOn:
     text: "Delete account"
-    below: "The word has to match exactly, in capitals[.]"
+    below: "Type DELETE in capitals to confirm"
     optional: true
 
 # Deleting signs out everywhere and says so on the sign-in screen.

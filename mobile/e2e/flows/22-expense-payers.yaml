@@ -7,7 +7,7 @@ tags: [expenses]
     file: ../subflows/open-group.yaml
     env:
       NAME: "Maple Street"
-      VALUE: "[$]780[.]31"
+      VALUE: ".*[$]780[.]31.*"
 - runFlow:
     file: ../subflows/start-expense.yaml
     env:
@@ -77,7 +77,7 @@ tags: [expenses]
       TARGET: ".*All assigned.*"
 - tapOn: "Save"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More actions"
     timeout: 30000
 - waitForAnimationToEnd
 

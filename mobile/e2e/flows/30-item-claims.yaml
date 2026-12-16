@@ -7,7 +7,7 @@ tags: [expenses]
     file: ../subflows/open-group.yaml
     env:
       NAME: "Maple Street"
-      VALUE: "[$]780[.]31"
+      VALUE: ".*[$]780[.]31.*"
 
 # An itemized expense Alex paid for, with two lines nobody is on yet.
 - runFlow:
@@ -57,7 +57,7 @@ tags: [expenses]
 - pressKey: Enter
 - tapOn: "Save"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More actions"
     timeout: 30000
 - waitForAnimationToEnd
 
@@ -115,7 +115,7 @@ tags: [expenses]
     visible: "Claim for.*"
     timeout: 20000
 - tapOn: "Everyone"
-- tapOn: "Done"
+- tapOn: "Close"
 - extendedWaitUntil:
     notVisible: "of 2 lines unclaimed"
     timeout: 20000

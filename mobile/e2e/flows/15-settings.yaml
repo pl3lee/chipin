@@ -139,7 +139,7 @@ tags: [settings]
 - tapOn: "Close"
 # With no connection the screen lists none, so the heading is gone with them.
 - extendedWaitUntil:
-    visible: "No agents connected yet[.]"
+    visible: "No agents connected yet[.]?"
     timeout: 20000
 - runFlow: ../subflows/back.yaml
 

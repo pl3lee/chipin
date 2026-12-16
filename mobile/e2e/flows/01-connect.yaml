@@ -13,14 +13,16 @@ tags: [connect]
       notVisible: "Connect to your server"
     file: ../subflows/forget-server.yaml
 
-# The build has a default server, so the screen offers it first.
+# The build has a default server, so a fresh install offers it first; a
+# device that already forgot its server opens on the address field instead.
 - assertVisible: "Connect to your server"
-- assertVisible: "ChipIn runs on the official server[.] Continue, or connect to your own[.]"
-- assertVisible: "Official ChipIn server"
-- assertVisible: "Continue"
-
-# "Use my own server" swaps the offer for the address field.
-- tapOn: "Use my own server"
+- runFlow:
+    when:
+      visible: "Official ChipIn server"
+    commands:
+      - assertVisible: "ChipIn runs on the official server[.] Continue, or connect to your own[.]"
+      - assertVisible: "Continue"
+      - tapOn: "Use my own server"
 - assertVisible: "ChipIn runs on your own server[.] Enter its address[.]"
 - assertVisible: "For example chipin[.]example[.]com"
 

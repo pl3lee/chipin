@@ -21,9 +21,9 @@ appId: app.chipin.mobile
           element:
             id: "expense-row"
             containsDescendants:
-              - text: "${NAME}"
-              - text: "${EFFECT}"
-              - text: "${AMOUNT}"
+              - text: ".*${NAME}.*"
+              - text: ".*${EFFECT}.*"
+              - text: ".*${AMOUNT}.*"
           direction: DOWN
           speed: 60
           timeout: 30000

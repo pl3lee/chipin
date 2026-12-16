@@ -9,7 +9,7 @@ tags: [currency]
     file: ../subflows/open-group.yaml
     env:
       NAME: "Maple Street"
-      VALUE: "[$]780[.]31"
+      VALUE: ".*[$]780[.]31.*"
 - runFlow:
     file: ../subflows/start-expense.yaml
     env:
@@ -24,7 +24,7 @@ tags: [currency]
 - pressKey: Enter
 - tapOn: "Save"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More actions"
     timeout: 20000
 - waitForAnimationToEnd
 - runFlow:
@@ -38,11 +38,11 @@ tags: [currency]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "More group actions"
-- tapOn: "More group actions"
+      TARGET: "More actions"
+- tapOn: "More actions"
 - tapOn: "Balances & totals"
 - extendedWaitUntil:
-    visible: "Each expense creates a debt back to whoever paid it[.]"
+    visible: "Debts"
     timeout: 20000
 - runFlow:
     file: ../subflows/line.yaml
@@ -76,8 +76,8 @@ tags: [currency]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "1 EUR = .* USD · Jan 15(, [0-9]{4})?"
-- assertVisible: "1 EUR = .* USD · Jan 15(, [0-9]{4})?"
+      TARGET: "1 EUR = .* USD · January 15, 2026"
+- assertVisible: "1 EUR = .* USD · January 15, 2026"
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -117,7 +117,7 @@ tags: [currency]
     visible: "Balances are in USD[.]"
     timeout: 20000
 - extendedWaitUntil:
-    visible: "Each expense creates a debt back to whoever paid it[.]"
+    visible: "Debts"
     timeout: 20000
 - runFlow:
     file: ../subflows/line.yaml
@@ -131,7 +131,7 @@ tags: [currency]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "More group actions"
+      TARGET: "More actions"
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -177,10 +177,10 @@ tags: [currency]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "More group actions"
+      TARGET: "More actions"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "New group or join a group"
     timeout: 20000
 - tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
 - extendedWaitUntil:
@@ -208,7 +208,7 @@ tags: [currency]
 - tapOn: "Kind: Everything"
 - tapOn: "Conversions"
 - assertVisible: "Kind: Conversions"
-- tapOn: "Done"
+- tapOn: "Close"
 - extendedWaitUntil:
     visible: "Remove Conversions filter"
     timeout: 20000
@@ -217,7 +217,7 @@ tags: [currency]
     env:
       ROW: "expense-row"
       NAME: "Converted to USD"
-      VALUE: "Maple Street"
+      VALUE: ".*Maple Street.*"
 - runFlow:
     file: ../subflows/no-row.yaml
     env:

@@ -7,8 +7,8 @@ tags: [groups]
     file: ../subflows/open-group.yaml
     env:
       NAME: "Sunday suppers"
-      VALUE: "[$]386[.]21"
-- tapOn: "More group actions"
+      VALUE: ".*[$]386[.]21.*"
+- tapOn: "More actions"
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "Group details"
@@ -84,16 +84,12 @@ tags: [groups]
     timeout: 20000
 - assertVisible: "Keep every pair"
 - tapOn: "Cancel"
-- tapOn:
-    text: "Simplify debts"
-    rightOf: "(On|Off)"
+- tapOn: "(On|Off)"
 - extendedWaitUntil:
     visible: "Changes 10 balances[.]"
     timeout: 20000
 - assertVisible: "Off"
-- tapOn:
-    text: "Simplify debts"
-    rightOf: "(On|Off)"
+- tapOn: "(On|Off)"
 - extendedWaitUntil:
     visible: "Changes 10 balances[.]"
     timeout: 20000
@@ -144,11 +140,11 @@ tags: [groups]
 # The group screen carries every saved value.
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More actions"
     timeout: 20000
 - waitForAnimationToEnd
 - assertVisible: "Sunday dinners"
-- assertVisible: "Couple · 5 people"
+- assertVisible: "5 people · Couple"
 - tapOn: "Add expense"
 - extendedWaitUntil:
     visible: "What was it for[?]"
@@ -184,12 +180,12 @@ tags: [groups]
     text: "Discard"
     below: "Your changes will be lost[.]"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More actions"
     timeout: 20000
 - waitForAnimationToEnd
 
 # Archiving hides the group without losing anything.
-- tapOn: "More group actions"
+- tapOn: "More actions"
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "Group details"
@@ -211,23 +207,23 @@ tags: [groups]
 # The list hides the archived group until it is asked for.
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More actions"
     timeout: 20000
 - waitForAnimationToEnd
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "New group or join a group"
     timeout: 20000
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "group-row"
       NAME: "Lisbon trip"
-      VALUE: "€127[.]73"
+      VALUE: ".*€127[.]73.*"
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "New group"
+      TARGET: "New group or join a group"
 - runFlow:
     file: ../subflows/no-row.yaml
     env:
@@ -243,12 +239,12 @@ tags: [groups]
     env:
       ROW: "group-row"
       NAME: "Sunday dinners · archived"
-      VALUE: "[$]386[.]21"
+      VALUE: ".*[$]386[.]21.*"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More actions"
     timeout: 20000
 - waitForAnimationToEnd
-- tapOn: "More group actions"
+- tapOn: "More actions"
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "Group details"
@@ -268,23 +264,23 @@ tags: [groups]
 - assertNotVisible: "This group is archived"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More actions"
     timeout: 20000
 - waitForAnimationToEnd
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "New group or join a group"
     timeout: 20000
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "group-row"
       NAME: "Sunday dinners"
-      VALUE: "[$]386[.]21"
+      VALUE: ".*[$]386[.]21.*"
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "New group"
+      TARGET: "New group or join a group"
 - extendedWaitUntil:
     notVisible: ".* archived group"
     timeout: 20000

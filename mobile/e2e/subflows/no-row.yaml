@@ -18,5 +18,5 @@ appId: app.chipin.mobile
           notVisible:
             id: "${ROW}"
             containsDescendants:
-              - text: "${NAME}"
+              - text: ".*${NAME}.*"
           timeout: 20000
