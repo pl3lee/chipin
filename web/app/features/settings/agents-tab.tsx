@@ -75,7 +75,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
   return (
     <>
       <SettingsSection title="Connect an agent">
-        <div className="mt-4 space-y-5">
+        <div className="space-y-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="font-medium text-muted-foreground text-xs">
@@ -161,7 +161,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
       </SettingsSection>
 
       <SettingsSection title="Approve a device">
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <Link
             className={cn(
               buttonVariants({ variant: "outline" }),
@@ -175,7 +175,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
       </SettingsSection>
 
       <SettingsSection title="Connected agents">
-        <div className="mt-4 space-y-3">
+        <div className="space-y-3">
           {connectionsQuery.isPending ? (
             <div className="space-y-2">
               {[0, 1].map((row) => (

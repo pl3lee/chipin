@@ -88,11 +88,8 @@ export function ReplayConsentSection({
   }
 
   return (
-    <SettingsSection
-      headingId="session-replays-heading"
-      title="Session replays"
-    >
-      <div className="mt-4 flex items-start justify-between gap-4">
+    <SettingsSection title="Session replays">
+      <div className="flex items-start justify-between gap-4">
         <div>
           <p className="font-medium">Share masked session replays</p>
           <p className="mt-1 text-muted-foreground text-sm">

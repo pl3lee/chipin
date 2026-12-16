@@ -203,7 +203,7 @@ export function ImportExportTab() {
   return (
     <>
       <SettingsSection title="Import from Splitwise">
-        <div className="mt-4 space-y-4">
+        <div className="space-y-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <label
               className="font-medium text-sm sm:w-32"
@@ -419,7 +419,7 @@ export function ImportExportTab() {
       </SettingsSection>
 
       <SettingsSection title="Export">
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <label className="font-medium text-sm sm:w-32" htmlFor="export-group">
             From
           </label>

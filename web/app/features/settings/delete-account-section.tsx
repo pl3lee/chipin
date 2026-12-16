@@ -67,7 +67,7 @@ export function DeleteAccountSection() {
       description="Delete your account and sign out everywhere."
       title="Delete account"
     >
-      <div className="mt-4">
+      <div>
         <Button
           onClick={() => setOpen(true)}
           type="button"

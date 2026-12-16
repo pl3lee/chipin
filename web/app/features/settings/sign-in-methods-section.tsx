@@ -163,11 +163,10 @@ export function SignInMethodsSection() {
   return (
     <SettingsSection
       description="Every way you can sign in to this ChipIn account."
-      headingId="sign-in-methods-heading"
       title="Sign-in methods"
     >
       {methodsQuery.isPending ? (
-        <div className="mt-4 space-y-2">
+        <div className="space-y-2">
           {[0, 1].map((row) => (
             <div className="flex items-center gap-3" key={row}>
               <div className="flex-1 space-y-2">
@@ -179,7 +178,7 @@ export function SignInMethodsSection() {
           ))}
         </div>
       ) : methodsQuery.isError ? (
-        <div className="mt-4 flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <p className="text-muted-foreground text-sm">
             {errorMessage(methodsQuery.error)}
           </p>
@@ -192,7 +191,7 @@ export function SignInMethodsSection() {
           </Button>
         </div>
       ) : (
-        <ul className="mt-4 divide-y divide-border border-border border-t">
+        <ul className="divide-y divide-border border-border border-t">
           {methods.map((method) => {
             const soleConnected = method.connected && connectedCount === 1
             const rowError = method.connected
