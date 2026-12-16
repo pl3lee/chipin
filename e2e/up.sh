@@ -81,7 +81,8 @@ start_brew_datastores() {
 			fail_with_log "brew install redis failed" "$LOG_DIR/brew-install.log"
 	fi
 	if ! command -v mailpit >/dev/null 2>&1; then
-		brew install mailpit > "$LOG_DIR/brew-install.log" 2>&1 || fail_with_log "brew install mailpit failed" "$LOG_DIR/brew-install.log"
+		brew install mailpit >> "$LOG_DIR/brew-install.log" 2>&1 ||
+			fail_with_log "brew install mailpit failed" "$LOG_DIR/brew-install.log"
 	fi
 	mailpit --smtp "127.0.0.1:${E2E_MAILPIT_SMTP_PORT}" --listen "127.0.0.1:${E2E_MAILPIT_HTTP_PORT}" --database "$RUN_DIR/mailpit.db" >> "$LOG_DIR/mailpit.log" 2>&1 &
 	write_pid mailpit "$!"
@@ -181,7 +182,6 @@ seed_data() {
 	) > "$LOG_DIR/seed.log" 2>&1 || fail_with_log "seeding failed" "$LOG_DIR/seed.log"
 }
 
-# Runs between migrations and start_api.
 seed_review_account() {
 	log "seeding the App Review account"
 

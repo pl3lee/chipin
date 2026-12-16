@@ -307,15 +307,17 @@ builds the Release app on a macOS runner, runs the Maestro flows on a simulator 
 ### The second user
 
 The script configures the fixed-code review account for this stack. It shows as
-"App Review" and has sample data of its own.
+"App Review" and has sample data of its own. It also claims Dev User's placeholder
+**Priya Nair** through the group's invite link, so the two people share a group and its expenses.
 
 | What | Value |
 | --- | --- |
 | Email | `friend@chipin.local` (`DEV_FRIEND_EMAIL`) |
 | Sign-in code | `424242` (`DEV_FRIEND_CODE`) |
+| Placeholder it claims | `Priya Nair` (`DEV_FRIEND_CLAIMS`) |
 
 Sign in as that person with **Continue with email**, then enter the fixed code `424242`. Mailpit
-runs with the dev stack at <http://localhost:18025>; its message API is available for ordinary
+runs with the dev stack at <http://localhost:18125>; its message API is available for ordinary
 email sign-in tests. To switch users on the phone, sign out in Settings and use **Continue with email**.
 A request with no credential still acts as Dev User.
 
@@ -328,7 +330,8 @@ name:
 pnpm dev:phone:down
 ```
 
-PostgreSQL, Redis and Mailpit keep running for the next run; `cd api && make down` stops them. The logs
+`pnpm dev:phone:down` stops Mailpit; PostgreSQL and Redis keep running for the next run, and
+`cd api && make down` stops them. The logs
 are in `.dev-phone/logs/`. A rerun is safe: the script stops the earlier run first, and the
 second-user step does nothing once the account shares a group.
 

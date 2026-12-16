@@ -56,8 +56,7 @@ func (s *AuthServiceImpl) LoginWithEmail(ctx context.Context, input LoginWithEma
 		return LoginOutput{}, errors.New("email sign-in is not configured")
 	}
 	if s.reviewSignIn != nil && s.reviewSignIn.IsReviewAddress(input.Email) {
-		out, err := s.reviewSignIn.SignIn(ctx, input.Email, input.Code)
-		return LoginOutput(out), err
+		return s.reviewSignIn.SignIn(ctx, input.Code)
 	}
 	address, err := s.emailCodes.Check(ctx, input.Email, input.Code)
 	if err != nil {

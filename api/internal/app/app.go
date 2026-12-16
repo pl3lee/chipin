@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -184,6 +185,9 @@ func Build(
 		slog.Info("apple sign-in enabled", "services_id", cfg.AppleServicesID)
 	} else if appleGateway.ConfigError() != nil {
 		slog.Warn("apple sign-in disabled by an unusable private key", "error", appleGateway.ConfigError())
+	}
+	if !cfg.LocalAuthBypass && !cfg.GoogleConfigured() && !appleGateway.Configured() && !cfg.EmailConfigured() {
+		return App{}, errors.New("no sign-in method: the Apple key is unusable and neither Google nor SMTP is set")
 	}
 
 	var emailCodesService authservice.EmailSignInCodes

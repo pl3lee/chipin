@@ -1,14 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
-
-const readServerInfo = vi.hoisted(() => vi.fn())
-vi.mock("~/lib/server-info.server", () => ({
-  readServerInfo,
-  offersAuthProvider: (info: { authProviders: string[] }, provider: string) =>
-    info.authProviders.includes(provider),
-}))
-beforeEach(() =>
-  readServerInfo.mockResolvedValue({ authProviders: ["google", "apple"] })
-)
+import { describe, expect, it } from "vitest"
 
 const appSearch = () =>
   new URLSearchParams({
@@ -50,11 +40,6 @@ describe("auth/mobile/start", () => {
     expect(location.searchParams.get("web_state")).toBeTruthy()
     expect(location.searchParams.get("invite")).toBeNull()
     expect(response.headers.get("Set-Cookie")).toContain("chipin_oauth_state")
-  })
-
-  it("returns 404 when the server does not offer Google", async () => {
-    readServerInfo.mockResolvedValue({ authProviders: ["email"] })
-    expect((await start()).status).toBe(404)
   })
 
   it("starts Apple when the app asks for it and carries the invite", async () => {

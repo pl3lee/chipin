@@ -30,15 +30,14 @@ func newReviewService(t *testing.T) (*ReviewSignInServiceImpl, *SignInIdentityRe
 }
 
 func TestReviewSignInSignsInReviewIdentity(t *testing.T) {
-	service, signIn, users, sessions, _ := newReviewService(t)
-	limiter := service.limiter.(*ReviewAttemptLimiterMock)
+	service, signIn, users, sessions, limiter := newReviewService(t)
 	limiter.EXPECT().Reserve(mock.Anything, reviewAttemptKey, int64(reviewAttemptLimit), reviewAttemptWindow).Return(true, nil)
 	limiter.EXPECT().Release(mock.Anything, reviewAttemptKey).Return(nil)
 	person := domainuser.User{ID: uuid.MustParse("019d37b7-0001-7aaa-8aaa-000000000001"), HasIdentity: true, Email: reviewEmail}
 	signIn.EXPECT().GetUserByIdentity(mock.Anything, domainidentity.Identity{Provider: domainidentity.ProviderReview, Subject: domainidentity.ReviewSubject}).Return(person, nil)
 	users.EXPECT().GetUserByEmail(mock.Anything, domainuser.User{Email: reviewEmail}).Return(person, nil)
 	sessions.EXPECT().CreateSession(mock.Anything, mock.MatchedBy(func(s domainsession.Session) bool { return s.UserID == person.ID })).RunAndReturn(func(_ context.Context, s domainsession.Session) (domainsession.Session, error) { return s, nil })
-	out, err := service.SignIn(context.Background(), " Review@Example.COM ", "123456")
+	out, err := service.SignIn(context.Background(), "123456")
 	require.NoError(t, err)
 	require.Equal(t, person.ID, out.User.ID)
 	require.NotEmpty(t, out.SessionToken)
@@ -47,14 +46,14 @@ func TestReviewSignInSignsInReviewIdentity(t *testing.T) {
 func TestReviewSignInWrongCodeReservesFailure(t *testing.T) {
 	service, _, _, _, limiter := newReviewService(t)
 	limiter.EXPECT().Reserve(mock.Anything, reviewAttemptKey, int64(reviewAttemptLimit), reviewAttemptWindow).Return(true, nil).Once()
-	_, err := service.SignIn(context.Background(), reviewEmail, "000000")
+	_, err := service.SignIn(context.Background(), "000000")
 	require.ErrorIs(t, err, domainsignincode.ErrInvalidCode)
 }
 
 func TestReviewSignInLimiterRefusal(t *testing.T) {
 	service, _, _, _, limiter := newReviewService(t)
 	limiter.EXPECT().Reserve(mock.Anything, reviewAttemptKey, int64(reviewAttemptLimit), reviewAttemptWindow).Return(false, nil).Once()
-	_, err := service.SignIn(context.Background(), reviewEmail, "000000")
+	_, err := service.SignIn(context.Background(), "000000")
 	require.ErrorIs(t, err, domainsignincode.ErrTooManyAttempts)
 }
 
@@ -64,8 +63,25 @@ func TestReviewSignInRejectsAnotherAddressOwner(t *testing.T) {
 	person := domainuser.User{ID: uuid.MustParse("019d37b7-0001-7aaa-8aaa-000000000001"), HasIdentity: true}
 	signIn.EXPECT().GetUserByIdentity(mock.Anything, mock.Anything).Return(person, nil)
 	users.EXPECT().GetUserByEmail(mock.Anything, domainuser.User{Email: reviewEmail}).Return(domainuser.User{ID: uuid.MustParse("019d37b7-0002-7aaa-8aaa-000000000002")}, nil)
-	_, err := service.SignIn(context.Background(), reviewEmail, "123456")
+	_, err := service.SignIn(context.Background(), "123456")
 	require.ErrorIs(t, err, domainsignincode.ErrInvalidCode)
+}
+
+func TestReviewSignInNormalizesCodeSeparators(t *testing.T) {
+	for _, code := range []string{"424 242", "424-242"} {
+		t.Run(code, func(t *testing.T) {
+			service, signIn, users, sessions, limiter := newReviewService(t)
+			service.account.Code = "424242"
+			limiter.EXPECT().Reserve(mock.Anything, reviewAttemptKey, int64(reviewAttemptLimit), reviewAttemptWindow).Return(true, nil)
+			limiter.EXPECT().Release(mock.Anything, reviewAttemptKey).Return(nil)
+			person := domainuser.User{ID: uuid.MustParse("019d37b7-0001-7aaa-8aaa-000000000001"), HasIdentity: true, Email: reviewEmail}
+			signIn.EXPECT().GetUserByIdentity(mock.Anything, mock.Anything).Return(person, nil)
+			users.EXPECT().GetUserByEmail(mock.Anything, domainuser.User{Email: reviewEmail}).Return(person, nil)
+			sessions.EXPECT().CreateSession(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, s domainsession.Session) (domainsession.Session, error) { return s, nil })
+			_, err := service.SignIn(context.Background(), code)
+			require.NoError(t, err)
+		})
+	}
 }
 
 func TestReviewSignInRecognizesConfiguredAddress(t *testing.T) {

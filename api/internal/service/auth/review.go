@@ -9,7 +9,6 @@ import (
 	"time"
 
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
-	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainsignincode "github.com/pl3lee/chipin/api/internal/domain/signincode"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 )
@@ -31,17 +30,6 @@ type ReviewAccount struct {
 
 func (a ReviewAccount) Configured() bool {
 	return a.Email != "" && a.Code != ""
-}
-
-type ReviewSignInOutput struct {
-	User         domainuser.User
-	Session      domainsession.Session
-	SessionToken string
-}
-
-type ReviewSignInInput struct {
-	Email string
-	Code  string
 }
 
 // ReviewAttemptLimiter reserves failed review sign-in attempts.
@@ -85,28 +73,22 @@ func (s *ReviewSignInServiceImpl) IsReviewAddress(rawEmail string) bool {
 	return s.account.Configured() && strings.TrimSpace(strings.ToLower(rawEmail)) == s.account.Email
 }
 
-func (s *ReviewSignInServiceImpl) SignIn(ctx context.Context, rawEmail, code string) (ReviewSignInOutput, error) {
+func (s *ReviewSignInServiceImpl) SignIn(ctx context.Context, rawCode string) (LoginOutput, error) {
 	if !s.account.Configured() {
-		return ReviewSignInOutput{}, errors.New("review account is not configured")
+		return LoginOutput{}, errors.New("review account is not configured")
 	}
 	allowed, err := s.limiter.Reserve(ctx, reviewAttemptKey, reviewAttemptLimit, reviewAttemptWindow)
 	if err != nil {
-		return ReviewSignInOutput{}, fmt.Errorf("reserve review sign-in attempt: %w", err)
+		return LoginOutput{}, fmt.Errorf("reserve review sign-in attempt: %w", err)
 	}
 	if !allowed {
-		return ReviewSignInOutput{}, domainsignincode.ErrTooManyAttempts
+		return LoginOutput{}, domainsignincode.ErrTooManyAttempts
 	}
 
-	emailMatches := subtle.ConstantTimeCompare(
-		[]byte(strings.TrimSpace(strings.ToLower(rawEmail))),
-		[]byte(s.account.Email),
-	) == 1
+	code := domainsignincode.NormalizeCode(rawCode)
 	codeMatches := subtle.ConstantTimeCompare([]byte(code), []byte(s.account.Code)) == 1
 	if !codeMatches {
-		return ReviewSignInOutput{}, domainsignincode.ErrInvalidCode
-	}
-	if !emailMatches {
-		return ReviewSignInOutput{}, domainsignincode.ErrInvalidCode
+		return LoginOutput{}, domainsignincode.ErrInvalidCode
 	}
 
 	person, err := s.signIn.GetUserByIdentity(ctx, domainidentity.Identity{
@@ -115,27 +97,27 @@ func (s *ReviewSignInServiceImpl) SignIn(ctx context.Context, rawEmail, code str
 	})
 	switch {
 	case errors.Is(err, domainuser.ErrUserNotFound):
-		return ReviewSignInOutput{}, domainsignincode.ErrInvalidCode
+		return LoginOutput{}, domainsignincode.ErrInvalidCode
 	case err != nil:
-		return ReviewSignInOutput{}, fmt.Errorf("find review person: %w", err)
+		return LoginOutput{}, fmt.Errorf("find review person: %w", err)
 	}
 
 	owner, err := s.users.GetUserByEmail(ctx, domainuser.User{Email: s.account.Email})
 	switch {
 	case errors.Is(err, domainuser.ErrUserNotFound):
 	case err != nil:
-		return ReviewSignInOutput{}, fmt.Errorf("find owner of the review address: %w", err)
+		return LoginOutput{}, fmt.Errorf("find owner of the review address: %w", err)
 	case owner.ID != person.ID:
-		return ReviewSignInOutput{}, domainsignincode.ErrInvalidCode
+		return LoginOutput{}, domainsignincode.ErrInvalidCode
 	}
 
 	session, token, err := createSession(ctx, s.sessions, person.ID, s.sessionTTL, s.now())
 	if err != nil {
-		return ReviewSignInOutput{}, err
+		return LoginOutput{}, err
 	}
 	if err := s.limiter.Release(ctx, reviewAttemptKey); err != nil {
-		return ReviewSignInOutput{}, fmt.Errorf("release review sign-in attempt: %w", err)
+		return LoginOutput{}, fmt.Errorf("release review sign-in attempt: %w", err)
 	}
 
-	return ReviewSignInOutput{User: person, Session: session, SessionToken: token}, nil
+	return LoginOutput{User: person, Session: session, SessionToken: token}, nil
 }

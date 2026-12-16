@@ -1473,25 +1473,25 @@ func (_c *ReviewSignInMock_IsReviewAddress_Call) RunAndReturn(run func(rawEmail 
 }
 
 // SignIn provides a mock function for the type ReviewSignInMock
-func (_mock *ReviewSignInMock) SignIn(ctx context.Context, rawEmail string, code string) (ReviewSignInOutput, error) {
-	ret := _mock.Called(ctx, rawEmail, code)
+func (_mock *ReviewSignInMock) SignIn(ctx context.Context, code string) (LoginOutput, error) {
+	ret := _mock.Called(ctx, code)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SignIn")
 	}
 
-	var r0 ReviewSignInOutput
+	var r0 LoginOutput
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (ReviewSignInOutput, error)); ok {
-		return returnFunc(ctx, rawEmail, code)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (LoginOutput, error)); ok {
+		return returnFunc(ctx, code)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) ReviewSignInOutput); ok {
-		r0 = returnFunc(ctx, rawEmail, code)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) LoginOutput); ok {
+		r0 = returnFunc(ctx, code)
 	} else {
-		r0 = ret.Get(0).(ReviewSignInOutput)
+		r0 = ret.Get(0).(LoginOutput)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
-		r1 = returnFunc(ctx, rawEmail, code)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, code)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1505,13 +1505,12 @@ type ReviewSignInMock_SignIn_Call struct {
 
 // SignIn is a helper method to define mock.On call
 //   - ctx context.Context
-//   - rawEmail string
 //   - code string
-func (_e *ReviewSignInMock_Expecter) SignIn(ctx any, rawEmail any, code any) *ReviewSignInMock_SignIn_Call {
-	return &ReviewSignInMock_SignIn_Call{Call: _e.mock.On("SignIn", ctx, rawEmail, code)}
+func (_e *ReviewSignInMock_Expecter) SignIn(ctx any, code any) *ReviewSignInMock_SignIn_Call {
+	return &ReviewSignInMock_SignIn_Call{Call: _e.mock.On("SignIn", ctx, code)}
 }
 
-func (_c *ReviewSignInMock_SignIn_Call) Run(run func(ctx context.Context, rawEmail string, code string)) *ReviewSignInMock_SignIn_Call {
+func (_c *ReviewSignInMock_SignIn_Call) Run(run func(ctx context.Context, code string)) *ReviewSignInMock_SignIn_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1521,25 +1520,20 @@ func (_c *ReviewSignInMock_SignIn_Call) Run(run func(ctx context.Context, rawEma
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 string
-		if args[2] != nil {
-			arg2 = args[2].(string)
-		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
 }
 
-func (_c *ReviewSignInMock_SignIn_Call) Return(reviewSignInOutput ReviewSignInOutput, err error) *ReviewSignInMock_SignIn_Call {
-	_c.Call.Return(reviewSignInOutput, err)
+func (_c *ReviewSignInMock_SignIn_Call) Return(loginOutput LoginOutput, err error) *ReviewSignInMock_SignIn_Call {
+	_c.Call.Return(loginOutput, err)
 	return _c
 }
 
-func (_c *ReviewSignInMock_SignIn_Call) RunAndReturn(run func(ctx context.Context, rawEmail string, code string) (ReviewSignInOutput, error)) *ReviewSignInMock_SignIn_Call {
+func (_c *ReviewSignInMock_SignIn_Call) RunAndReturn(run func(ctx context.Context, code string) (LoginOutput, error)) *ReviewSignInMock_SignIn_Call {
 	_c.Call.Return(run)
 	return _c
 }

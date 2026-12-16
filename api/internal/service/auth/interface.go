@@ -59,7 +59,7 @@ type EmailSignInCodes interface {
 
 type ReviewSignIn interface {
 	IsReviewAddress(rawEmail string) bool
-	SignIn(ctx context.Context, rawEmail, code string) (ReviewSignInOutput, error)
+	SignIn(ctx context.Context, code string) (LoginOutput, error)
 }
 
 type LocalBypassUserRepository interface {

@@ -11,9 +11,9 @@ METRO_PORT="${DEV_METRO_PORT:-8081}"
 FRIEND_EMAIL="${DEV_FRIEND_EMAIL:-friend@chipin.local}"
 FRIEND_CODE="${DEV_FRIEND_CODE:-424242}"
 FRIEND_CLAIMS="${DEV_FRIEND_CLAIMS:-Priya Nair}"
-MAILPIT_CONTAINER=chipin-dev-mailpit
-MAILPIT_SMTP_PORT=11125
-MAILPIT_HTTP_PORT=18125
+MAILPIT_SMTP_PORT="${DEV_MAILPIT_SMTP_PORT:-11125}"
+MAILPIT_HTTP_PORT="${DEV_MAILPIT_HTTP_PORT:-18125}"
+MAILPIT_CONTAINER="chipin-dev-mailpit-${MAILPIT_SMTP_PORT}"
 
 log() {
 	printf '[dev-phone] %s\n' "$*" >&2
@@ -44,6 +44,8 @@ environment:
   DEV_FRIEND_EMAIL     second user's email, default friend@chipin.local
   DEV_FRIEND_CODE      second user's email sign-in code, default 424242
   DEV_FRIEND_CLAIMS    name of the placeholder the second user claims, default Priya Nair
+  DEV_MAILPIT_SMTP_PORT Mailpit SMTP port, default 11125
+  DEV_MAILPIT_HTTP_PORT Mailpit web UI port, default 18125
 EOF
 }
 
@@ -309,10 +311,11 @@ log "starting PostgreSQL and Redis"
 (cd "$ROOT_DIR/api" && docker compose up -d --wait) > "$LOG_DIR/datastores.log" 2>&1 ||
 	fail "docker compose could not start PostgreSQL and Redis" "$LOG_DIR/datastores.log"
 
-start_mailpit
-
+MAILPIT_READY=""
 if [ -z "${SMTP_HOST:-}" ]; then
+	start_mailpit
 	export SMTP_HOST=localhost SMTP_PORT="$MAILPIT_SMTP_PORT" SMTP_TLS=none EMAIL_FROM='ChipIn <signin@chipin.local>'
+	MAILPIT_READY="  Mailpit              http://localhost:$MAILPIT_HTTP_PORT"
 fi
 
 log "using the database $DATABASE_NAME"
@@ -380,7 +383,7 @@ cat >&2 <<EOF
   Web on this computer http://localhost:$WEB_PORT   (signed in as Dev User)
   You                  Dev User, no sign-in
 $FRIEND_READY
-  Mailpit              http://localhost:$MAILPIT_HTTP_PORT
+$MAILPIT_READY
   Database             $DATABASE_NAME
   Logs                 $LOG_DIR
 $APP_READY

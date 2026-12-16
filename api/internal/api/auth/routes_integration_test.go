@@ -87,7 +87,7 @@ func TestAuthRoutes_Integration_AuthRouteEdges(t *testing.T) {
 func TestAuthRoutes_Integration_GoogleStartWithoutConfigurationFailsClosed(t *testing.T) {
 	t.Parallel()
 
-	server := apitest.NewServer(t, apitest.WithoutGoogle())
+	server := apitest.NewServer(t, apitest.WithoutGoogle(), apitest.WithLocalAuthBypass())
 	for _, path := range []string{"/v1/auth/google/start", "/v1/auth/google/callback"} {
 		var body sharedapi.ErrorModel
 		resp := server.RequestJSON(t, nil, http.MethodGet, path, nil, &body)

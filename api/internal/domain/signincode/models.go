@@ -1,6 +1,13 @@
 package signincode
 
-import "errors"
+import (
+	"errors"
+	"strings"
+)
+
+func NormalizeCode(raw string) string {
+	return strings.NewReplacer(" ", "", "-", "").Replace(raw)
+}
 
 var (
 	ErrTooManyAttempts = errors.New("too many sign-in code attempts")

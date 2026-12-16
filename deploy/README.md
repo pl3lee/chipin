@@ -379,11 +379,13 @@ with **Continue with email**; no mail is sent to the review address. Enter the c
 Connect's password field when providing the review account credentials.
 
 Set both values in `.env.api`; email sign-in must be enabled with `SMTP_HOST`, or the API refuses
-to start:
+to start. Use a hard-to-guess address with a random local part, such as
+`review-<random>@your-domain`; the review address can be distinguished by its verify responses,
+and ten wrong codes close review sign-in for 15 minutes:
 
 | Variable | Value |
 | --- | --- |
-| `REVIEW_ACCOUNT_EMAIL` | the address App Review signs in with, for example `review@example.com` |
+| `REVIEW_ACCOUNT_EMAIL` | a hard-to-guess address App Review signs in with, for example `review-k7p4m2@your-domain` |
 | `REVIEW_ACCOUNT_CODE` | exactly six digits, for example output from `shuf -i 100000-999999 -n 1` |
 
 To generate a code on a system without `shuf`, use `openssl rand -hex 16 | tr -cd '0-9' | head -c 6`

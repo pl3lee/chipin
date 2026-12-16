@@ -9,7 +9,6 @@ import {
   validateRedirectUri,
 } from "~/lib/mobile-handoff.server"
 import { createOAuthState } from "~/lib/oauth-state.server"
-import { offersAuthProvider, readServerInfo } from "~/lib/server-info.server"
 
 const rejected = (reason: string) =>
   new Response(reason, {
@@ -49,14 +48,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   if (env.localAuthBypass) {
     return rejected("mobile sign-in needs provider credentials")
-  }
-
-  const serverInfo = await readServerInfo()
-  if (!offersAuthProvider(serverInfo, provider.value)) {
-    return new Response(null, {
-      status: 404,
-      headers: { "Cache-Control": "no-store" },
-    })
   }
 
   const { cookie, value } = await createOAuthState(null, {

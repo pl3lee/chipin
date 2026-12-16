@@ -550,7 +550,9 @@ provider: `auth_providers` never names it.
   creates no person, and a Google, Apple or email sign-in with the same address finds its own
   person. If another person owns the address, or the review person is deleted, the sign-in is
   refused as a wrong code; seeding re-creates the person. `signup_closed` never applies to it.
-- A wrong code is 401 `invalid_code`, the same answer as for any address. Ten wrong codes inside
+- The code is compared after removing spaces and hyphens, as for any address. A wrong code is
+  401 `invalid_code`. An ordinary address with no live code answers 410 instead, so a caller can
+  tell the review address apart; pick an address that is hard to guess. Ten wrong codes inside
   fifteen minutes close the review sign-in for the whole server with 429 `too_many_attempts`; the
   window starts again with the first failure after it passes. The counter lives in Redis, and a
   Redis failure refuses the sign-in (500) rather than letting it through.
