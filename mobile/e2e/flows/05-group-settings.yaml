@@ -107,20 +107,25 @@ tags: [groups]
     file: ../subflows/down.yaml
     env:
       TARGET: "Copy"
-- tapOn: "Copy"
+- tapOn:
+    text: "Copy"
+    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible: "Invite link copied[.]"
     timeout: 20000
 
 # Sharing hands the link to the platform sheet, which Maestro can only drive
 # by dismissing it again; the link itself is the app's half of the job.
-- tapOn: "Share"
+- tapOn:
+    text: "Share"
+    below: "Invite link"
+    above: "Rotate link"
 - runFlow:
     when:
       platform: Android
     commands:
       - extendedWaitUntil:
-          visible: "Sharing (text|link)|Share|Share via"
+          visible: "Sharing (text|link)"
           timeout: 30000
       - pressKey: BACK
 - runFlow:
