@@ -107,6 +107,10 @@ SELECT e.id, e.group_id, COALESCE(g.name, '') AS group_name, e.kind, e.descripti
          SELECT COUNT(*)
          FROM expense_comments c
          WHERE c.expense_id = e.id AND c.deleted_at IS NULL
+           AND NOT EXISTS (
+               SELECT 1 FROM blocks b
+               WHERE b.blocker_id = sqlc.arg(user_id)::uuid AND b.blocked_id = c.user_id
+           )
        ) AS comment_count
 FROM expenses e
 LEFT JOIN groups g ON g.id = e.group_id

@@ -37,7 +37,7 @@ func TestUpdateExpenseRecordsExpenseEditedOnce(t *testing.T) {
 
 	repository := expenseservice.NewExpenseRepositoryMock(t)
 	recorder := newAnalyticsRecorderMock(t)
-	service := expenseservice.NewExpenseService(repository, expenseservice.NewReceiptStoreMock(t), nil, recorder)
+	service := expenseservice.NewExpenseService(repository, expenseservice.NewReceiptStoreMock(t), nil, recorder, allowBlockChecker{})
 	existing := domainexpense.Expense{
 		ID: uuid.MustParse("0195df03-b401-7000-8000-000000008020"), Kind: domainexpense.KindExpense, GroupID: groupID,
 		Description: "Dinner at Lupa", Category: domaincategory.Dining, Currency: "USD", TotalMinor: 8420,
@@ -81,7 +81,7 @@ func TestDeleteExpenseRecordsExpenseDeletedOnlyOnSuccess(t *testing.T) {
 
 		repository := expenseservice.NewExpenseRepositoryMock(t)
 		recorder := newAnalyticsRecorderMock(t)
-		service := expenseservice.NewExpenseService(repository, expenseservice.NewReceiptStoreMock(t), nil, recorder)
+		service := expenseservice.NewExpenseService(repository, expenseservice.NewReceiptStoreMock(t), nil, recorder, allowBlockChecker{})
 		repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
 		repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
 		repository.EXPECT().SetExpenseDeleted(mock.Anything, mock.Anything, mock.Anything).Return(existing, nil)
@@ -98,7 +98,7 @@ func TestDeleteExpenseRecordsExpenseDeletedOnlyOnSuccess(t *testing.T) {
 
 		repository := expenseservice.NewExpenseRepositoryMock(t)
 		recorder := newAnalyticsRecorderMock(t)
-		service := expenseservice.NewExpenseService(repository, expenseservice.NewReceiptStoreMock(t), nil, recorder)
+		service := expenseservice.NewExpenseService(repository, expenseservice.NewReceiptStoreMock(t), nil, recorder, allowBlockChecker{})
 		repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(existing, nil)
 		repository.EXPECT().ListGroupMemberIDs(mock.Anything, groupID).Return([]uuid.UUID{alex.ID, sam.ID}, nil)
 		repository.EXPECT().SetExpenseDeleted(mock.Anything, mock.Anything, mock.Anything).Return(domainexpense.Expense{}, errors.New("database is down"))
@@ -119,7 +119,7 @@ func TestSetReceiptRecordsReceiptUploadedOnlyOnSuccess(t *testing.T) {
 		repository := expenseservice.NewExpenseRepositoryMock(t)
 		receipts := expenseservice.NewReceiptStoreMock(t)
 		recorder := newAnalyticsRecorderMock(t)
-		service := expenseservice.NewExpenseService(repository, receipts, nil, recorder)
+		service := expenseservice.NewExpenseService(repository, receipts, nil, recorder, allowBlockChecker{})
 		repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{ID: expenseID}, nil)
 		receipts.EXPECT().Save(mock.Anything, mock.Anything).Return(receiptstore.Saved{Path: expenseID.String() + "-new.png", ContentType: "image/png"}, nil)
 		repository.EXPECT().SetExpenseReceipt(mock.Anything, mock.Anything).Return(domainexpense.Expense{ID: expenseID, ReceiptPath: expenseID.String() + "-new.png"}, nil)
@@ -136,7 +136,7 @@ func TestSetReceiptRecordsReceiptUploadedOnlyOnSuccess(t *testing.T) {
 		repository := expenseservice.NewExpenseRepositoryMock(t)
 		receipts := expenseservice.NewReceiptStoreMock(t)
 		recorder := newAnalyticsRecorderMock(t)
-		service := expenseservice.NewExpenseService(repository, receipts, nil, recorder)
+		service := expenseservice.NewExpenseService(repository, receipts, nil, recorder, allowBlockChecker{})
 		repository.EXPECT().GetExpense(mock.Anything, mock.Anything).Return(domainexpense.Expense{ID: expenseID}, nil)
 		receipts.EXPECT().Save(mock.Anything, mock.Anything).Return(receiptstore.Saved{Path: expenseID.String() + "-new.png", ContentType: "image/png"}, nil)
 		repository.EXPECT().SetExpenseReceipt(mock.Anything, mock.Anything).Return(domainexpense.Expense{}, errors.New("database is down"))

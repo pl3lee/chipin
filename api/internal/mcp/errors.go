@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
+	domainblock "github.com/pl3lee/chipin/api/internal/domain/block"
 	domainconversion "github.com/pl3lee/chipin/api/internal/domain/conversion"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	domainfx "github.com/pl3lee/chipin/api/internal/domain/fx"
@@ -26,6 +27,7 @@ func badArgErrorf(format string, args ...any) error {
 var errInternalError = errors.New("internal error")
 
 var knownDomainErrors = []error{
+	domainblock.ErrPersonBlocked,
 	domainactivity.ErrInvalidKind,
 	domainactivity.ErrNoRecipients,
 	domainactivity.ErrInvalidRecipients,

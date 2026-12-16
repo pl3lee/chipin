@@ -185,6 +185,11 @@ FROM users u
 JOIN known k ON k.user_id = u.id
 WHERE u.id <> $1::uuid
   AND u.deleted_at IS NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM blocks b
+      WHERE (b.blocker_id = $1::uuid AND b.blocked_id = u.id)
+         OR (b.blocker_id = u.id AND b.blocked_id = $1::uuid)
+  )
   AND (
     $2::text = ''
     OR u.name ILIKE '%' || $2::text || '%'

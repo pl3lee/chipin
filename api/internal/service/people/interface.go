@@ -23,6 +23,9 @@ type PersonRepository interface {
 	GetPerson(ctx context.Context, personID uuid.UUID) (domainuser.User, error)
 	UpdatePerson(ctx context.Context, person domainuser.User) (domainuser.User, error)
 }
+type BlockChecker interface {
+	IsBlocked(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+}
 
 type GroupRepository interface {
 	GetGroup(ctx context.Context, groupID uuid.UUID) (domaingroup.Group, error)

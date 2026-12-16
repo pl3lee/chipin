@@ -44,6 +44,9 @@ const (
 	ErrorKeyInvalidCode       ErrorKey = "invalid_code"
 	ErrorKeyCodeExpired       ErrorKey = "code_expired"
 	ErrorKeyEmailUnavailable  ErrorKey = "email_unavailable"
+	ErrorKeyCannotReportSelf  ErrorKey = "cannot_report_self"
+	ErrorKeyCannotBlock       ErrorKey = "cannot_block"
+	ErrorKeyPersonBlocked     ErrorKey = "person_blocked"
 
 	ErrorKeySignupClosed ErrorKey = "signup_closed"
 

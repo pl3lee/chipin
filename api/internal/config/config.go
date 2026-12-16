@@ -38,6 +38,7 @@ type Config struct {
 	AppleTeamID               string
 	UploadDir                 string
 	FXBaseURL                 string
+	ReportWebhookURL          string
 	FXFallbackBaseURLs        []string
 	OAuthAccessTokenTTL       time.Duration
 	OAuthRefreshTokenTTL      time.Duration
@@ -151,6 +152,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	reportWebhookURL := strings.TrimSpace(getEnv("REPORT_WEBHOOK_URL", ""))
+	if reportWebhookURL != "" && !validReportWebhookURL(reportWebhookURL) {
+		return Config{}, fmt.Errorf("REPORT_WEBHOOK_URL must be an http or https URL")
+	}
 
 	reviewAccountEmail, reviewAccountPasswordHash, err := parseReviewAccount(
 		getEnv("REVIEW_ACCOUNT_EMAIL", ""),
@@ -207,6 +212,7 @@ func Load() (Config, error) {
 		AppleTeamID:               getEnv("APPLE_TEAM_ID", ""),
 		UploadDir:                 getEnv("UPLOAD_DIR", "./data/uploads"),
 		FXBaseURL:                 getEnv("FX_BASE_URL", "https://api.frankfurter.dev"),
+		ReportWebhookURL:          reportWebhookURL,
 		FXFallbackBaseURLs:        fxFallbackBaseURLs,
 		OAuthAccessTokenTTL:       oauthAccessTokenTTL,
 		OAuthRefreshTokenTTL:      oauthRefreshTokenTTL,
@@ -496,6 +502,11 @@ func parseAbsoluteURL(raw string) (*url.URL, bool) {
 		}
 	}
 	return parsed, true
+}
+
+func validReportWebhookURL(raw string) bool {
+	u, ok := parseAbsoluteURL(raw)
+	return ok && (u.Scheme == "http" || u.Scheme == "https") && u.User == nil && u.Fragment == ""
 }
 
 func validPublicHostname(hostname string) bool {

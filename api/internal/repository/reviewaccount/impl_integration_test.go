@@ -20,6 +20,7 @@ import (
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	activityrepo "github.com/pl3lee/chipin/api/internal/repository/activity"
+	blockrepo "github.com/pl3lee/chipin/api/internal/repository/block"
 	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
@@ -86,10 +87,10 @@ func newHarness(t *testing.T) *harness {
 		repo:      reviewaccountrepo.NewReviewAccountRepository(queries, transactor),
 		signIn:    identityrepo.NewSignInRepository(queries, transactor),
 		recurring: recurringservice.NewRecurringService(recurringRepository),
-		groups:    groupservice.NewGroupService(groupRepository, people, balanceservice.NewBalanceService(ledgerEntries, nil), domainanalytics.Noop{}),
+		groups:    groupservice.NewGroupService(groupRepository, people, balanceservice.NewBalanceService(ledgerEntries, nil), domainanalytics.Noop{}, blockrepo.NewBlockRepository(sqlc.New(pool))),
 		expenses: expenseservice.NewExpenseService(
 			expenseRepository, nil, nil,
-			domainanalytics.Noop{},
+			domainanalytics.Noop{}, blockrepo.NewBlockRepository(sqlc.New(pool)),
 		),
 		conversions: conversionservice.NewConversionService(ledgerEntries, conversionRepository, fixedRates{}),
 	}

@@ -171,7 +171,7 @@ func (s *InsightsServiceImpl) GetInsights(ctx context.Context, input InsightsInp
 	for _, top := range candidates {
 		topIDs = append(topIDs, top.id)
 	}
-	topExpenses, err := s.entryRepository.ListExpenseRecords(ctx, topIDs)
+	topExpenses, err := s.entryRepository.ListExpenseRecords(ctx, input.Me, topIDs)
 	if err != nil {
 		return InsightsOutput{}, fmt.Errorf("list top expenses: %w", err)
 	}

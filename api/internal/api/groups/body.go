@@ -7,6 +7,7 @@ import (
 
 	persontransport "github.com/pl3lee/chipin/api/internal/api/persontransport"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
+	domainblock "github.com/pl3lee/chipin/api/internal/domain/block"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	domainperson "github.com/pl3lee/chipin/api/internal/domain/person"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
@@ -75,6 +76,8 @@ func MapError(ctx context.Context, err error) error {
 	var missingWeightsErr *groupservice.MissingDefaultWeightMembersError
 
 	switch {
+	case errors.Is(err, domainblock.ErrPersonBlocked):
+		return sharedapi.Conflict(sharedapi.ErrorKeyPersonBlocked, "You can't add this person.")
 	case errors.As(err, &balanceErr):
 		return sharedapi.Conflict(sharedapi.ErrorKeyBalanceNotSettled, balanceErr.Detail)
 	case errors.Is(err, domaingroup.ErrGroupNotFound),

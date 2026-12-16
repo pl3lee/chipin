@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
+	domainblock "github.com/pl3lee/chipin/api/internal/domain/block"
 	domainexpense "github.com/pl3lee/chipin/api/internal/domain/expense"
 	"github.com/pl3lee/chipin/api/internal/domain/moderation"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
@@ -27,14 +28,15 @@ const (
 )
 
 type ExpenseServiceImpl struct {
-	repository ExpenseRepository
-	receipts   ReceiptStore
-	fxGateway  FXGateway
-	analytics  domainanalytics.Recorder
+	repository   ExpenseRepository
+	receipts     ReceiptStore
+	fxGateway    FXGateway
+	analytics    domainanalytics.Recorder
+	blockChecker BlockChecker
 }
 
-func NewExpenseService(repository ExpenseRepository, receipts ReceiptStore, fxGateway FXGateway, analytics domainanalytics.Recorder) *ExpenseServiceImpl {
-	return &ExpenseServiceImpl{repository: repository, receipts: receipts, fxGateway: fxGateway, analytics: analytics}
+func NewExpenseService(repository ExpenseRepository, receipts ReceiptStore, fxGateway FXGateway, analytics domainanalytics.Recorder, blockChecker BlockChecker) *ExpenseServiceImpl {
+	return &ExpenseServiceImpl{repository: repository, receipts: receipts, fxGateway: fxGateway, analytics: analytics, blockChecker: blockChecker}
 }
 
 type CreateExpenseInput struct {
@@ -159,6 +161,9 @@ func (s *ExpenseServiceImpl) CreateExpense(ctx context.Context, input CreateExpe
 	if err != nil {
 		return domainexpense.Expense{}, err
 	}
+	if err := s.checkDirectExpenseBlocks(ctx, prepared.expense, nil); err != nil {
+		return domainexpense.Expense{}, err
+	}
 	prepared.expense.ModerateText(ctx, nil)
 	record, err := newActivity(input.Actor, input.ViaAgent, domainactivity.KindExpenseCreated, prepared.expense, activityRecipients(prepared.involved, prepared.members), nil, "", now)
 	if err != nil {
@@ -193,6 +198,9 @@ func (s *ExpenseServiceImpl) UpdateExpense(ctx context.Context, input UpdateExpe
 	}
 	prepared, err := s.prepare(ctx, input.Actor, input.Expense, now, &existing)
 	if err != nil {
+		return domainexpense.Expense{}, err
+	}
+	if err := s.checkDirectExpenseBlocks(ctx, prepared.expense, &existing); err != nil {
 		return domainexpense.Expense{}, err
 	}
 	prepared.expense.ModerateText(ctx, &existing)
@@ -404,7 +412,7 @@ func (s *ExpenseServiceImpl) ListComments(ctx context.Context, input ListComment
 	if _, err := s.load(ctx, input.Actor.ID, input.ExpenseID, true); err != nil {
 		return nil, err
 	}
-	comments, err := s.repository.ListComments(ctx, input.ExpenseID)
+	comments, err := s.repository.ListComments(ctx, input.Actor.ID, input.ExpenseID)
 	if err != nil {
 		return nil, fmt.Errorf("list comments: %w", err)
 	}
@@ -1112,4 +1120,35 @@ func receiptError(err error) error {
 	default:
 		return err
 	}
+}
+
+func (s *ExpenseServiceImpl) checkDirectExpenseBlocks(ctx context.Context, next domainexpense.Expense, existing *domainexpense.Expense) error {
+	if next.GroupID != uuid.Nil || next.Kind != domainexpense.KindExpense {
+		return nil
+	}
+	people := next.InvolvedPeople()
+	old := map[uuid.UUID]struct{}{}
+	if existing != nil {
+		for _, p := range existing.InvolvedPeople() {
+			old[p.ID] = struct{}{}
+		}
+	}
+	for i := 0; i < len(people); i++ {
+		for j := i + 1; j < len(people); j++ {
+			a, b := people[i].ID, people[j].ID
+			if _, aWas := old[a]; aWas {
+				if _, bWas := old[b]; bWas {
+					continue
+				}
+			}
+			blocked, err := s.blockChecker.IsBlocked(ctx, a, b)
+			if err != nil {
+				return fmt.Errorf("check direct expense blocks: %w", err)
+			}
+			if blocked {
+				return domainblock.ErrPersonBlocked
+			}
+		}
+	}
+	return nil
 }

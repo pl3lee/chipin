@@ -58,8 +58,17 @@ func (q *Queries) CanAccessExpense(ctx context.Context, arg CanAccessExpensePara
 
 const countUnreadActivities = `-- name: CountUnreadActivities :one
 SELECT count(*)
-FROM activity_recipients
-WHERE user_id = $1::uuid AND read_at IS NULL
+FROM activity_recipients ar
+JOIN activities a ON a.id = ar.activity_id
+WHERE ar.user_id = $1::uuid
+  AND ar.read_at IS NULL
+  AND (
+    a.kind <> 'comment_added'
+    OR NOT EXISTS (
+        SELECT 1 FROM blocks b
+        WHERE b.blocker_id = ar.user_id AND b.blocked_id = a.actor_user_id
+    )
+  )
 `
 
 func (q *Queries) CountUnreadActivities(ctx context.Context, userID pgtype.UUID) (int64, error) {
@@ -171,6 +180,13 @@ WHERE (
   AND (
     NOT $3::boolean
     OR a.actor_user_id IS DISTINCT FROM $1::uuid
+  )
+  AND (
+    a.kind <> 'comment_added'
+    OR NOT EXISTS (
+        SELECT 1 FROM blocks b
+        WHERE b.blocker_id = $1::uuid AND b.blocked_id = a.actor_user_id
+    )
   )
   AND (
     $4::timestamptz IS NULL
@@ -355,6 +371,13 @@ LEFT JOIN (
     GROUP BY expense_id
 ) owed ON owed.expense_id = a.expense_id
 WHERE a.expense_id = $2::uuid
+  AND (
+    a.kind <> 'comment_added'
+    OR NOT EXISTS (
+        SELECT 1 FROM blocks b
+        WHERE b.blocker_id = $1::uuid AND b.blocked_id = a.actor_user_id
+    )
+  )
 ORDER BY a.created_at DESC, a.id DESC
 `
 

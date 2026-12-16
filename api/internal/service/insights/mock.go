@@ -256,8 +256,8 @@ func (_c *LedgerEntryRepositoryMock_ListEntriesForPerson_Call) RunAndReturn(run 
 }
 
 // ListExpenseRecords provides a mock function for the type LedgerEntryRepositoryMock
-func (_mock *LedgerEntryRepositoryMock) ListExpenseRecords(ctx context.Context, expenseIDs []uuid.UUID) ([]expense.Expense, error) {
-	ret := _mock.Called(ctx, expenseIDs)
+func (_mock *LedgerEntryRepositoryMock) ListExpenseRecords(ctx context.Context, userID uuid.UUID, expenseIDs []uuid.UUID) ([]expense.Expense, error) {
+	ret := _mock.Called(ctx, userID, expenseIDs)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListExpenseRecords")
@@ -265,18 +265,18 @@ func (_mock *LedgerEntryRepositoryMock) ListExpenseRecords(ctx context.Context, 
 
 	var r0 []expense.Expense
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) ([]expense.Expense, error)); ok {
-		return returnFunc(ctx, expenseIDs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []uuid.UUID) ([]expense.Expense, error)); ok {
+		return returnFunc(ctx, userID, expenseIDs)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) []expense.Expense); ok {
-		r0 = returnFunc(ctx, expenseIDs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []uuid.UUID) []expense.Expense); ok {
+		r0 = returnFunc(ctx, userID, expenseIDs)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]expense.Expense)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, expenseIDs)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, expenseIDs)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -290,24 +290,30 @@ type LedgerEntryRepositoryMock_ListExpenseRecords_Call struct {
 
 // ListExpenseRecords is a helper method to define mock.On call
 //   - ctx context.Context
+//   - userID uuid.UUID
 //   - expenseIDs []uuid.UUID
-func (_e *LedgerEntryRepositoryMock_Expecter) ListExpenseRecords(ctx any, expenseIDs any) *LedgerEntryRepositoryMock_ListExpenseRecords_Call {
-	return &LedgerEntryRepositoryMock_ListExpenseRecords_Call{Call: _e.mock.On("ListExpenseRecords", ctx, expenseIDs)}
+func (_e *LedgerEntryRepositoryMock_Expecter) ListExpenseRecords(ctx any, userID any, expenseIDs any) *LedgerEntryRepositoryMock_ListExpenseRecords_Call {
+	return &LedgerEntryRepositoryMock_ListExpenseRecords_Call{Call: _e.mock.On("ListExpenseRecords", ctx, userID, expenseIDs)}
 }
 
-func (_c *LedgerEntryRepositoryMock_ListExpenseRecords_Call) Run(run func(ctx context.Context, expenseIDs []uuid.UUID)) *LedgerEntryRepositoryMock_ListExpenseRecords_Call {
+func (_c *LedgerEntryRepositoryMock_ListExpenseRecords_Call) Run(run func(ctx context.Context, userID uuid.UUID, expenseIDs []uuid.UUID)) *LedgerEntryRepositoryMock_ListExpenseRecords_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 []uuid.UUID
+		var arg1 uuid.UUID
 		if args[1] != nil {
-			arg1 = args[1].([]uuid.UUID)
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
 		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -318,7 +324,7 @@ func (_c *LedgerEntryRepositoryMock_ListExpenseRecords_Call) Return(expenses []e
 	return _c
 }
 
-func (_c *LedgerEntryRepositoryMock_ListExpenseRecords_Call) RunAndReturn(run func(ctx context.Context, expenseIDs []uuid.UUID) ([]expense.Expense, error)) *LedgerEntryRepositoryMock_ListExpenseRecords_Call {
+func (_c *LedgerEntryRepositoryMock_ListExpenseRecords_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, expenseIDs []uuid.UUID) ([]expense.Expense, error)) *LedgerEntryRepositoryMock_ListExpenseRecords_Call {
 	_c.Call.Return(run)
 	return _c
 }

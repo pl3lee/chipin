@@ -77,6 +77,11 @@ type ServerOptions struct {
 	ReviewAccountPasswordHash string
 	SignupMode                domainuser.SignupMode
 	EmailGateway              app.EmailGateway
+	ReportWebhookURL          string
+}
+
+func WithReportWebhookURL(url string) ServerOption {
+	return func(options *ServerOptions) { options.ReportWebhookURL = url }
 }
 
 // AppleOptions points the server at a fake Apple identity service, so a test
@@ -193,6 +198,7 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		GoogleAuthSuccessRedirect: options.Apple.SuccessRedirect,
 		GoogleAuthFailureRedirect: options.Apple.FailureRedirect,
 		UploadDir:                 t.TempDir(),
+		ReportWebhookURL:          options.ReportWebhookURL,
 		OAuthAccessTokenTTL:       time.Hour,
 		OAuthRefreshTokenTTL:      90 * 24 * time.Hour,
 	}

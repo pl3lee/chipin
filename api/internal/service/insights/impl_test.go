@@ -81,7 +81,7 @@ func TestGetInsightsAggregatesMyShareAndPayments(t *testing.T) {
 		testEntry("0195df03-b401-7000-8000-000000030004", flatID, domainexpense.KindExpense, category.General, "USD", lastYear,
 			[]split.Payer{payer(meID, 5000)}, []split.Share{share(meID, 5000)}),
 	}, nil)
-	repository.EXPECT().ListExpenseRecords(mock.Anything, []uuid.UUID{novemberID, octoberID}).Return([]domainexpense.Expense{
+	repository.EXPECT().ListExpenseRecords(mock.Anything, meID, []uuid.UUID{novemberID, octoberID}).Return([]domainexpense.Expense{
 		{
 			ID: novemberID, Description: "Dinner",
 			Payers: []domainexpense.Payer{{Person: testUser(meID, "Alex"), PaidMinor: 10000}},
@@ -137,7 +137,7 @@ func TestGetInsightsConvertsForeignCurrencies(t *testing.T) {
 	gateway.EXPECT().GetRates(mock.Anything, money.Currency("EUR")).Return(domainfx.Rates{
 		Base: "EUR", Date: "2026-11-19", Quotes: map[money.Currency]string{"USD": "1.2"},
 	}, nil)
-	repository.EXPECT().ListExpenseRecords(mock.Anything, mock.Anything).Return([]domainexpense.Expense{{ID: euroID}, {ID: dollarID}}, nil)
+	repository.EXPECT().ListExpenseRecords(mock.Anything, mock.Anything, mock.Anything).Return([]domainexpense.Expense{{ID: euroID}, {ID: dollarID}}, nil)
 
 	output, err := service.GetInsights(context.Background(), InsightsInput{Me: meID, DefaultCurrency: "USD"})
 	require.NoError(t, err)
@@ -168,7 +168,7 @@ func TestGetInsightsRatesDateOnlyFromMyShare(t *testing.T) {
 	gateway.EXPECT().GetRates(mock.Anything, money.Currency("EUR")).Return(domainfx.Rates{
 		Base: "EUR", Date: "2026-11-19", Quotes: map[money.Currency]string{"USD": "1.2"},
 	}, nil)
-	repository.EXPECT().ListExpenseRecords(mock.Anything, mock.Anything).Return([]domainexpense.Expense{{ID: dollarShareID}}, nil)
+	repository.EXPECT().ListExpenseRecords(mock.Anything, mock.Anything, mock.Anything).Return([]domainexpense.Expense{{ID: dollarShareID}}, nil)
 
 	output, err := service.GetInsights(context.Background(), InsightsInput{Me: meID, DefaultCurrency: "USD"})
 	require.NoError(t, err)
@@ -279,7 +279,7 @@ func TestGetInsightsLeavesOutUnconvertibleCurrencies(t *testing.T) {
 			for _, expense := range test.want.TopExpenses {
 				topIDs = append(topIDs, expense.ID)
 			}
-			repository.EXPECT().ListExpenseRecords(mock.Anything, topIDs).Return(test.want.TopExpenses, nil)
+			repository.EXPECT().ListExpenseRecords(mock.Anything, meID, topIDs).Return(test.want.TopExpenses, nil)
 
 			months := emptyMonths()
 			months[10] = MonthAmount{Month: "2026-10", MyShareMinor: test.octShare}
@@ -304,7 +304,7 @@ func TestGetInsightsFiltersByExplicitRange(t *testing.T) {
 		testEntry("0195df03-b401-7000-8000-000000030032", flatID, domainexpense.KindExpense, category.General, "USD", october,
 			[]split.Payer{payer(meID, 1000)}, []split.Share{share(meID, 1000)}),
 	}, nil)
-	repository.EXPECT().ListExpenseRecords(mock.Anything, mock.Anything).Return([]domainexpense.Expense{
+	repository.EXPECT().ListExpenseRecords(mock.Anything, mock.Anything, mock.Anything).Return([]domainexpense.Expense{
 		{ID: uuid.MustParse("0195df03-b401-7000-8000-000000030031")},
 	}, nil)
 
@@ -333,7 +333,7 @@ func TestGetInsightsInOneGroupSkipsOtherMembersEntries(t *testing.T) {
 		testEntry("0195df03-b401-7000-8000-000000030042", flatID, domainexpense.KindExpense, category.General, "USD", november,
 			[]split.Payer{payer(beaID, 2500)}, []split.Share{share(beaID, 1500), share(cyID, 1000)}),
 	}, nil)
-	repository.EXPECT().ListExpenseRecords(mock.Anything, []uuid.UUID{
+	repository.EXPECT().ListExpenseRecords(mock.Anything, meID, []uuid.UUID{
 		uuid.MustParse("0195df03-b401-7000-8000-000000030041"),
 	}).Return([]domainexpense.Expense{{ID: uuid.MustParse("0195df03-b401-7000-8000-000000030041")}}, nil)
 

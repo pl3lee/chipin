@@ -31,7 +31,7 @@ func newTestService(t *testing.T) (*PeopleServiceImpl, *PersonRepositoryMock, *G
 	groupRepo := NewGroupRepositoryMock(t)
 	activityRecorder := NewActivityRecorderMock(t)
 	balanceChecker := NewBalanceCheckerMock(t)
-	service := NewPeopleService(personRepo, groupRepo, activityRecorder, balanceChecker)
+	service := NewPeopleService(personRepo, groupRepo, activityRecorder, balanceChecker, blockCheckerFunc(func(context.Context, uuid.UUID, uuid.UUID) (bool, error) { return false, nil }))
 	service.now = func() time.Time { return now }
 	service.newID = func() (uuid.UUID, error) { return otherID, nil }
 

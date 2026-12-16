@@ -148,7 +148,14 @@ SELECT
     COALESCE(payment_receiver.user_id, '00000000-0000-0000-0000-000000000000'::uuid) AS payment_receiver_id,
     COALESCE(payment_receiver.name, '') AS payment_receiver_name,
     ar.read_at,
-    a.created_at
+    a.created_at,
+    (
+        a.kind = 'comment_added'
+        AND EXISTS (
+            SELECT 1 FROM blocks b
+            WHERE b.blocker_id = ar.user_id AND b.blocked_id = a.actor_user_id
+        )
+    ) AS recipient_blocked_actor
 FROM activity_recipients ar
 JOIN activities a ON a.id = ar.activity_id
 LEFT JOIN users actor ON actor.id = a.actor_user_id
@@ -181,26 +188,27 @@ FOR UPDATE OF ar SKIP LOCKED
 `
 
 type LockPendingPushRowsRow struct {
-	ActivityID          pgtype.UUID        `json:"activity_id"`
-	Kind                string             `json:"kind"`
-	ViaAgent            bool               `json:"via_agent"`
-	ActorUserID         pgtype.UUID        `json:"actor_user_id"`
-	ActorName           string             `json:"actor_name"`
-	GroupID             pgtype.UUID        `json:"group_id"`
-	GroupName           string             `json:"group_name"`
-	ExpenseID           pgtype.UUID        `json:"expense_id"`
-	Payload             []byte             `json:"payload"`
-	ExpenseDescription  string             `json:"expense_description"`
-	ExpenseTotalMinor   int64              `json:"expense_total_minor"`
-	ExpenseCurrency     string             `json:"expense_currency"`
-	PaidMinor           pgtype.Int8        `json:"paid_minor"`
-	OwedMinor           pgtype.Int8        `json:"owed_minor"`
-	PaymentPayerID      pgtype.UUID        `json:"payment_payer_id"`
-	PaymentPayerName    string             `json:"payment_payer_name"`
-	PaymentReceiverID   pgtype.UUID        `json:"payment_receiver_id"`
-	PaymentReceiverName string             `json:"payment_receiver_name"`
-	ReadAt              pgtype.Timestamptz `json:"read_at"`
-	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+	ActivityID            pgtype.UUID        `json:"activity_id"`
+	Kind                  string             `json:"kind"`
+	ViaAgent              bool               `json:"via_agent"`
+	ActorUserID           pgtype.UUID        `json:"actor_user_id"`
+	ActorName             string             `json:"actor_name"`
+	GroupID               pgtype.UUID        `json:"group_id"`
+	GroupName             string             `json:"group_name"`
+	ExpenseID             pgtype.UUID        `json:"expense_id"`
+	Payload               []byte             `json:"payload"`
+	ExpenseDescription    string             `json:"expense_description"`
+	ExpenseTotalMinor     int64              `json:"expense_total_minor"`
+	ExpenseCurrency       string             `json:"expense_currency"`
+	PaidMinor             pgtype.Int8        `json:"paid_minor"`
+	OwedMinor             pgtype.Int8        `json:"owed_minor"`
+	PaymentPayerID        pgtype.UUID        `json:"payment_payer_id"`
+	PaymentPayerName      string             `json:"payment_payer_name"`
+	PaymentReceiverID     pgtype.UUID        `json:"payment_receiver_id"`
+	PaymentReceiverName   string             `json:"payment_receiver_name"`
+	ReadAt                pgtype.Timestamptz `json:"read_at"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	RecipientBlockedActor pgtype.Bool        `json:"recipient_blocked_actor"`
 }
 
 func (q *Queries) LockPendingPushRows(ctx context.Context, userID pgtype.UUID) ([]LockPendingPushRowsRow, error) {
@@ -233,6 +241,7 @@ func (q *Queries) LockPendingPushRows(ctx context.Context, userID pgtype.UUID) (
 			&i.PaymentReceiverName,
 			&i.ReadAt,
 			&i.CreatedAt,
+			&i.RecipientBlockedActor,
 		); err != nil {
 			return nil, err
 		}

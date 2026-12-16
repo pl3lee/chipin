@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
+	domainblock "github.com/pl3lee/chipin/api/internal/domain/block"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainperson "github.com/pl3lee/chipin/api/internal/domain/person"
@@ -41,7 +42,7 @@ func newTestServiceWithRecorder(t *testing.T) (*GroupServiceImpl, *GroupReposito
 	personRepo := NewPersonRepositoryMock(t)
 	balanceChecker := NewBalanceCheckerMock(t)
 	recorder := domainanalytics.NewRecorderMock(t)
-	service := NewGroupService(groupRepo, personRepo, balanceChecker, recorder)
+	service := NewGroupService(groupRepo, personRepo, balanceChecker, recorder, blockCheckerFunc(func(context.Context, uuid.UUID, uuid.UUID) (bool, error) { return false, nil }))
 	service.now = func() time.Time { return now }
 	service.newID = func() (uuid.UUID, error) { return newPersonID, nil }
 
@@ -453,6 +454,14 @@ func TestGroupServiceRemoveMember(t *testing.T) {
 
 func TestGroupServiceAddMember(t *testing.T) {
 	t.Parallel()
+	t.Run("blocked person cannot be added", func(t *testing.T) {
+		service, groupRepo, personRepo, _ := newTestService(t)
+		groupRepo.EXPECT().GetGroup(mock.Anything, groupID).Return(groupWithMembers(me()), nil)
+		personRepo.EXPECT().GetPerson(mock.Anything, friendID).Return(friend(), nil)
+		service.blockChecker = blockCheckerFunc(func(context.Context, uuid.UUID, uuid.UUID) (bool, error) { return true, nil })
+		_, err := service.AddMember(ctx, AddMemberInput{UserID: meID, GroupID: groupID, PersonID: friendID})
+		require.ErrorIs(t, err, domainblock.ErrPersonBlocked)
+	})
 
 	t.Run("existing member is rejected", func(t *testing.T) {
 		t.Parallel()
@@ -493,6 +502,12 @@ func TestGroupServiceAddMember(t *testing.T) {
 		_, err := service.AddMember(ctx, AddMemberInput{UserID: meID, GroupID: groupID, Name: " "})
 		require.ErrorIs(t, err, domainperson.ErrInvalidName)
 	})
+}
+
+type blockCheckerFunc func(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+
+func (f blockCheckerFunc) IsBlocked(ctx context.Context, a, b uuid.UUID) (bool, error) {
+	return f(ctx, a, b)
 }
 
 func TestGroupServiceAcceptInvite(t *testing.T) {

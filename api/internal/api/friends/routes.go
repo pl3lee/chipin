@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	persontransport "github.com/pl3lee/chipin/api/internal/api/persontransport"
 	sharedapi "github.com/pl3lee/chipin/api/internal/api/shared"
+	domainblock "github.com/pl3lee/chipin/api/internal/domain/block"
 	domainperson "github.com/pl3lee/chipin/api/internal/domain/person"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	peopleservice "github.com/pl3lee/chipin/api/internal/service/people"
@@ -149,6 +150,8 @@ func mapError(ctx context.Context, err error) error {
 	var balanceErr *peopleservice.BalanceNotSettledError
 
 	switch {
+	case errors.Is(err, domainblock.ErrPersonBlocked):
+		return sharedapi.Conflict(sharedapi.ErrorKeyPersonBlocked, "You can't add this person.")
 	case errors.As(err, &balanceErr):
 		return sharedapi.Conflict(sharedapi.ErrorKeyBalanceNotSettled, balanceErr.Detail)
 	case errors.Is(err, domainperson.ErrBalanceNotSettled):

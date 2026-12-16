@@ -245,6 +245,10 @@ SELECT
         SELECT COUNT(*)
         FROM expense_comments c
         WHERE c.expense_id = e.id AND c.deleted_at IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM blocks b
+              WHERE b.blocker_id = sqlc.arg(actor_user_id)::uuid AND b.blocked_id = c.user_id
+          )
     )::bigint AS comment_count,
     (
         COALESCE((
@@ -322,6 +326,10 @@ SELECT
         SELECT COUNT(*)
         FROM expense_comments c
         WHERE c.expense_id = e.id AND c.deleted_at IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM blocks b
+              WHERE b.blocker_id = sqlc.arg(actor_user_id)::uuid AND b.blocked_id = c.user_id
+          )
     )::bigint AS comment_count,
     (
         COALESCE((
@@ -398,6 +406,10 @@ SELECT
         SELECT COUNT(*)
         FROM expense_comments c
         WHERE c.expense_id = e.id AND c.deleted_at IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM blocks b
+              WHERE b.blocker_id = sqlc.arg(actor_user_id)::uuid AND b.blocked_id = c.user_id
+          )
     )::bigint AS comment_count,
     (
         COALESCE((
@@ -524,7 +536,12 @@ SELECT
     u.deleted_at AS person_deleted_at
 FROM expense_comments c
 JOIN users u ON u.id = c.user_id
-WHERE c.expense_id = $1 AND c.deleted_at IS NULL
+WHERE c.expense_id = sqlc.arg(expense_id)::uuid
+  AND c.deleted_at IS NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM blocks b
+      WHERE b.blocker_id = sqlc.arg(user_id)::uuid AND b.blocked_id = c.user_id
+  )
 ORDER BY c.created_at, c.id;
 
 -- name: GetExpenseComment :one

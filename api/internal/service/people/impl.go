@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	domainactivity "github.com/pl3lee/chipin/api/internal/domain/activity"
+	domainblock "github.com/pl3lee/chipin/api/internal/domain/block"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
 	"github.com/pl3lee/chipin/api/internal/domain/moderation"
 	"github.com/pl3lee/chipin/api/internal/domain/money"
@@ -25,6 +26,7 @@ type PeopleServiceImpl struct {
 	balanceChecker   BalanceChecker
 	now              func() time.Time
 	newID            func() (uuid.UUID, error)
+	blockChecker     BlockChecker
 }
 
 func NewPeopleService(
@@ -32,6 +34,7 @@ func NewPeopleService(
 	groupRepository GroupRepository,
 	activityRecorder ActivityRecorder,
 	balanceChecker BalanceChecker,
+	blockChecker BlockChecker,
 ) *PeopleServiceImpl {
 	return &PeopleServiceImpl{
 		personRepository: personRepository,
@@ -40,6 +43,7 @@ func NewPeopleService(
 		balanceChecker:   balanceChecker,
 		now:              func() time.Time { return time.Now().UTC() },
 		newID:            uuid.NewV7,
+		blockChecker:     blockChecker,
 	}
 }
 
@@ -91,6 +95,9 @@ func (s *PeopleServiceImpl) AddFriend(ctx context.Context, input AddFriendInput)
 			if existing.ID == input.UserID {
 				return AddFriendOutput{}, fmt.Errorf("add friend: %w", domainperson.ErrCannotFriendSelf)
 			}
+			if blockErr := s.ensureNotBlocked(ctx, input.UserID, existing.ID); blockErr != nil {
+				return AddFriendOutput{}, blockErr
+			}
 			if friendErr := s.personRepository.AddFriend(ctx, input.UserID, existing.ID); friendErr != nil {
 				return AddFriendOutput{}, fmt.Errorf("add friend: %w", friendErr)
 			}
@@ -122,6 +129,9 @@ func (s *PeopleServiceImpl) AddFriend(ctx context.Context, input AddFriendInput)
 			existing, findErr := s.personRepository.FindPersonByEmail(ctx, email)
 			if findErr != nil {
 				return AddFriendOutput{}, fmt.Errorf("find person by email: %w", findErr)
+			}
+			if blockErr := s.ensureNotBlocked(ctx, input.UserID, existing.ID); blockErr != nil {
+				return AddFriendOutput{}, blockErr
 			}
 			if friendErr := s.personRepository.AddFriend(ctx, input.UserID, existing.ID); friendErr != nil {
 				return AddFriendOutput{}, fmt.Errorf("add friend: %w", friendErr)
@@ -330,4 +340,15 @@ func (s *PeopleServiceImpl) recipientOwesSender(ctx context.Context, input SendR
 	return slices.ContainsFunc(balance.Balances, func(amount money.Money) bool {
 		return amount.AmountMinor > 0
 	}), nil
+}
+
+func (s *PeopleServiceImpl) ensureNotBlocked(ctx context.Context, a, b uuid.UUID) error {
+	blocked, err := s.blockChecker.IsBlocked(ctx, a, b)
+	if err != nil {
+		return fmt.Errorf("check person block: %w", err)
+	}
+	if blocked {
+		return domainblock.ErrPersonBlocked
+	}
+	return nil
 }

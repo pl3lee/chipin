@@ -26,6 +26,9 @@ type GroupRepository interface {
 	IsMember(ctx context.Context, groupID, userID uuid.UUID) (bool, error)
 	ListClaimablePlaceholders(ctx context.Context, groupID uuid.UUID) ([]domainuser.User, error)
 }
+type BlockChecker interface {
+	IsBlocked(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+}
 
 type PersonRepository interface {
 	GetPerson(ctx context.Context, personID uuid.UUID) (domainuser.User, error)

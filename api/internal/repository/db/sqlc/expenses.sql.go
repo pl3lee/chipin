@@ -462,6 +462,10 @@ SELECT
         SELECT COUNT(*)
         FROM expense_comments c
         WHERE c.expense_id = e.id AND c.deleted_at IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM blocks b
+              WHERE b.blocker_id = $1::uuid AND b.blocked_id = c.user_id
+          )
     )::bigint AS comment_count,
     (
         COALESCE((
@@ -631,9 +635,19 @@ SELECT
     u.deleted_at AS person_deleted_at
 FROM expense_comments c
 JOIN users u ON u.id = c.user_id
-WHERE c.expense_id = $1 AND c.deleted_at IS NULL
+WHERE c.expense_id = $1::uuid
+  AND c.deleted_at IS NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM blocks b
+      WHERE b.blocker_id = $2::uuid AND b.blocked_id = c.user_id
+  )
 ORDER BY c.created_at, c.id
 `
+
+type ListExpenseCommentsParams struct {
+	ExpenseID pgtype.UUID `json:"expense_id"`
+	UserID    pgtype.UUID `json:"user_id"`
+}
 
 type ListExpenseCommentsRow struct {
 	ID                    pgtype.UUID        `json:"id"`
@@ -653,8 +667,8 @@ type ListExpenseCommentsRow struct {
 	PersonDeletedAt       pgtype.Timestamptz `json:"person_deleted_at"`
 }
 
-func (q *Queries) ListExpenseComments(ctx context.Context, expenseID pgtype.UUID) ([]ListExpenseCommentsRow, error) {
-	rows, err := q.db.Query(ctx, listExpenseComments, expenseID)
+func (q *Queries) ListExpenseComments(ctx context.Context, arg ListExpenseCommentsParams) ([]ListExpenseCommentsRow, error) {
+	rows, err := q.db.Query(ctx, listExpenseComments, arg.ExpenseID, arg.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -968,6 +982,10 @@ SELECT
         SELECT COUNT(*)
         FROM expense_comments c
         WHERE c.expense_id = e.id AND c.deleted_at IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM blocks b
+              WHERE b.blocker_id = $1::uuid AND b.blocked_id = c.user_id
+          )
     )::bigint AS comment_count,
     (
         COALESCE((
@@ -1200,6 +1218,10 @@ SELECT
         SELECT COUNT(*)
         FROM expense_comments c
         WHERE c.expense_id = e.id AND c.deleted_at IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM blocks b
+              WHERE b.blocker_id = $1::uuid AND b.blocked_id = c.user_id
+          )
     )::bigint AS comment_count,
     (
         COALESCE((

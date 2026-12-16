@@ -568,8 +568,11 @@ func (r *ExpenseRepositoryImpl) ListPeopleByIDs(ctx context.Context, ids []uuid.
 	return people, nil
 }
 
-func (r *ExpenseRepositoryImpl) ListComments(ctx context.Context, expenseID uuid.UUID) ([]domainexpense.Comment, error) {
-	rows, err := r.queries.ListExpenseComments(ctx, pgtypeUUID(expenseID))
+func (r *ExpenseRepositoryImpl) ListComments(ctx context.Context, userID, expenseID uuid.UUID) ([]domainexpense.Comment, error) {
+	rows, err := r.queries.ListExpenseComments(ctx, sqlc.ListExpenseCommentsParams{
+		ExpenseID: pgtypeUUID(expenseID),
+		UserID:    pgtypeUUID(userID),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list comments: %w", err)
 	}

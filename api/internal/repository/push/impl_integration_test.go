@@ -235,6 +235,22 @@ func TestPushRepositoryDispatchSkipsARowTheRecipientAlreadyRead(t *testing.T) {
 	require.Equal(t, "skipped", f.pushState(t, activityID, f.recipient))
 }
 
+func TestPushRepositoryDispatchSkipsACommentFromABlockedPerson(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	activityID := uuid.MustParse("019d37b8-9104-7aaa-8aaa-000000000011")
+	f.recordActivity(t, activityID, "comment_added", `{"expense_description":"Dinner","comment_id":"019d37b8-9104-7aaa-8aaa-000000000012"}`, f.now.Add(-30*time.Second))
+	f.addRecipient(t, activityID, f.recipient, "pending")
+	_, err := f.pool.Exec(t.Context(), "INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2)", f.recipient, f.actor)
+	require.NoError(t, err)
+
+	pushes, err := f.repository.Dispatch(t.Context(), f.now)
+	require.NoError(t, err)
+	require.Empty(t, pushes)
+	require.Equal(t, "skipped", f.pushState(t, activityID, f.recipient))
+}
+
 func TestPushRepositoryDispatchSkipsAnUnreadableRowAndSendsTheOthers(t *testing.T) {
 	t.Parallel()
 

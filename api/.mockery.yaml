@@ -55,6 +55,10 @@ packages:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/people:
     config: { all: true }
+  github.com/pl3lee/chipin/api/internal/service/report:
+    config: { all: true }
+  github.com/pl3lee/chipin/api/internal/service/block:
+    config: { all: true }
   github.com/pl3lee/chipin/api/internal/api/expenses:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/api/payments:
