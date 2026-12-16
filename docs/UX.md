@@ -156,8 +156,8 @@ Apple's corner radius and no other branding inside the button. The mobile sign-i
 the same button under the Google one: iOS opens Apple's own sheet, while Android opens the same
 browser sheet as Google and keeps Apple's drawing, not ChipIn's pill.
 
-Under the Apple button, when the server lists `email`, a hairline with a centred muted "or" on it,
-then **email sign-in** in two steps on the same spot of the page. The first step is one field
+Under the Apple button, when the server lists `email`, a hairline with a centred muted "or" on it
+(only when a provider button sits above it), then **email sign-in** in two steps on the same spot of the page. The first step is one field
 labelled **Email** (`type=email`, `autocomplete=email`, placeholder "you@example.com") and a
 full-width outline button **Email me a code**; Enter submits. The second step replaces it in
 place: "Check your email" in bold, "We sent a code to **<address>**. It expires in 10 minutes.",
@@ -191,9 +191,10 @@ one-time-code autofill (which offers the code from Mail), autofocused, the sixth
 **Send a new code** with the same countdown, and back returns to the address with it kept. The
 same answers use the same words, and the invite the person followed goes with the code.
 
-Under the block of provider buttons, a quiet text button **App Review sign-in**, shown only when
-the server lists `review`. It is deliberately the smallest thing on the screen — muted text, no
-border, no icon — because it is for App Review, not for most people. It opens the review page.
+Each provider button shows only when the server lists that provider, Google included: a server
+without Google starts the block with Apple, or with the email form when it offers only email. The
+App Review reviewer signs in through the email form with the review address and the fixed code
+from App Review Information; nothing on the screen points to it.
 
 ### First run (web and mobile)
 
@@ -249,31 +250,9 @@ screen — the group is why they are there, and the invite stays with the flow u
 opens, so an app killed on **About you** picks it up again. On web the join page stays open while
 the flow is unfinished, because the link has to work before anything is filled in: joining shows the
 group, and the flow opens on the next page of `/app` and returns there. The agent consent and device
-pages and the App Review sign-in never ask for the flow, because they do not read the signed-in app; an
+pages never ask for the flow, because they do not read the signed-in app; the
 account the server creates for App Review is finished at creation, and a provider's return goes to
 the page that asked for it, where the flow opens only for a person who has not finished it.
-
-### App Review sign-in
-
-A page of its own at `/app-review`, not a dialog on the landing page: it must survive a reload
-and it is not part of the normal way in. One form with **Email** and **Password**, a primary
-**Sign in**, and the line "This server has a review account for App Review. Sign in with the
-email and password from App Review Information." A link back to the landing page. A server that
-does not offer the review sign-in answers 404 here, so the page never advertises a way in that
-the API would refuse.
-
-Errors appear in the form, in place, without losing what was typed:
-
-| Answer | Words |
-| --- | --- |
-| 401 | "Wrong email or password." |
-| 429 | "Too many attempts. Try again in 15 minutes." |
-| anything else | "Sign-in failed. Try again." |
-
-Mobile draws the same form as a pushed screen from the sign-in screen, under its own header with
-a back button: the **App Review sign-in** text button sits under the provider buttons, the screen
-keeps the email when the password is refused, and the keyboard's Go key submits. The account it
-signs in is an ordinary person afterwards: nothing in the app marks them as a review account.
 
 ### Home `/app`
 

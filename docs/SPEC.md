@@ -392,8 +392,7 @@ above); they relay small diagnostics through their own server:
 Auth and agent authorization:
 `GET /healthz`, `GET /v1/auth/google/start`, `GET /v1/auth/google/callback`,
 `GET /v1/auth/apple/start`, `POST /v1/auth/apple/callback`, `POST /v1/auth/apple/mobile`,
-`POST /v1/auth/email/start`, `POST /v1/auth/email/verify`,
-`POST /v1/auth/review/session`, `POST /v1/auth/logout`, and the OAuth 2.1 routes under
+`POST /v1/auth/email/start`, `POST /v1/auth/email/verify`, `POST /v1/auth/logout`, and the OAuth 2.1 routes under
 "Agent authorization (OAuth 2.1)" (`/.well-known/oauth-*`, `/auth.md`, `/oauth2/*`, `/v1/oauth/*`).
 
 ### Server information
@@ -419,12 +418,14 @@ Auth and agent authorization:
 events and errors use PostHog, and `null` otherwise; a legacy client then starts nothing
 (see "Product analytics, errors, logs and replay"). `api_version` is an integer that moves only when a client written for the
   previous version can no longer work; a client accepts a server that reports a newer one.
-  `auth_providers` lists the sign-in methods the server offers, in display order. Every server
-  offers `google`; a server that can run Sign in with Apple — its credentials present and its
-  key usable — appends `apple`, a server that can send mail appends `email`, and a server with
-  the App Review account appends `review` last. A client shows a provider's
-  control only when the list names it and ignores a name it does not know, so a server may add a
-  provider without breaking a client that predates it.
+  `auth_providers` lists the sign-in methods the server offers, in this order: `google` when
+  `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set, `apple` when the server can run Sign in
+  with Apple — its credentials present and its key usable — and `email` when it can send mail.
+  Setting only one of the two Google settings refuses the start, and so does a server that would
+  offer none of the three, because nobody could sign in to it. A client shows a provider's control
+  only when the list names it and ignores a name it does not know, so a server may add a provider
+  without breaking a client that predates it. Without Google the Google routes
+  (`/v1/auth/google/*`) answer 404 `not_found`.
 
 `Person` shape used everywhere:
 `{ "id", "name", "email" (nullable), "avatar_url", "is_placeholder", "is_deleted" }`.
@@ -532,28 +533,26 @@ links or tracking.
 
 ### App Review sign-in
 
-The App Review account is one person a server can sign in with an email and a password, so a
-store reviewer can open the app without a Google or Apple account. It exists only when the
-server sets both `REVIEW_ACCOUNT_EMAIL` and `REVIEW_ACCOUNT_PASSWORD_HASH` (a bcrypt hash at
-cost 12 or more): with neither the route is not there and `auth_providers` has no `review`;
-with one, a malformed address or a hash below cost 12 the API refuses to start.
+The App Review account is one person a store reviewer signs in to through email sign-in with a
+fixed code, so a reviewer can open the app without a Google or Apple account and without reading
+mail. It exists only when the server sets both `REVIEW_ACCOUNT_EMAIL` and `REVIEW_ACCOUNT_CODE`
+(exactly six digits) and email sign-in is on: with neither nothing changes; with one, a malformed
+address, a code that is not six digits, or no `SMTP_HOST`, the API refuses to start. It is not a
+provider: `auth_providers` never names it.
 
-- `POST /v1/auth/review/session` `{ email, password }` → `{ session_token }`, the same kind of
-  session the provider sign-ins return. The email is compared after trimming and lowercasing.
-  A password longer than bcrypt's 72 bytes is refused whatever it matches, and the compared
-  prefix is cut first.
-- The sign-in always belongs to the identity `(provider "review", subject "app-review")`, never
-  to whoever owns the address: it creates no person, and a Google or Apple sign-in with the same
-  address finds its own person. If another person owns the address, the sign-in is refused the
-  same way a wrong password is. A deleted review person is refused; seeding re-creates one.
-- Every refusal is 401 `invalid_credentials` with the same body, whether the address is wrong,
-  the password is wrong, the person is missing or the address belongs to someone else; the
-  response time does not say which, because the comparison and the bcrypt check always run.
-- Ten failures inside fifteen minutes close the sign-in for the whole server, not for one
-  address or one client, with 429 `too_many_attempts`; the window starts again with the first
-  failure after it passes. The counter lives in Redis, and a Redis failure refuses the sign-in
-  (500) rather than letting it through.
-- This route never logs its request body.
+- `POST /v1/auth/email/start` with the review address (compared after trimming and lowercasing)
+  answers 204 as for any address, but issues no code, sends no mail and counts toward no send
+  limit.
+- `POST /v1/auth/email/verify` with the review address checks the code against
+  `REVIEW_ACCOUNT_CODE` in constant time instead of against Redis. A match is a session for the
+  identity `(provider "review", subject "app-review")`, never for whoever owns the address: it
+  creates no person, and a Google, Apple or email sign-in with the same address finds its own
+  person. If another person owns the address, or the review person is deleted, the sign-in is
+  refused as a wrong code; seeding re-creates the person. `signup_closed` never applies to it.
+- A wrong code is 401 `invalid_code`, the same answer as for any address. Ten wrong codes inside
+  fifteen minutes close the review sign-in for the whole server with 429 `too_many_attempts`; the
+  window starts again with the first failure after it passes. The counter lives in Redis, and a
+  Redis failure refuses the sign-in (500) rather than letting it through.
 
 ### Me
 
@@ -585,7 +584,7 @@ another remains. Every route here needs a browser session: an OAuth access token
 403 `not_available` on all of them, and the review identity is never a method.
 
 `SignInMethod`: `{ provider, connected, email (nullable), is_private_email }`. The list names one
-row per provider the server offers (`auth_providers`, without `review`) in that order, so a
+row per provider the server offers (`auth_providers`) in that order, so a
 provider a server does not have appears nowhere. `email` is the address that provider proved and is
 absent until connected; `is_private_email` marks Apple's Hide My Email address, which a client shows
 as hidden rather than as the relay address.

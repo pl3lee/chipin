@@ -38,11 +38,11 @@ minutes and works once. A server offers email sign-in only when it has SMTP sett
 _Avoid_: OTP, magic code, one-time password, verification code (in UI copy)
 
 **Review Account**:
-The one person a server can sign in with an email and a password, so an App Review reviewer can
-open the app without Google or Apple. It is a sign-in provider of its own, `review`, whose identity
-has the fixed subject `app-review`; the password signs in that one person and never claims a
-placeholder by email, and a Google or Apple sign-in with the same address finds another person. A
-server with neither review setting has no `review` provider and answers 404 on its sign-in route.
+The one person an App Review reviewer signs in to, so they can open the app without Google, Apple
+or a mailbox. They use email sign-in with the server's review address and its fixed six-digit code;
+no mail is sent. Its identity is `(review, app-review)`: the code signs in that one person and never
+claims a placeholder by email, and a Google, Apple or email sign-in with the same address finds
+another person. It is not a sign-in provider and never appears in `auth_providers`.
 _Avoid_: test user, demo account, admin account
 
 **Placeholder**:
