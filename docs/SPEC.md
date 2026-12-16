@@ -412,9 +412,9 @@ is gone.
 `Money` shape: `{ "currency": "USD", "amount_minor": 1234 }`.
 
 Errors carry a stable machine-readable `key` and a `detail`; clients switch on `key`, never
-parse `detail`. An error with a known recovery also carries `recovery`, shown after `detail`. A 409 `balance_not_settled` is the exception in wording: its `detail` is a
-human sentence naming the unsettled balance, starting with a capital letter and ending with
-a full stop.
+parse `detail`. An error with a known recovery also carries `recovery`, shown after `detail`. A 409 `balance_not_settled` or `group_not_archived` is the exception in wording: its `detail` is a
+human sentence naming the unsettled balance or the step to take first, starting with a capital
+letter and ending with a full stop.
 
 ### Sign in with Apple
 
@@ -586,7 +586,9 @@ absolute against their own origin before copying or sharing.
   simplify_debts?, default_weights?: [{ person_id, weight }] | [] }` (empty list = equal; a
   non-empty list must include every live member, a deleted member may be listed or left out,
   and a deleted member left out has its stored weight cleared).
-- `DELETE /v1/groups/{id}` → 409 `balance_not_settled` unless all zero.
+- `DELETE /v1/groups/{id}` → only an archived group can be deleted. An active group answers 409
+  `group_not_archived` (detail "Archive this group before you delete it."); an archived group
+  answers 409 `balance_not_settled` unless all zero.
 - `POST /v1/groups/{id}/archive`, `POST /v1/groups/{id}/unarchive`. Archiving only hides a
   group from the default group lists; its expenses and balances keep working and new expenses
   can still be added.

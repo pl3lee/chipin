@@ -316,7 +316,9 @@ func TestGroupServiceDeleteGroup(t *testing.T) {
 		t.Parallel()
 
 		service, groupRepo, _, balanceChecker := newTestService(t)
-		groupRepo.EXPECT().GetGroup(mock.Anything, groupID).Return(groupWithMembers(me()), nil)
+		group := groupWithMembers(me())
+		group.ArchivedAt = &now
+		groupRepo.EXPECT().GetGroup(mock.Anything, groupID).Return(group, nil)
 		balanceChecker.EXPECT().IsGroupSettled(mock.Anything, groupID).Return(false, nil)
 
 		require.ErrorIs(t, service.DeleteGroup(ctx, DeleteGroupInput{UserID: meID, GroupID: groupID}), domaingroup.ErrBalanceNotSettled)
@@ -326,11 +328,22 @@ func TestGroupServiceDeleteGroup(t *testing.T) {
 		t.Parallel()
 
 		service, groupRepo, _, balanceChecker := newTestService(t)
-		groupRepo.EXPECT().GetGroup(mock.Anything, groupID).Return(groupWithMembers(me()), nil)
+		group := groupWithMembers(me())
+		group.ArchivedAt = &now
+		groupRepo.EXPECT().GetGroup(mock.Anything, groupID).Return(group, nil)
 		balanceChecker.EXPECT().IsGroupSettled(mock.Anything, groupID).Return(true, nil)
-		groupRepo.EXPECT().DeleteGroup(mock.Anything, groupID).Return(nil)
+		groupRepo.EXPECT().DeleteArchivedGroup(mock.Anything, groupID).Return(nil)
 
 		require.NoError(t, service.DeleteGroup(ctx, DeleteGroupInput{UserID: meID, GroupID: groupID}))
+	})
+
+	t.Run("active group is kept", func(t *testing.T) {
+		t.Parallel()
+
+		service, groupRepo, _, _ := newTestService(t)
+		groupRepo.EXPECT().GetGroup(mock.Anything, groupID).Return(groupWithMembers(me()), nil)
+
+		require.ErrorIs(t, service.DeleteGroup(ctx, DeleteGroupInput{UserID: meID, GroupID: groupID}), domaingroup.ErrGroupNotArchived)
 	})
 }
 

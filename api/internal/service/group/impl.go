@@ -231,10 +231,15 @@ func (s *GroupServiceImpl) SetArchived(ctx context.Context, input SetArchivedInp
 	return SetArchivedOutput{Group: updated}, nil
 }
 
-// DeleteGroup removes a group only when every member's balance is zero.
+// DeleteGroup removes an archived group only when every member's balance is zero.
+// It returns ErrGroupNotArchived for an active group and ErrBalanceNotSettled for an unsettled one.
 func (s *GroupServiceImpl) DeleteGroup(ctx context.Context, input DeleteGroupInput) error {
-	if _, err := s.memberGroup(ctx, input.UserID, input.GroupID); err != nil {
+	group, err := s.memberGroup(ctx, input.UserID, input.GroupID)
+	if err != nil {
 		return err
+	}
+	if !group.IsArchived() {
+		return domaingroup.ErrGroupNotArchived
 	}
 
 	settled, err := s.balanceChecker.IsGroupSettled(ctx, input.GroupID)
@@ -245,7 +250,7 @@ func (s *GroupServiceImpl) DeleteGroup(ctx context.Context, input DeleteGroupInp
 		return domaingroup.ErrBalanceNotSettled
 	}
 
-	if err := s.groupRepository.DeleteGroup(ctx, input.GroupID); err != nil {
+	if err := s.groupRepository.DeleteArchivedGroup(ctx, input.GroupID); err != nil {
 		return fmt.Errorf("delete group: %w", err)
 	}
 

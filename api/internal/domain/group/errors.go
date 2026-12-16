@@ -17,4 +17,5 @@ var (
 	ErrClaimAlreadyMember   = errors.New("claimer is already a group member")
 	ErrClaimExpenseConflict = errors.New("claimer and placeholder share an expense")
 	ErrBalanceNotSettled    = errors.New("balance not settled")
+	ErrGroupNotArchived     = errors.New("group not archived")
 )

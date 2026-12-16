@@ -114,6 +114,8 @@ func MapError(ctx context.Context, err error) error {
 		return sharedapi.Conflict(sharedapi.ErrorKeyInvalidRequest, "you and that placeholder both appear in the same expense; resolve that expense before claiming")
 	case errors.Is(err, domaingroup.ErrBalanceNotSettled):
 		return sharedapi.Conflict(sharedapi.ErrorKeyBalanceNotSettled, "Every member's balance in this group must be zero.")
+	case errors.Is(err, domaingroup.ErrGroupNotArchived):
+		return sharedapi.Conflict(sharedapi.ErrorKeyGroupNotArchived, "Archive this group before you delete it.")
 	default:
 		return sharedapi.InternalError(ctx, err)
 	}

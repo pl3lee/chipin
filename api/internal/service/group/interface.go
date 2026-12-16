@@ -17,7 +17,8 @@ type GroupRepository interface {
 	UpdateGroup(ctx context.Context, update domaingroup.Update) (domaingroup.Group, error)
 	SetArchived(ctx context.Context, update domaingroup.ArchiveUpdate) (domaingroup.Group, error)
 	RotateInvite(ctx context.Context, update domaingroup.RotateInvite) (domaingroup.Group, error)
-	DeleteGroup(ctx context.Context, groupID uuid.UUID) error
+	// DeleteArchivedGroup deletes an archived group, returning ErrGroupNotArchived when the group exists but is active and ErrGroupNotFound when it does not exist.
+	DeleteArchivedGroup(ctx context.Context, groupID uuid.UUID) error
 	AddMember(ctx context.Context, input domaingroup.MemberAdd) (domaingroup.Group, error)
 	RemoveMember(ctx context.Context, input domaingroup.MemberRemove) (domaingroup.Group, error)
 	Join(ctx context.Context, input domaingroup.Join) (domaingroup.Group, bool, error)

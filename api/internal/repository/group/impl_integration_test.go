@@ -741,6 +741,37 @@ func TestGroupRepositoryArchiveAndRotateInvite(t *testing.T) {
 	require.Equal(t, domainactivity.KindGroupUpdated, kind)
 }
 
+func TestGroupRepositoryDeleteArchivedGroup(t *testing.T) {
+	t.Parallel()
+
+	repository, pool := newTestRepository(t)
+	insertUser(t, pool, ownerID, "Owner", "owner@example.com", "google-owner")
+	_, err := repository.CreateGroup(t.Context(), domaingroup.Group{
+		ID: groupID, Name: "Flat", Kind: domaingroup.KindHome, DefaultCurrency: "USD",
+		SimplifyDebts: true, InviteToken: "invite-token", CreatedByUserID: ownerID,
+		CreatedAt: now, UpdatedAt: now,
+		Members: []domaingroup.Member{{User: person(ownerID, "Owner")}},
+	}, false)
+	require.NoError(t, err)
+
+	require.ErrorIs(t, repository.DeleteArchivedGroup(t.Context(), groupID), domaingroup.ErrGroupNotArchived)
+	_, err = repository.GetGroup(t.Context(), groupID)
+	require.NoError(t, err)
+
+	archivedAt := now.Add(time.Hour)
+	_, err = repository.SetArchived(t.Context(), domaingroup.ArchiveUpdate{
+		ID: groupID, ArchivedAt: &archivedAt, ActorUserID: ownerID, UpdatedAt: archivedAt,
+	})
+	require.NoError(t, err)
+
+	require.NoError(t, repository.DeleteArchivedGroup(t.Context(), groupID))
+	_, err = repository.GetGroup(t.Context(), groupID)
+	require.ErrorIs(t, err, domaingroup.ErrGroupNotFound)
+
+	unknownID := uuid.MustParse("0195df03-b401-7000-8000-000000070099")
+	require.ErrorIs(t, repository.DeleteArchivedGroup(t.Context(), unknownID), domaingroup.ErrGroupNotFound)
+}
+
 func memberNames(members []domaingroup.Member) []string {
 	names := make([]string, 0, len(members))
 	for _, member := range members {

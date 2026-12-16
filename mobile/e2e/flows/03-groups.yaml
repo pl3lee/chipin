@@ -158,6 +158,18 @@ tags: [groups]
 - runFlow:
     file: ../subflows/down.yaml
     env:
+      TARGET: "Archive group"
+- assertVisible: "Archive this group before you delete it[.]"
+- assertVisible:
+    text: "Delete group"
+    enabled: false
+- tapOn: "Archive group"
+- extendedWaitUntil:
+    visible: "Archived Beach house[.]"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
       TARGET: "Delete group"
 - tapOn: "Delete group"
 - tapOn:
@@ -177,11 +189,12 @@ tags: [groups]
     file: ../subflows/top.yaml
     env:
       TARGET: "New group"
-- runFlow:
-    file: ../subflows/no-row.yaml
+# Archived groups hide from the list, so ask the API whether Beach house is really gone.
+- runScript:
+    file: ../scripts/group-absent.js
     env:
-      ROW: "group-row"
       NAME: "Beach house"
+- assertTrue: ${output.groupAbsent}
 
 # Cancelling a changed new-group form asks first, and Keep editing keeps the draft.
 - runFlow:

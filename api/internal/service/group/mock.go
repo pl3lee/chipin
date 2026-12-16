@@ -254,12 +254,12 @@ func (_c *GroupRepositoryMock_CreateGroup_Call) RunAndReturn(run func(ctx contex
 	return _c
 }
 
-// DeleteGroup provides a mock function for the type GroupRepositoryMock
-func (_mock *GroupRepositoryMock) DeleteGroup(ctx context.Context, groupID uuid.UUID) error {
+// DeleteArchivedGroup provides a mock function for the type GroupRepositoryMock
+func (_mock *GroupRepositoryMock) DeleteArchivedGroup(ctx context.Context, groupID uuid.UUID) error {
 	ret := _mock.Called(ctx, groupID)
 
 	if len(ret) == 0 {
-		panic("no return value specified for DeleteGroup")
+		panic("no return value specified for DeleteArchivedGroup")
 	}
 
 	var r0 error
@@ -271,19 +271,19 @@ func (_mock *GroupRepositoryMock) DeleteGroup(ctx context.Context, groupID uuid.
 	return r0
 }
 
-// GroupRepositoryMock_DeleteGroup_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteGroup'
-type GroupRepositoryMock_DeleteGroup_Call struct {
+// GroupRepositoryMock_DeleteArchivedGroup_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteArchivedGroup'
+type GroupRepositoryMock_DeleteArchivedGroup_Call struct {
 	*mock.Call
 }
 
-// DeleteGroup is a helper method to define mock.On call
+// DeleteArchivedGroup is a helper method to define mock.On call
 //   - ctx context.Context
 //   - groupID uuid.UUID
-func (_e *GroupRepositoryMock_Expecter) DeleteGroup(ctx any, groupID any) *GroupRepositoryMock_DeleteGroup_Call {
-	return &GroupRepositoryMock_DeleteGroup_Call{Call: _e.mock.On("DeleteGroup", ctx, groupID)}
+func (_e *GroupRepositoryMock_Expecter) DeleteArchivedGroup(ctx any, groupID any) *GroupRepositoryMock_DeleteArchivedGroup_Call {
+	return &GroupRepositoryMock_DeleteArchivedGroup_Call{Call: _e.mock.On("DeleteArchivedGroup", ctx, groupID)}
 }
 
-func (_c *GroupRepositoryMock_DeleteGroup_Call) Run(run func(ctx context.Context, groupID uuid.UUID)) *GroupRepositoryMock_DeleteGroup_Call {
+func (_c *GroupRepositoryMock_DeleteArchivedGroup_Call) Run(run func(ctx context.Context, groupID uuid.UUID)) *GroupRepositoryMock_DeleteArchivedGroup_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -301,12 +301,12 @@ func (_c *GroupRepositoryMock_DeleteGroup_Call) Run(run func(ctx context.Context
 	return _c
 }
 
-func (_c *GroupRepositoryMock_DeleteGroup_Call) Return(err error) *GroupRepositoryMock_DeleteGroup_Call {
+func (_c *GroupRepositoryMock_DeleteArchivedGroup_Call) Return(err error) *GroupRepositoryMock_DeleteArchivedGroup_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *GroupRepositoryMock_DeleteGroup_Call) RunAndReturn(run func(ctx context.Context, groupID uuid.UUID) error) *GroupRepositoryMock_DeleteGroup_Call {
+func (_c *GroupRepositoryMock_DeleteArchivedGroup_Call) RunAndReturn(run func(ctx context.Context, groupID uuid.UUID) error) *GroupRepositoryMock_DeleteArchivedGroup_Call {
 	_c.Call.Return(run)
 	return _c
 }

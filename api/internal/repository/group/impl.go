@@ -287,15 +287,21 @@ func (r *GroupRepositoryImpl) RotateInvite(ctx context.Context, update domaingro
 	return rotated, nil
 }
 
-// DeleteGroup removes the group; its member rows, expenses and activities go
+// DeleteArchivedGroup removes the archived group; its member rows, expenses and activities go
 // with it through the schema's cascades.
-func (r *GroupRepositoryImpl) DeleteGroup(ctx context.Context, groupID uuid.UUID) error {
-	rows, err := r.queries.DeleteGroup(ctx, pgtypeUUID(groupID))
+func (r *GroupRepositoryImpl) DeleteArchivedGroup(ctx context.Context, groupID uuid.UUID) error {
+	rows, err := r.queries.DeleteArchivedGroup(ctx, pgtypeUUID(groupID))
 	if err != nil {
 		return fmt.Errorf("delete group: %w", err)
 	}
 	if rows == 0 {
-		return fmt.Errorf("delete group: %w", domaingroup.ErrGroupNotFound)
+		if _, err := r.GetGroup(ctx, groupID); err != nil {
+			if errors.Is(err, domaingroup.ErrGroupNotFound) {
+				return fmt.Errorf("delete group: %w", domaingroup.ErrGroupNotFound)
+			}
+			return fmt.Errorf("delete group: %w", err)
+		}
+		return fmt.Errorf("delete group: %w", domaingroup.ErrGroupNotArchived)
 	}
 
 	return nil
