@@ -19,7 +19,7 @@ type Handler struct {
 	service Service
 	auth    sharedapi.AuthService
 }
-type createBody struct {
+type CreateReportRequestBody struct {
 	Kind     domainreport.Kind   `json:"kind" enum:"comment,expense,person,group"`
 	TargetID string              `json:"target_id" format:"uuid"`
 	Reason   domainreport.Reason `json:"reason" enum:"spam,harassment,hate,sexual,violence,other"`
@@ -27,13 +27,13 @@ type createBody struct {
 }
 type createInput struct {
 	Authorization string `header:"Authorization"`
-	Body          createBody
+	Body          CreateReportRequestBody
 }
-type responseBody struct {
+type CreateReportResponseBody struct {
 	ID        string    `json:"id"`
 	CreatedAt time.Time `json:"created_at"`
 }
-type createOutput struct{ Body responseBody }
+type createOutput struct{ Body CreateReportResponseBody }
 
 func RegisterRoutes(api huma.API, service Service, auth sharedapi.AuthService) {
 	h := Handler{service: service, auth: auth}
@@ -55,7 +55,7 @@ func (h Handler) create(ctx context.Context, in *createInput) (*createOutput, er
 	if err != nil {
 		return nil, mapError(ctx, err)
 	}
-	return &createOutput{Body: responseBody{ID: created.ID.String(), CreatedAt: created.CreatedAt}}, nil
+	return &createOutput{Body: CreateReportResponseBody{ID: created.ID.String(), CreatedAt: created.CreatedAt}}, nil
 }
 func mapError(ctx context.Context, err error) error {
 	switch {

@@ -3,6 +3,8 @@ package blocks
 import (
 	"context"
 	"errors"
+	"net/http"
+
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 	persontransport "github.com/pl3lee/chipin/api/internal/api/persontransport"
@@ -20,33 +22,36 @@ type Handler struct {
 	service Service
 	auth    sharedapi.AuthService
 }
-type listOutput struct {
-	Body struct {
-		Blocked []persontransport.Person `json:"blocked"`
-	}
+type ListBlocksResponseBody struct {
+	Blocked []persontransport.Person `json:"blocked"`
 }
+type listOutput struct{ Body ListBlocksResponseBody }
 type authInput struct {
 	Authorization string `header:"Authorization"`
 }
-type blockRequest struct {
+type BlockPersonRequestBody struct {
 	PersonID string `json:"person_id" format:"uuid"`
 }
 type blockInput struct {
 	Authorization string `header:"Authorization"`
-	Body          blockRequest
+	Body          BlockPersonRequestBody
 }
 type unblockInput struct {
 	Authorization string `header:"Authorization"`
 	PersonID      string `path:"personId" apicheck:"required,uuid_not_nil"`
 }
-type emptyOutput struct{ Body struct{} }
+type noContentOutput struct{}
 
 func RegisterRoutes(api huma.API, s Service, a sharedapi.AuthService) {
 	h := Handler{service: s, auth: a}
 	example := map[string]any{"id": sharedapi.ExampleUserID, "name": "Sam Chen", "email": "sam@example.com", "avatar_url": "", "is_placeholder": false}
 	huma.Get(api, "/v1/blocks", h.list, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{Response: map[string]any{"blocked": []any{example}}}))
-	huma.Post(api, "/v1/blocks", h.block, func(operation *huma.Operation) { operation.DefaultStatus = 204 }, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{Request: map[string]any{"person_id": sharedapi.ExampleUserID}, Response: map[string]any{}}))
-	huma.Delete(api, "/v1/blocks/{personId}", h.unblock, func(operation *huma.Operation) { operation.DefaultStatus = 204 }, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{Parameters: map[string]any{"personId": sharedapi.ExampleUserID}, Response: map[string]any{}}))
+	blockOperation := huma.Operation{Method: http.MethodPost, Path: "/v1/blocks", DefaultStatus: http.StatusNoContent}
+	sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{Request: map[string]any{"person_id": sharedapi.ExampleUserID}})(&blockOperation)
+	huma.Register(api, blockOperation, h.block)
+	unblockOperation := huma.Operation{Method: http.MethodDelete, Path: "/v1/blocks/{personId}", DefaultStatus: http.StatusNoContent}
+	sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{Parameters: map[string]any{"personId": sharedapi.ExampleUserID}})(&unblockOperation)
+	huma.Register(api, unblockOperation, h.unblock)
 }
 func (h Handler) list(ctx context.Context, in *authInput) (*listOutput, error) {
 	p, e := sharedapi.AuthenticateMixed(ctx, h.auth, in.Authorization)
@@ -57,14 +62,14 @@ func (h Handler) list(ctx context.Context, in *authInput) (*listOutput, error) {
 	if e != nil {
 		return nil, sharedapi.InternalError(ctx, e)
 	}
-	out := &listOutput{}
+	out := &listOutput{Body: ListBlocksResponseBody{}}
 	out.Body.Blocked = make([]persontransport.Person, 0, len(res.Blocked))
 	for _, u := range res.Blocked {
 		out.Body.Blocked = append(out.Body.Blocked, persontransport.New(u))
 	}
 	return out, nil
 }
-func (h Handler) block(ctx context.Context, in *blockInput) (*emptyOutput, error) {
+func (h Handler) block(ctx context.Context, in *blockInput) (*noContentOutput, error) {
 	p, e := sharedapi.AuthenticateMixed(ctx, h.auth, in.Authorization)
 	if e != nil {
 		return nil, e
@@ -76,9 +81,9 @@ func (h Handler) block(ctx context.Context, in *blockInput) (*emptyOutput, error
 	if e = h.service.Block(ctx, blockservice.BlockInput{BlockerID: p.User.ID, PersonID: id}); e != nil {
 		return nil, mapError(ctx, e)
 	}
-	return &emptyOutput{}, nil
+	return &noContentOutput{}, nil
 }
-func (h Handler) unblock(ctx context.Context, in *unblockInput) (*emptyOutput, error) {
+func (h Handler) unblock(ctx context.Context, in *unblockInput) (*noContentOutput, error) {
 	p, e := sharedapi.AuthenticateMixed(ctx, h.auth, in.Authorization)
 	if e != nil {
 		return nil, e
@@ -90,7 +95,7 @@ func (h Handler) unblock(ctx context.Context, in *unblockInput) (*emptyOutput, e
 	if e = h.service.Unblock(ctx, blockservice.BlockInput{BlockerID: p.User.ID, PersonID: id}); e != nil {
 		return nil, sharedapi.InternalError(ctx, e)
 	}
-	return &emptyOutput{}, nil
+	return &noContentOutput{}, nil
 }
 func mapError(ctx context.Context, e error) error {
 	switch {

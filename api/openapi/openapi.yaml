@@ -239,13 +239,13 @@ components:
         - friends
         - groups
       type: object
-    BlockRequest:
+    BlockPersonRequestBody:
       additionalProperties: false
       properties:
         $schema:
           description: A URL to the JSON Schema for this object.
           examples:
-            - https://example.com/schemas/BlockRequest.json
+            - https://example.com/schemas/BlockPersonRequestBody.json
           format: uri
           readOnly: true
           type: string
@@ -528,13 +528,39 @@ components:
         - net_minor
         - rates_date
       type: object
-    CreateBody:
+    CreateGroupRequestBody:
       additionalProperties: false
       properties:
         $schema:
           description: A URL to the JSON Schema for this object.
           examples:
-            - https://example.com/schemas/CreateBody.json
+            - https://example.com/schemas/CreateGroupRequestBody.json
+          format: uri
+          readOnly: true
+          type: string
+        default_currency:
+          type: string
+        kind:
+          type: string
+        members:
+          items:
+            $ref: "#/components/schemas/MemberRequestBody"
+          type:
+            - array
+            - "null"
+        name:
+          type: string
+      required:
+        - name
+        - default_currency
+      type: object
+    CreateReportRequestBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CreateReportRequestBody.json
           format: uri
           readOnly: true
           type: string
@@ -564,31 +590,24 @@ components:
         - target_id
         - reason
       type: object
-    CreateGroupRequestBody:
+    CreateReportResponseBody:
       additionalProperties: false
       properties:
         $schema:
           description: A URL to the JSON Schema for this object.
           examples:
-            - https://example.com/schemas/CreateGroupRequestBody.json
+            - https://example.com/schemas/CreateReportResponseBody.json
           format: uri
           readOnly: true
           type: string
-        default_currency:
+        created_at:
+          format: date-time
           type: string
-        kind:
-          type: string
-        members:
-          items:
-            $ref: "#/components/schemas/MemberRequestBody"
-          type:
-            - array
-            - "null"
-        name:
+        id:
           type: string
       required:
-        - name
-        - default_currency
+        - id
+        - created_at
       type: object
     CurrencyTotalBody:
       additionalProperties: false
@@ -788,17 +807,6 @@ components:
           type: string
       required:
         - session_token
-      type: object
-    EmptyOutputBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/EmptyOutputBody.json
-          format: uri
-          readOnly: true
-          type: string
       type: object
     ErrorModel:
       additionalProperties: false
@@ -1603,6 +1611,25 @@ components:
         - activities
         - next_cursor
       type: object
+    ListBlocksResponseBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ListBlocksResponseBody.json
+          format: uri
+          readOnly: true
+          type: string
+        blocked:
+          items:
+            $ref: "#/components/schemas/Person"
+          type:
+            - array
+            - "null"
+      required:
+        - blocked
+      type: object
     ListCategoriesResponseBody:
       additionalProperties: false
       properties:
@@ -1702,25 +1729,6 @@ components:
             - "null"
       required:
         - groups
-      type: object
-    ListOutputBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/ListOutputBody.json
-          format: uri
-          readOnly: true
-          type: string
-        blocked:
-          items:
-            $ref: "#/components/schemas/Person"
-          type:
-            - array
-            - "null"
-      required:
-        - blocked
       type: object
     ListPeopleResponseBody:
       additionalProperties: false
@@ -2261,25 +2269,6 @@ components:
       required:
         - platform
         - event
-      type: object
-    ResponseBody:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/ResponseBody.json
-          format: uri
-          readOnly: true
-          type: string
-        created_at:
-          format: date-time
-          type: string
-        id:
-          type: string
-      required:
-        - id
-        - created_at
       type: object
     ReviewSessionRequestBody:
       additionalProperties: false
@@ -3281,7 +3270,7 @@ paths:
                         is_placeholder: false
                         name: Sam Chen
               schema:
-                $ref: "#/components/schemas/ListOutputBody"
+                $ref: "#/components/schemas/ListBlocksResponseBody"
           description: OK
         default:
           content:
@@ -3291,7 +3280,6 @@ paths:
           description: Error
       summary: Get v1 blocks
     post:
-      operationId: post-v1-blocks
       parameters:
         - example: Bearer chs_session_example
           in: header
@@ -3307,14 +3295,10 @@ paths:
                 value:
                   person_id: 019d37b7-0001-7aaa-8aaa-000000000001
             schema:
-              $ref: "#/components/schemas/BlockRequest"
+              $ref: "#/components/schemas/BlockPersonRequestBody"
         required: true
       responses:
         "204":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/EmptyOutputBody"
           description: No Content
         default:
           content:
@@ -3322,10 +3306,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
-      summary: Post v1 blocks
   /v1/blocks/{personId}:
     delete:
-      operationId: delete-v1-blocks-by-person-id
       parameters:
         - example: Bearer chs_session_example
           in: header
@@ -3340,10 +3322,6 @@ paths:
             type: string
       responses:
         "204":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/EmptyOutputBody"
           description: No Content
         default:
           content:
@@ -3351,7 +3329,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
-      summary: Delete v1 blocks by person ID
   /v1/categories:
     get:
       operationId: get-v1-categories
@@ -6194,14 +6171,14 @@ paths:
                   reason: spam
                   target_id: 019d37b7-0003-7aaa-8aaa-000000000040
             schema:
-              $ref: "#/components/schemas/CreateBody"
+              $ref: "#/components/schemas/CreateReportRequestBody"
         required: true
       responses:
         "201":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ResponseBody"
+                $ref: "#/components/schemas/CreateReportResponseBody"
           description: Created
         default:
           content:

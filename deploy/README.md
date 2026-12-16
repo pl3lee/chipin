@@ -134,6 +134,7 @@ cp .env.web.example .env.web
 | `FX_FALLBACK_BASE_URL` | comma-separated rate sources tried in order, `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies,https://latest.currency-api.pages.dev/v1/currencies` by default. They supply the currencies Frankfurter does not publish, such as TWD. Empty switches the fallback off |
 | `SIGNUP_MODE` | `open`, or `invited` for a private server (recommended) |
 | `SIGNUP_ALLOWED_EMAILS` | empty, or comma-separated exact emails and `@domain` entries |
+| `REPORT_WEBHOOK_URL` | empty (reports are only stored), or an http or https URL that receives a JSON post for each new report |
 | `LOCAL_AUTH_BYPASS` | `false` (must stay false when `APP_ENV=production`) |
 | `E2E_AUTH_SECRET` | empty (only for end-to-end tests) |
 | `OTEL_ENABLED` | `false` (independent switch for traces and metrics; telemetry does not depend on it) |
@@ -467,6 +468,69 @@ docker compose exec -T redis redis-cli DEL $(docker compose exec -T redis redis-
 Deleting the account in the app (Settings → Delete account) revokes its sessions once the
 transaction commits and leaves the person deleted; `seed` creates a new one with a new ID
 when the next review needs it.
+
+## Reports
+
+Each report is stored in `content_reports`. When `REPORT_WEBHOOK_URL` is set, the API also posts
+each new report to that URL. The hosted service reviews reports within 24 hours.
+
+List open reports, newest first:
+
+```sh
+docker compose exec -T db psql -U chipin -d chipin -c \
+  "SELECT id, created_at, kind, reason, snapshot, details
+   FROM content_reports
+   WHERE resolved_at IS NULL
+   ORDER BY created_at DESC;"
+```
+
+For a reported comment, use its `target_id` from the report. This soft-deletes the comment, removes
+`comment_body` from its `comment_added` activity, and skips any pending push rows for that activity,
+matching the API's delete behavior:
+
+```sh
+docker compose exec -T db psql -U chipin -d chipin \
+  -v comment_id=REPORT_TARGET_ID <<'SQL'
+WITH deleted_comment AS (
+    UPDATE expense_comments
+    SET deleted_at = NOW()
+    WHERE id = :'comment_id'::uuid AND deleted_at IS NULL
+    RETURNING id, expense_id
+), redacted AS (
+    UPDATE activities a
+    SET payload = a.payload - 'comment_body'
+    FROM deleted_comment c
+    WHERE a.kind = 'comment_added'
+      AND a.expense_id = c.expense_id
+      AND a.payload ->> 'comment_id' = c.id::text
+    RETURNING a.id
+)
+UPDATE activity_recipients ar
+SET push_state = 'skipped'
+FROM redacted r
+WHERE ar.activity_id = r.id AND ar.push_state = 'pending';
+SQL
+```
+
+For a reported expense, use its `target_id` to blank the note:
+
+```sh
+docker compose exec -T db psql -U chipin -d chipin \
+  -v expense_id=REPORT_TARGET_ID \
+  <<'SQL'
+UPDATE expenses SET notes = '' WHERE id = :'expense_id'::uuid;
+SQL
+```
+
+After handling a report, mark it resolved with its report `id`:
+
+```sh
+docker compose exec -T db psql -U chipin -d chipin \
+  -v report_id=REPORT_ID \
+  <<'SQL'
+UPDATE content_reports SET resolved_at = NOW() WHERE id = :'report_id'::uuid AND resolved_at IS NULL;
+SQL
+```
 
 ## Troubleshooting
 

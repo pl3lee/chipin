@@ -334,13 +334,13 @@
         ],
         "type": "object"
       },
-      "BlockRequest": {
+      "BlockPersonRequestBody": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/schemas/BlockRequest.json"
+              "https://example.com/schemas/BlockPersonRequestBody.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -737,13 +737,50 @@
         ],
         "type": "object"
       },
-      "CreateBody": {
+      "CreateGroupRequestBody": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/schemas/CreateBody.json"
+              "https://example.com/schemas/CreateGroupRequestBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "default_currency": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberRequestBody"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "default_currency"
+        ],
+        "type": "object"
+      },
+      "CreateReportRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateReportRequestBody.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -784,40 +821,29 @@
         ],
         "type": "object"
       },
-      "CreateGroupRequestBody": {
+      "CreateReportResponseBody": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/schemas/CreateGroupRequestBody.json"
+              "https://example.com/schemas/CreateReportResponseBody.json"
             ],
             "format": "uri",
             "readOnly": true,
             "type": "string"
           },
-          "default_currency": {
+          "created_at": {
+            "format": "date-time",
             "type": "string"
           },
-          "kind": {
-            "type": "string"
-          },
-          "members": {
-            "items": {
-              "$ref": "#/components/schemas/MemberRequestBody"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "name": {
+          "id": {
             "type": "string"
           }
         },
         "required": [
-          "name",
-          "default_currency"
+          "id",
+          "created_at"
         ],
         "type": "object"
       },
@@ -1096,21 +1122,6 @@
         "required": [
           "session_token"
         ],
-        "type": "object"
-      },
-      "EmptyOutputBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/EmptyOutputBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          }
-        },
         "type": "object"
       },
       "ErrorModel": {
@@ -2236,6 +2247,33 @@
         ],
         "type": "object"
       },
+      "ListBlocksResponseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListBlocksResponseBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "blocked": {
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "blocked"
+        ],
+        "type": "object"
+      },
       "ListCategoriesResponseBody": {
         "additionalProperties": false,
         "properties": {
@@ -2375,33 +2413,6 @@
         },
         "required": [
           "groups"
-        ],
-        "type": "object"
-      },
-      "ListOutputBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/ListOutputBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "blocked": {
-            "items": {
-              "$ref": "#/components/schemas/Person"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "blocked"
         ],
         "type": "object"
       },
@@ -3153,32 +3164,6 @@
         "required": [
           "platform",
           "event"
-        ],
-        "type": "object"
-      },
-      "ResponseBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/ResponseBody.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "created_at"
         ],
         "type": "object"
       },
@@ -4686,7 +4671,7 @@
                   }
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutputBody"
+                  "$ref": "#/components/schemas/ListBlocksResponseBody"
                 }
               }
             },
@@ -4706,7 +4691,6 @@
         "summary": "Get v1 blocks"
       },
       "post": {
-        "operationId": "post-v1-blocks",
         "parameters": [
           {
             "example": "Bearer chs_session_example",
@@ -4729,7 +4713,7 @@
                 }
               },
               "schema": {
-                "$ref": "#/components/schemas/BlockRequest"
+                "$ref": "#/components/schemas/BlockPersonRequestBody"
               }
             }
           },
@@ -4737,13 +4721,6 @@
         },
         "responses": {
           "204": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EmptyOutputBody"
-                }
-              }
-            },
             "description": "No Content"
           },
           "default": {
@@ -4756,13 +4733,11 @@
             },
             "description": "Error"
           }
-        },
-        "summary": "Post v1 blocks"
+        }
       }
     },
     "/v1/blocks/{personId}": {
       "delete": {
-        "operationId": "delete-v1-blocks-by-person-id",
         "parameters": [
           {
             "example": "Bearer chs_session_example",
@@ -4784,13 +4759,6 @@
         ],
         "responses": {
           "204": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EmptyOutputBody"
-                }
-              }
-            },
             "description": "No Content"
           },
           "default": {
@@ -4803,8 +4771,7 @@
             },
             "description": "Error"
           }
-        },
-        "summary": "Delete v1 blocks by person ID"
+        }
       }
     },
     "/v1/categories": {
@@ -9349,7 +9316,7 @@
                 }
               },
               "schema": {
-                "$ref": "#/components/schemas/CreateBody"
+                "$ref": "#/components/schemas/CreateReportRequestBody"
               }
             }
           },
@@ -9360,7 +9327,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResponseBody"
+                  "$ref": "#/components/schemas/CreateReportResponseBody"
                 }
               }
             },
