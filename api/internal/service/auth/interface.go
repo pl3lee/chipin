@@ -51,6 +51,11 @@ type SessionRepository interface {
 	RevokeSession(ctx context.Context, input domainsession.Session) (domainsession.Session, error)
 }
 
+type EmailSignInCodes interface {
+	Send(context.Context, string) (string, error)
+	Check(context.Context, string, string) (string, error)
+}
+
 type LocalBypassUserRepository interface {
 	ResolveSignIn(ctx context.Context, input domainidentity.ResolveInput) (domainidentity.Resolved, error)
 }
@@ -99,6 +104,12 @@ type LoginWithAppleInput struct {
 	ClientID       string
 	RefreshToken   string
 	// InviteToken is the group invite the sign-in followed, if any.
+	InviteToken string
+}
+
+type LoginWithEmailInput struct {
+	Email       string
+	Code        string
 	InviteToken string
 }
 

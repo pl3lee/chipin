@@ -18,6 +18,7 @@ import (
 	domainoauth "github.com/pl3lee/chipin/api/internal/domain/oauth"
 	domainsession "github.com/pl3lee/chipin/api/internal/domain/session"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
+	signincode "github.com/pl3lee/chipin/api/internal/service/signincode"
 	"github.com/pl3lee/chipin/api/internal/token"
 )
 
@@ -36,6 +37,39 @@ type AuthServiceImpl struct {
 	sessionTTL        time.Duration
 	analytics         domainanalytics.Recorder
 	now               func() time.Time
+	emailCodes        EmailSignInCodes
+}
+
+func (s *AuthServiceImpl) StartEmailSignIn(ctx context.Context, rawAddress string) error {
+	if s.emailCodes == nil {
+		return errors.New("email sign-in is not configured")
+	}
+	_, err := s.emailCodes.Send(ctx, rawAddress)
+	if errors.Is(err, signincode.ErrTooManyAttempts) {
+		return ErrEmailTooManyAttempts
+	}
+	if errors.Is(err, signincode.ErrUnavailable) {
+		return fmt.Errorf("send email sign-in: %w", ErrEmailUnavailable)
+	}
+	return err
+}
+
+func (s *AuthServiceImpl) LoginWithEmail(ctx context.Context, input LoginWithEmailInput) (LoginOutput, error) {
+	if s.emailCodes == nil {
+		return LoginOutput{}, errors.New("email sign-in is not configured")
+	}
+	address, err := s.emailCodes.Check(ctx, input.Email, input.Code)
+	if errors.Is(err, signincode.ErrExpired) {
+		return LoginOutput{}, ErrEmailCodeExpired
+	}
+	if errors.Is(err, signincode.ErrInvalidCode) {
+		return LoginOutput{}, ErrEmailInvalidCode
+	}
+	if err != nil {
+		return LoginOutput{}, err
+	}
+	local := strings.SplitN(address, "@", 2)[0]
+	return s.signIn(ctx, signInRequest{identity: domainidentity.Identity{ID: newID(), Provider: domainidentity.ProviderEmail, Subject: address, Email: address, EmailVerified: true, EmailAuthoritative: true}, signupEmail: address, name: local, inviteToken: input.InviteToken})
 }
 
 func NewAuthService(
@@ -48,8 +82,8 @@ func NewAuthService(
 	signupPolicy domainuser.SignupPolicy,
 	sessionTTL time.Duration,
 	analytics domainanalytics.Recorder,
-) *AuthServiceImpl {
-	return &AuthServiceImpl{
+	emailCodes EmailSignInCodes) *AuthServiceImpl {
+	service := &AuthServiceImpl{
 		userRepository:    userRepository,
 		oauthRepository:   oauthRepository,
 		sessionRepository: sessionRepository,
@@ -61,6 +95,8 @@ func NewAuthService(
 		analytics:         analytics,
 		now:               func() time.Time { return time.Now().UTC() },
 	}
+	service.emailCodes = emailCodes
+	return service
 }
 
 func (s *AuthServiceImpl) LoginWithGoogle(ctx context.Context, input LoginWithGoogleInput) (LoginWithGoogleOutput, error) {

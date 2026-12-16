@@ -26,6 +26,11 @@ type IdentityRepository interface {
 	DetachIdentity(ctx context.Context, input domainidentity.DetachInput) (domainidentity.Identity, error)
 }
 
+type EmailSignInCodes interface {
+	Send(context.Context, string) (string, error)
+	Check(context.Context, string, string) (string, error)
+}
+
 // ConnectIntentRepository lives outside PostgreSQL so an intent cannot outlive
 // its TTL.
 type ConnectIntentRepository interface {
@@ -75,6 +80,12 @@ type ConnectInput struct {
 
 type ConnectOutput struct {
 	Method domainidentity.SignInMethod
+}
+
+type EmailConnectInput struct {
+	UserID uuid.UUID
+	Email  string
+	Code   string
 }
 
 type HoldConnectInput struct {

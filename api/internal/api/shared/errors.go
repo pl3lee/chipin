@@ -41,6 +41,9 @@ const (
 	ErrorKeySessionRequired   ErrorKey = "session_required"
 	ErrorKeyInvalidEmail      ErrorKey = "invalid_email"
 	ErrorKeyInvalidCurrency   ErrorKey = "invalid_currency"
+	ErrorKeyInvalidCode       ErrorKey = "invalid_code"
+	ErrorKeyCodeExpired       ErrorKey = "code_expired"
+	ErrorKeyEmailUnavailable  ErrorKey = "email_unavailable"
 
 	ErrorKeySignupClosed ErrorKey = "signup_closed"
 

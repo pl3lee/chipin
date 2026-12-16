@@ -21,6 +21,7 @@ import (
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
 	clientdocumentgateway "github.com/pl3lee/chipin/api/internal/gateway/clientdocument"
+	emailgateway "github.com/pl3lee/chipin/api/internal/gateway/email"
 	expopushgateway "github.com/pl3lee/chipin/api/internal/gateway/expopush"
 	fxgateway "github.com/pl3lee/chipin/api/internal/gateway/fx"
 	posthoggateway "github.com/pl3lee/chipin/api/internal/gateway/posthog"
@@ -35,6 +36,7 @@ import (
 	conversionrepo "github.com/pl3lee/chipin/api/internal/repository/conversion"
 	repositorydb "github.com/pl3lee/chipin/api/internal/repository/db"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
+	emailcoderepo "github.com/pl3lee/chipin/api/internal/repository/emailcode"
 	expenserepo "github.com/pl3lee/chipin/api/internal/repository/expense"
 	grouprepo "github.com/pl3lee/chipin/api/internal/repository/group"
 	identityrepo "github.com/pl3lee/chipin/api/internal/repository/identity"
@@ -58,6 +60,7 @@ import (
 	peopleservice "github.com/pl3lee/chipin/api/internal/service/people"
 	pushservice "github.com/pl3lee/chipin/api/internal/service/push"
 	recurringservice "github.com/pl3lee/chipin/api/internal/service/recurring"
+	signincodeservice "github.com/pl3lee/chipin/api/internal/service/signincode"
 	signinmethodservice "github.com/pl3lee/chipin/api/internal/service/signinmethod"
 )
 
@@ -173,6 +176,10 @@ func Build(
 		slog.Warn("apple sign-in disabled by an unusable private key", "error", appleGateway.ConfigError())
 	}
 
+	var emailCodesService authservice.EmailSignInCodes
+	if cfg.EmailConfigured() {
+		emailCodesService = signincodeservice.NewSignInCodeService(emailcoderepo.NewSignInCodeRepository(redisClient), emailcoderepo.NewSendLimitRepository(redisClient), emailgateway.NewEmailGateway(emailgateway.Config{Host: cfg.SMTPHost, Port: cfg.SMTPPort, TLS: cfg.SMTPTLS, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.EmailFrom}))
+	}
 	authSvc := authservice.NewAuthService(
 		userRepository,
 		oauthRepository,
@@ -183,6 +190,7 @@ func Build(
 		domainuser.SignupPolicy{Mode: cfg.SignupMode, AllowedEmails: cfg.SignupAllowedEmails},
 		cfg.SessionTTL,
 		analytics,
+		emailCodesService,
 	)
 	reviewSignIn := authservice.NewReviewSignInService(
 		authservice.ReviewAccount{
@@ -242,6 +250,7 @@ func Build(
 		signInRepository,
 		connectintentrepo.NewConnectIntentRepository(redisClient),
 		connectgrantrepo.NewConnectGrantRepository(redisClient),
+		emailCodesService,
 	)
 	conversionRepository := conversionrepo.NewConversionRepository(queries, transactor, activityRepository, ledgerEntryRepository)
 	conversionService := conversionservice.NewConversionService(ledgerEntryRepository, conversionRepository, fxGateway)

@@ -24,7 +24,7 @@ type ListSignInMethodsInput struct {
 }
 
 type SignInMethodBody struct {
-	Provider       string  `json:"provider" enum:"google,apple" doc:"The sign-in provider this server offers."`
+	Provider       string  `json:"provider" enum:"google,apple,email" doc:"The sign-in provider this server offers."`
 	Connected      bool    `json:"connected" doc:"Whether the signed-in person already signs in with it."`
 	Email          *string `json:"email" doc:"The address the provider proved, when it is connected."`
 	IsPrivateEmail bool    `json:"is_private_email" doc:"Apple hid the address, so the client shows it as hidden."`
@@ -88,11 +88,24 @@ type DisconnectSignInMethodInput struct {
 
 type DisconnectSignInMethodOutput struct{}
 
+type EmailMethodRequestBody struct {
+	Email string `json:"email"`
+	Code  string `json:"code,omitempty"`
+}
+type EmailMethodInput struct {
+	Authorization string `header:"Authorization"`
+	Body          EmailMethodRequestBody
+}
+type EmailMethodOutput struct{}
+
 func registerSignInMethodRoutes(api huma.API, h Handler) {
+	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/me/sign-in-methods/email/start", DefaultStatus: http.StatusNoContent}, h.startEmailConnect)
+	huma.Register(api, huma.Operation{Method: http.MethodPost, Path: "/v1/me/sign-in-methods/email/verify", DefaultStatus: http.StatusNoContent}, h.verifyEmailConnect)
 	huma.Get(api, "/v1/me/sign-in-methods", h.listSignInMethods, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
 		Response: map[string]any{"methods": []map[string]any{
 			{"provider": "google", "connected": true, "email": "alex@example.com", "is_private_email": false},
 			{"provider": "apple", "connected": false, "email": nil, "is_private_email": false},
+			{"provider": "email", "connected": false, "email": nil, "is_private_email": false},
 		}},
 	}))
 	huma.Post(api, "/v1/me/sign-in-methods/{provider}/connect", h.startSignInMethodConnect, sharedapi.WithOpenAPIExample(sharedapi.OpenAPIExample{
@@ -130,6 +143,9 @@ func (h Handler) startSignInMethodConnect(ctx context.Context, input *StartSignI
 	provider, providerErr := h.connectableProvider(input.Provider)
 	if providerErr != nil {
 		return nil, providerErr
+	}
+	if provider == domainidentity.ProviderEmail {
+		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "use the email start route to connect Email")
 	}
 
 	appRedirect, appState, redirectErr := validateAppRedirect(input.Body.RedirectURI, input.Body.State, h.config.AppEnv != "production")
@@ -253,7 +269,7 @@ func (h Handler) offeredProviders() []string {
 func (h Handler) connectableProvider(raw string) (domainidentity.Provider, error) {
 	provider := domainidentity.Provider(strings.TrimSpace(strings.ToLower(raw)))
 	switch provider {
-	case domainidentity.ProviderGoogle, domainidentity.ProviderApple:
+	case domainidentity.ProviderGoogle, domainidentity.ProviderApple, domainidentity.ProviderEmail:
 	default:
 		return "", sharedapi.NotFound(sharedapi.ErrorKeyNotFound, "unknown sign-in method")
 	}
@@ -265,6 +281,51 @@ func (h Handler) connectableProvider(raw string) (domainidentity.Provider, error
 	}
 
 	return "", sharedapi.Forbidden(sharedapi.ErrorKeyNotAvailable, "this server does not offer that sign-in method")
+}
+
+func (h Handler) startEmailConnect(ctx context.Context, input *EmailMethodInput) (*EmailMethodOutput, error) {
+	authenticated, err := h.signInMethodSession(ctx, input.Authorization)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := h.connectableProvider(string(domainidentity.ProviderEmail)); err != nil {
+		return nil, err
+	}
+	if err := h.signInMethods.StartEmailConnect(ctx, signinmethodservice.EmailConnectInput{UserID: authenticated.User.ID, Email: input.Body.Email}); err != nil {
+		return nil, signInMethodEmailError(ctx, err)
+	}
+	return &EmailMethodOutput{}, nil
+}
+
+func (h Handler) verifyEmailConnect(ctx context.Context, input *EmailMethodInput) (*EmailMethodOutput, error) {
+	authenticated, err := h.signInMethodSession(ctx, input.Authorization)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := h.connectableProvider(string(domainidentity.ProviderEmail)); err != nil {
+		return nil, err
+	}
+	if _, err := h.signInMethods.VerifyEmailConnect(ctx, signinmethodservice.EmailConnectInput{UserID: authenticated.User.ID, Email: input.Body.Email, Code: input.Body.Code}); err != nil {
+		return nil, signInMethodEmailError(ctx, err)
+	}
+	return &EmailMethodOutput{}, nil
+}
+
+func signInMethodEmailError(ctx context.Context, err error) error {
+	switch {
+	case errors.Is(err, domainidentity.ErrAlreadyConnected):
+		return sharedapi.Conflict(sharedapi.ErrorKeyAlreadyConnected, "email is already connected")
+	case errors.Is(err, signinmethodservice.ErrEmailConnectInvalidCode):
+		return sharedapi.Unauthorized(sharedapi.ErrorKeyInvalidCode, "sign-in code is invalid")
+	case errors.Is(err, signinmethodservice.ErrEmailConnectExpired):
+		return sharedapi.Gone(sharedapi.ErrorKeyCodeExpired, "sign-in code expired")
+	case errors.Is(err, signinmethodservice.ErrEmailConnectRateLimited):
+		return sharedapi.TooManyRequests(sharedapi.ErrorKeyTooManyAttempts, "too many sign-in attempts")
+	case errors.Is(err, signinmethodservice.ErrEmailConnectUnavailable):
+		return sharedapi.ServiceUnavailable(sharedapi.ErrorKeyEmailUnavailable, "email is unavailable")
+	default:
+		return signInMethodError(ctx, err)
+	}
 }
 
 func signInMethodError(ctx context.Context, err error) error {
@@ -295,7 +356,7 @@ func signInMethodError(ctx context.Context, err error) error {
 func signInMethodBodies(offered []string, methods []domainidentity.SignInMethod) []SignInMethodBody {
 	bodies := make([]SignInMethodBody, 0, len(offered))
 	for _, name := range offered {
-		if name != string(domainidentity.ProviderGoogle) && name != string(domainidentity.ProviderApple) {
+		if name != string(domainidentity.ProviderGoogle) && name != string(domainidentity.ProviderApple) && name != string(domainidentity.ProviderEmail) {
 			continue
 		}
 
