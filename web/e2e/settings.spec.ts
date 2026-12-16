@@ -59,8 +59,7 @@ test.describe("settings", () => {
     await page.getByText("Choose a CSV file").click()
     await (await chooser).setFiles("e2e/fixtures/splitwise.csv")
 
-    await expect(page.getByText("Import preview")).toBeVisible()
-    await expect(page.getByText("Nothing has been imported yet.")).toBeVisible()
+    await expect(page.getByText("Preview", { exact: true })).toBeVisible()
     await expect(page.getByText("First rows")).toBeVisible()
     await expect(page.getByText(/paid by you/)).toBeVisible()
     await expect(page.getByText("People")).toBeVisible()
@@ -97,7 +96,7 @@ test.describe("settings", () => {
       mimeType: "text/csv",
       name: "invalid-expenses.csv",
     })
-    await expect(page.getByText("Import preview")).toBeVisible()
+    await expect(page.getByText("Preview", { exact: true })).toBeVisible()
     await page
       .getByRole("button", { name: "Import 2 expenses", exact: true })
       .click()
@@ -139,7 +138,9 @@ test.describe("settings", () => {
     ).toBeVisible()
     await expect(page.locator("pre")).not.toContainText("Authorization")
 
-    const deviceButton = page.getByRole("link", { name: "Approve a device" })
+    const deviceButton = page.getByRole("link", {
+      name: "Open device approval",
+    })
     // The section's action is a secondary button, not a line of bold text.
     await expect(deviceButton).not.toHaveCSS(
       "border-top-color",

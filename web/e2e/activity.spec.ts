@@ -127,7 +127,11 @@ test.describe("activity", () => {
     })
 
     await openApp(page, "/app/activity")
-    await page.getByRole("link", { name: /\+\$42\.15 received/ }).click()
+    await page
+      .getByRole("link", {
+        name: /You recorded a payment.*You received \$42\.15/,
+      })
+      .click()
 
     const detail = page.getByRole("dialog", { name: "Alex paid you" })
     await expect(detail.getByText(/You received\s*\$42\.15/)).toBeVisible()

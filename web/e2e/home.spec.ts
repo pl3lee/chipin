@@ -17,14 +17,12 @@ test.describe("home", () => {
     await expect(headline).toContainText("Overall, you owe $741.86")
     const main = page.getByRole("main")
     await expect(main).toContainText(/You owe\s*\$1,166\.52/)
-    await expect(main).toContainText(/you're owed\s*\$424\.66/)
+    await expect(main).toContainText(/you are owed\s*\$424\.66/)
     await expect(main).toContainText(
-      /Includes CA\$200\.00 and €127\.73 .* converted at today's rate/
+      /Includes CA\$200\.00, €127\.73, .* converted at today's rate/
     )
     await page.getByRole("button", { name: /Includes CA\$200\.00/ }).click()
-    await expect(
-      page.getByText("Converted at rates of 15 Jan 2026", { exact: true })
-    ).toBeVisible()
+    await expect(page.getByText("rates dated 15 Jan 2026")).toBeVisible()
 
     const rows = page
       .getByRole("listitem")
@@ -32,13 +30,11 @@ test.describe("home", () => {
     await expect(rows).toHaveCount(4)
 
     const alexRow = page.getByRole("link", {
-      name: /Alex Chen.*owes you CA\$200\.00 owes you €127\.73 you owe \$780\.31 approximately \$460\.65 converted at rates of 15 Jan 2026/,
+      name: /Alex Chen.*owes you CA\$200\.00 and €127\.73, and you owe \$780\.31 approximately you owe \$460\.65 converted at rates of 15 Jan 2026/,
     })
     await expect(alexRow).toBeVisible()
-    await expect(alexRow).toContainText("Maple Street, you owe $780.31")
-    await expect(alexRow).toContainText("Lisbon trip, owes you €127.73")
-    await expect(alexRow).toContainText("Direct, owes you CA$200.00")
-    await expect(alexRow).not.toContainText("via Maple Street")
+    await expect(alexRow).toContainText("owes you CA$200.00 and €127.73")
+    await expect(alexRow).toContainText("you owe $780.31")
     await expect(
       page
         .getByRole("listitem")
@@ -47,17 +43,16 @@ test.describe("home", () => {
     ).toBeVisible()
 
     const samRow = page.getByRole("link", {
-      name: /Sam Rivera.*owes you ฿600\.00 you owe \$386\.21 approximately \$371\.21 converted at rates of 15 Jan 2026/,
+      name: /Sam Rivera.*owes you ฿600\.00, and you owe \$386\.21 approximately you owe \$371\.21 converted at rates of 15 Jan 2026/,
     })
     await expect(samRow).toBeVisible()
-    await expect(samRow).toContainText("Sunday suppers, you owe $386.21")
-    await expect(samRow).toContainText("Direct, owes you ฿600.00")
+    await expect(samRow).toContainText("owes you ฿600.00")
+    await expect(samRow).toContainText("you owe $386.21")
     const priyaRow = page.getByRole("link", {
-      name: /Priya Nair.*owes you ¥2,400 owes you NT\$480\.00 approximately \$30\.00 converted at rates of 15 Jan 2026/,
+      name: /Priya Nair.*owes you ¥2,400 and NT\$480\.00 approximately you are owed \$30\.00 converted at rates of 15 Jan 2026/,
     })
     await expect(priyaRow).toBeVisible()
-    await expect(priyaRow).toContainText("Direct ¥2,400")
-    await expect(priyaRow).toContainText("Direct NT$480.00")
+    await expect(priyaRow).toContainText("owes you ¥2,400 and NT$480.00")
     await expect(
       page.getByRole("link", { name: /Jordan Blake.*owes you \$60\.00/ })
     ).toBeVisible()

@@ -30,7 +30,10 @@ test.describe("group settings", () => {
     await page.getByRole("button", { name: "Couple" }).click()
     await page.getByRole("combobox", { name: "Default currency" }).click()
     await page.getByRole("option", { name: /EUR/ }).click()
-    await page.getByRole("button", { name: "Save changes" }).click()
+    await page
+      .locator("form")
+      .getByRole("button", { name: "Save changes" })
+      .click()
 
     await expectToast(page, "Group updated.")
     const groups = await devApi.groups()
@@ -62,22 +65,24 @@ test.describe("group settings", () => {
     await expectToast(page, "Debts are now simplified.")
     await expect(simplify).toBeChecked()
 
+    await page.getByRole("button", { name: "Weighted" }).click()
     await page
       .getByRole("textbox", { name: "Default weight for You" })
       .fill("2")
-    await page.getByRole("button", { name: "Save weights" }).click()
+    const saveSplit = page
+      .locator("button[type='button']")
+      .filter({ hasText: "Save changes" })
+    await saveSplit.click()
     await expectToast(page, "Default split weights saved.")
 
     await page.getByRole("button", { name: "Equal" }).click()
-    await page.getByRole("button", { name: "Save weights" }).click()
+    await saveSplit.click()
     await expectToast(page, "Default split is equal.")
   })
 
   test("adds a member and removes them again", async ({ page }) => {
     await openSettings(page, "Maple Street")
-    const search = page.getByPlaceholder(
-      "Search people, or add someone by name"
-    )
+    const search = page.getByPlaceholder("Search people or add by name")
     await search.fill("Grandma")
     await page
       .getByRole("button", { name: /^Grandma Grandma Placeholder$/ })
@@ -112,9 +117,9 @@ test.describe("group settings", () => {
       })
     })
     await openSettings(page, "Maple Street")
-    const invite = page.getByRole("textbox", { name: "Invite link" })
-    await expect(invite).toHaveValue(/^https?:\/\/.+\/join\//)
-    const before = await invite.inputValue()
+    const invite = page.locator("div[title*='/join/'] > span")
+    await expect(invite).toContainText(/\/join\//)
+    const before = (await invite.textContent())?.trim() ?? ""
 
     await page.getByRole("button", { name: "Copy", exact: true }).click()
     await expectToast(page, "Invite link copied.")
@@ -133,7 +138,7 @@ test.describe("group settings", () => {
       page,
       "Invite link rotated. The old link no longer works."
     )
-    await expect(invite).not.toHaveValue(before)
+    await expect(invite).not.toContainText(before)
 
     const oldToken = before.split("/join/")[1] ?? ""
     const response = await e2eFetch(`/v1/invites/${oldToken}`)
