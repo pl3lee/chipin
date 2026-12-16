@@ -475,8 +475,9 @@ With `SMTP_HOST` set, a missing or malformed `EMAIL_FROM`, an unknown `SMTP_TLS`
 against the SMTP server at start, so a server that is down only fails the sends.
 
 - `POST /v1/auth/email/start` `{ email }` → 204. The address is normalized the way every email
-  is (trimmed, lower case); an invalid one is 422 `invalid_email`. It issues a new code for the
-  address, which replaces any earlier code for it, and mails it. The answer is the same whether
+  is (trimmed, lower case); an address that is not one bare mailbox (`name@domain`, with no
+  display name and no list) is 422 `invalid_email`, before any rate limit counts it. It issues a
+  new code for the address, which replaces any earlier code for it, and mails it. The answer is the same whether
   or not the address belongs to anyone or may sign up, so the route says nothing about who is on
   the server.
 - `POST /v1/auth/email/verify` `{ email, code, invite? }` → `{ session_token }`, the same kind of
@@ -499,8 +500,8 @@ Codes:
   per address per 60 seconds, five per address per hour, and 200 per server per hour (all codes,
   for any purpose). The counts live in Redis, and a Redis failure refuses with 500 rather than
   letting a request through.
-- If the mail cannot be handed to the SMTP server (refused, timed out after 15 seconds, or
-  any other failure), the new code is deleted and the answer is 503 `email_unavailable`; the
+- If the mail cannot be handed to the SMTP server (refused, timed out after 10 seconds, or
+  any other failure before the server accepts the message), the new code is deleted and the answer is 503 `email_unavailable`; the
   failure is logged without the code. These routes never log their request bodies or a code.
 
 The mail has the subject "`<code>` is your ChipIn code" and a plain-text and an HTML part with the
