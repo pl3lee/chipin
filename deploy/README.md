@@ -472,17 +472,22 @@ when the next review needs it.
 ## Reports
 
 Each report is stored in `content_reports`. When `REPORT_WEBHOOK_URL` is set, the API also posts
-each new report to that URL. The hosted service reviews reports within 24 hours.
+each new report to that URL. The hosted service reviews reports within 24 hours: the operator runs
+the query below at least once a day, because a webhook post can fail and is not retried.
 
-List open reports, newest first:
+List open reports, oldest first:
 
 ```sh
 docker compose exec -T db psql -U chipin -d chipin -c \
-  "SELECT id, created_at, kind, reason, snapshot, details
+  "SELECT id, created_at, kind, target_id, reported_person_id, reason, snapshot, details
    FROM content_reports
    WHERE resolved_at IS NULL
-   ORDER BY created_at DESC;"
+   ORDER BY created_at ASC;"
 ```
+
+When the content breaks the terms, remove it with the commands below. For a group name or a
+person's name, email the person (a person report's snapshot holds the address) and ask them to
+change it.
 
 For a reported comment, use its `target_id` from the report. This soft-deletes the comment, removes
 `comment_body` from its `comment_added` activity, and skips any pending push rows for that activity,

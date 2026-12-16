@@ -735,9 +735,10 @@ claim, receipt or editor screens.
 
 Report and block are quiet actions in existing menus; no new buttons on a page.
 
-- **Where.** Expense and payment detail: **Report** in the `⋯` menu (web) or action sheet
-  (mobile). Each comment written by someone else: a small `⋯` (web) or long-press action sheet
-  (mobile) with **Report comment** and **Block {name}**. Friend page `⋯`: **Report {name}** and
+- **Where.** Expense and payment detail: **Report**, last in the `⋯` menu (web) or action sheet
+  (mobile); on a deleted expense or payment the menu still opens with **Report** as its only item.
+  Each comment written by someone else: a small `⋯` (web) or long-press action sheet (mobile)
+  with **Report comment** and **Block {name}** (no Block when the author is a deleted person). Friend page `⋯`: **Report {name}** and
   **Block {name}** (or **Unblock {name}**); both hidden for a placeholder, a deleted person and
   me. Group `⋯`: **Report group**. Group settings: each other signed-in member row gets the same
   two person actions in its own `⋯` (web) or action sheet (mobile).

@@ -65,6 +65,11 @@ This file is the contract between the API, the web app and the MCP server. The s
   current member, befriend the other, or put both on a direct expense they were not both on
   before. Each answers 409 `person_blocked`. Groups they already share, their balances, group
   expenses in those groups and payments between them keep working, so both can still settle up.
+  Accepting an invite to a group the caller is already in returns the group, with no block check.
+  A recurring direct expense skips each occurrence while a block stands between any two of its
+  people; the schedule stays and resumes after an unblock. Claiming a placeholder is checked
+  against the group's live members only: the placeholder's friendships and direct expenses move
+  to the claimer as they are.
 
 ## Deleted persons
 
@@ -741,7 +746,8 @@ sees them, and the reported person is never told.
   - `details`: optional, at most 1000 characters (runes) after trimming; empty is the same as left
     out. It is stored as written (no masking), because the operator needs the reporter's words.
   - A target the caller cannot see, or that does not exist, answers 404. Reporting the caller's
-    own comment or the caller themselves answers 422 `cannot_report_self`.
+    own comment or the caller themselves answers 422 `cannot_report_self`; a `person` report on
+    the caller answers that before any lookup.
 - The server stores `content_reports`: reporter, kind, target id, the reported person (the comment
   author; the person; nobody for an expense or a group), reason, details, a snapshot of the
   reported text at that moment (comment body; expense description, notes and item names, plus
@@ -752,7 +758,9 @@ sees them, and the reported person is never told.
   `{ "text": <summary>, "content": <summary>, "report": { id, kind, reason, target_id,
   reporter_id, reported_person_id, created_at } }`. `text` (Slack) and `content` (Discord) carry the
   same summary: `New ChipIn report <id>: <kind>, <reason>.` followed by the snapshot and the
-  details, each cut to 500 characters. A failed post is logged at warn and not retried; the
+  details, each cut to 500 characters, with `"allowed_mentions": { "parse": [] }` so the summary
+  pings nobody. The post does not follow redirects. A failed post is logged at warn with the
+  cause but never the URL (Slack and Discord keep their secret in it), and not retried; the
   stored report is the record. Every report is also logged at info with its id, kind and
   reason only.
 - MCP has no report tool.
@@ -765,9 +773,8 @@ A block is one person hiding another person's comments and stopping new contact 
 - `GET /v1/blocks` → `{ blocked: [Person] }`, the people the caller blocked, sorted by name.
 - `POST /v1/blocks` `{ person_id }` → 204, also when already blocked. The person must be one the
   caller knows (a friend or a current co-member, whatever blocks there are); anyone else answers
-  404. The
-  caller, a placeholder (who cannot write anything) and a deleted person answer 422
-  `cannot_block`.
+  404, checked first. A known placeholder (who cannot write anything), a deleted person and the
+  caller answer 422 `cannot_block`.
 - `DELETE /v1/blocks/{person_id}` → 204, also when not blocked.
 - For the blocker, at read time: the comments list, `comment_count`, expense history and the
   activity feed (and its unread count) leave out comments and `comment_added` activities whose
@@ -775,7 +782,7 @@ A block is one person hiding another person's comments and stopping new contact 
 - `GET /v1/people` leaves out people in a block with the caller, either direction. Friends lists,
   group members and expenses still show them.
 - Deleting an account deletes the blocks it made; blocks against a deleted person stay and do
-  nothing. MCP has no block tool; the block rules apply to MCP writes as to REST.
+  nothing: no write is refused because of them. MCP has no block tool; the block rules apply to MCP writes as to REST.
 
 ### Expenses and payments
 
