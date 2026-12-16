@@ -18,17 +18,24 @@ call, and a person who leaves it early meets it again on the next launch.
 _Avoid_: onboarding wizard, tutorial, welcome tour
 
 **Sign-in Provider**:
-The account a person proves who they are with: Google or Apple, or the server's **Review Account**.
+The account a person proves who they are with: Google, Apple, an email address proved with a
+**Sign-in Code**, or the server's **Review Account**.
 A server offers the providers it has credentials for, and an identity is keyed by the provider's
 own subject.
 _Avoid_: login method, OAuth flow (in UI copy)
 
 **Sign-in Method**:
 One provider a person signs in with, and the address that provider proved: what Settings lists as
-Google or Apple, connected or ready to connect. A person adds a method from Settings to the account
+Google, Apple or Email, connected or ready to connect. A person adds a method from Settings to the account
 they are already signed in to, which adds the identity and nothing else: it never claims a
 placeholder, creates a person, merges two people or changes the name and email on the account.
 _Avoid_: linked account, OAuth connection, login method
+
+**Sign-in Code**:
+The six-digit code the server mails to an address so a person can prove they read that mailbox.
+Typing it back signs them in, or adds Email as a sign-in method from Settings. A code lives ten
+minutes and works once. A server offers email sign-in only when it has SMTP settings.
+_Avoid_: OTP, magic code, one-time password, verification code (in UI copy)
 
 **Review Account**:
 The one person a server can sign in with an email and a password, so an App Review reviewer can
@@ -47,7 +54,7 @@ _Avoid_: ghost, guest, dummy user
 **Invite-Only Server**:
 A self-hosted ChipIn server that only lets in people it already knows: an existing account, a
 placeholder someone added by that email, someone who followed a group invite link, or an email on
-the server's allow list. The alternative is an open server, where any Google account signs up.
+the server's allow list. The alternative is an open server, where anyone who signs in gets an account.
 _Avoid_: private instance, closed beta
 
 **Deleted Person**:

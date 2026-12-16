@@ -22,12 +22,13 @@ This file is the contract between the API, the web app and the MCP server. The s
 - A direct expense (no group) is visible to its payers and participants.
 - Anyone who can see an expense can edit, delete, restore and comment on it.
 - Placeholders cannot sign in, so they never act; members act on their behalf.
-- Sign-up follows `SIGNUP_MODE`. `open` (the default) creates an account for any Google
-  sign-in. `invited` is for a private server: a sign-in that would create an account succeeds only
+- Sign-up follows `SIGNUP_MODE`. `open` (the default) creates an account for any Google,
+  Apple or email sign-in. `invited` is for a private server: a sign-in that would create an account succeeds only
   when the sign-in's subject is already linked, its verified Google email can claim a placeholder,
   or it links to a person whose stored identity is authoritative for the same address (an
   Apple-only member), the sign-in carries a current group invite token, or the email or its domain
-  is in `SIGNUP_ALLOWED_EMAILS`. Otherwise the sign-in fails with `signup_closed`.
+  is in `SIGNUP_ALLOWED_EMAILS`. Otherwise the sign-in fails with `signup_closed`. An email
+  sign-in is held to the same rule, with its proved address in place of Google's.
   `LOCAL_AUTH_BYPASS` is unaffected. Agent authorization never creates a person, so it needs no
   rule of its own.
 - Sign in with Apple is a second way in, when the server has Apple credentials. An Apple
@@ -35,6 +36,11 @@ This file is the contract between the API, the web app and the MCP server. The s
   account. The first sign-in follows the linking rule below. Apple shares the name only on the
   first authorization; a new person takes that name, else the local part of the email, else
   "ChipIn user". `SIGNUP_MODE` applies to Apple exactly as it does to Google.
+- Email sign-in is a third way in, when the server can send mail (see "Email sign-in"). The
+  person proves an address by typing back a code the server mailed to it. An email identity is
+  keyed by that address, so a returning person lands on the person who holds it, and the first
+  sign-in follows the linking rule below. A new person takes the local part of the address as
+  their name.
 - Connecting a provider from Settings is not a sign-in: it adds one identity to the signed-in
   person and nothing else. It never claims a placeholder, never creates or merges a person, never
   changes the person's name, email or avatar and issues no session, so `SIGNUP_MODE` does not
@@ -43,8 +49,9 @@ This file is the contract between the API, the web app and the MCP server. The s
   a matching placeholder when it may. Otherwise it links to an existing person only when its email
   is authoritative, that person holds an identity recorded as authoritative for the same address,
   and the person has no identity of the same provider. Otherwise it creates a separate person. An
-  authoritative email is one Google verified for a `@gmail.com` address or a hosted domain, or
-  one Apple verified and did not relay (`@privaterelay.appleid.com`, Hide My Email). A new
+  authoritative email is one Google verified for a `@gmail.com` address or a hosted domain,
+  one Apple verified and did not relay (`@privaterelay.appleid.com`, Hide My Email), or one a
+  person proved with an email sign-in code. A new
   person keeps the sign-in's verified, non-relay email unless another person already owns it;
   linking always needs an authoritative address on both sides.
 - A member can be removed from a group (or leave) only when their net balance in that group is
@@ -278,7 +285,7 @@ events gate is on:
 
 | Event | Recorded when | Properties |
 | --- | --- | --- |
-| `signed_up` | a sign-in creates a person (not a returning person, a claimed placeholder or a local bypass sign-in) | `provider` (`google`, `apple`) |
+| `signed_up` | a sign-in creates a person (not a returning person, a claimed placeholder or a local bypass sign-in) | `provider` (`google`, `apple`, `email`) |
 | `sign_in_completed` | a sign-in completes (a local bypass sign-in and the App Review sign-in do not count) | `provider` as applicable |
 | `group_created` | a group is created over REST or MCP | `kind` |
 | `group_joined` | a person freshly joins a group through an invite or claims a placeholder into it (a returning member does not count) | none beyond the tracked person |
@@ -373,6 +380,7 @@ above); they relay small diagnostics through their own server:
 Auth and agent authorization:
 `GET /healthz`, `GET /v1/auth/google/start`, `GET /v1/auth/google/callback`,
 `GET /v1/auth/apple/start`, `POST /v1/auth/apple/callback`, `POST /v1/auth/apple/mobile`,
+`POST /v1/auth/email/start`, `POST /v1/auth/email/verify`,
 `POST /v1/auth/review/session`, `POST /v1/auth/logout`, and the OAuth 2.1 routes under
 "Agent authorization (OAuth 2.1)" (`/.well-known/oauth-*`, `/auth.md`, `/oauth2/*`, `/v1/oauth/*`).
 
@@ -401,7 +409,8 @@ events and errors use PostHog, and `null` otherwise; a legacy client then starts
   previous version can no longer work; a client accepts a server that reports a newer one.
   `auth_providers` lists the sign-in methods the server offers, in display order. Every server
   offers `google`; a server that can run Sign in with Apple — its credentials present and its
-  key usable — appends `apple`, and a server with the App Review account appends `review` last. A client shows a provider's
+  key usable — appends `apple`, a server that can send mail appends `email`, and a server with
+  the App Review account appends `review` last. A client shows a provider's
   control only when the list names it and ignores a name it does not know, so a server may add a
   provider without breaking a client that predates it.
 
@@ -443,6 +452,69 @@ The authorization code is exchanged for a refresh token at sign-in and stored wi
 Deleting a person's account queues those tokens in the same transaction, then revokes them at
 Apple (`/auth/revoke`); the API retries failures for up to seven days, so an Apple outage never
 blocks the deletion and a token is not lost with the identity row.
+
+### Email sign-in
+
+A person signs in by proving an address: the server mails a six-digit **sign-in code** to it and
+the person types the code back. The server sends mail over SMTP only, so any mail provider or a
+relay of the operator's own works. Email sign-in exists only when the server sets `SMTP_HOST`:
+without it `auth_providers` has no `email` and every route in this section, including the
+Settings routes under "Sign-in methods", answers 404 `not_found`.
+
+| Setting | Meaning |
+| --- | --- |
+| `SMTP_HOST` | the SMTP server; setting it turns email sign-in on |
+| `SMTP_PORT` | default `587` |
+| `SMTP_TLS` | `tls` (TLS from the first byte), `starttls` (upgrade, refused when the server does not offer it) or `none` (plain, for a relay on a private network or a local mail catcher); default `tls` on port 465 and `starttls` on any other port |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | set both or neither; with neither the API sends without SMTP AUTH |
+| `EMAIL_FROM` | the sender, a bare address or `Name <address>`; required with `SMTP_HOST` |
+
+With `SMTP_HOST` set, a missing or malformed `EMAIL_FROM`, an unknown `SMTP_TLS`, a port outside
+1–65535 or only one of the two credentials makes the API refuse to start. Nothing is checked
+against the SMTP server at start, so a server that is down only fails the sends.
+
+- `POST /v1/auth/email/start` `{ email }` → 204. The address is normalized the way every email
+  is (trimmed, lower case); an invalid one is 422 `invalid_email`. It issues a new code for the
+  address, which replaces any earlier code for it, and mails it. The answer is the same whether
+  or not the address belongs to anyone or may sign up, so the route says nothing about who is on
+  the server.
+- `POST /v1/auth/email/verify` `{ email, code, invite? }` → `{ session_token }`, the same kind of
+  session the other sign-ins return. The code is compared after removing spaces and hyphens.
+  A correct code is spent, and the sign-in then follows the linking rule and `SIGNUP_MODE` with
+  the identity `(provider "email", subject <the address>)`, whose address is verified and
+  authoritative. `invite` is the group invite the person followed, as on the other sign-ins.
+  Refused sign-up is 403 `signup_closed`, given only after a correct code, so it never tells a
+  stranger which addresses are known.
+
+Codes:
+
+- Six digits from a cryptographic random source, leading zeros kept. A code lives ten minutes,
+  is good for one use, and only its SHA-256 is stored, in Redis, under a key derived from the
+  SHA-256 of the address rather than the address itself.
+- A wrong code is 401 `invalid_code`. The fifth wrong code for one issued code deletes it, and
+  that answer and every later one is 410 `code_expired`, as is a code that expired, was spent
+  or was replaced. A new code starts the count again.
+- Sending is limited, and a limit refuses with 429 `too_many_attempts` and mails nothing: one code
+  per address per 60 seconds, five per address per hour, and 200 per server per hour (all codes,
+  for any purpose). The counts live in Redis, and a Redis failure refuses with 500 rather than
+  letting a request through.
+- If the mail cannot be handed to the SMTP server (refused, timed out after 15 seconds, or
+  any other failure), the new code is deleted and the answer is 503 `email_unavailable`; the
+  failure is logged without the code. These routes never log their request bodies or a code.
+
+The mail has the subject "`<code>` is your ChipIn code" and a plain-text and an HTML part with the
+same words: "Your ChipIn code is `<code>`. It expires in 10 minutes. If you did not ask for it, you
+can ignore this email." The HTML part shows the code large, in a monospace face, with no images,
+links or tracking.
+
+| Answer | Meaning |
+| --- | --- |
+| 422 `invalid_email` | the address is not a valid email address |
+| 401 `invalid_code` | the code is wrong; the issued code is still alive |
+| 410 `code_expired` | no live code: expired, spent, replaced, or five wrong tries |
+| 429 `too_many_attempts` | a send limit is reached |
+| 503 `email_unavailable` | the mail could not be sent |
+| 403 `signup_closed` | correct code, but this server is invite-only and the person may not sign up |
 
 ### App Review sign-in
 
@@ -511,7 +583,8 @@ as hidden rather than as the relay address.
   app handoff: a `chipin:` URI (and, outside production, an Expo Go `exp:` one) that receives the
   result and the app `state` when the browser comes back; without it the result goes to the web
   app's `/app/settings`. Any other redirect is 422 `invalid_request`. 403 `not_available` for a
-  provider the server does not offer.
+  provider the server does not offer. Email connects with a code, not a browser, so `email` here
+  is 422 `invalid_request`.
 - `POST /v1/me/sign-in-methods/connect/finish` `{ code }` → 204. Redeems the one-time code a finished
   browser connect left for this person and adds the held identity. Only the person the connect was
   started for may redeem it; anyone else spends the code and gets 403 `connect_mismatch` with
@@ -522,13 +595,22 @@ as hidden rather than as the relay address.
   credential is 422 `invalid_credentials` and changes nothing: it says the sheet's answer was bad,
   not that the session ended, so the app keeps the person signed in and offers a retry. Google and
   Android Apple connect through the browser.
-- `DELETE /v1/me/sign-in-methods/{provider}` → 204. Refused while it is the person's only Google or
-  Apple identity (409 `last_sign_in_method`), because they could not sign in again; existing
+- `POST /v1/me/sign-in-methods/email/start` `{ email }` → 204. Mails a sign-in code to the
+  address, exactly as `POST /v1/auth/email/start` does: the same code store (one live code per
+  address, whichever route issued it), the same limits and the same answers. It is refused with
+  409 `already_connected` before anything is mailed when the person already has an email identity.
+- `POST /v1/me/sign-in-methods/email/verify` `{ email, code }` → 204. Checks the code exactly as
+  `POST /v1/auth/email/verify` does (`invalid_code`, `code_expired`), spends it, and adds the
+  identity `(email, <the address>)` to the signed-in person, nothing else: the person's own email,
+  name and placeholders are untouched. 409 `identity_in_use` when another person holds that email
+  identity (the code is spent), 409 `already_connected` when this person already has one.
+- `DELETE /v1/me/sign-in-methods/{provider}` → 204. Refused while it is the person's only Google,
+  Apple or email identity (409 `last_sign_in_method`), because they could not sign in again; existing
   sessions keep working. A provider a person disconnected is not linked back by the address its
   identity proved: a later sign-in with that provider starts fresh or is refused by the sign-up
   policy, and only a deliberate connect from Settings adds it to the person again. Disconnecting
   Apple queues its refresh token in `apple_token_revocations` in the same transaction, so the
-  worker revokes it. Disconnecting Google revokes nothing.
+  worker revokes it. Disconnecting Google or email revokes nothing.
 
 A connect link is worth nothing to whoever it is forwarded to, because the browser callback cannot
 prove who is signed in. The callback finishes the flow its OAuth state names: a callback without a
@@ -550,8 +632,9 @@ identity on the same person is a success that changes nothing.
 | --- | --- |
 | 409 `identity_in_use` | the provider identity already belongs to another person |
 | 409 `already_connected` | the person already signs in with that provider |
-| 409 `last_sign_in_method` | disconnecting it would leave no Google or Apple identity |
+| 409 `last_sign_in_method` | disconnecting it would leave no Google, Apple or email identity |
 | 422 `invalid_credentials` | the app's own Apple sheet returned a credential Apple rejected |
+| 401 `invalid_code`, 410 `code_expired` | an email connect's code, as in "Email sign-in" |
 | 403 `connect_mismatch` | the code was issued for a different person; the code is spent |
 | 410 `connect_expired` | the connect intent or the code expired, or the code was already used |
 | 403 `not_available` | the App Review person, or a provider this server does not offer |
