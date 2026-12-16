@@ -139,6 +139,18 @@ A message on a person's phone about activities that change what they owe or are 
 them to act. Only some activities push; the rest stay in the feed. Several close together arrive
 as one.
 
+**Report**:
+A person telling the server's operator that a comment, an expense, a person or a group breaks the
+terms, with a reason and optional details. The operator reads it and acts by hand; the reported
+person is never told.
+_Avoid_: flag, complaint, abuse ticket
+
+**Block**:
+One person hiding another person's comments and stopping new contact with them: neither can add the
+other to a group, befriend the other or start a direct expense with the other. Shared groups,
+balances and payments keep working, so both can still settle up. Only the blocker sees it.
+_Avoid_: mute, ban
+
 **OAuth Client**:
 A program that acts for a person through the API or MCP, such as an MCP client or a script. It
 registers itself (dynamic registration) or is named by the URL of its metadata document. ChipIn
