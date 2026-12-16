@@ -70,80 +70,96 @@ export function CommentsSection({
     >
       {comments.length > 0 ? (
         <View style={{ gap: 14 }}>
-          {comments.map((comment) => (
-            <Pressable
-              accessibilityActions={[
-                { name: "longpress", label: "Report or block" },
-              ]}
-              accessibilityHint="Long press to report this comment or block its author."
-              accessibilityRole="button"
-              key={comment.id}
-              delayLongPress={350}
-              onAccessibilityAction={(event) => {
-                if (
-                  event.nativeEvent.actionName === "longpress" &&
-                  comment.author.id !== meId
-                ) {
-                  onLongPressComment(comment)
-                }
-              }}
-              onLongPress={() => {
-                if (comment.author.id !== meId) onLongPressComment(comment)
-              }}
-              style={COMMENT_ROW}
-            >
-              <Avatar
-                id={comment.author.id}
-                isPlaceholder={comment.author.is_placeholder}
-                name={comment.author.name}
-                size={COMMENT_AVATAR_SIZE}
-              />
-              <View style={{ flex: 1, gap: 2 }}>
-                <View
-                  style={{
-                    alignItems: "baseline",
-                    flexDirection: "row",
-                    flexWrap: "wrap",
-                    gap: 6,
-                  }}
-                >
-                  <AppText
-                    style={{ fontFamily: "Geist_500Medium" }}
-                    variant="small"
+          {comments.map((comment) => {
+            const row = (
+              <>
+                <Avatar
+                  id={comment.author.id}
+                  isPlaceholder={comment.author.is_placeholder}
+                  name={comment.author.name}
+                  size={COMMENT_AVATAR_SIZE}
+                />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <View
+                    style={{
+                      alignItems: "baseline",
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      gap: 6,
+                    }}
                   >
-                    {displayName(comment.author, meId)}
-                  </AppText>
-                  <AppText tone="muted" variant="caption">
-                    {formatDetailTime(comment.created_at)}
-                  </AppText>
+                    <AppText
+                      style={{ fontFamily: "Geist_500Medium" }}
+                      variant="small"
+                    >
+                      {displayName(comment.author, meId)}
+                    </AppText>
+                    <AppText tone="muted" variant="caption">
+                      {formatDetailTime(comment.created_at)}
+                    </AppText>
+                  </View>
+                  <AppText variant="small">{comment.body}</AppText>
                 </View>
-                <AppText variant="small">{comment.body}</AppText>
-              </View>
-              {comment.author.id === meId &&
-              !comment.id.startsWith("optimistic-") ? (
-                <Pressable
-                  accessible
-                  accessibilityLabel="Delete comment"
-                  accessibilityRole="button"
-                  hitSlop={8}
-                  onPress={() => onDelete(comment)}
-                  style={({ pressed }) => ({
-                    alignItems: "center",
-                    height: 44,
-                    justifyContent: "center",
-                    opacity: pressed ? 0.6 : 1,
-                    width: 44,
-                  })}
-                >
-                  <Ionicons
-                    color={colors.muted}
-                    name="trash-outline"
-                    size={18}
-                  />
-                </Pressable>
-              ) : null}
-            </Pressable>
-          ))}
+                {comment.author.id === meId &&
+                !comment.id.startsWith("optimistic-") ? (
+                  <Pressable
+                    accessible
+                    accessibilityLabel="Delete comment"
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() => onDelete(comment)}
+                    style={({ pressed }) => ({
+                      alignItems: "center",
+                      height: 44,
+                      justifyContent: "center",
+                      opacity: pressed ? 0.6 : 1,
+                      width: 44,
+                    })}
+                  >
+                    <Ionicons
+                      color={colors.muted}
+                      name="trash-outline"
+                      size={18}
+                    />
+                  </Pressable>
+                ) : null}
+              </>
+            )
+            const rowKey = comment.id
+            if (comment.author.id === meId) {
+              return (
+                <View key={rowKey} style={COMMENT_ROW}>
+                  {row}
+                </View>
+              )
+            }
+            const actionLabel = comment.author.is_deleted
+              ? "Report comment"
+              : "Report comment or block author"
+            const accessibilityHint = comment.author.is_deleted
+              ? "Long press to report this comment."
+              : "Long press to report this comment or block its author."
+            return (
+              <Pressable
+                accessibilityActions={[
+                  { name: "longpress", label: actionLabel },
+                ]}
+                accessibilityHint={accessibilityHint}
+                accessibilityRole="button"
+                delayLongPress={350}
+                key={rowKey}
+                onAccessibilityAction={(event) => {
+                  if (event.nativeEvent.actionName === "longpress") {
+                    onLongPressComment(comment)
+                  }
+                }}
+                onLongPress={() => onLongPressComment(comment)}
+                style={COMMENT_ROW}
+              >
+                {row}
+              </Pressable>
+            )
+          })}
         </View>
       ) : null}
 

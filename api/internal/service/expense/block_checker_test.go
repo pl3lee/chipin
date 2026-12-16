@@ -7,6 +7,6 @@ import (
 
 type allowBlockChecker struct{}
 
-func (allowBlockChecker) IsBlocked(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
-	return false, nil
+func (allowBlockChecker) BlockedPairsAmong(context.Context, []uuid.UUID) ([][2]uuid.UUID, error) {
+	return nil, nil
 }

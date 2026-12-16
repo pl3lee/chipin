@@ -48,10 +48,10 @@ func (g *GatewayImpl) Post(ctx context.Context, r domainreport.Report) error {
 	summary := fmt.Sprintf("New ChipIn report %s: %s, %s.", r.ID, r.Kind, r.Reason)
 	extra := []string{}
 	if r.Snapshot != "" {
-		extra = append(extra, cut(r.Snapshot, 500))
+		extra = append(extra, escapeText(cut(r.Snapshot, 500)))
 	}
 	if r.Details != "" {
-		extra = append(extra, cut(r.Details, 500))
+		extra = append(extra, escapeText(cut(r.Details, 500)))
 	}
 	if len(extra) > 0 {
 		summary += " " + strings.Join(extra, " ")
@@ -83,6 +83,9 @@ func (g *GatewayImpl) Post(ctx context.Context, r domainreport.Report) error {
 		return fmt.Errorf("report webhook returned %s", resp.Status)
 	}
 	return nil
+}
+func escapeText(value string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(value)
 }
 func cut(value string, n int) string {
 	if utf8.RuneCountInString(value) <= n {

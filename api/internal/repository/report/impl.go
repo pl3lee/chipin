@@ -52,7 +52,7 @@ func (r *ReportRepositoryImpl) loadComment(ctx context.Context, targetID, caller
 		return domainreport.Target{}, err
 	}
 	if !accessible {
-		return domainreport.Target{}, pgx.ErrNoRows
+		return domainreport.Target{}, domainreport.ErrNotFound
 	}
 	v, err := r.queries.GetReportCommentSnapshot(ctx, pgUUID(targetID))
 	return domainreport.Target{ReportedPersonID: nullableUUID(v.ReportedPersonID), Snapshot: v.Snapshot}, err
@@ -64,7 +64,7 @@ func (r *ReportRepositoryImpl) loadExpense(ctx context.Context, targetID, caller
 		return domainreport.Target{}, err
 	}
 	if !accessible {
-		return domainreport.Target{}, pgx.ErrNoRows
+		return domainreport.Target{}, domainreport.ErrNotFound
 	}
 	v, err := r.queries.GetReportExpenseSnapshot(ctx, pgUUID(targetID))
 	return domainreport.Target{ReportedPersonID: nullableUUID(v.ReportedPersonID), Snapshot: v.Snapshot}, err
@@ -76,7 +76,7 @@ func (r *ReportRepositoryImpl) loadPerson(ctx context.Context, targetID, callerI
 		return domainreport.Target{}, err
 	}
 	if !known {
-		return domainreport.Target{}, pgx.ErrNoRows
+		return domainreport.Target{}, domainreport.ErrNotFound
 	}
 	v, err := r.queries.GetReportPersonSnapshot(ctx, pgUUID(targetID))
 	return domainreport.Target{ReportedPersonID: nullableUUID(v.ReportedPersonID), Snapshot: v.Snapshot}, err

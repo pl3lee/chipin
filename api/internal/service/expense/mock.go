@@ -1129,74 +1129,70 @@ func (_m *BlockCheckerMock) EXPECT() *BlockCheckerMock_Expecter {
 	return &BlockCheckerMock_Expecter{mock: &_m.Mock}
 }
 
-// IsBlocked provides a mock function for the type BlockCheckerMock
-func (_mock *BlockCheckerMock) IsBlocked(context1 context.Context, uUID uuid.UUID, uUID1 uuid.UUID) (bool, error) {
-	ret := _mock.Called(context1, uUID, uUID1)
+// BlockedPairsAmong provides a mock function for the type BlockCheckerMock
+func (_mock *BlockCheckerMock) BlockedPairsAmong(context1 context.Context, uUIDs []uuid.UUID) ([][2]uuid.UUID, error) {
+	ret := _mock.Called(context1, uUIDs)
 
 	if len(ret) == 0 {
-		panic("no return value specified for IsBlocked")
+		panic("no return value specified for BlockedPairsAmong")
 	}
 
-	var r0 bool
+	var r0 [][2]uuid.UUID
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (bool, error)); ok {
-		return returnFunc(context1, uUID, uUID1)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) ([][2]uuid.UUID, error)); ok {
+		return returnFunc(context1, uUIDs)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) bool); ok {
-		r0 = returnFunc(context1, uUID, uUID1)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) [][2]uuid.UUID); ok {
+		r0 = returnFunc(context1, uUIDs)
 	} else {
-		r0 = ret.Get(0).(bool)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([][2]uuid.UUID)
+		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
-		r1 = returnFunc(context1, uUID, uUID1)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
+		r1 = returnFunc(context1, uUIDs)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// BlockCheckerMock_IsBlocked_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IsBlocked'
-type BlockCheckerMock_IsBlocked_Call struct {
+// BlockCheckerMock_BlockedPairsAmong_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'BlockedPairsAmong'
+type BlockCheckerMock_BlockedPairsAmong_Call struct {
 	*mock.Call
 }
 
-// IsBlocked is a helper method to define mock.On call
+// BlockedPairsAmong is a helper method to define mock.On call
 //   - context1 context.Context
-//   - uUID uuid.UUID
-//   - uUID1 uuid.UUID
-func (_e *BlockCheckerMock_Expecter) IsBlocked(context1 any, uUID any, uUID1 any) *BlockCheckerMock_IsBlocked_Call {
-	return &BlockCheckerMock_IsBlocked_Call{Call: _e.mock.On("IsBlocked", context1, uUID, uUID1)}
+//   - uUIDs []uuid.UUID
+func (_e *BlockCheckerMock_Expecter) BlockedPairsAmong(context1 any, uUIDs any) *BlockCheckerMock_BlockedPairsAmong_Call {
+	return &BlockCheckerMock_BlockedPairsAmong_Call{Call: _e.mock.On("BlockedPairsAmong", context1, uUIDs)}
 }
 
-func (_c *BlockCheckerMock_IsBlocked_Call) Run(run func(context1 context.Context, uUID uuid.UUID, uUID1 uuid.UUID)) *BlockCheckerMock_IsBlocked_Call {
+func (_c *BlockCheckerMock_BlockedPairsAmong_Call) Run(run func(context1 context.Context, uUIDs []uuid.UUID)) *BlockCheckerMock_BlockedPairsAmong_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 []uuid.UUID
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
+			arg1 = args[1].([]uuid.UUID)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
 }
 
-func (_c *BlockCheckerMock_IsBlocked_Call) Return(b bool, err error) *BlockCheckerMock_IsBlocked_Call {
-	_c.Call.Return(b, err)
+func (_c *BlockCheckerMock_BlockedPairsAmong_Call) Return(uUIDss [][2]uuid.UUID, err error) *BlockCheckerMock_BlockedPairsAmong_Call {
+	_c.Call.Return(uUIDss, err)
 	return _c
 }
 
-func (_c *BlockCheckerMock_IsBlocked_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID, uUID1 uuid.UUID) (bool, error)) *BlockCheckerMock_IsBlocked_Call {
+func (_c *BlockCheckerMock_BlockedPairsAmong_Call) RunAndReturn(run func(context1 context.Context, uUIDs []uuid.UUID) ([][2]uuid.UUID, error)) *BlockCheckerMock_BlockedPairsAmong_Call {
 	_c.Call.Return(run)
 	return _c
 }

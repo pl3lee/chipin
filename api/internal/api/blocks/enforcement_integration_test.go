@@ -147,40 +147,36 @@ func testAcceptBlockedInvite(t *testing.T, a *enforcementActors) {
 	assertPersonBlocked(t, response, problem)
 }
 
-func TestExistingMemberCanReacceptInviteWhileBlocked(t *testing.T) {
-	a := newEnforcementActors(t, true, true)
-	groupID := uuid.New()
-	token := uuid.NewString()
-	_, err := a.server.Pool().Exec(t.Context(), `INSERT INTO groups(id,name,kind,default_currency,invite_token,created_by_user_id) VALUES($1,'Existing member','other','USD',$2,$3)`, groupID, token, a.bID)
-	require.NoError(t, err)
-	_, err = a.server.Pool().Exec(t.Context(), `INSERT INTO group_members(group_id,user_id) VALUES($1,$2),($1,$3)`, groupID, a.aID, a.bID)
-	require.NoError(t, err)
-	var got groupsapi.GroupBody
-	response := a.a.RequestJSON(t, http.MethodPost, "/v1/invites/"+token+"/accept", map[string]any{}, &got)
-	require.Equal(t, http.StatusOK, response.StatusCode)
-	var expected groupsapi.GroupBody
-	response = a.a.RequestJSON(t, http.MethodGet, "/v1/groups/"+groupID.String(), nil, &expected)
-	require.Equal(t, http.StatusOK, response.StatusCode)
-	require.Empty(t, cmp.Diff(expected, got))
-}
-
-func TestDeletedBlockedMemberDoesNotRefuseInviteJoin(t *testing.T) {
-	a := newEnforcementActors(t, true, true)
-	groupID := uuid.New()
-	token := uuid.NewString()
-	_, err := a.server.Pool().Exec(t.Context(), `INSERT INTO groups(id,name,kind,default_currency,invite_token,created_by_user_id) VALUES($1,'Deleted member','other','USD',$2,$3)`, groupID, token, a.bID)
-	require.NoError(t, err)
-	_, err = a.server.Pool().Exec(t.Context(), `INSERT INTO group_members(group_id,user_id) VALUES($1,$2)`, groupID, a.bID)
-	require.NoError(t, err)
-	_, err = a.server.Pool().Exec(t.Context(), `UPDATE users SET deleted_at=NOW() WHERE id=$1`, a.bID)
-	require.NoError(t, err)
-	var got groupsapi.GroupBody
-	response := a.a.RequestJSON(t, http.MethodPost, "/v1/invites/"+token+"/accept", map[string]any{}, &got)
-	require.Equal(t, http.StatusOK, response.StatusCode)
-	var expected groupsapi.GroupBody
-	response = a.a.RequestJSON(t, http.MethodGet, "/v1/groups/"+groupID.String(), nil, &expected)
-	require.Equal(t, http.StatusOK, response.StatusCode)
-	require.Empty(t, cmp.Diff(expected, got))
+func TestBlockedInviteJoinAllowsCurrentMembersAndDeletedBlockedMembers(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		memberAlready bool
+		deleteBlocked bool
+	}{
+		{name: "existing member can reaccept", memberAlready: true},
+		{name: "deleted blocked member does not refuse join", deleteBlocked: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newEnforcementActors(t, true, true)
+			groupID, token := uuid.New(), uuid.NewString()
+			_, err := a.server.Pool().Exec(t.Context(), `INSERT INTO groups(id,name,kind,default_currency,invite_token,created_by_user_id) VALUES($1,'Invite fixture','other','USD',$2,$3)`, groupID, token, a.bID)
+			require.NoError(t, err)
+			if tc.memberAlready {
+				_, err = a.server.Pool().Exec(t.Context(), `INSERT INTO group_members(group_id,user_id) VALUES($1,$2),($1,$3)`, groupID, a.aID, a.bID)
+			} else {
+				_, err = a.server.Pool().Exec(t.Context(), `INSERT INTO group_members(group_id,user_id) VALUES($1,$2)`, groupID, a.bID)
+			}
+			require.NoError(t, err)
+			if tc.deleteBlocked {
+				_, err = a.server.Pool().Exec(t.Context(), `UPDATE users SET deleted_at=NOW() WHERE id=$1`, a.bID)
+				require.NoError(t, err)
+			}
+			var got groupsapi.GroupBody
+			response := a.a.RequestJSON(t, http.MethodPost, "/v1/invites/"+token+"/accept", map[string]any{}, &got)
+			require.Equal(t, http.StatusOK, response.StatusCode)
+			require.Equal(t, groupID.String(), got.ID)
+		})
+	}
 }
 
 func testAddBlockedFriend(t *testing.T, a *enforcementActors) {

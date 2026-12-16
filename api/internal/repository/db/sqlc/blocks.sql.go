@@ -64,6 +64,42 @@ func (q *Queries) HasBlockEitherDirection(ctx context.Context, arg HasBlockEithe
 	return exists, err
 }
 
+const listBlockedPairsAmong = `-- name: ListBlockedPairsAmong :many
+SELECT b.blocker_id, b.blocked_id
+FROM blocks b
+JOIN users blocker ON blocker.id=b.blocker_id
+JOIN users blocked ON blocked.id=b.blocked_id
+WHERE b.blocker_id = ANY($1::uuid[])
+  AND b.blocked_id = ANY($1::uuid[])
+  AND blocker.deleted_at IS NULL
+  AND blocked.deleted_at IS NULL
+`
+
+type ListBlockedPairsAmongRow struct {
+	BlockerID pgtype.UUID `json:"blocker_id"`
+	BlockedID pgtype.UUID `json:"blocked_id"`
+}
+
+func (q *Queries) ListBlockedPairsAmong(ctx context.Context, ids []pgtype.UUID) ([]ListBlockedPairsAmongRow, error) {
+	rows, err := q.db.Query(ctx, listBlockedPairsAmong, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBlockedPairsAmongRow{}
+	for rows.Next() {
+		var i ListBlockedPairsAmongRow
+		if err := rows.Scan(&i.BlockerID, &i.BlockedID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBlockedPeople = `-- name: ListBlockedPeople :many
 SELECT u.id,u.email,(EXISTS(SELECT 1 FROM sign_in_identities i WHERE i.user_id=u.id)) AS has_identity,u.name,u.avatar_url,u.default_currency,u.created_by_user_id,u.created_at,u.updated_at,u.deleted_at
 FROM blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=$1 ORDER BY lower(u.name),u.id

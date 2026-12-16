@@ -52,3 +52,15 @@ func TestPostDoesNotFollowRedirect(t *testing.T) {
 	require.Error(t, err)
 	require.Zero(t, secondRequests)
 }
+
+func TestPostEscapesSnapshotInSlackText(t *testing.T) {
+	var got payload
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&got))
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	err := NewGateway(srv.URL).Post(context.Background(), domainreport.Report{ID: uuid.New(), TargetID: uuid.New(), ReporterID: uuid.New(), Kind: domainreport.KindExpense, Reason: domainreport.ReasonSpam, Snapshot: "<!channel> & <@U123>"})
+	require.NoError(t, err)
+	require.Contains(t, got.Text, "&lt;!channel&gt; &amp; &lt;@U123&gt;")
+}

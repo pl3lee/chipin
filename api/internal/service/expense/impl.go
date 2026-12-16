@@ -1127,28 +1127,27 @@ func (s *ExpenseServiceImpl) checkDirectExpenseBlocks(ctx context.Context, next 
 		return nil
 	}
 	people := next.InvolvedPeople()
+	ids := make([]uuid.UUID, 0, len(people))
+	for _, person := range people {
+		ids = append(ids, person.ID)
+	}
 	old := map[uuid.UUID]struct{}{}
 	if existing != nil {
 		for _, p := range existing.InvolvedPeople() {
 			old[p.ID] = struct{}{}
 		}
 	}
-	for i := 0; i < len(people); i++ {
-		for j := i + 1; j < len(people); j++ {
-			a, b := people[i].ID, people[j].ID
-			if _, aWas := old[a]; aWas {
-				if _, bWas := old[b]; bWas {
-					continue
-				}
-			}
-			blocked, err := s.blockChecker.IsBlocked(ctx, a, b)
-			if err != nil {
-				return fmt.Errorf("check direct expense blocks: %w", err)
-			}
-			if blocked {
-				return domainblock.ErrPersonBlocked
+	pairs, err := s.blockChecker.BlockedPairsAmong(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("check direct expense blocks: %w", err)
+	}
+	for _, pair := range pairs {
+		if _, firstWas := old[pair[0]]; firstWas {
+			if _, secondWas := old[pair[1]]; secondWas {
+				continue
 			}
 		}
+		return domainblock.ErrPersonBlocked
 	}
 	return nil
 }

@@ -161,16 +161,7 @@ func (r *RecurringRepositoryImpl) ProcessNextDue(ctx context.Context, now time.T
 			})
 			return stopErr
 		}
-		if errors.Is(instanceErr, domainexpense.ErrRecurringOccurrenceBlocked) {
-			frequency := domainexpense.Repeat(row.Frequency)
-			next := frequency.Next(row.NextDate)
-			if !next.After(row.NextDate) {
-				_, stopErr := queries.StopRecurringSchedule(ctx, sqlc.StopRecurringScheduleParams{ID: row.ID, StoppedAt: pgtypeTimestamptz(now)})
-				return stopErr
-			}
-			return queries.AdvanceRecurringSchedule(ctx, sqlc.AdvanceRecurringScheduleParams{ID: row.ID, NextDate: next})
-		}
-		if instanceErr != nil {
+		if instanceErr != nil && !errors.Is(instanceErr, domainexpense.ErrRecurringOccurrenceBlocked) {
 			return instanceErr
 		}
 		frequency := domainexpense.Repeat(row.Frequency)

@@ -34,7 +34,7 @@ type ExpenseRepository interface {
 	DeleteComment(ctx context.Context, input domainexpense.CommentDeletion) error
 }
 type BlockChecker interface {
-	IsBlocked(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+	BlockedPairsAmong(context.Context, []uuid.UUID) ([][2]uuid.UUID, error)
 }
 
 type FXGateway interface {

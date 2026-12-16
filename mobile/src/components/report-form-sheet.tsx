@@ -57,6 +57,13 @@ export function ReportFormSheet({
     group: "Report group",
   } satisfies Record<CreateReportRequestBodyKind, string>
 
+  const close = () => {
+    setReason(null)
+    setDetails("")
+    setError(null)
+    onClose()
+  }
+
   const submit = async () => {
     if (!reason || report.isPending) return
     setError(null)
@@ -69,7 +76,7 @@ export function ReportFormSheet({
           ...(details.trim() ? { details } : {}),
         },
       })
-      onClose()
+      close()
       toast.show({
         check: true,
         message: "Report sent. Thanks for telling us.",
@@ -80,7 +87,7 @@ export function ReportFormSheet({
   }
 
   return (
-    <BottomSheetModal onClose={onClose} visible={visible}>
+    <BottomSheetModal onClose={close} visible={visible}>
       <SafeAreaView
         edges={["bottom", "left", "right"]}
         style={{

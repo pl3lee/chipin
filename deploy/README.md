@@ -485,9 +485,8 @@ docker compose exec -T db psql -U chipin -d chipin -c \
    ORDER BY created_at ASC;"
 ```
 
-When the content breaks the terms, remove it with the commands below. For a group name or a
-person's name, email the person (a person report's snapshot holds the address) and ask them to
-change it.
+When the content breaks the terms, remove it with the commands below, then mark the report
+resolved. A person report's snapshot holds the person's email address if you need to contact them.
 
 For a reported comment, use its `target_id` from the report. This soft-deletes the comment, removes
 `comment_body` from its `comment_added` activity, and skips any pending push rows for that activity,
@@ -517,13 +516,46 @@ WHERE ar.activity_id = r.id AND ar.push_state = 'pending';
 SQL
 ```
 
-For a reported expense, use its `target_id` to blank the note:
+For a reported expense or payment, use its `target_id`. This replaces the description and every
+item name with `[removed]`, blanks the note, detaches the receipt and redacts the copies in its
+activity. Amounts, payers and splits stay, so balances do not change:
 
 ```sh
 docker compose exec -T db psql -U chipin -d chipin \
-  -v expense_id=REPORT_TARGET_ID \
-  <<'SQL'
-UPDATE expenses SET notes = '' WHERE id = :'expense_id'::uuid;
+  -v expense_id=REPORT_TARGET_ID <<'SQL'
+UPDATE expenses SET description = '[removed]', notes = '', receipt_path = NULL
+WHERE id = :'expense_id'::uuid;
+UPDATE expense_items SET name = '[removed]' WHERE expense_id = :'expense_id'::uuid;
+UPDATE activities
+SET payload = payload || jsonb_build_object('expense_description', '[removed]')
+WHERE expense_id = :'expense_id'::uuid AND payload ? 'expense_description';
+UPDATE activities
+SET payload = payload || jsonb_build_object('item_name', '[removed]')
+WHERE expense_id = :'expense_id'::uuid AND payload ? 'item_name';
+SQL
+```
+
+Before you detach a receipt, read its path with
+`SELECT receipt_path FROM expenses WHERE id = '<id>';` and then delete the file:
+`docker compose exec api rm -f /data/uploads/<receipt_path>`.
+
+For a reported group name, use the report's `target_id`:
+
+```sh
+docker compose exec -T db psql -U chipin -d chipin \
+  -v group_id=REPORT_TARGET_ID <<'SQL'
+UPDATE groups SET name = 'Group' WHERE id = :'group_id'::uuid;
+UPDATE activities SET payload = payload || jsonb_build_object('group_name', 'Group')
+WHERE group_id = :'group_id'::uuid AND payload ? 'group_name';
+SQL
+```
+
+For a reported person's name, use the report's `reported_person_id`:
+
+```sh
+docker compose exec -T db psql -U chipin -d chipin \
+  -v person_id=REPORTED_PERSON_ID <<'SQL'
+UPDATE users SET name = 'ChipIn user' WHERE id = :'person_id'::uuid;
 SQL
 ```
 

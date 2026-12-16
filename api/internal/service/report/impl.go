@@ -43,7 +43,7 @@ func (s *ReportServiceImpl) Create(ctx context.Context, in CreateInput) (domainr
 	if err != nil {
 		return domainreport.Report{}, fmt.Errorf("load report target: %w", err)
 	}
-	if target.ReportedPersonID != nil && *target.ReportedPersonID == in.ReporterID && (in.Kind == domainreport.KindComment || in.Kind == domainreport.KindPerson) {
+	if target.ReportedPersonID != nil && *target.ReportedPersonID == in.ReporterID && in.Kind == domainreport.KindComment {
 		return domainreport.Report{}, domainreport.ErrCannotReportSelf
 	}
 	created, err := s.repository.Insert(ctx, domainreport.Report{ReporterID: in.ReporterID, Kind: in.Kind, TargetID: in.TargetID, Reason: in.Reason, Details: details, ReportedPersonID: target.ReportedPersonID, Snapshot: target.Snapshot})

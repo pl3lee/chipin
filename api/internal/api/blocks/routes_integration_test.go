@@ -32,6 +32,8 @@ func TestBlocksCRUDAndValidation(t *testing.T) {
 	require.NoError(t, err)
 	_, err = s.Pool().Exec(t.Context(), `INSERT INTO group_members(group_id,user_id) VALUES($1,$2)`, groupID, knownPlaceholder)
 	require.NoError(t, err)
+	_, err = s.Pool().Exec(t.Context(), `INSERT INTO group_members(group_id,user_id) VALUES($1,$2)`, groupID, deleted)
+	require.NoError(t, err)
 	low, high := caller, knownPlaceholder
 	if low.String() > high.String() {
 		low, high = high, low
@@ -45,7 +47,7 @@ func TestBlocksCRUDAndValidation(t *testing.T) {
 	_, err = s.Pool().Exec(t.Context(), `INSERT INTO sign_in_identities(id,user_id,provider,subject,created_at,updated_at) VALUES($1,$2,'google',$3,NOW(),NOW())`, uuid.New(), stranger, "stranger-"+stranger.String())
 	require.NoError(t, err)
 	var problem shared.ErrorModel
-	for _, id := range []uuid.UUID{caller, knownPlaceholder} {
+	for _, id := range []uuid.UUID{caller, knownPlaceholder, deleted} {
 		resp = s.RequestJSON(t, nil, http.MethodPost, "/v1/blocks", map[string]string{"person_id": id.String()}, &problem, apitest.WithHeader("Authorization", token))
 		require.Equal(t, 422, resp.StatusCode)
 		require.Empty(t, cmp.Diff(shared.ErrorModel{Title: "Unprocessable Entity", Status: 422, Detail: "you cannot block this person", Key: shared.ErrorKeyCannotBlock}, problem))
@@ -53,8 +55,6 @@ func TestBlocksCRUDAndValidation(t *testing.T) {
 	resp = s.RequestJSON(t, nil, http.MethodPost, "/v1/blocks", map[string]string{"person_id": unknownPlaceholder.String()}, &problem, apitest.WithHeader("Authorization", token))
 	require.Equal(t, 404, resp.StatusCode)
 	require.Empty(t, cmp.Diff(shared.ErrorModel{Title: "Not Found", Status: 404, Detail: "person not found", Key: shared.ErrorKeyNotFound}, problem))
-	resp = s.RequestJSON(t, nil, http.MethodPost, "/v1/blocks", map[string]string{"person_id": deleted.String()}, &problem, apitest.WithHeader("Authorization", token))
-	require.Equal(t, 404, resp.StatusCode)
 	resp = s.RequestJSON(t, nil, http.MethodPost, "/v1/blocks", map[string]string{"person_id": stranger.String()}, &problem, apitest.WithHeader("Authorization", token))
 	require.Equal(t, 404, resp.StatusCode)
 	for i := 0; i < 2; i++ {

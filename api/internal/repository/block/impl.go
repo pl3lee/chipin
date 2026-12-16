@@ -33,6 +33,21 @@ func (r *BlockRepositoryImpl) Known(ctx context.Context, a, b uuid.UUID) (bool, 
 func (r *BlockRepositoryImpl) IsBlocked(ctx context.Context, a, b uuid.UUID) (bool, error) {
 	return r.queries.HasBlockEitherDirection(ctx, sqlc.HasBlockEitherDirectionParams{BlockerID: pgUUID(a), BlockedID: pgUUID(b)})
 }
+func (r *BlockRepositoryImpl) BlockedPairsAmong(ctx context.Context, ids []uuid.UUID) ([][2]uuid.UUID, error) {
+	queryIDs := make([]pgtype.UUID, len(ids))
+	for i, id := range ids {
+		queryIDs[i] = pgUUID(id)
+	}
+	rows, err := r.queries.ListBlockedPairsAmong(ctx, queryIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list blocked pairs: %w", err)
+	}
+	pairs := make([][2]uuid.UUID, 0, len(rows))
+	for _, row := range rows {
+		pairs = append(pairs, [2]uuid.UUID{uuid.UUID(row.BlockerID.Bytes), uuid.UUID(row.BlockedID.Bytes)})
+	}
+	return pairs, nil
+}
 func (r *BlockRepositoryImpl) Person(ctx context.Context, id uuid.UUID) (domainuser.User, error) {
 	u, e := r.queries.GetUserByID(ctx, pgUUID(id))
 	if e != nil {

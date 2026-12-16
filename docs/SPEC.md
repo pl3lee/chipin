@@ -69,7 +69,9 @@ This file is the contract between the API, the web app and the MCP server. The s
   A recurring direct expense skips each occurrence while a block stands between any two of its
   people; the schedule stays and resumes after an unblock. Claiming a placeholder is checked
   against the group's live members only: the placeholder's friendships and direct expenses move
-  to the claimer as they are.
+  to the claimer as they are. These rules cover what the two people do themselves: a third person
+  can still put both in one group, which then works like any shared group (and befriends them, as
+  a shared group does), while each stays hidden from the other's people search.
 
 ## Deleted persons
 
@@ -758,8 +760,9 @@ sees them, and the reported person is never told.
   `{ "text": <summary>, "content": <summary>, "report": { id, kind, reason, target_id,
   reporter_id, reported_person_id, created_at } }`. `text` (Slack) and `content` (Discord) carry the
   same summary: `New ChipIn report <id>: <kind>, <reason>.` followed by the snapshot and the
-  details, each cut to 500 characters, with `"allowed_mentions": { "parse": [] }` so the summary
-  pings nobody. The post does not follow redirects. A failed post is logged at warn with the
+  details, each cut to 500 characters. The summary pings nobody: Discord gets
+  `"allowed_mentions": { "parse": [] }`, and `&`, `<` and `>` in the snapshot and details are
+  escaped for Slack. The post does not follow redirects. A failed post is logged at warn with the
   cause but never the URL (Slack and Discord keep their secret in it), and not retried; the
   stored report is the record. Every report is also logged at info with its id, kind and
   reason only.
@@ -781,8 +784,9 @@ A block is one person hiding another person's comments and stopping new contact 
   author or actor the caller blocked. Unblocking shows them again.
 - `GET /v1/people` leaves out people in a block with the caller, either direction. Friends lists,
   group members and expenses still show them.
-- Deleting an account deletes the blocks it made; blocks against a deleted person stay and do
-  nothing: no write is refused because of them. MCP has no block tool; the block rules apply to MCP writes as to REST.
+- Deleting an account deletes the blocks it made. Blocks against a deleted person stay: they still
+  hide that person's old comments and list them under Blocked people, but no write is refused
+  because of them. MCP has no block tool; the block rules apply to MCP writes as to REST.
 
 ### Expenses and payments
 

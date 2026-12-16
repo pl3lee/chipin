@@ -15,18 +15,11 @@ type noopGateway struct{}
 func (noopGateway) Post(context.Context, domainreport.Report) error { return nil }
 
 func TestCreateRejectsSelfReportsWithoutInsert(t *testing.T) {
-	for _, kind := range []domainreport.Kind{domainreport.KindComment} {
-		t.Run(string(kind), func(t *testing.T) {
-			ctx := context.Background()
-			id := uuid.New()
-			repo := NewReportRepositoryMock(t)
-			repo.On("LoadTarget", ctx, kind, id, id).Return(domainreport.Target{ReportedPersonID: &id, Snapshot: "text"}, nil)
-			_, err := NewReportService(repo, noopGateway{}).Create(ctx, CreateInput{ReporterID: id, Kind: kind, TargetID: id, Reason: domainreport.ReasonSpam})
-			require.ErrorIs(t, err, domainreport.ErrCannotReportSelf)
-		})
-	}
+	ctx := context.Background()
 	id := uuid.New()
-	_, err := NewReportService(NewReportRepositoryMock(t), noopGateway{}).Create(context.Background(), CreateInput{ReporterID: id, Kind: domainreport.KindPerson, TargetID: id, Reason: domainreport.ReasonSpam})
+	repo := NewReportRepositoryMock(t)
+	repo.On("LoadTarget", ctx, domainreport.KindComment, id, id).Return(domainreport.Target{ReportedPersonID: &id, Snapshot: "text"}, nil)
+	_, err := NewReportService(repo, noopGateway{}).Create(ctx, CreateInput{ReporterID: id, Kind: domainreport.KindComment, TargetID: id, Reason: domainreport.ReasonSpam})
 	require.ErrorIs(t, err, domainreport.ErrCannotReportSelf)
 }
 

@@ -717,16 +717,16 @@ func (r *ExpenseRepositoryImpl) CreateInstanceTx(ctx context.Context, queries *s
 	instance.ModerateText(ctx, nil)
 	if instance.GroupID == uuid.Nil {
 		people := instance.InvolvedPersonIDs()
+		ids := make([]pgtype.UUID, len(people))
 		for i, person := range people {
-			for _, other := range people[i+1:] {
-				blocked, blockErr := queries.HasBlockEitherDirection(ctx, sqlc.HasBlockEitherDirectionParams{BlockerID: pgtype.UUID{Bytes: person, Valid: true}, BlockedID: pgtype.UUID{Bytes: other, Valid: true}})
-				if blockErr != nil {
-					return domainexpense.Expense{}, blockErr
-				}
-				if blocked {
-					return domainexpense.Expense{}, domainexpense.ErrRecurringOccurrenceBlocked
-				}
-			}
+			ids[i] = pgtype.UUID{Bytes: person, Valid: true}
+		}
+		blockedPairs, blockErr := queries.ListBlockedPairsAmong(ctx, ids)
+		if blockErr != nil {
+			return domainexpense.Expense{}, blockErr
+		}
+		if len(blockedPairs) > 0 {
+			return domainexpense.Expense{}, domainexpense.ErrRecurringOccurrenceBlocked
 		}
 	}
 	if err := insertExpense(ctx, queries, instance); err != nil {
