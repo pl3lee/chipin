@@ -8,7 +8,7 @@ import { Money } from "~/components/money"
 import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
-import { SettingsSectionHeader } from "~/features/settings/section-header"
+import { SettingsSection } from "~/features/settings/settings-section"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1RecurringByScheduleId,
@@ -36,85 +36,76 @@ export function RecurringTab() {
   }
 
   return (
-    <div className="grid gap-6">
-      <section className="overflow-hidden rounded-[10px] border border-border bg-card">
-        <header className="border-border border-b px-6 py-5">
-          <SettingsSectionHeader icon={Repeat} title="Recurring expenses" />
-        </header>
-
-        {recurringQuery.isPending ? (
-          <div className="space-y-2 px-6 py-4">
-            {[0, 1].map((row) => (
-              <div className="flex items-center gap-3" key={row}>
-                <Skeleton className="size-8 rounded-[9px]" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-4 w-40" />
-                  <Skeleton className="h-3 w-52" />
-                </div>
-                <Skeleton className="h-8 w-16" />
+    <SettingsSection>
+      {recurringQuery.isPending ? (
+        <div className="space-y-2">
+          {[0, 1].map((row) => (
+            <div className="flex items-center gap-3" key={row}>
+              <Skeleton className="size-8 rounded-[9px]" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-3 w-52" />
               </div>
-            ))}
-          </div>
-        ) : schedules.length === 0 ? (
-          <div>
-            <EmptyState
-              className="border-0 bg-transparent"
-              action={
-                <Button onClick={() => openExpenseEditor()} type="button">
-                  Add an expense
+              <Skeleton className="h-8 w-16" />
+            </div>
+          ))}
+        </div>
+      ) : schedules.length === 0 ? (
+        <div>
+          <EmptyState
+            className="border-0 bg-transparent"
+            action={
+              <Button onClick={() => openExpenseEditor()} type="button">
+                Add an expense
+              </Button>
+            }
+            description="Choose a repeat when you add or edit an expense and it will show up here."
+            icon={Repeat}
+            title="Nothing repeats yet"
+          />
+        </div>
+      ) : (
+        <ul className="divide-y divide-border border-border border-t">
+          {schedules.map((schedule) => (
+            <li className="flex items-center gap-3 py-4" key={schedule.id}>
+              <CategoryIcon category={schedule.template.category} />
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium text-sm">
+                  {schedule.template.description || "Untitled expense"}
+                </span>
+                <span className="block text-muted-foreground text-xs">
+                  {scheduleCadence(schedule.frequency, schedule.next_date)}
+                  {schedule.template.group_name
+                    ? ` · ${schedule.template.group_name}`
+                    : " · Direct"}
+                </span>
+              </span>
+              <span className="flex shrink-0 flex-col items-end gap-1.5">
+                <Money
+                  amountMinor={schedule.template.total_minor}
+                  className="font-medium text-sm"
+                  currency={schedule.template.currency}
+                  tone="ink"
+                />
+                <Button
+                  className="h-11"
+                  disabled={stopSchedule.isPending}
+                  onClick={() =>
+                    void stop(
+                      schedule.id,
+                      schedule.template.description || "this expense"
+                    )
+                  }
+                  variant="outline"
+                >
+                  <CircleStop />
+                  Stop
                 </Button>
-              }
-              description="Choose a repeat when you add or edit an expense and it will show up here."
-              icon={Repeat}
-              title="Nothing repeats yet"
-            />
-          </div>
-        ) : (
-          <ul className="divide-y divide-border">
-            {schedules.map((schedule) => (
-              <li
-                className="flex items-center gap-3 px-6 py-4"
-                key={schedule.id}
-              >
-                <CategoryIcon category={schedule.template.category} />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium text-sm">
-                    {schedule.template.description || "Untitled expense"}
-                  </span>
-                  <span className="block text-muted-foreground text-xs">
-                    {scheduleCadence(schedule.frequency, schedule.next_date)}
-                    {schedule.template.group_name
-                      ? ` · ${schedule.template.group_name}`
-                      : " · Direct"}
-                  </span>
-                </span>
-                <span className="flex shrink-0 flex-col items-end gap-1.5">
-                  <Money
-                    amountMinor={schedule.template.total_minor}
-                    className="font-medium text-sm"
-                    currency={schedule.template.currency}
-                    tone="ink"
-                  />
-                  <Button
-                    className="h-11"
-                    disabled={stopSchedule.isPending}
-                    onClick={() =>
-                      void stop(
-                        schedule.id,
-                        schedule.template.description || "this expense"
-                      )
-                    }
-                    variant="outline"
-                  >
-                    <CircleStop />
-                    Stop
-                  </Button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SettingsSection>
   )
 }

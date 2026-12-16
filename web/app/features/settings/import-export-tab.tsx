@@ -12,12 +12,7 @@ import {
   initialImportMapping,
 } from "@chipin/core/import-copy"
 import { useQueryClient } from "@tanstack/react-query"
-import {
-  ArrowDownToLine,
-  ArrowLeftRight,
-  FileSpreadsheet,
-  Upload,
-} from "lucide-react"
+import { ArrowDownToLine, FileSpreadsheet } from "lucide-react"
 import { useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
@@ -31,7 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select"
-import { SettingsSectionHeader } from "~/features/settings/section-header"
+import { SettingsSection } from "~/features/settings/settings-section"
 import { errorMessage } from "~/features/shell/error-message"
 import { useGetV1Groups, useGetV1Me } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
@@ -206,28 +201,239 @@ export function ImportExportTab() {
     : null
 
   return (
-    <section className="overflow-hidden rounded-[10px] border border-border bg-card">
-      <header className="border-border border-b px-6 py-5">
-        <SettingsSectionHeader icon={Upload} title="Import from Splitwise" />
-      </header>
+    <>
+      <SettingsSection title="Import from Splitwise">
+        <div className="space-y-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <label
+              className="font-medium text-sm sm:w-32"
+              htmlFor="import-group"
+            >
+              Group
+            </label>
+            <Select
+              disabled={busy === "import"}
+              items={groupItems}
+              onValueChange={(value) => selectGroup(String(value))}
+              value={groupId}
+            >
+              <SelectTrigger
+                aria-label="Group to import into"
+                className="w-full sm:w-72"
+                id="import-group"
+              >
+                <SelectValue placeholder="Choose a group" />
+              </SelectTrigger>
+              <SelectContent>
+                {groups.map((group) => (
+                  <SelectItem key={group.id} value={group.id}>
+                    {groupLabel(group)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-      <div className="space-y-4 px-6 py-5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <span className="font-medium text-sm sm:w-32">Splitwise CSV</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <label
+                className={buttonVariants({
+                  className: cn(
+                    "cursor-pointer",
+                    !groupId && "pointer-events-none opacity-50"
+                  ),
+                  size: "sm",
+                  variant: "outline",
+                })}
+                htmlFor="import-file"
+              >
+                <FileSpreadsheet />
+                {file ? file.name : "Choose a CSV file"}
+              </label>
+              <input
+                accept=".csv,text/csv"
+                className="sr-only"
+                disabled={!groupId || busy !== null}
+                id="import-file"
+                onChange={(event) =>
+                  void chooseFile(event.target.files?.[0] ?? null)
+                }
+                ref={fileInput}
+                type="file"
+              />
+              {busy === "preview" && (
+                <span className="text-muted-foreground text-xs">
+                  Reading the file...
+                </span>
+              )}
+              {!groupId && (
+                <span className="text-muted-foreground text-xs">
+                  {importChooseGroupHint}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {!preview ? errorNotice : null}
+        </div>
+
+        {preview && (
+          <div className="mt-6 border-border border-t pt-4">
+            <p className="font-medium text-sm">Preview</p>
+            {preview.sample_rows?.length ? (
+              <div className="mt-4 border-border border-t pt-4">
+                <p className="pb-1 font-medium text-xs">First rows</p>
+                <ul className="divide-y divide-border">
+                  {(previewRows?.rows ?? []).map((row) => (
+                    <li
+                      className="flex items-baseline justify-between gap-3 py-1.5 text-xs"
+                      key={`${row.date}-${row.description}-${row.amount}-${row.paidBy}`}
+                    >
+                      <span className="flex min-w-0 items-baseline gap-3">
+                        <span className="w-12 shrink-0 text-muted-foreground">
+                          {row.date}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate">
+                            {row.description}
+                          </span>
+                          <span className="block text-muted-foreground">
+                            paid by {row.paidBy}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-mono tabular-nums">
+                        {row.amount}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {previewRows?.more ? (
+                  <p className="py-1 text-muted-foreground text-xs">
+                    {previewRows.more}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            <div className="mt-4 border-border border-t pt-4">
+              <p className="pb-1 font-medium text-xs">People</p>
+              <ul className="divide-y divide-border">
+                {drafts.map((draft, index) => (
+                  <li
+                    className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center"
+                    key={draft.column}
+                  >
+                    <span className="min-w-0 flex-1 truncate font-medium text-sm">
+                      {draft.column} (in file)
+                      {draft.mode === "placeholder" ? (
+                        <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-primary text-xs">
+                          New
+                        </span>
+                      ) : null}
+                    </span>
+                    <Select
+                      disabled={busy === "import"}
+                      items={[
+                        ...options,
+                        {
+                          label: "Create placeholder",
+                          value: PLACEHOLDER_VALUE,
+                        },
+                      ]}
+                      onValueChange={(value) => {
+                        const next = String(value)
+                        if (next === PLACEHOLDER_VALUE) {
+                          updateDraft(index, { mode: "placeholder" })
+                        } else {
+                          updateDraft(index, {
+                            mode: "person",
+                            personId: next,
+                          })
+                        }
+                      }}
+                      value={
+                        draft.mode === "person"
+                          ? draft.personId
+                          : PLACEHOLDER_VALUE
+                      }
+                    >
+                      <SelectTrigger
+                        aria-label={`Who is ${draft.column}`}
+                        className="w-full sm:w-56"
+                      >
+                        <SelectValue placeholder="Choose a member" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {options.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                        <SelectItem value={PLACEHOLDER_VALUE}>
+                          Create placeholder
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {draft.mode === "placeholder" && (
+                      <Input
+                        aria-label={`Placeholder name for ${draft.column}`}
+                        className="w-full sm:w-48"
+                        disabled={busy === "import"}
+                        onChange={(event) =>
+                          updateDraft(index, {
+                            placeholderName: event.target.value,
+                          })
+                        }
+                        placeholder="Placeholder name"
+                        value={draft.placeholderName}
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="mt-4 flex flex-col gap-2 border-border border-t pt-4">
+              {issue ? (
+                <p className="text-destructive text-xs">{issue}</p>
+              ) : null}
+              {errorNotice}
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  disabled={busy !== null || Boolean(issue)}
+                  onClick={() => void runImport()}
+                  size="sm"
+                >
+                  <ArrowDownToLine />
+                  {busy === "import"
+                    ? "Importing..."
+                    : importButtonLabel(
+                        preview.row_count,
+                        preview.payment_count
+                      )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </SettingsSection>
+
+      <SettingsSection title="Export">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <label className="font-medium text-sm sm:w-32" htmlFor="import-group">
-            Group
+          <label className="font-medium text-sm sm:w-32" htmlFor="export-group">
+            From
           </label>
           <Select
-            disabled={busy === "import"}
             items={groupItems}
-            onValueChange={(value) => selectGroup(String(value))}
-            value={groupId}
+            onValueChange={(value) => setExportGroupId(String(value))}
+            value={exportGroupId}
           >
             <SelectTrigger
-              aria-label="Group to import into"
+              aria-label="Export from"
               className="w-full sm:w-72"
-              id="import-group"
+              id="export-group"
             >
-              <SelectValue placeholder="Choose a group" />
+              <SelectValue placeholder="All expenses" />
             </SelectTrigger>
             <SelectContent>
               {groups.map((group) => (
@@ -237,228 +443,19 @@ export function ImportExportTab() {
               ))}
             </SelectContent>
           </Select>
-        </div>
-
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <span className="font-medium text-sm sm:w-32">Splitwise CSV</span>
-          <div className="flex flex-wrap items-center gap-2">
-            <label
-              className={buttonVariants({
-                className: cn(
-                  "cursor-pointer",
-                  !groupId && "pointer-events-none opacity-50"
-                ),
-                size: "sm",
-                variant: "outline",
-              })}
-              htmlFor="import-file"
-            >
-              <FileSpreadsheet />
-              {file ? file.name : "Choose a CSV file"}
-            </label>
-            <input
-              accept=".csv,text/csv"
-              className="sr-only"
-              disabled={!groupId || busy !== null}
-              id="import-file"
-              onChange={(event) =>
-                void chooseFile(event.target.files?.[0] ?? null)
-              }
-              ref={fileInput}
-              type="file"
-            />
-            {busy === "preview" && (
-              <span className="text-muted-foreground text-xs">
-                Reading the file...
-              </span>
-            )}
-            {!groupId && (
-              <span className="text-muted-foreground text-xs">
-                {importChooseGroupHint}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {!preview ? errorNotice : null}
-      </div>
-
-      {preview && (
-        <div className="border-border border-t">
-          <div className="border-border border-b px-6 py-4">
-            <p className="font-medium text-sm">Preview</p>
-          </div>
-          {preview.sample_rows?.length ? (
-            <div className="border-border border-t px-6 py-4">
-              <p className="pb-1 font-medium text-xs">First rows</p>
-              <ul className="divide-y divide-border">
-                {(previewRows?.rows ?? []).map((row) => (
-                  <li
-                    className="flex items-baseline justify-between gap-3 py-1.5 text-xs"
-                    key={`${row.date}-${row.description}-${row.amount}-${row.paidBy}`}
-                  >
-                    <span className="flex min-w-0 items-baseline gap-3">
-                      <span className="w-12 shrink-0 text-muted-foreground">
-                        {row.date}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate">
-                          {row.description}
-                        </span>
-                        <span className="block text-muted-foreground">
-                          paid by {row.paidBy}
-                        </span>
-                      </span>
-                    </span>
-                    <span className="shrink-0 font-mono tabular-nums">
-                      {row.amount}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {previewRows?.more ? (
-                <p className="py-1 text-muted-foreground text-xs">
-                  {previewRows.more}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-          <div className="border-border border-t px-6 py-4">
-            <p className="pb-1 font-medium text-xs">People</p>
-            <ul className="divide-y divide-border">
-              {drafts.map((draft, index) => (
-                <li
-                  className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center"
-                  key={draft.column}
-                >
-                  <span className="min-w-0 flex-1 truncate font-medium text-sm">
-                    {draft.column} (in file)
-                    {draft.mode === "placeholder" ? (
-                      <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-primary text-xs">
-                        New
-                      </span>
-                    ) : null}
-                  </span>
-                  <Select
-                    disabled={busy === "import"}
-                    items={[
-                      ...options,
-                      {
-                        label: "Create placeholder",
-                        value: PLACEHOLDER_VALUE,
-                      },
-                    ]}
-                    onValueChange={(value) => {
-                      const next = String(value)
-                      if (next === PLACEHOLDER_VALUE) {
-                        updateDraft(index, { mode: "placeholder" })
-                      } else {
-                        updateDraft(index, {
-                          mode: "person",
-                          personId: next,
-                        })
-                      }
-                    }}
-                    value={
-                      draft.mode === "person"
-                        ? draft.personId
-                        : PLACEHOLDER_VALUE
-                    }
-                  >
-                    <SelectTrigger
-                      aria-label={`Who is ${draft.column}`}
-                      className="w-full sm:w-56"
-                    >
-                      <SelectValue placeholder="Choose a member" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {options.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                      <SelectItem value={PLACEHOLDER_VALUE}>
-                        Create placeholder
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                  {draft.mode === "placeholder" && (
-                    <Input
-                      aria-label={`Placeholder name for ${draft.column}`}
-                      className="w-full sm:w-48"
-                      disabled={busy === "import"}
-                      onChange={(event) =>
-                        updateDraft(index, {
-                          placeholderName: event.target.value,
-                        })
-                      }
-                      placeholder="Placeholder name"
-                      value={draft.placeholderName}
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="flex flex-col gap-2 border-border border-t px-6 py-4">
-            {issue ? <p className="text-destructive text-xs">{issue}</p> : null}
-            {errorNotice}
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <Button
-                disabled={busy !== null || Boolean(issue)}
-                onClick={() => void runImport()}
-                size="sm"
-              >
-                <ArrowDownToLine />
-                {busy === "import"
-                  ? "Importing..."
-                  : importButtonLabel(preview.row_count, preview.payment_count)}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <header className="border-border border-t px-6 py-5">
-        <SettingsSectionHeader icon={ArrowLeftRight} title="Export" />
-      </header>
-
-      <div className="flex flex-col gap-2 border-border border-t px-6 py-5 sm:flex-row sm:items-center">
-        <label className="font-medium text-sm sm:w-32" htmlFor="export-group">
-          From
-        </label>
-        <Select
-          items={groupItems}
-          onValueChange={(value) => setExportGroupId(String(value))}
-          value={exportGroupId}
-        >
-          <SelectTrigger
-            aria-label="Export from"
-            className="w-full sm:w-72"
-            id="export-group"
+          <a
+            className={buttonVariants({
+              className: "sm:ml-auto",
+              variant: "outline",
+            })}
+            download
+            href={exportUrl(exportGroupId || undefined)}
           >
-            <SelectValue placeholder="All expenses" />
-          </SelectTrigger>
-          <SelectContent>
-            {groups.map((group) => (
-              <SelectItem key={group.id} value={group.id}>
-                {groupLabel(group)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <a
-          className={buttonVariants({
-            className: "sm:ml-auto",
-            variant: "outline",
-          })}
-          download
-          href={exportUrl(exportGroupId || undefined)}
-        >
-          <ArrowDownToLine />
-          Export CSV
-        </a>
-      </div>
-    </section>
+            <ArrowDownToLine />
+            Export CSV
+          </a>
+        </div>
+      </SettingsSection>
+    </>
   )
 }

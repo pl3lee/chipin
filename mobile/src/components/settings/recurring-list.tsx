@@ -4,7 +4,6 @@ import { useRouter } from "expo-router"
 import type { ViewStyle } from "react-native"
 import { Pressable, View } from "react-native"
 import { CategoryIcon } from "@/components/category-icon"
-import { ListCard } from "@/components/list-card"
 import { Money } from "@/components/money"
 import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
@@ -12,6 +11,8 @@ import { scheduleCadence, scheduleTitle } from "@/lib/settings-recurring"
 import { useStackedRows } from "@/theme/layout"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
+
+import { SettingsGroup, SettingsGroupSkeleton } from "./rows"
 
 const ICON_SIZE = 34
 const TEXT_GAP = 3
@@ -24,7 +25,6 @@ const itemFrame = (stacked: boolean): ViewStyle => ({
   flex: 1,
   flexDirection: "row",
   gap: 12,
-  paddingHorizontal: 14,
   paddingVertical: 12,
 })
 
@@ -66,7 +66,7 @@ export function RecurringList({
   const { colors } = useTheme()
 
   return (
-    <ListCard>
+    <SettingsGroup>
       {schedules.map((schedule) => (
         <View key={schedule.id} style={ROW}>
           <Pressable
@@ -138,7 +138,8 @@ export function RecurringList({
           style={({ pressed }) => ({
             gap: 4,
             opacity: pressed ? 0.6 : 1,
-            padding: 16,
+            paddingHorizontal: 0,
+            paddingVertical: 12,
           })}
         >
           <AppText variant="heading">Nothing repeats yet</AppText>
@@ -151,7 +152,7 @@ export function RecurringList({
           </AppText>
         </Pressable>
       ) : null}
-    </ListCard>
+    </SettingsGroup>
   )
 }
 
@@ -159,7 +160,7 @@ export function RecurringListSkeleton() {
   const stacked = useStackedRows()
 
   return (
-    <ListCard>
+    <SettingsGroupSkeleton>
       {Array.from({ length: SKELETON_ROWS }, (_, line) => line).map((line) => (
         <View key={`recurring-skeleton-${line}`} style={ROW}>
           <View style={itemFrame(stacked)}>
@@ -183,6 +184,6 @@ export function RecurringListSkeleton() {
           </View>
         </View>
       ))}
-    </ListCard>
+    </SettingsGroupSkeleton>
   )
 }

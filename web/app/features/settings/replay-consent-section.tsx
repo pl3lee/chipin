@@ -2,6 +2,7 @@ import type { Telemetry } from "@chipin/core/telemetry"
 import { useSyncExternalStore } from "react"
 
 import { Switch } from "~/components/ui/switch"
+import { SettingsSection } from "~/features/settings/settings-section"
 import {
   REPLAY_CONSENT_EVENT,
   readReplayConsent,
@@ -87,10 +88,10 @@ export function ReplayConsentSection({
   }
 
   return (
-    <section className="mt-6 border-border border-t pt-6">
+    <SettingsSection title="Session replays">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="font-medium">Share masked session replays</h2>
+          <p className="font-medium">Share masked session replays</p>
           <p className="mt-1 text-muted-foreground text-sm">
             Send a masked recording of this device on Home and Settings to{" "}
             {destinationHost(telemetry)} to help diagnose problems. Text, inputs
@@ -104,6 +105,6 @@ export function ReplayConsentSection({
           onCheckedChange={toggle}
         />
       </div>
-    </section>
+    </SettingsSection>
   )
 }

@@ -60,11 +60,9 @@ export function ReplaySection({ personId }: { personId: string | null }) {
       <View
         style={{
           alignItems: "center",
-          backgroundColor: colors.card,
           flexDirection: "row",
           gap: 12,
           minHeight: 56,
-          paddingHorizontal: 14,
           paddingVertical: 12,
         }}
       >

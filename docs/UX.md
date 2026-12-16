@@ -124,11 +124,22 @@ Mobile conventions, applied on every screen:
   "You are owed". Counts of people say "people", never "members".
 - **Section labels.** One style for a label above a section on every screen: muted 14pt sentence
   case, 8dp above its content.
-- **Lists.** Overview lists (Groups, Friends, Activity, Settings) sit in one card with hairline
+- **Lists.** Overview lists (Groups, Friends, Activity) sit in one card with hairline
   dividers. Ledgers of expense rows (group, friend, All expenses) and the Settle up suggestions sit
   on the page between hairline dividers, with the row content on the 20dp gutter. A list never
   puts each row in its own bordered box.
 - **Empty states.** The title is a sentence that ends with a full stop.
+- **No resting cards in Settings.** Every Settings screen, on web and mobile, sits on the page
+  itself. A section is its label (the one section-label style), then its rows between hairline
+  dividers on the page gutter (form fields are spaced by whitespace, not dividers), then
+  whitespace before the next section. No section is a bordered, filled or tinted box, and no
+  section header has an icon in a badge. Only floating layers (sheets, menus, dialogs, toasts),
+  form controls and feedback notices (see Feedback) have a container. A row is tappable across
+  its full width, and a row that only opens a screen shows a chevron. A destructive section
+  (Delete account) is its label, one muted line and the destructive action, with no box around
+  it; on mobile that action is a row with the destructive icon in place of the chevron.
+  Exactly one hairline separates two sections, and a section label that only repeats the
+  name of its tab or screen (Profile under the Profile tab) is left out, with its description.
 
 ### Landing `/` (signed out)
 

@@ -234,36 +234,38 @@ export function ImportSection({
   }
 
   return (
-    <SettingsGroup title="Import from Splitwise">
-      <SettingsBlock>
-        <GroupField
-          groups={groups}
-          label="Into group"
-          onChange={chooseGroup}
-          openSignal={groupOpenSignal}
-          placeholder="Choose a group"
-          value={groupId}
-        />
-
-        <View style={{ gap: 6 }}>
-          <Button
-            disabled={busy !== null || groupId === ""}
-            label={
-              busy === "preview"
-                ? "Reading the file\u2026"
-                : (file?.name ?? "Choose a CSV file")
-            }
-            onPress={() => void chooseFile()}
+    <View>
+      <SettingsGroup title="Import from Splitwise">
+        <SettingsBlock>
+          <GroupField
+            groups={groups}
+            label="Into group"
+            onChange={chooseGroup}
+            openSignal={groupOpenSignal}
+            placeholder="Choose a group"
+            value={groupId}
           />
-          <AppText tone="muted" variant="caption">
-            {groupId === ""
-              ? importChooseGroupHint
-              : "Pick the CSV you exported from Splitwise. Nothing is imported until you confirm the people."}
-          </AppText>
-        </View>
 
-        {error && !preview ? <ImportErrorNotice parts={error} /> : null}
-      </SettingsBlock>
+          <View style={{ gap: 6 }}>
+            <Button
+              disabled={busy !== null || groupId === ""}
+              label={
+                busy === "preview"
+                  ? "Reading the file\u2026"
+                  : (file?.name ?? "Choose a CSV file")
+              }
+              onPress={() => void chooseFile()}
+            />
+            <AppText tone="muted" variant="caption">
+              {groupId === ""
+                ? importChooseGroupHint
+                : "Pick the CSV you exported from Splitwise. Nothing is imported until you confirm the people."}
+            </AppText>
+          </View>
+
+          {error && !preview ? <ImportErrorNotice parts={error} /> : null}
+        </SettingsBlock>
+      </SettingsGroup>
 
       <BottomSheetModal
         onClose={closeSheet}
@@ -291,7 +293,7 @@ export function ImportSection({
           />
         ) : null}
       </BottomSheetModal>
-    </SettingsGroup>
+    </View>
   )
 }
 

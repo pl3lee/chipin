@@ -141,7 +141,9 @@ export function ConnectionsSection({
       {isLoading && connections.length === 0 ? <ConnectionsSkeleton /> : null}
 
       {!isLoading && error === null && connections.length === 0 ? (
-        <EmptyState title="No agents connected yet" />
+        <SettingsGroup title="Connected agents">
+          <EmptyState title="No agents connected yet" />
+        </SettingsGroup>
       ) : null}
 
       {connections.length > 0 ? (
