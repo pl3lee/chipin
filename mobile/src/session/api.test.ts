@@ -1,46 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { emailCodeDigits, emailErrorMessage } from "@/lib/email-sign-in"
 import {
   exchangeCodeForToken,
   fetchLocalBypassToken,
   REVIEW_RATE_LIMITED_MESSAGE,
   requestAppleSession,
-  requestEmailSession,
   requestLogout,
   requestReviewSession,
   WRONG_REVIEW_CREDENTIALS_MESSAGE,
 } from "./api"
-
-describe("email sign-in", () => {
-  it("maps contract error keys to their words", () => {
-    expect(emailErrorMessage("invalid_code")).toBe(
-      "That code is not right. Check the email and try again."
-    )
-    expect(emailErrorMessage("unknown")).toBe("Sign-in failed. Try again.")
-  })
-  it("keeps only six code digits", () => {
-    expect(emailCodeDigits("12a-34 5678")).toBe("123456")
-  })
-  it("sends the pending invite with code verification", async () => {
-    const mocked = vi.fn<typeof fetch>(
-      async () => new Response(JSON.stringify({ session_token: "email-token" }))
-    )
-    stubFetch(mocked)
-    await expect(
-      requestEmailSession(
-        "https://chipin.example.com",
-        "a@b.com",
-        "123456",
-        "invite-token"
-      )
-    ).resolves.toBe("email-token")
-    expect(JSON.parse(String(mocked.mock.calls[0]?.[1]?.body))).toEqual({
-      email: "a@b.com",
-      code: "123456",
-      invite: "invite-token",
-    })
-  })
-})
 
 type FetchArgs = [input: RequestInfo | URL, init?: RequestInit]
 

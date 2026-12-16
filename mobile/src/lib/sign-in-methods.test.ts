@@ -1,7 +1,6 @@
+import { emailSignInMessage } from "@chipin/core/email-sign-in"
 import { describe, expect, it } from "vitest"
-
 import { ApiError } from "@/api/api-error"
-import { emailErrorMessage } from "@/lib/email-sign-in"
 
 import {
   appleConnectRequest,
@@ -14,7 +13,7 @@ import {
 
 describe("email connect copy", () => {
   it("maps identity conflicts", () => {
-    expect(emailErrorMessage("identity_in_use")).toBe(
+    expect(emailSignInMessage("identity_in_use")).toBe(
       "That email already signs in to another ChipIn account."
     )
   })

@@ -13,11 +13,12 @@ export default function EmailSignInCodeScreen() {
   const { email: param } = useLocalSearchParams<{ email: string }>()
   const email = Array.isArray(param) ? (param[0] ?? "") : (param ?? "")
   const actions = useSessionActions()
+  const [code, setCode] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const { seconds, reset } = useCountdown(60)
-  const submit = async (value = "") => {
+  const submit = async (value = code) => {
     if (busy || value.length !== 6) return
     setBusy(true)
     setError(null)
@@ -56,7 +57,7 @@ export default function EmailSignInCodeScreen() {
           <Button
             label="Sign in"
             loading={busy}
-            onPress={() => void submit()}
+            onPress={() => void submit(code)}
           />
         </FormFooter>
       }
@@ -67,6 +68,8 @@ export default function EmailSignInCodeScreen() {
         busy={busy}
         seconds={seconds}
         notice={notice}
+        code={code}
+        onCodeChange={setCode}
         onCodeSubmit={(value) => void submit(value)}
         onResend={() => void resend()}
         onDifferentEmail={back}

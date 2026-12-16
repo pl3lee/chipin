@@ -1,6 +1,6 @@
-import { useState } from "react"
+import { emailSignInMessage } from "@chipin/core/email-sign-in"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
-
 import { Button } from "~/components/ui/button"
 import {
   Dialog,
@@ -18,7 +18,6 @@ import {
   usePostV1MeSignInMethodsEmailStart,
   usePostV1MeSignInMethodsEmailVerify,
 } from "~/generated/api/client"
-import { emailSignInMessage } from "~/lib/email-sign-in"
 import { ApiError } from "~/lib/orval-fetch"
 import { CONNECTED_MESSAGE } from "./sign-in-methods"
 
@@ -48,6 +47,15 @@ export function EmailMethodDialog({ open, onOpenChange, onConnected }: Props) {
   const [resent, setResent] = useState(false)
   const { secondsLeft, startCountdown } = useEmailCodeCountdown()
   const busy = start.isPending || verify.isPending
+
+  useEffect(() => {
+    if (!open) return
+    setStep("email")
+    setEmail("")
+    setCode("")
+    setError(null)
+    setResent(false)
+  }, [open])
 
   const sendCode = async (isResend = false) => {
     setError(null)

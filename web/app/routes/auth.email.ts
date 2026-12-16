@@ -1,14 +1,15 @@
+import { emailSignInMessage } from "@chipin/core/email-sign-in"
 import type { ActionFunctionArgs } from "react-router"
 import { data, redirect } from "react-router"
-
 import { fetchApi } from "~/lib/api.server"
-import { emailSignInMessage } from "~/lib/email-sign-in"
+import { isSameSiteEmailRequest } from "~/lib/email-request"
 import { safeReturnToPath } from "~/lib/return-to"
 import { setSessionToken } from "~/lib/session.server"
 
 type VerifyResponse = { session_token: string }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
+  if (!isSameSiteEmailRequest(request)) return data(null, { status: 403 })
   const form = await request.formData()
   const intent = String(form.get("intent") ?? "")
   const email = String(form.get("email") ?? "").trim()

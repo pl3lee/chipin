@@ -1,8 +1,8 @@
 // React Native keeps cookies, and a local-bypass server sets a session cookie
 // on any anonymous request.
 
+import { emailSignInMessage } from "@chipin/core/email-sign-in"
 import { parseTelemetry, type Telemetry } from "@chipin/core/telemetry"
-import { emailErrorMessage } from "@/lib/email-sign-in"
 import type { SignupMode } from "@/lib/server-check"
 import type { AppleSignInRequest } from "./apple"
 import { readAppleSession } from "./apple"
@@ -270,7 +270,7 @@ export const requestEmailCode = async (
   })
   if (!result.ok) throw result.error
   if (result.response.status === 204) return
-  throw new Error(emailErrorMessage(await readEmailError(result.response)))
+  throw new Error(emailSignInMessage(await readEmailError(result.response)))
 }
 
 export const requestEmailSession = async (
@@ -287,7 +287,7 @@ export const requestEmailSession = async (
   })
   if (!result.ok) throw result.error
   if (!result.response.ok)
-    throw new Error(emailErrorMessage(await readEmailError(result.response)))
+    throw new Error(emailSignInMessage(await readEmailError(result.response)))
   const data: { session_token?: unknown } = await result.response.json()
   if (typeof data.session_token !== "string" || data.session_token === "")
     throw new Error("Sign-in failed. Try again.")

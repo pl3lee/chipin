@@ -1,9 +1,8 @@
-import { useState } from "react"
+import { cleanSignInCode } from "@chipin/core/email-sign-in"
 import { View } from "react-native"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
 import { TextLink } from "@/components/text-link"
-import { emailCodeDigits } from "@/lib/email-sign-in"
 
 export function EmailCodeStep({
   email,
@@ -11,6 +10,8 @@ export function EmailCodeStep({
   busy,
   seconds,
   notice,
+  code,
+  onCodeChange,
   onCodeSubmit,
   onResend,
   onDifferentEmail,
@@ -20,11 +21,12 @@ export function EmailCodeStep({
   busy: boolean
   seconds: number
   notice: string | null
-  onCodeSubmit: (code?: string) => void
+  code: string
+  onCodeChange: (code: string) => void
+  onCodeSubmit: (code: string) => void
   onResend: () => void
   onDifferentEmail: () => void
 }) {
-  const [code, setCode] = useState("")
   return (
     <View style={{ gap: 14 }}>
       <AppText variant="heading">Check your email</AppText>
@@ -37,11 +39,10 @@ export function EmailCodeStep({
         error={error}
         keyboardType="number-pad"
         label="Code"
-        maxLength={6}
         mono
         onChangeText={(value) => {
-          const digits = emailCodeDigits(value)
-          setCode(digits)
+          const digits = cleanSignInCode(value)
+          onCodeChange(digits)
           if (digits.length === 6) onCodeSubmit(digits)
         }}
         onSubmitEditing={() => onCodeSubmit(code)}

@@ -1,8 +1,7 @@
+import { cleanSignInCode } from "@chipin/core/email-sign-in"
 import { useEffect, useState } from "react"
-
 import { Field, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
-import { cleanSignInCode } from "~/lib/email-sign-in"
 
 export function useEmailCodeCountdown(duration = 60) {
   const [secondsLeft, setSecondsLeft] = useState(0)
