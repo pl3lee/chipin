@@ -1,29 +1,15 @@
-import { useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
+import { useUnblockPerson } from "~/features/people/block-person-dialog"
 import { SettingsSection } from "~/features/settings/settings-section"
 import { errorMessage } from "~/features/shell/error-message"
-import {
-  useDeleteV1BlocksPersonId,
-  useGetV1Blocks,
-} from "~/generated/api/client"
+import { useGetV1Blocks } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
 
 export function BlockedPeopleSection() {
-  const queryClient = useQueryClient()
   const query = useGetV1Blocks()
-  const unblock = useDeleteV1BlocksPersonId()
+  const unblockPerson = useUnblockPerson()
   const people = successData(query.data?.data)?.blocked ?? []
-  const doUnblock = async (id: string, name: string) => {
-    try {
-      await unblock.mutateAsync({ personId: id })
-      await queryClient.invalidateQueries()
-      toast.success(`Unblocked ${name}.`)
-    } catch (error) {
-      toast.error(errorMessage(error))
-    }
-  }
   return (
     <SettingsSection title="Blocked people">
       {query.isPending ? (
@@ -55,8 +41,7 @@ export function BlockedPeopleSection() {
                 {person.name}
               </span>
               <Button
-                disabled={unblock.isPending}
-                onClick={() => void doUnblock(person.id, person.name)}
+                onClick={() => void unblockPerson(person.id, person.name)}
                 size="sm"
                 variant="outline"
               >

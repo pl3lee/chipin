@@ -49,13 +49,18 @@ import {
   FieldLabel,
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
-import { BlockPersonDialog } from "~/features/people/block-person-dialog"
+import {
+  BlockPersonDialog,
+  useUnblockPerson,
+} from "~/features/people/block-person-dialog"
 import { ReportDialog } from "~/features/people/report-dialog"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1GroupsByGroupIdMembersByPersonId,
+  useGetV1Blocks,
   usePostV1GroupsByGroupIdMembers,
 } from "~/generated/api/client"
+import { successData } from "~/lib/api-response"
 import { pluralize } from "~/lib/plural"
 import { PersonSearch } from "./person-search"
 
@@ -74,6 +79,8 @@ export function GroupMembersCard({
   const queryClient = useQueryClient()
   const addMember = usePostV1GroupsByGroupIdMembers()
   const removeMember = useDeleteV1GroupsByGroupIdMembersByPersonId()
+  const blocksQuery = useGetV1Blocks()
+  const unblockPerson = useUnblockPerson()
   const members = group.members ?? []
   const me = members.find((member) => member.id === meId)
   const balancesData = balances.state === "ready" ? balances.data : null
@@ -244,17 +251,32 @@ export function GroupMembersCard({
                           >
                             Report {displayName(member, meId)}
                           </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() =>
-                              setModerationTarget({
-                                id: member.id,
-                                name: displayName(member, meId),
-                                mode: "block",
-                              })
-                            }
-                          >
-                            Block {displayName(member, meId)}
-                          </DropdownMenuItem>
+                          {(
+                            successData(blocksQuery.data?.data)?.blocked ?? []
+                          ).some((person) => person.id === member.id) ? (
+                            <DropdownMenuItem
+                              onClick={() =>
+                                void unblockPerson(
+                                  member.id,
+                                  displayName(member, meId)
+                                )
+                              }
+                            >
+                              Unblock {displayName(member, meId)}
+                            </DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem
+                              onClick={() =>
+                                setModerationTarget({
+                                  id: member.id,
+                                  name: displayName(member, meId),
+                                  mode: "block",
+                                })
+                              }
+                            >
+                              Block {displayName(member, meId)}
+                            </DropdownMenuItem>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     ) : null}

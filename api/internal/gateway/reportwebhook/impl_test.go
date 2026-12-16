@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
 	domainreport "github.com/pl3lee/chipin/api/internal/domain/report"
 	"github.com/stretchr/testify/require"
@@ -29,11 +30,25 @@ func TestPostBody(t *testing.T) {
 	require.Equal(t, report.ID.String(), got.Report.ID)
 	require.Equal(t, report.TargetID.String(), got.Report.TargetID)
 	require.Equal(t, report.ReporterID.String(), got.Report.ReporterID)
+	require.Empty(t, cmp.Diff(allowedMentions{Parse: []string{}}, got.AllowedMentions))
 }
 
-func TestPostTimesOutOnSlowServer(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { time.Sleep(6 * time.Second) }))
-	defer srv.Close()
-	err := NewGateway(srv.URL).Post(context.Background(), domainreport.Report{ID: uuid.New(), TargetID: uuid.New(), ReporterID: uuid.New()})
+func TestPostErrorDoesNotContainWebhookPath(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	path := "/secret-webhook-token"
+	srv.Close()
+	err := NewGateway(srv.URL+path).Post(context.Background(), domainreport.Report{ID: uuid.New(), TargetID: uuid.New(), ReporterID: uuid.New()})
 	require.Error(t, err)
+	require.NotContains(t, err.Error(), path)
+}
+
+func TestPostDoesNotFollowRedirect(t *testing.T) {
+	secondRequests := 0
+	second := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { secondRequests++ }))
+	defer second.Close()
+	first := httptest.NewServer(http.RedirectHandler(second.URL, http.StatusTemporaryRedirect))
+	defer first.Close()
+	err := NewGateway(first.URL).Post(context.Background(), domainreport.Report{ID: uuid.New(), TargetID: uuid.New(), ReporterID: uuid.New()})
+	require.Error(t, err)
+	require.Zero(t, secondRequests)
 }

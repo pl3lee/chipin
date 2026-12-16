@@ -403,8 +403,8 @@ function ExpenseDetail({
               <SheetTitle className="line-clamp-2 min-w-0 flex-1 break-words text-xl">
                 {payment ? payment.title : expense.description}
               </SheetTitle>
-              {!deleted ? (
-                <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1">
+                {!deleted ? (
                   <Button
                     className="min-h-11 px-2 sm:h-8"
                     disabled={!editor || menuLocked}
@@ -417,34 +417,36 @@ function ExpenseDetail({
                     <span className="hidden sm:inline">Edit</span>
                     <span className="sr-only sm:hidden">Edit</span>
                   </Button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          aria-label="More actions"
-                          className="size-11 sm:size-8"
-                          disabled={menuLocked}
-                          size="icon-sm"
-                          type="button"
-                          variant="ghost"
-                        />
-                      }
-                    >
-                      <MoreHorizontal />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      {!isPayment ? (
-                        <DropdownMenuItem
-                          disabled={!editor}
-                          onClick={() => {
-                            // Keeps the source in the URL so browser Back returns to it.
-                            editor?.open({ duplicateOfId: expense.id })
-                          }}
-                        >
-                          <Copy />
-                          Duplicate
-                        </DropdownMenuItem>
-                      ) : null}
+                ) : null}
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        aria-label="More actions"
+                        className="size-11 sm:size-8"
+                        disabled={menuLocked}
+                        size="icon-sm"
+                        type="button"
+                        variant="ghost"
+                      />
+                    }
+                  >
+                    <MoreHorizontal />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {!deleted && !isPayment ? (
+                      <DropdownMenuItem
+                        disabled={!editor}
+                        onClick={() => {
+                          // Keeps the source in the URL so browser Back returns to it.
+                          editor?.open({ duplicateOfId: expense.id })
+                        }}
+                      >
+                        <Copy />
+                        Duplicate
+                      </DropdownMenuItem>
+                    ) : null}
+                    {!deleted ? (
                       <DropdownMenuItem
                         className="text-destructive"
                         onClick={() => void deleteExpenseWithUndo()}
@@ -452,22 +454,22 @@ function ExpenseDetail({
                         <Trash2 />
                         Delete
                       </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() =>
-                          setReportTarget({
-                            id: expense.id,
-                            kind: "expense",
-                            title: "Report expense",
-                          })
-                        }
-                      >
-                        Report
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              ) : null}
+                    ) : null}
+                    {!deleted ? <DropdownMenuSeparator /> : null}
+                    <DropdownMenuItem
+                      onClick={() =>
+                        setReportTarget({
+                          id: expense.id,
+                          kind: "expense",
+                          title: "Report expense",
+                        })
+                      }
+                    >
+                      Report
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
             <SheetDescription className="mt-1 break-words">
               {formatDate(expense.date)}
@@ -787,16 +789,18 @@ function ExpenseDetail({
                       >
                         Report comment
                       </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() =>
-                          setBlocking({
-                            id: comment.author.id,
-                            name: displayName(comment.author, meId),
-                          })
-                        }
-                      >
-                        Block {displayName(comment.author, meId)}
-                      </DropdownMenuItem>
+                      {!comment.author.is_deleted ? (
+                        <DropdownMenuItem
+                          onClick={() =>
+                            setBlocking({
+                              id: comment.author.id,
+                              name: displayName(comment.author, meId),
+                            })
+                          }
+                        >
+                          Block {displayName(comment.author, meId)}
+                        </DropdownMenuItem>
+                      ) : null}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : null}

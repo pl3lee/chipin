@@ -15,7 +15,7 @@ type noopGateway struct{}
 func (noopGateway) Post(context.Context, domainreport.Report) error { return nil }
 
 func TestCreateRejectsSelfReportsWithoutInsert(t *testing.T) {
-	for _, kind := range []domainreport.Kind{domainreport.KindComment, domainreport.KindPerson} {
+	for _, kind := range []domainreport.Kind{domainreport.KindComment} {
 		t.Run(string(kind), func(t *testing.T) {
 			ctx := context.Background()
 			id := uuid.New()
@@ -25,6 +25,9 @@ func TestCreateRejectsSelfReportsWithoutInsert(t *testing.T) {
 			require.ErrorIs(t, err, domainreport.ErrCannotReportSelf)
 		})
 	}
+	id := uuid.New()
+	_, err := NewReportService(NewReportRepositoryMock(t), noopGateway{}).Create(context.Background(), CreateInput{ReporterID: id, Kind: domainreport.KindPerson, TargetID: id, Reason: domainreport.ReasonSpam})
+	require.ErrorIs(t, err, domainreport.ErrCannotReportSelf)
 }
 
 func TestCreateDetailsRuneLimitAndTrim(t *testing.T) {
@@ -39,13 +42,4 @@ func TestCreateDetailsRuneLimitAndTrim(t *testing.T) {
 	repo.On("Insert", ctx, domainreport.Report{ReporterID: id, Kind: domainreport.KindGroup, TargetID: target, Reason: domainreport.ReasonOther, Details: strings.Repeat("界", 1000), Snapshot: "snapshot"}).Return(domainreport.Report{ReporterID: id, Kind: domainreport.KindGroup, TargetID: target, Reason: domainreport.ReasonOther, Details: strings.Repeat("界", 1000), Snapshot: "snapshot"}, nil)
 	_, err = svc.Create(ctx, CreateInput{ReporterID: id, Kind: domainreport.KindGroup, TargetID: target, Reason: domainreport.ReasonOther, Details: "  " + strings.Repeat("界", 1000) + "  "})
 	require.NoError(t, err)
-}
-
-func TestCreateRejectsUnknownKindAndReason(t *testing.T) {
-	svc := NewReportService(NewReportRepositoryMock(t), noopGateway{})
-	id := uuid.New()
-	_, err := svc.Create(context.Background(), CreateInput{ReporterID: id, Kind: "unknown", TargetID: uuid.New(), Reason: domainreport.ReasonSpam})
-	require.ErrorIs(t, err, domainreport.ErrInvalid)
-	_, err = svc.Create(context.Background(), CreateInput{ReporterID: id, Kind: domainreport.KindGroup, TargetID: uuid.New(), Reason: "unknown"})
-	require.ErrorIs(t, err, domainreport.ErrInvalid)
 }

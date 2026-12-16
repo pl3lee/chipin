@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -14,9 +16,13 @@ import (
 )
 
 type payload struct {
-	Text    string        `json:"text"`
-	Content string        `json:"content"`
-	Report  reportPayload `json:"report"`
+	Text            string          `json:"text"`
+	Content         string          `json:"content"`
+	AllowedMentions allowedMentions `json:"allowed_mentions"`
+	Report          reportPayload   `json:"report"`
+}
+type allowedMentions struct {
+	Parse []string `json:"parse"`
 }
 type reportPayload struct {
 	ID               string              `json:"id"`
@@ -33,7 +39,7 @@ type GatewayImpl struct {
 }
 
 func NewGateway(url string) *GatewayImpl {
-	return &GatewayImpl{url: strings.TrimSpace(url), client: &http.Client{Timeout: 5 * time.Second}}
+	return &GatewayImpl{url: strings.TrimSpace(url), client: &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 func (g *GatewayImpl) Post(ctx context.Context, r domainreport.Report) error {
 	if g.url == "" {
@@ -55,7 +61,7 @@ func (g *GatewayImpl) Post(ctx context.Context, r domainreport.Report) error {
 		v := r.ReportedPersonID.String()
 		person = &v
 	}
-	body, err := json.Marshal(payload{Text: summary, Content: summary, Report: reportPayload{ID: r.ID.String(), Kind: r.Kind, Reason: r.Reason, TargetID: r.TargetID.String(), ReporterID: r.ReporterID.String(), ReportedPersonID: person, CreatedAt: r.CreatedAt}})
+	body, err := json.Marshal(payload{Text: summary, Content: summary, AllowedMentions: allowedMentions{Parse: []string{}}, Report: reportPayload{ID: r.ID.String(), Kind: r.Kind, Reason: r.Reason, TargetID: r.TargetID.String(), ReporterID: r.ReporterID.String(), ReportedPersonID: person, CreatedAt: r.CreatedAt}})
 	if err != nil {
 		return fmt.Errorf("encode report webhook: %w", err)
 	}
@@ -66,6 +72,10 @@ func (g *GatewayImpl) Post(ctx context.Context, r domainreport.Report) error {
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := g.client.Do(req)
 	if err != nil {
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) {
+			return fmt.Errorf("post report webhook: %w", urlErr.Err)
+		}
 		return fmt.Errorf("post report webhook: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()

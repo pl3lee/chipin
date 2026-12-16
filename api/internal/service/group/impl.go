@@ -396,9 +396,11 @@ func (s *GroupServiceImpl) AcceptInvite(ctx context.Context, input AcceptInviteI
 		return AcceptInviteOutput{}, fmt.Errorf("accept invite: %w", err)
 	}
 
-	for _, member := range group.Members {
-		if err := s.ensureNotBlocked(ctx, input.User.ID, member.User.ID); err != nil {
-			return AcceptInviteOutput{}, err
+	if !group.IsMember(input.User.ID) {
+		for _, member := range group.LiveMembers() {
+			if err := s.ensureNotBlocked(ctx, input.User.ID, member.User.ID); err != nil {
+				return AcceptInviteOutput{}, err
+			}
 		}
 	}
 

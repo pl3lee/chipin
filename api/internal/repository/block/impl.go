@@ -2,9 +2,12 @@ package block
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	domainblock "github.com/pl3lee/chipin/api/internal/domain/block"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	sqlc "github.com/pl3lee/chipin/api/internal/repository/db/sqlc"
 )
@@ -33,6 +36,9 @@ func (r *BlockRepositoryImpl) IsBlocked(ctx context.Context, a, b uuid.UUID) (bo
 func (r *BlockRepositoryImpl) Person(ctx context.Context, id uuid.UUID) (domainuser.User, error) {
 	u, e := r.queries.GetUserByID(ctx, pgUUID(id))
 	if e != nil {
+		if errors.Is(e, pgx.ErrNoRows) {
+			return domainuser.User{}, domainblock.ErrNotFound
+		}
 		return domainuser.User{}, e
 	}
 	return userFrom(u.ID, u.Email, u.HasIdentity, u.Name, u.AvatarUrl, u.DefaultCurrency, u.CreatedAt, u.UpdatedAt, u.DeletedAt), nil

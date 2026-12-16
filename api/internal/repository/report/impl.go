@@ -19,30 +19,17 @@ func NewReportRepository(queries *sqlc.Queries) *ReportRepositoryImpl {
 }
 
 func (r *ReportRepositoryImpl) LoadTarget(ctx context.Context, kind domainreport.Kind, targetID, callerID uuid.UUID) (domainreport.Target, error) {
-	var person pgtype.UUID
-	var snapshot string
+	var target domainreport.Target
 	var err error
 	switch kind {
 	case domainreport.KindComment:
-		v, e := r.queries.GetReportCommentSnapshot(ctx, sqlc.GetReportCommentSnapshotParams{ID: pgUUID(targetID), UserID: pgUUID(callerID)})
-		person = v.ReportedPersonID
-		snapshot = v.Snapshot
-		err = e
+		target, err = r.loadComment(ctx, targetID, callerID)
 	case domainreport.KindExpense:
-		v, e := r.queries.GetReportExpenseSnapshot(ctx, sqlc.GetReportExpenseSnapshotParams{ID: pgUUID(targetID), UserID: pgUUID(callerID)})
-		person = v.ReportedPersonID
-		snapshot = v.Snapshot
-		err = e
+		target, err = r.loadExpense(ctx, targetID, callerID)
 	case domainreport.KindPerson:
-		v, e := r.queries.GetReportPersonSnapshot(ctx, sqlc.GetReportPersonSnapshotParams{ID: pgUUID(targetID), Column2: pgUUID(callerID)})
-		person = v.ReportedPersonID
-		snapshot = v.Snapshot
-		err = e
+		target, err = r.loadPerson(ctx, targetID, callerID)
 	case domainreport.KindGroup:
-		v, e := r.queries.GetReportGroupSnapshot(ctx, sqlc.GetReportGroupSnapshotParams{ID: pgUUID(targetID), UserID: pgUUID(callerID)})
-		person = v.ReportedPersonID
-		snapshot = v.Snapshot
-		err = e
+		target, err = r.loadGroup(ctx, targetID, callerID)
 	default:
 		return domainreport.Target{}, domainreport.ErrInvalid
 	}
@@ -52,7 +39,52 @@ func (r *ReportRepositoryImpl) LoadTarget(ctx context.Context, kind domainreport
 	if err != nil {
 		return domainreport.Target{}, fmt.Errorf("load report target: %w", err)
 	}
-	return domainreport.Target{ReportedPersonID: nullableUUID(person), Snapshot: snapshot}, nil
+	return target, nil
+}
+
+func (r *ReportRepositoryImpl) loadComment(ctx context.Context, targetID, callerID uuid.UUID) (domainreport.Target, error) {
+	expenseID, err := r.queries.GetReportCommentExpenseID(ctx, pgUUID(targetID))
+	if err != nil {
+		return domainreport.Target{}, err
+	}
+	accessible, err := r.queries.CanAccessExpense(ctx, sqlc.CanAccessExpenseParams{ExpenseID: expenseID, UserID: pgUUID(callerID)})
+	if err != nil {
+		return domainreport.Target{}, err
+	}
+	if !accessible {
+		return domainreport.Target{}, pgx.ErrNoRows
+	}
+	v, err := r.queries.GetReportCommentSnapshot(ctx, pgUUID(targetID))
+	return domainreport.Target{ReportedPersonID: nullableUUID(v.ReportedPersonID), Snapshot: v.Snapshot}, err
+}
+
+func (r *ReportRepositoryImpl) loadExpense(ctx context.Context, targetID, callerID uuid.UUID) (domainreport.Target, error) {
+	accessible, err := r.queries.CanAccessExpense(ctx, sqlc.CanAccessExpenseParams{ExpenseID: pgUUID(targetID), UserID: pgUUID(callerID)})
+	if err != nil {
+		return domainreport.Target{}, err
+	}
+	if !accessible {
+		return domainreport.Target{}, pgx.ErrNoRows
+	}
+	v, err := r.queries.GetReportExpenseSnapshot(ctx, pgUUID(targetID))
+	return domainreport.Target{ReportedPersonID: nullableUUID(v.ReportedPersonID), Snapshot: v.Snapshot}, err
+}
+
+func (r *ReportRepositoryImpl) loadPerson(ctx context.Context, targetID, callerID uuid.UUID) (domainreport.Target, error) {
+	known, err := r.queries.IsKnownPerson(ctx, sqlc.IsKnownPersonParams{UserID: pgUUID(callerID), PersonID: pgUUID(targetID)})
+	if err != nil {
+		return domainreport.Target{}, err
+	}
+	if !known {
+		return domainreport.Target{}, pgx.ErrNoRows
+	}
+	v, err := r.queries.GetReportPersonSnapshot(ctx, pgUUID(targetID))
+	return domainreport.Target{ReportedPersonID: nullableUUID(v.ReportedPersonID), Snapshot: v.Snapshot}, err
+}
+
+func (r *ReportRepositoryImpl) loadGroup(ctx context.Context, targetID, callerID uuid.UUID) (domainreport.Target, error) {
+	v, err := r.queries.GetReportGroupSnapshot(ctx, sqlc.GetReportGroupSnapshotParams{ID: pgUUID(targetID), UserID: pgUUID(callerID)})
+	return domainreport.Target{ReportedPersonID: nullableUUID(v.ReportedPersonID), Snapshot: v.Snapshot}, err
 }
 
 func (r *ReportRepositoryImpl) Insert(ctx context.Context, input domainreport.Report) (domainreport.Report, error) {

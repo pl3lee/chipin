@@ -21,9 +21,13 @@ export function useUnblockPerson() {
   const client = useQueryClient()
   const unblock = useDeleteV1BlocksPersonId()
   return async (personId: string, name: string) => {
-    await unblock.mutateAsync({ personId })
-    await client.invalidateQueries()
-    toast.success(`Unblocked ${name}.`)
+    try {
+      await unblock.mutateAsync({ personId })
+      await client.invalidateQueries()
+      toast.success(`Unblocked ${name}.`)
+    } catch (error) {
+      toast.error(errorMessage(error))
+    }
   }
 }
 

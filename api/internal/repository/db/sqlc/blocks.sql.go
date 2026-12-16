@@ -49,7 +49,7 @@ func (q *Queries) DeleteBlocksByBlocker(ctx context.Context, blockerID pgtype.UU
 }
 
 const hasBlockEitherDirection = `-- name: HasBlockEitherDirection :one
-SELECT EXISTS(SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1))
+SELECT EXISTS(SELECT 1 FROM blocks b JOIN users blocker ON blocker.id=b.blocker_id JOIN users blocked ON blocked.id=b.blocked_id WHERE blocker.deleted_at IS NULL AND blocked.deleted_at IS NULL AND ((b.blocker_id=$1 AND b.blocked_id=$2) OR (b.blocker_id=$2 AND b.blocked_id=$1)))
 `
 
 type HasBlockEitherDirectionParams struct {

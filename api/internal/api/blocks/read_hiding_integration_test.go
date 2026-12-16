@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
 	"github.com/pl3lee/chipin/api/internal/api/activity"
 	"github.com/pl3lee/chipin/api/internal/api/apitest"
@@ -100,7 +101,7 @@ func assertCommentReadState(t *testing.T, client *apitest.Client, expenseID, act
 	var unread activity.UnreadCountResponseBody
 	response = client.RequestJSON(t, http.MethodGet, "/v1/activity/unread-count", nil, &unread)
 	require.Equal(t, http.StatusOK, response.StatusCode)
-	require.Equal(t, wantUnread, unread.Count)
+	require.Empty(t, cmp.Diff(activity.UnreadCountResponseBody{Count: wantUnread}, unread))
 }
 
 func countCommentActivities(activities []activity.ActivityBody, actorID string) int {

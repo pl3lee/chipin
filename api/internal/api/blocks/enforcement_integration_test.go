@@ -4,6 +4,7 @@ package blocks_test
 
 import (
 	"fmt"
+	"github.com/google/go-cmp/cmp"
 	"net/http"
 	"testing"
 
@@ -115,8 +116,7 @@ func expenseInput(groupID *string, payerID string, participants ...string) expen
 func assertPersonBlocked(t *testing.T, response *http.Response, problem shared.ErrorModel) {
 	t.Helper()
 	require.Equal(t, http.StatusConflict, response.StatusCode)
-	require.Equal(t, shared.ErrorKeyPersonBlocked, problem.Key)
-	require.Equal(t, "You can't add this person.", problem.Detail)
+	require.Empty(t, cmp.Diff(shared.ErrorModel{Title: "Conflict", Status: http.StatusConflict, Detail: "You can't add this person.", Key: shared.ErrorKeyPersonBlocked}, problem))
 }
 
 func testCreateGroupWithBlockedMember(t *testing.T, a *enforcementActors) {
@@ -145,6 +145,42 @@ func testAcceptBlockedInvite(t *testing.T, a *enforcementActors) {
 	var problem shared.ErrorModel
 	response := a.a.RequestJSON(t, http.MethodPost, "/v1/invites/"+token+"/accept", map[string]any{}, &problem)
 	assertPersonBlocked(t, response, problem)
+}
+
+func TestExistingMemberCanReacceptInviteWhileBlocked(t *testing.T) {
+	a := newEnforcementActors(t, true, true)
+	groupID := uuid.New()
+	token := uuid.NewString()
+	_, err := a.server.Pool().Exec(t.Context(), `INSERT INTO groups(id,name,kind,default_currency,invite_token,created_by_user_id) VALUES($1,'Existing member','other','USD',$2,$3)`, groupID, token, a.bID)
+	require.NoError(t, err)
+	_, err = a.server.Pool().Exec(t.Context(), `INSERT INTO group_members(group_id,user_id) VALUES($1,$2),($1,$3)`, groupID, a.aID, a.bID)
+	require.NoError(t, err)
+	var got groupsapi.GroupBody
+	response := a.a.RequestJSON(t, http.MethodPost, "/v1/invites/"+token+"/accept", map[string]any{}, &got)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	var expected groupsapi.GroupBody
+	response = a.a.RequestJSON(t, http.MethodGet, "/v1/groups/"+groupID.String(), nil, &expected)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	require.Empty(t, cmp.Diff(expected, got))
+}
+
+func TestDeletedBlockedMemberDoesNotRefuseInviteJoin(t *testing.T) {
+	a := newEnforcementActors(t, true, true)
+	groupID := uuid.New()
+	token := uuid.NewString()
+	_, err := a.server.Pool().Exec(t.Context(), `INSERT INTO groups(id,name,kind,default_currency,invite_token,created_by_user_id) VALUES($1,'Deleted member','other','USD',$2,$3)`, groupID, token, a.bID)
+	require.NoError(t, err)
+	_, err = a.server.Pool().Exec(t.Context(), `INSERT INTO group_members(group_id,user_id) VALUES($1,$2)`, groupID, a.bID)
+	require.NoError(t, err)
+	_, err = a.server.Pool().Exec(t.Context(), `UPDATE users SET deleted_at=NOW() WHERE id=$1`, a.bID)
+	require.NoError(t, err)
+	var got groupsapi.GroupBody
+	response := a.a.RequestJSON(t, http.MethodPost, "/v1/invites/"+token+"/accept", map[string]any{}, &got)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	var expected groupsapi.GroupBody
+	response = a.a.RequestJSON(t, http.MethodGet, "/v1/groups/"+groupID.String(), nil, &expected)
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	require.Empty(t, cmp.Diff(expected, got))
 }
 
 func testAddBlockedFriend(t *testing.T, a *enforcementActors) {

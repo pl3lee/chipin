@@ -47,27 +47,30 @@ func (q *Queries) CreateContentReport(ctx context.Context, arg CreateContentRepo
 	return i, err
 }
 
-const getReportCommentSnapshot = `-- name: GetReportCommentSnapshot :one
-SELECT c.user_id AS reported_person_id, c.body AS snapshot
-FROM expense_comments c JOIN expenses e ON e.id = c.expense_id
-WHERE c.id = $1 AND c.deleted_at IS NULL AND (
-  e.group_id IS NULL AND (EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id=e.id AND p.user_id=$2) OR EXISTS (SELECT 1 FROM expense_shares s WHERE s.expense_id=e.id AND s.user_id=$2))
-  OR e.group_id IS NOT NULL AND EXISTS (SELECT 1 FROM group_members m WHERE m.group_id=e.group_id AND m.user_id=$2 AND m.removed_at IS NULL)
-)
+const getReportCommentExpenseID = `-- name: GetReportCommentExpenseID :one
+SELECT expense_id FROM expense_comments WHERE id=$1 AND deleted_at IS NULL
 `
 
-type GetReportCommentSnapshotParams struct {
-	ID     pgtype.UUID `json:"id"`
-	UserID pgtype.UUID `json:"user_id"`
+func (q *Queries) GetReportCommentExpenseID(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getReportCommentExpenseID, id)
+	var expense_id pgtype.UUID
+	err := row.Scan(&expense_id)
+	return expense_id, err
 }
+
+const getReportCommentSnapshot = `-- name: GetReportCommentSnapshot :one
+SELECT c.user_id AS reported_person_id, c.body AS snapshot
+FROM expense_comments c
+WHERE c.id = $1 AND c.deleted_at IS NULL
+`
 
 type GetReportCommentSnapshotRow struct {
 	ReportedPersonID pgtype.UUID `json:"reported_person_id"`
 	Snapshot         string      `json:"snapshot"`
 }
 
-func (q *Queries) GetReportCommentSnapshot(ctx context.Context, arg GetReportCommentSnapshotParams) (GetReportCommentSnapshotRow, error) {
-	row := q.db.QueryRow(ctx, getReportCommentSnapshot, arg.ID, arg.UserID)
+func (q *Queries) GetReportCommentSnapshot(ctx context.Context, id pgtype.UUID) (GetReportCommentSnapshotRow, error) {
+	row := q.db.QueryRow(ctx, getReportCommentSnapshot, id)
 	var i GetReportCommentSnapshotRow
 	err := row.Scan(&i.ReportedPersonID, &i.Snapshot)
 	return i, err
@@ -75,21 +78,16 @@ func (q *Queries) GetReportCommentSnapshot(ctx context.Context, arg GetReportCom
 
 const getReportExpenseSnapshot = `-- name: GetReportExpenseSnapshot :one
 SELECT NULL::uuid AS reported_person_id, jsonb_build_object('description', e.description, 'notes', e.notes, 'items', COALESCE((SELECT jsonb_agg(i.name ORDER BY i.position) FROM expense_items i WHERE i.expense_id=e.id), '[]'::jsonb), 'has_receipt', e.receipt_path IS NOT NULL)::text AS snapshot
-FROM expenses e WHERE e.id=$1 AND ((e.group_id IS NOT NULL AND EXISTS (SELECT 1 FROM group_members m WHERE m.group_id=e.group_id AND m.user_id=$2 AND m.removed_at IS NULL)) OR (e.group_id IS NULL AND (EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id=e.id AND p.user_id=$2) OR EXISTS (SELECT 1 FROM expense_shares s WHERE s.expense_id=e.id AND s.user_id=$2))))
+FROM expenses e WHERE e.id=$1
 `
-
-type GetReportExpenseSnapshotParams struct {
-	ID     pgtype.UUID `json:"id"`
-	UserID pgtype.UUID `json:"user_id"`
-}
 
 type GetReportExpenseSnapshotRow struct {
 	ReportedPersonID pgtype.UUID `json:"reported_person_id"`
 	Snapshot         string      `json:"snapshot"`
 }
 
-func (q *Queries) GetReportExpenseSnapshot(ctx context.Context, arg GetReportExpenseSnapshotParams) (GetReportExpenseSnapshotRow, error) {
-	row := q.db.QueryRow(ctx, getReportExpenseSnapshot, arg.ID, arg.UserID)
+func (q *Queries) GetReportExpenseSnapshot(ctx context.Context, id pgtype.UUID) (GetReportExpenseSnapshotRow, error) {
+	row := q.db.QueryRow(ctx, getReportExpenseSnapshot, id)
 	var i GetReportExpenseSnapshotRow
 	err := row.Scan(&i.ReportedPersonID, &i.Snapshot)
 	return i, err
@@ -117,22 +115,16 @@ func (q *Queries) GetReportGroupSnapshot(ctx context.Context, arg GetReportGroup
 }
 
 const getReportPersonSnapshot = `-- name: GetReportPersonSnapshot :one
-SELECT u.id AS reported_person_id, jsonb_build_object('name',u.name,'email',u.email)::text AS snapshot FROM users u
-WHERE u.id=$1 AND u.deleted_at IS NULL AND (EXISTS (SELECT 1 FROM friendships f WHERE (f.user_low_id=LEAST($2::uuid,$1::uuid) AND f.user_high_id=GREATEST($2::uuid,$1::uuid))) OR EXISTS (SELECT 1 FROM group_members a JOIN group_members b ON a.group_id=b.group_id WHERE a.user_id=$2 AND b.user_id=$1 AND a.removed_at IS NULL AND b.removed_at IS NULL))
+SELECT u.id AS reported_person_id, jsonb_build_object('name',u.name,'email',u.email)::text AS snapshot FROM users u WHERE u.id=$1 AND u.deleted_at IS NULL
 `
-
-type GetReportPersonSnapshotParams struct {
-	ID      pgtype.UUID `json:"id"`
-	Column2 pgtype.UUID `json:"column_2"`
-}
 
 type GetReportPersonSnapshotRow struct {
 	ReportedPersonID pgtype.UUID `json:"reported_person_id"`
 	Snapshot         string      `json:"snapshot"`
 }
 
-func (q *Queries) GetReportPersonSnapshot(ctx context.Context, arg GetReportPersonSnapshotParams) (GetReportPersonSnapshotRow, error) {
-	row := q.db.QueryRow(ctx, getReportPersonSnapshot, arg.ID, arg.Column2)
+func (q *Queries) GetReportPersonSnapshot(ctx context.Context, id pgtype.UUID) (GetReportPersonSnapshotRow, error) {
+	row := q.db.QueryRow(ctx, getReportPersonSnapshot, id)
 	var i GetReportPersonSnapshotRow
 	err := row.Scan(&i.ReportedPersonID, &i.Snapshot)
 	return i, err

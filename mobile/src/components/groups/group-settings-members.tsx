@@ -422,16 +422,22 @@ export function GroupSettingsMembers({
                 )
                   ? [
                       {
-                        label: `Unblock ${actionMember.name}`,
+                        label: `Unblock ${displayName(actionMember, meId)}`,
                         onPress: () =>
-                          void unblock(actionMember.id, actionMember.name),
+                          void unblock(
+                            actionMember.id,
+                            displayName(actionMember, meId)
+                          ),
                       },
                     ]
                   : [
                       {
-                        label: `Block ${actionMember.name}`,
+                        label: `Block ${displayName(actionMember, meId)}`,
                         onPress: () =>
-                          confirmBlock(actionMember.id, actionMember.name),
+                          confirmBlock(
+                            actionMember.id,
+                            displayName(actionMember, meId)
+                          ),
                       },
                     ]),
               ]

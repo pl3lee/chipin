@@ -36,6 +36,9 @@ func (s *ReportServiceImpl) Create(ctx context.Context, in CreateInput) (domainr
 	if utf8.RuneCountInString(details) > 1000 {
 		return domainreport.Report{}, domainreport.ErrInvalid
 	}
+	if in.Kind == domainreport.KindPerson && in.TargetID == in.ReporterID {
+		return domainreport.Report{}, domainreport.ErrCannotReportSelf
+	}
 	target, err := s.repository.LoadTarget(ctx, in.Kind, in.TargetID, in.ReporterID)
 	if err != nil {
 		return domainreport.Report{}, fmt.Errorf("load report target: %w", err)

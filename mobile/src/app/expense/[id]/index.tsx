@@ -480,7 +480,7 @@ export default function ExpenseDetailScreen() {
           <ScreenHeader
             onBack={goBack}
             right={
-              expense && expense.deleted_at === null && !deletePending ? (
+              expense && (expense.deleted_at !== null || !deletePending) ? (
                 <HeaderAction
                   accessibilityLabel="More actions"
                   name="ellipsis-horizontal"
@@ -644,43 +644,53 @@ export default function ExpenseDetailScreen() {
           </View>
         ) : null}
 
-        {expense && expense.deleted_at === null ? (
+        {expense ? (
           <ActionSheet
-            actions={[
-              {
-                label: "Edit",
-                onPress: () => {
-                  if (expense.kind === "payment") {
-                    router.push(
-                      `/settle-up?paymentId=${encodeURIComponent(expense.id)}`
-                    )
-                    return
-                  }
-                  router.push(`/expense/${expense.id}/edit`)
-                },
-              },
-              ...(expense.kind !== "payment"
+            actions={
+              expense.deleted_at !== null
                 ? [
                     {
-                      label: "Duplicate",
+                      label: "Report",
                       onPress: () =>
-                        router.push(
-                          `/expense/new?duplicateOf=${encodeURIComponent(expense.id)}`
-                        ),
+                        setReportTarget({ kind: "expense", id: expense.id }),
                     },
                   ]
-                : []),
-              {
-                destructive: true,
-                label: "Delete",
-                onPress: () => confirmDelete(expense.id),
-              },
-              {
-                label: "Report",
-                onPress: () =>
-                  setReportTarget({ kind: "expense", id: expense.id }),
-              },
-            ]}
+                : [
+                    {
+                      label: "Edit",
+                      onPress: () => {
+                        if (expense.kind === "payment") {
+                          router.push(
+                            `/settle-up?paymentId=${encodeURIComponent(expense.id)}`
+                          )
+                          return
+                        }
+                        router.push(`/expense/${expense.id}/edit`)
+                      },
+                    },
+                    ...(expense.kind !== "payment"
+                      ? [
+                          {
+                            label: "Duplicate",
+                            onPress: () =>
+                              router.push(
+                                `/expense/new?duplicateOf=${encodeURIComponent(expense.id)}`
+                              ),
+                          },
+                        ]
+                      : []),
+                    {
+                      destructive: true,
+                      label: "Delete",
+                      onPress: () => confirmDelete(expense.id),
+                    },
+                    {
+                      label: "Report",
+                      onPress: () =>
+                        setReportTarget({ kind: "expense", id: expense.id }),
+                    },
+                  ]
+            }
             onClose={() => setMenuOpen(false)}
             visible={menuOpen}
           />
@@ -699,14 +709,18 @@ export default function ExpenseDetailScreen() {
                         name: displayName(commentMenu.author, meId),
                       }),
                   },
-                  {
-                    label: `Block ${displayName(commentMenu.author, meId)}`,
-                    onPress: () =>
-                      confirmBlock(
-                        commentMenu.author.id,
-                        displayName(commentMenu.author, meId)
-                      ),
-                  },
+                  ...(!commentMenu.author.is_deleted
+                    ? [
+                        {
+                          label: `Block ${displayName(commentMenu.author, meId)}`,
+                          onPress: () =>
+                            confirmBlock(
+                              commentMenu.author.id,
+                              displayName(commentMenu.author, meId)
+                            ),
+                        },
+                      ]
+                    : []),
                 ]
               : []
           }
