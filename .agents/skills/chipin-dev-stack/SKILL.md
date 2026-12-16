@@ -16,6 +16,7 @@ Ports, variables and the full behaviour are in [`README.md`](../../../README.md)
 phone" section of [`mobile/README.md`](../../../mobile/README.md) and [`e2e/README.md`](../../../e2e/README.md).
 `scripts/dev-phone.sh` is the source of truth for the dev stack: read it rather than trusting a
 summary.
+Email sign-in codes from the dev stack arrive in Mailpit at <http://localhost:18025>.
 
 ## Start it detached
 

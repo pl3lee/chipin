@@ -275,6 +275,10 @@ log "starting PostgreSQL and Redis"
 (cd "$ROOT_DIR/api" && docker compose up -d --wait) > "$LOG_DIR/datastores.log" 2>&1 ||
 	fail "docker compose could not start PostgreSQL and Redis" "$LOG_DIR/datastores.log"
 
+if [ -z "${SMTP_HOST:-}" ]; then
+	export SMTP_HOST=localhost SMTP_PORT=11025 SMTP_TLS=none EMAIL_FROM='ChipIn <signin@chipin.local>'
+fi
+
 log "using the database $DATABASE_NAME"
 if [ -z "$(cd "$ROOT_DIR/api" && docker compose exec -T postgres psql -U chipin -d chipin -tAc \
 	"SELECT 1 FROM pg_database WHERE datname = '$DATABASE_NAME'" 2>>"$LOG_DIR/database.log")" ]; then
