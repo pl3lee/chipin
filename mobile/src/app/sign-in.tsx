@@ -144,6 +144,14 @@ export default function SignInScreen() {
             loading={busy}
             onPress={() => void run(actions.continueLocal)}
           />
+          {showEmail ? (
+            <ProviderButton
+              busy={busy}
+              icon="mail-outline"
+              label="Continue with email"
+              onPress={() => router.push("/email-sign-in")}
+            />
+          ) : null}
         </View>
       ) : session.signIn === "google" ? (
         <View style={{ gap: 12 }}>

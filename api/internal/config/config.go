@@ -308,8 +308,6 @@ func (c Config) ReviewAccountConfigured() bool {
 	return c.ReviewAccountEmail != "" && c.ReviewAccountCode != ""
 }
 
-// parseReviewAccount reads the App Review sign-in settings: both unset leaves
-// the feature off, and one alone, a bad address or a weak hash is an error.
 func parseReviewAccount(rawEmail string, rawCode string) (string, string, error) {
 	email := strings.TrimSpace(strings.ToLower(rawEmail))
 	code := strings.TrimSpace(rawCode)

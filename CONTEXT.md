@@ -18,8 +18,8 @@ call, and a person who leaves it early meets it again on the next launch.
 _Avoid_: onboarding wizard, tutorial, welcome tour
 
 **Sign-in Provider**:
-The account a person proves who they are with: Google, Apple, an email address proved with a
-**Sign-in Code**, or the server's **Review Account**.
+The account a person proves who they are with: Google, Apple, or an email address proved with a
+**Sign-in Code**.
 A server offers the providers it has credentials for, and an identity is keyed by the provider's
 own subject.
 _Avoid_: login method, OAuth flow (in UI copy)
@@ -41,8 +41,8 @@ _Avoid_: OTP, magic code, one-time password, verification code (in UI copy)
 The one person an App Review reviewer signs in to, so they can open the app without Google, Apple
 or a mailbox. They use email sign-in with the server's review address and its fixed six-digit code;
 no mail is sent. Its identity is `(review, app-review)`: the code signs in that one person and never
-claims a placeholder by email, and a Google, Apple or email sign-in with the same address finds
-another person. It is not a sign-in provider and never appears in `auth_providers`.
+claims a placeholder by email. The email sign-in routes reserve the review address for it, and a
+Google or Apple sign-in with the same address finds its own person. It is not a sign-in provider and never appears in `auth_providers`.
 _Avoid_: test user, demo account, admin account
 
 **Placeholder**:

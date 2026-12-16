@@ -547,9 +547,9 @@ provider: `auth_providers` never names it.
 - `POST /v1/auth/email/verify` with the review address checks the code against
   `REVIEW_ACCOUNT_CODE` in constant time instead of against Redis. A match is a session for the
   identity `(provider "review", subject "app-review")`, never for whoever owns the address: it
-  creates no person, and a Google, Apple or email sign-in with the same address finds its own
-  person. If another person owns the address, or the review person is deleted, the sign-in is
-  refused as a wrong code; seeding re-creates the person. `signup_closed` never applies to it.
+  creates no person. The email sign-in routes reserve the review address, so it never gets a mailed
+  code; a Google or Apple sign-in with the same address finds its own person. If another person
+  owns the address, or the review person is deleted, the sign-in is refused as a wrong code; seeding re-creates the person. `signup_closed` never applies to it.
 - The code is compared after removing spaces and hyphens, as for any address. A wrong code is
   401 `invalid_code`. An ordinary address with no live code answers 410 instead, so a caller can
   tell the review address apart; pick an address that is hard to guess. Ten wrong codes inside

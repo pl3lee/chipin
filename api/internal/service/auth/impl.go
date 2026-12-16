@@ -37,7 +37,7 @@ type AuthServiceImpl struct {
 	analytics         domainanalytics.Recorder
 	now               func() time.Time
 	emailCodes        EmailSignInCodes
-	reviewSignIn      ReviewSignIn
+	reviewSignIn      *ReviewSignInServiceImpl
 }
 
 func (s *AuthServiceImpl) StartEmailSignIn(ctx context.Context, rawAddress string) error {
@@ -76,7 +76,7 @@ func NewAuthService(
 	signupPolicy domainuser.SignupPolicy,
 	sessionTTL time.Duration,
 	analytics domainanalytics.Recorder,
-	emailCodes EmailSignInCodes, reviewSignIn ReviewSignIn) *AuthServiceImpl {
+	emailCodes EmailSignInCodes, reviewSignIn *ReviewSignInServiceImpl) *AuthServiceImpl {
 	return &AuthServiceImpl{
 		userRepository:    userRepository,
 		oauthRepository:   oauthRepository,

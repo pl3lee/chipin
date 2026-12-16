@@ -100,7 +100,10 @@ stop_previous() {
 stop_mailpit() {
 	case "$(uname -s)" in
 		Linux)
-			docker rm -fv "$MAILPIT_CONTAINER" >/dev/null 2>&1 || true
+			if [ -f "$RUN_DIR/mailpit.container" ]; then
+				docker rm -fv "$(cat "$RUN_DIR/mailpit.container")" >/dev/null 2>&1 || true
+				rm -f "$RUN_DIR/mailpit.container"
+			fi
 			;;
 		Darwin)
 			if [ -f "$RUN_DIR/mailpit.pid" ]; then
@@ -120,6 +123,7 @@ start_mailpit() {
 				-p "127.0.0.1:${MAILPIT_HTTP_PORT}:8025" \
 				axllent/mailpit:v1.27.0 >>"$LOG_DIR/mailpit.log" 2>&1 ||
 				fail "could not start Mailpit" "$LOG_DIR/mailpit.log"
+			printf '%s\n' "$MAILPIT_CONTAINER" > "$RUN_DIR/mailpit.container"
 			;;
 		Darwin)
 			if ! command -v mailpit >/dev/null 2>&1; then
@@ -314,7 +318,7 @@ log "starting PostgreSQL and Redis"
 MAILPIT_READY=""
 if [ -z "${SMTP_HOST:-}" ]; then
 	start_mailpit
-	export SMTP_HOST=localhost SMTP_PORT="$MAILPIT_SMTP_PORT" SMTP_TLS=none EMAIL_FROM='ChipIn <signin@chipin.local>'
+	export SMTP_HOST=localhost SMTP_PORT="$MAILPIT_SMTP_PORT" SMTP_TLS=none SMTP_USERNAME= SMTP_PASSWORD= EMAIL_FROM='ChipIn <signin@chipin.local>'
 	MAILPIT_READY="  Mailpit              http://localhost:$MAILPIT_HTTP_PORT"
 fi
 
