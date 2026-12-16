@@ -13,7 +13,6 @@ import (
 
 	"github.com/joho/godotenv"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
-	"golang.org/x/crypto/bcrypt"
 )
 
 type Config struct {
@@ -60,19 +59,19 @@ type Config struct {
 	TelemetryRelease     string
 	// PushNotifications turns the dispatcher on; PUSH_NOTIFICATIONS=off leaves
 	// the pending rows to be skipped as stale.
-	PushNotifications         bool
-	ExpoPushURL               string
-	ExpoAccessToken           string
-	SignupMode                domainuser.SignupMode
-	SignupAllowedEmails       domainuser.SignupAllowlist
-	ReviewAccountEmail        string
-	ReviewAccountPasswordHash string
-	SMTPHost                  string
-	SMTPPort                  int
-	SMTPTLS                   SMTPTLSMode
-	SMTPUsername              string
-	SMTPPassword              string
-	EmailFrom                 string
+	PushNotifications   bool
+	ExpoPushURL         string
+	ExpoAccessToken     string
+	SignupMode          domainuser.SignupMode
+	SignupAllowedEmails domainuser.SignupAllowlist
+	ReviewAccountEmail  string
+	ReviewAccountCode   string
+	SMTPHost            string
+	SMTPPort            int
+	SMTPTLS             SMTPTLSMode
+	SMTPUsername        string
+	SMTPPassword        string
+	EmailFrom           string
 }
 
 type SMTPTLSMode string
@@ -83,16 +82,20 @@ const (
 	SMTPTLSModeNone     SMTPTLSMode = "none"
 )
 
-// reviewAccountMinBcryptCost is the weakest password hash the App Review
-// sign-in accepts.
-const reviewAccountMinBcryptCost = 12
-
 func Load() (Config, error) {
 	_ = godotenv.Load()
 
 	emailConfig, err := loadEmailConfig()
 	if err != nil {
 		return Config{}, err
+	}
+	googleClientID := getEnv("GOOGLE_CLIENT_ID", "")
+	googleClientSecret := getEnv("GOOGLE_CLIENT_SECRET", "")
+	if (googleClientID == "") != (googleClientSecret == "") {
+		if googleClientID == "" {
+			return Config{}, fmt.Errorf("GOOGLE_CLIENT_ID is required when GOOGLE_CLIENT_SECRET is set")
+		}
+		return Config{}, fmt.Errorf("GOOGLE_CLIENT_SECRET is required when GOOGLE_CLIENT_ID is set")
 	}
 
 	// A personal PostHog key in the public project-token setting would leak a
@@ -157,9 +160,9 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("REPORT_WEBHOOK_URL must be an http or https URL")
 	}
 
-	reviewAccountEmail, reviewAccountPasswordHash, err := parseReviewAccount(
+	reviewAccountEmail, reviewAccountCode, err := parseReviewAccount(
 		getEnv("REVIEW_ACCOUNT_EMAIL", ""),
-		getEnv("REVIEW_ACCOUNT_PASSWORD_HASH", ""),
+		getEnv("REVIEW_ACCOUNT_CODE", ""),
 	)
 	if err != nil {
 		return Config{}, err
@@ -188,7 +191,7 @@ func Load() (Config, error) {
 		)
 	}
 
-	return Config{
+	cfg := Config{
 		AppEnv:                    appEnv,
 		AppAddr:                   getEnv("APP_ADDR", ":8080"),
 		PublicAppOrigin:           getEnv("PUBLIC_APP_ORIGIN", ""),
@@ -196,52 +199,59 @@ func Load() (Config, error) {
 		RedisAddr:                 getEnv("REDIS_ADDR", "localhost:63799"),
 		RedisPass:                 getEnv("REDIS_PASSWORD", ""),
 		SessionTTL:                sessionTTL,
-		GoogleClientID:            getEnv("GOOGLE_CLIENT_ID", ""),
-		GoogleClientSecret:        getEnv("GOOGLE_CLIENT_SECRET", ""),
+		GoogleClientID:            googleClientID,
+		GoogleClientSecret:        googleClientSecret,
 		GoogleRedirectURL:         getEnv("GOOGLE_REDIRECT_URL", "http://localhost:8080/v1/auth/google/callback"),
 		GoogleAuthSuccessRedirect: getEnv("GOOGLE_AUTH_SUCCESS_REDIRECT", "http://localhost:5173/auth/callback"),
 		GoogleAuthFailureRedirect: getEnv("GOOGLE_AUTH_FAILURE_REDIRECT", "http://localhost:5173/auth/callback"),
 		// Sign in with Apple stays off unless the team, key, private key,
 		// services ID and return URL are all set; the bundle ID is the app's.
-		AppleBaseURL:              getEnv("APPLE_BASE_URL", "https://appleid.apple.com"),
-		AppleBundleID:             getEnv("APPLE_BUNDLE_ID", "app.chipin.mobile"),
-		AppleKeyID:                getEnv("APPLE_KEY_ID", ""),
-		ApplePrivateKey:           readApplePrivateKey(),
-		AppleRedirectURL:          getEnv("APPLE_REDIRECT_URL", ""),
-		AppleServicesID:           getEnv("APPLE_SERVICES_ID", ""),
-		AppleTeamID:               getEnv("APPLE_TEAM_ID", ""),
-		UploadDir:                 getEnv("UPLOAD_DIR", "./data/uploads"),
-		FXBaseURL:                 getEnv("FX_BASE_URL", "https://api.frankfurter.dev"),
-		ReportWebhookURL:          reportWebhookURL,
-		FXFallbackBaseURLs:        fxFallbackBaseURLs,
-		OAuthAccessTokenTTL:       oauthAccessTokenTTL,
-		OAuthRefreshTokenTTL:      oauthRefreshTokenTTL,
-		E2EAuthSecret:             getEnv("E2E_AUTH_SECRET", ""),
-		LocalAuthBypass:           localAuthBypass,
-		OtelEnabled:               otelEnabled,
-		PostHogProjectToken:       strings.TrimSpace(getEnv("POSTHOG_PROJECT_TOKEN", "")),
-		PostHogHost:               getEnv("POSTHOG_HOST", defaultPostHogHost),
-		TelemetryProvider:         telemetry.provider,
-		TelemetryEvents:           telemetry.events,
-		TelemetryErrors:           telemetry.errors,
-		TelemetryLogs:             telemetry.logs,
-		TelemetryReplayRate:       telemetry.replayRate,
-		TelemetryEnvironment:      telemetry.environment,
-		TelemetryRelease:          telemetry.release,
-		PushNotifications:         pushNotifications,
-		ExpoPushURL:               getEnv("EXPO_PUSH_URL", ""),
-		ExpoAccessToken:           getEnv("EXPO_ACCESS_TOKEN", ""),
-		SignupMode:                signupMode,
-		SignupAllowedEmails:       signupAllowedEmails,
-		ReviewAccountEmail:        reviewAccountEmail,
-		ReviewAccountPasswordHash: reviewAccountPasswordHash,
-		SMTPHost:                  emailConfig.host,
-		SMTPPort:                  emailConfig.port,
-		SMTPTLS:                   emailConfig.tls,
-		SMTPUsername:              emailConfig.username,
-		SMTPPassword:              emailConfig.password,
-		EmailFrom:                 emailConfig.from,
-	}, nil
+		AppleBaseURL:         getEnv("APPLE_BASE_URL", "https://appleid.apple.com"),
+		AppleBundleID:        getEnv("APPLE_BUNDLE_ID", "app.chipin.mobile"),
+		AppleKeyID:           getEnv("APPLE_KEY_ID", ""),
+		ApplePrivateKey:      readApplePrivateKey(),
+		AppleRedirectURL:     getEnv("APPLE_REDIRECT_URL", ""),
+		AppleServicesID:      getEnv("APPLE_SERVICES_ID", ""),
+		AppleTeamID:          getEnv("APPLE_TEAM_ID", ""),
+		UploadDir:            getEnv("UPLOAD_DIR", "./data/uploads"),
+		FXBaseURL:            getEnv("FX_BASE_URL", "https://api.frankfurter.dev"),
+		ReportWebhookURL:     reportWebhookURL,
+		FXFallbackBaseURLs:   fxFallbackBaseURLs,
+		OAuthAccessTokenTTL:  oauthAccessTokenTTL,
+		OAuthRefreshTokenTTL: oauthRefreshTokenTTL,
+		E2EAuthSecret:        getEnv("E2E_AUTH_SECRET", ""),
+		LocalAuthBypass:      localAuthBypass,
+		OtelEnabled:          otelEnabled,
+		PostHogProjectToken:  strings.TrimSpace(getEnv("POSTHOG_PROJECT_TOKEN", "")),
+		PostHogHost:          getEnv("POSTHOG_HOST", defaultPostHogHost),
+		TelemetryProvider:    telemetry.provider,
+		TelemetryEvents:      telemetry.events,
+		TelemetryErrors:      telemetry.errors,
+		TelemetryLogs:        telemetry.logs,
+		TelemetryReplayRate:  telemetry.replayRate,
+		TelemetryEnvironment: telemetry.environment,
+		TelemetryRelease:     telemetry.release,
+		PushNotifications:    pushNotifications,
+		ExpoPushURL:          getEnv("EXPO_PUSH_URL", ""),
+		ExpoAccessToken:      getEnv("EXPO_ACCESS_TOKEN", ""),
+		SignupMode:           signupMode,
+		SignupAllowedEmails:  signupAllowedEmails,
+		ReviewAccountEmail:   reviewAccountEmail,
+		ReviewAccountCode:    reviewAccountCode,
+		SMTPHost:             emailConfig.host,
+		SMTPPort:             emailConfig.port,
+		SMTPTLS:              emailConfig.tls,
+		SMTPUsername:         emailConfig.username,
+		SMTPPassword:         emailConfig.password,
+		EmailFrom:            emailConfig.from,
+	}
+	if cfg.ReviewAccountConfigured() && !cfg.EmailConfigured() {
+		return Config{}, fmt.Errorf("REVIEW_ACCOUNT_EMAIL needs email sign-in: set SMTP_HOST")
+	}
+	if !cfg.LocalAuthBypass && !cfg.GoogleConfigured() && !appleConfigured(cfg) && !cfg.EmailConfigured() {
+		return Config{}, fmt.Errorf("no sign-in method: set Google, Apple or SMTP settings")
+	}
+	return cfg, nil
 }
 
 type emailConfig struct {
@@ -286,40 +296,40 @@ func loadEmailConfig() (emailConfig, error) {
 
 func (c Config) EmailConfigured() bool { return c.SMTPHost != "" }
 
+func (c Config) GoogleConfigured() bool { return c.GoogleClientID != "" && c.GoogleClientSecret != "" }
+
+func appleConfigured(c Config) bool {
+	return strings.TrimSpace(c.AppleKeyID) != "" && strings.TrimSpace(c.ApplePrivateKey) != "" && strings.TrimSpace(c.AppleRedirectURL) != "" && strings.TrimSpace(c.AppleServicesID) != "" && strings.TrimSpace(c.AppleTeamID) != ""
+}
+
 // ReviewAccountConfigured reports whether this server offers the App Review
 // sign-in. Both settings are needed together.
 func (c Config) ReviewAccountConfigured() bool {
-	return c.ReviewAccountEmail != "" && c.ReviewAccountPasswordHash != ""
+	return c.ReviewAccountEmail != "" && c.ReviewAccountCode != ""
 }
 
 // parseReviewAccount reads the App Review sign-in settings: both unset leaves
 // the feature off, and one alone, a bad address or a weak hash is an error.
-func parseReviewAccount(rawEmail string, rawHash string) (string, string, error) {
+func parseReviewAccount(rawEmail string, rawCode string) (string, string, error) {
 	email := strings.TrimSpace(strings.ToLower(rawEmail))
-	hash := strings.TrimSpace(rawHash)
+	code := strings.TrimSpace(rawCode)
 
 	switch {
-	case email == "" && hash == "":
+	case email == "" && code == "":
 		return "", "", nil
-	case email == "":
-		return "", "", fmt.Errorf("REVIEW_ACCOUNT_EMAIL is required when REVIEW_ACCOUNT_PASSWORD_HASH is set")
-	case hash == "":
-		return "", "", fmt.Errorf("REVIEW_ACCOUNT_PASSWORD_HASH is required when REVIEW_ACCOUNT_EMAIL is set")
+	case email == "" || code == "":
+		return "", "", fmt.Errorf("REVIEW_ACCOUNT_EMAIL and REVIEW_ACCOUNT_CODE must be set together")
 	}
 
 	if !isEmailAddress(email) {
 		return "", "", fmt.Errorf("REVIEW_ACCOUNT_EMAIL must be an email address")
 	}
 
-	cost, err := bcrypt.Cost([]byte(hash))
-	if err != nil {
-		return "", "", fmt.Errorf("REVIEW_ACCOUNT_PASSWORD_HASH must be a bcrypt hash: %w", err)
-	}
-	if cost < reviewAccountMinBcryptCost {
-		return "", "", fmt.Errorf("REVIEW_ACCOUNT_PASSWORD_HASH must use a bcrypt cost of at least %d", reviewAccountMinBcryptCost)
+	if len(code) != 6 || strings.Trim(code, "0123456789") != "" {
+		return "", "", fmt.Errorf("REVIEW_ACCOUNT_CODE must be six digits")
 	}
 
-	return email, hash, nil
+	return email, code, nil
 }
 
 // isEmailAddress accepts a bare address a person can be mailed at: no display

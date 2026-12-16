@@ -9,8 +9,11 @@ API_PORT="${DEV_API_PORT:-8080}"
 WEB_PORT="${DEV_WEB_PORT:-5173}"
 METRO_PORT="${DEV_METRO_PORT:-8081}"
 FRIEND_EMAIL="${DEV_FRIEND_EMAIL:-friend@chipin.local}"
-FRIEND_PASSWORD="${DEV_FRIEND_PASSWORD:-chipin-friend}"
+FRIEND_CODE="${DEV_FRIEND_CODE:-424242}"
 FRIEND_CLAIMS="${DEV_FRIEND_CLAIMS:-Priya Nair}"
+MAILPIT_CONTAINER=chipin-dev-mailpit
+MAILPIT_SMTP_PORT=11125
+MAILPIT_HTTP_PORT=18125
 
 log() {
 	printf '[dev-phone] %s\n' "$*" >&2
@@ -39,7 +42,7 @@ environment:
   DEV_WEB_PORT         web dev server port, default 5173
   DEV_METRO_PORT       Metro port, default 8081
   DEV_FRIEND_EMAIL     second user's email, default friend@chipin.local
-  DEV_FRIEND_PASSWORD  second user's password, default chipin-friend
+  DEV_FRIEND_CODE      second user's email sign-in code, default 424242
   DEV_FRIEND_CLAIMS    name of the placeholder the second user claims, default Priya Nair
 EOF
 }
@@ -89,6 +92,45 @@ stop_previous() {
 	fi
 	stop_process api
 	stop_process web
+	stop_mailpit
+}
+
+stop_mailpit() {
+	case "$(uname -s)" in
+		Linux)
+			docker rm -fv "$MAILPIT_CONTAINER" >/dev/null 2>&1 || true
+			;;
+		Darwin)
+			if [ -f "$RUN_DIR/mailpit.pid" ]; then
+				kill -TERM "$(cat "$RUN_DIR/mailpit.pid")" 2>/dev/null || true
+				rm -f "$RUN_DIR/mailpit.pid"
+			fi
+			;;
+	esac
+}
+
+start_mailpit() {
+	case "$(uname -s)" in
+		Linux)
+			docker rm -fv "$MAILPIT_CONTAINER" >/dev/null 2>&1 || true
+			docker run -d --name "$MAILPIT_CONTAINER" \
+				-p "127.0.0.1:${MAILPIT_SMTP_PORT}:1025" \
+				-p "127.0.0.1:${MAILPIT_HTTP_PORT}:8025" \
+				axllent/mailpit:v1.27.0 >>"$LOG_DIR/mailpit.log" 2>&1 ||
+				fail "could not start Mailpit" "$LOG_DIR/mailpit.log"
+			;;
+		Darwin)
+			if ! command -v mailpit >/dev/null 2>&1; then
+				HOMEBREW_NO_AUTO_UPDATE=1 brew install mailpit >"$LOG_DIR/mailpit-install.log" 2>&1 ||
+					fail "brew install mailpit failed" "$LOG_DIR/mailpit-install.log"
+			fi
+			mailpit --smtp "127.0.0.1:${MAILPIT_SMTP_PORT}" \
+				--listen "127.0.0.1:${MAILPIT_HTTP_PORT}" \
+				--database "$RUN_DIR/mailpit.db" >>"$LOG_DIR/mailpit.log" 2>&1 &
+			printf '%s\n' "$!" > "$RUN_DIR/mailpit.pid"
+			;;
+		*) fail "unsupported platform: $(uname -s)" ;;
+	esac
 }
 
 cleanup() {
@@ -210,14 +252,6 @@ wait_for_url() {
 	done
 }
 
-password_hash() {
-	local line
-	line="$(printf '%s\n' "$FRIEND_PASSWORD" | (cd "$ROOT_DIR/api" && go run ./cmd/review-account hash))" ||
-		fail "hashing the friend's password failed"
-	line="${line#REVIEW_ACCOUNT_PASSWORD_HASH=\'}"
-	printf '%s' "${line%\'}"
-}
-
 PLATFORM=""
 for argument in "$@"; do
 	case "$argument" in
@@ -275,8 +309,10 @@ log "starting PostgreSQL and Redis"
 (cd "$ROOT_DIR/api" && docker compose up -d --wait) > "$LOG_DIR/datastores.log" 2>&1 ||
 	fail "docker compose could not start PostgreSQL and Redis" "$LOG_DIR/datastores.log"
 
+start_mailpit
+
 if [ -z "${SMTP_HOST:-}" ]; then
-	export SMTP_HOST=localhost SMTP_PORT=11025 SMTP_TLS=none EMAIL_FROM='ChipIn <signin@chipin.local>'
+	export SMTP_HOST=localhost SMTP_PORT="$MAILPIT_SMTP_PORT" SMTP_TLS=none EMAIL_FROM='ChipIn <signin@chipin.local>'
 fi
 
 log "using the database $DATABASE_NAME"
@@ -297,10 +333,9 @@ log "running migrations and the seed"
 (cd "$ROOT_DIR/api" && make migrate-up && make seed) > "$LOG_DIR/seed.log" 2>&1 ||
 	fail "migrations or the seed failed" "$LOG_DIR/seed.log"
 
-FRIEND_HASH="$(password_hash)"
 export LOCAL_AUTH_BYPASS=true
 export REVIEW_ACCOUNT_EMAIL="$FRIEND_EMAIL"
-export REVIEW_ACCOUNT_PASSWORD_HASH="$FRIEND_HASH"
+export REVIEW_ACCOUNT_CODE="$FRIEND_CODE"
 
 # Job control gives each background job its own process group, so stopping a
 # job also stops air's API child and the Vite workers.
@@ -325,8 +360,8 @@ wait_for_url "$API_URL/v1/server" API "$LOG_DIR/api.log" "$API_PID"
 wait_for_url "http://127.0.0.1:$WEB_PORT/v1/server" "web dev server" "$LOG_DIR/web.log" "$WEB_PID"
 
 log "signing in the second user and joining them to a group with you"
-FRIEND_READY="  Second user          $FRIEND_EMAIL / $FRIEND_PASSWORD   (\"App Review sign-in\" link)"
-if ! node "$ROOT_DIR/scripts/dev-friend.mjs" "$API_URL" "$FRIEND_EMAIL" "$FRIEND_PASSWORD" "$FRIEND_CLAIMS" \
+FRIEND_READY="  Second user          $FRIEND_EMAIL, code $FRIEND_CODE   (Continue with email)"
+if ! REVIEW_ACCOUNT_CODE="$FRIEND_CODE" node "$ROOT_DIR/scripts/dev-friend.mjs" "$API_URL" "$FRIEND_EMAIL" "$FRIEND_CLAIMS" \
 	"$ROOT_DIR/api" > "$LOG_DIR/friend.log" 2>&1; then
 	FRIEND_READY="  Second user          unavailable, see $LOG_DIR/friend.log"
 	log "warning: the second user is unavailable; read $LOG_DIR/friend.log, check DEV_FRIEND_CLAIMS, and run DATABASE_URL='$DATABASE_URL' make -C api seed-reset to rebuild Dev User's groups"
@@ -345,6 +380,7 @@ cat >&2 <<EOF
   Web on this computer http://localhost:$WEB_PORT   (signed in as Dev User)
   You                  Dev User, no sign-in
 $FRIEND_READY
+  Mailpit              http://localhost:$MAILPIT_HTTP_PORT
   Database             $DATABASE_NAME
   Logs                 $LOG_DIR
 $APP_READY

@@ -1,8 +1,7 @@
 // Command review-account administers the one App Review person a server
-// started with REVIEW_ACCOUNT_EMAIL and REVIEW_ACCOUNT_PASSWORD_HASH lets in
-// with a password.
+// started with REVIEW_ACCOUNT_EMAIL and REVIEW_ACCOUNT_CODE lets in with a
+// fixed sign-in code through email sign-in.
 //
-//	review-account hash < password.txt   print the bcrypt hash to set as the setting
 //	review-account seed                  make the person, if absent, and its sample data
 //	review-account reset [--yes]         print what a reset deletes, and delete it with --yes
 //
@@ -15,10 +14,8 @@ import (
 	"flag"
 	"fmt"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
-	"io"
 	"log"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -43,14 +40,7 @@ import (
 	expenseservice "github.com/pl3lee/chipin/api/internal/service/expense"
 	groupservice "github.com/pl3lee/chipin/api/internal/service/group"
 	"github.com/redis/go-redis/v9"
-	"golang.org/x/crypto/bcrypt"
 )
-
-// bcryptCost is what the API refuses below.
-const bcryptCost = 12
-
-// maxPasswordBytes is bcrypt's own input limit.
-const maxPasswordBytes = 72
 
 func main() {
 	if len(os.Args) < 2 {
@@ -59,8 +49,6 @@ func main() {
 	}
 
 	switch os.Args[1] {
-	case "hash":
-		runHash()
 	case "seed":
 		runSeed(os.Args[2:])
 	case "reset":
@@ -73,47 +61,9 @@ func main() {
 
 func usage() {
 	fmt.Fprint(os.Stderr, `usage:
-  review-account hash < password          print the line for an env_file: REVIEW_ACCOUNT_PASSWORD_HASH='<bcrypt hash>'
   review-account seed                     make the review person, if absent, and its sample data
   review-account reset [--yes]            print what a reset deletes, and delete it with --yes
 `)
-}
-
-func runHash() {
-	hash, err := hashPassword(os.Stdin)
-	if err != nil {
-		log.Fatalf("hash the password from stdin: %v", err)
-	}
-
-	fmt.Println(envLine(hash))
-}
-
-// envLine is the line to paste into an env_file: single-quoted, because Compose
-// reads that file as a shell file and would drop an unquoted hash's $ signs.
-func envLine(hash string) string {
-	return "REVIEW_ACCOUNT_PASSWORD_HASH='" + hash + "'"
-}
-
-func hashPassword(input io.Reader) (string, error) {
-	raw, err := io.ReadAll(io.LimitReader(input, maxPasswordBytes+2))
-	if err != nil {
-		return "", err
-	}
-
-	password := strings.TrimSuffix(strings.TrimSuffix(string(raw), "\n"), "\r")
-	if password == "" {
-		return "", errors.New("the input was empty")
-	}
-	if len(password) > maxPasswordBytes {
-		return "", fmt.Errorf("use at most %d bytes, bcrypt ignores the rest", maxPasswordBytes)
-	}
-
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcryptCost)
-	if err != nil {
-		return "", err
-	}
-
-	return string(hash), nil
 }
 
 func runSeed(args []string) {
@@ -125,7 +75,7 @@ func runSeed(args []string) {
 	ctx := context.Background()
 	cfg := mustConfig()
 	if !cfg.ReviewAccountConfigured() {
-		log.Fatal("seed needs REVIEW_ACCOUNT_EMAIL and REVIEW_ACCOUNT_PASSWORD_HASH, the same settings the API runs with")
+		log.Fatal("seed needs REVIEW_ACCOUNT_EMAIL and REVIEW_ACCOUNT_CODE, the same settings the API runs with")
 	}
 
 	pool := mustPool(ctx, cfg)

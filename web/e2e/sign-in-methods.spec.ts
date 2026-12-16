@@ -69,12 +69,21 @@ test.describe("sign-in methods", () => {
     await expect(apple).toContainText("Not connected")
     await expect(apple.getByRole("button", { name: "Connect" })).toBeVisible()
 
+    const email = rowFor(page, "Email")
+    await expect(email).toContainText("Not connected")
+    await expect(email.getByRole("button", { name: "Connect" })).toBeVisible()
+
     const methods = await devApi.signInMethods()
     expect(methods.map((method) => method.provider)).toEqual([
       "google",
       "apple",
+      "email",
     ])
-    expect(methods.map((method) => method.connected)).toEqual([true, false])
+    expect(methods.map((method) => method.connected)).toEqual([
+      true,
+      false,
+      false,
+    ])
   })
 
   test("finishes the connect for the person who started it", async ({

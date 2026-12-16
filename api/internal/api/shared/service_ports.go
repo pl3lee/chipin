@@ -17,9 +17,3 @@ type AuthService interface {
 	UpdateMe(ctx context.Context, input authservice.UpdateMeInput) (authservice.UpdateMeOutput, error)
 	CompleteOnboarding(ctx context.Context, input authservice.CompleteOnboardingInput) (authservice.CompleteOnboardingOutput, error)
 }
-
-// ReviewSignInService is the App Review password sign-in. It is separate from
-// AuthService because it never links or claims a person by address.
-type ReviewSignInService interface {
-	Login(ctx context.Context, input authservice.ReviewSignInInput) (authservice.ReviewSignInOutput, error)
-}

@@ -22,7 +22,6 @@ const APIVersion = 1
 const (
 	authProviderApple  = "apple"
 	authProviderGoogle = "google"
-	authProviderReview = "review"
 	authProviderEmail  = "email"
 )
 
@@ -165,18 +164,15 @@ func postHogDestination(cfg config.Config) (string, string) {
 // only when appleSignIn can actually run the flow, so a client hides the Apple
 // button on a server whose credentials are missing or unusable.
 func AuthProviders(cfg config.Config, appleSignIn AppleSignIn) []string {
-	providers := make([]string, 0, 4)
-	providers = append(providers, authProviderGoogle)
+	providers := make([]string, 0, 3)
+	if cfg.GoogleConfigured() {
+		providers = append(providers, authProviderGoogle)
+	}
 	if appleSignIn != nil && appleSignIn.Configured() {
 		providers = append(providers, authProviderApple)
 	}
 	if cfg.EmailConfigured() {
 		providers = append(providers, authProviderEmail)
 	}
-	// App Review is last: it is a way in for one reviewer.
-	if cfg.ReviewAccountConfigured() {
-		providers = append(providers, authProviderReview)
-	}
-
 	return providers
 }

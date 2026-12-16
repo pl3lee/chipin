@@ -57,6 +57,11 @@ type EmailSignInCodes interface {
 	Check(ctx context.Context, rawEmail, code string) (address string, err error)
 }
 
+type ReviewSignIn interface {
+	IsReviewAddress(rawEmail string) bool
+	SignIn(ctx context.Context, rawEmail, code string) (ReviewSignInOutput, error)
+}
+
 type LocalBypassUserRepository interface {
 	ResolveSignIn(ctx context.Context, input domainidentity.ResolveInput) (domainidentity.Resolved, error)
 }

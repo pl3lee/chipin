@@ -14,6 +14,9 @@ E2E_WEB_PORT="${E2E_WEB_PORT:-15173}"
 E2E_FX_PORT="${E2E_FX_PORT:-18090}"
 E2E_POSTGRES_PORT="${E2E_POSTGRES_PORT:-15442}"
 E2E_REDIS_PORT="${E2E_REDIS_PORT:-16399}"
+E2E_MAILPIT_SMTP_PORT="${E2E_MAILPIT_SMTP_PORT:-11025}"
+E2E_MAILPIT_HTTP_PORT="${E2E_MAILPIT_HTTP_PORT:-18025}"
+E2E_MAILPIT_URL="${E2E_MAILPIT_URL:-http://127.0.0.1:${E2E_MAILPIT_HTTP_PORT}}"
 E2E_POSTGRES_USER="${E2E_POSTGRES_USER:-chipin}"
 E2E_POSTGRES_PASSWORD="${E2E_POSTGRES_PASSWORD:-chipin}"
 E2E_POSTGRES_DB="${E2E_POSTGRES_DB:-chipin}"
@@ -26,11 +29,9 @@ E2E_SESSION_SECRET="${E2E_SESSION_SECRET:-chipin-e2e-session-secret}"
 E2E_AUTH_SECRET="${E2E_AUTH_SECRET:-chipin-e2e-auth-secret}"
 # The only email the invite-only API lets through without an existing account.
 E2E_INVITED_EMAIL="${E2E_INVITED_EMAIL:-invited@example.com}"
-# The App Review account. The password is a fixture, not a secret: up.sh hashes
-# it at start-up and keeps the hash, so no hash sits in the repository.
 E2E_REVIEW_EMAIL="${E2E_REVIEW_EMAIL:-review@example.com}"
-E2E_REVIEW_PASSWORD="${E2E_REVIEW_PASSWORD:-app-review-password}"
-E2E_REVIEW_PASSWORD_HASH_FILE="$RUN_DIR/review-password-hash"
+E2E_REVIEW_CODE="${E2E_REVIEW_CODE:-424242}"
+E2E_MAILPIT_CONTAINER="${E2E_MAILPIT_CONTAINER:-chipin-e2e-mailpit-${E2E_MAILPIT_SMTP_PORT}}"
 
 E2E_API_URL="http://127.0.0.1:${E2E_API_PORT}"
 E2E_INVITED_API_URL="http://127.0.0.1:${E2E_INVITED_API_PORT}"

@@ -41,7 +41,7 @@ func TestServerRoutes_InfoTelemetryPostHog(t *testing.T) {
 		Service:       "chipin",
 		APIVersion:    1,
 		SignupMode:    "open",
-		AuthProviders: []string{"google"},
+		AuthProviders: []string{},
 		Analytics: &serverapi.AnalyticsBody{
 			PostHogToken: "phc_example",
 			PostHogHost:  "https://us.i.posthog.com",
@@ -81,7 +81,7 @@ func TestServerRoutes_InfoTelemetryOTLPNeverLeaksCollectorOrSecrets(t *testing.T
 		Service:       "chipin",
 		APIVersion:    1,
 		SignupMode:    "open",
-		AuthProviders: []string{"google"},
+		AuthProviders: []string{},
 		Telemetry: serverapi.TelemetryBody{
 			Provider:    "otlp",
 			Events:      true,
@@ -142,7 +142,7 @@ func TestServerRoutes_InfoTelemetryLegacyOnlyWhenBothPostHogGatesOn(t *testing.T
 				Service:       "chipin",
 				APIVersion:    1,
 				SignupMode:    "open",
-				AuthProviders: []string{"google"},
+				AuthProviders: []string{},
 				Analytics:     test.analytics,
 				Telemetry:     test.telemetry,
 			}, body))
@@ -164,7 +164,7 @@ func TestServerRoutes_InfoTelemetryAlwaysPresentWhenOff(t *testing.T) {
 		Service:       "chipin",
 		APIVersion:    1,
 		SignupMode:    "open",
-		AuthProviders: []string{"google"},
+		AuthProviders: []string{},
 		Telemetry: serverapi.TelemetryBody{
 			Provider:    "off",
 			Environment: "local",
@@ -190,7 +190,7 @@ func TestServerRoutes_InfoTelemetryNeverExposesAnUnsafePostHogHost(t *testing.T)
 		Service:       "chipin",
 		APIVersion:    1,
 		SignupMode:    "open",
-		AuthProviders: []string{"google"},
+		AuthProviders: []string{},
 		Telemetry: serverapi.TelemetryBody{
 			Provider:    "posthog",
 			Events:      true,
@@ -227,7 +227,7 @@ func TestServerRoutes_InfoTelemetryNeverEchoesAPersonalPostHogKey(t *testing.T) 
 			Service:       "chipin",
 			APIVersion:    1,
 			SignupMode:    "open",
-			AuthProviders: []string{"google"},
+			AuthProviders: []string{},
 			Telemetry: serverapi.TelemetryBody{
 				Provider:    "posthog",
 				Events:      true,

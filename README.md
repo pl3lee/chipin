@@ -125,8 +125,11 @@ The steps below start the same stack by hand, one piece at a time.
    cp web/.env.example web/.env
    ```
 
-   Browser sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `api/.env`. For local
-   work without Google credentials, use the local auth bypass described below.
+   Google sign-in is optional: set both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in
+   `api/.env`, or leave both empty. Without them, Google is omitted and
+   `/v1/auth/google/*` answers 404. Without Google, Apple or email sign-in, the API refuses
+   to start. For local work without provider credentials, use the local auth bypass described
+   below; the bypass lifts the no-provider startup rule.
 
 4. Run the migrations and seed the demo ledger:
 

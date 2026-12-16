@@ -94,6 +94,35 @@ func newAuthHTTPHandler(cfg config.Config, authSvc sharedapi.AuthService) http.H
 		cfg.SessionTTL = time.Hour
 	}
 	return apitest.NewHumaHandler(func(api huma.API) {
-		authapi.RegisterRoutesWithConfig(api, cfg, nil, authSvc, nil, nil)
+		authapi.RegisterRoutesWithConfig(api, cfg, nil, authSvc, nil)
 	})
+}
+
+func TestGoogleRoutesReturnNotFoundWhenGoogleIsDisabled(t *testing.T) {
+	t.Parallel()
+	handler := newAuthHTTPHandler(config.Config{}, sharedapi.NewAuthServiceMock(t))
+	tests := []string{"/v1/auth/google/start", "/v1/auth/google/callback"}
+	for _, path := range tests {
+		t.Run(path, func(t *testing.T) {
+			var body struct {
+				Title  string `json:"title"`
+				Status int    `json:"status"`
+				Detail string `json:"detail"`
+				Key    string `json:"key"`
+			}
+			resp := apitest.DoJSON(t, handler, http.MethodGet, path, nil, &body)
+			require.Equal(t, http.StatusNotFound, resp.StatusCode)
+			require.Empty(t, cmp.Diff(struct {
+				Title  string
+				Status int
+				Detail string
+				Key    string
+			}{"Not Found", 404, "not found", "not_found"}, struct {
+				Title  string
+				Status int
+				Detail string
+				Key    string
+			}{body.Title, body.Status, body.Detail, body.Key}))
+		})
+	}
 }

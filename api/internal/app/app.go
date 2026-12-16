@@ -194,6 +194,10 @@ func Build(
 		}
 		emailCodesService = signincodeservice.NewSignInCodeService(emailcoderepo.NewSignInCodeRepository(redisClient), emailcoderepo.NewSendLimitRepository(redisClient), gateway)
 	}
+	reviewSignIn := authservice.NewReviewSignInService(
+		authservice.ReviewAccount{Email: cfg.ReviewAccountEmail, Code: cfg.ReviewAccountCode},
+		ratelimitgateway.NewFailureCounter(redisClient), userRepository, signInRepository, sessionRepository, cfg.SessionTTL,
+	)
 	authSvc := authservice.NewAuthService(
 		userRepository,
 		oauthRepository,
@@ -205,17 +209,7 @@ func Build(
 		cfg.SessionTTL,
 		analytics,
 		emailCodesService,
-	)
-	reviewSignIn := authservice.NewReviewSignInService(
-		authservice.ReviewAccount{
-			Email:        cfg.ReviewAccountEmail,
-			PasswordHash: cfg.ReviewAccountPasswordHash,
-		},
-		ratelimitgateway.NewFailureCounter(redisClient),
-		userRepository,
-		signInRepository,
-		sessionRepository,
-		cfg.SessionTTL,
+		reviewSignIn,
 	)
 	if cfg.ReviewAccountConfigured() {
 		slog.Info("app review sign-in enabled")
@@ -308,7 +302,6 @@ func Build(
 		BlockService:        blockService,
 		PushService:         pushService,
 		CSVService:          exchangeService,
-		ReviewSignInService: reviewSignIn,
 		SignInMethodService: signInMethodService,
 		AppleSignIn:         appleGateway,
 		LocalSession:        localSession,

@@ -422,7 +422,8 @@ events and errors use PostHog, and `null` otherwise; a legacy client then starts
   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set, `apple` when the server can run Sign in
   with Apple — its credentials present and its key usable — and `email` when it can send mail.
   Setting only one of the two Google settings refuses the start, and so does a server that would
-  offer none of the three, because nobody could sign in to it. A client shows a provider's control
+  offer none of the three, because nobody could sign in to it; the local auth bypass
+  (`LOCAL_AUTH_BYPASS=true`) lifts that rule, because it signs every request in. A client shows a provider's control
   only when the list names it and ignores a name it does not know, so a server may add a provider
   without breaking a client that predates it. Without Google the Google routes
   (`/v1/auth/google/*`) answer 404 `not_found`.

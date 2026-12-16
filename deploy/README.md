@@ -12,7 +12,8 @@ reachable only on the Compose network.
 - Docker Engine 24+ with the Compose plugin (`docker compose version`), or
   Docker Desktop.
 - About 2 GB of disk for images and build cache.
-- A Google OAuth client (see below).
+- A Google OAuth client if you want Google sign-in (see below). Configure at least one
+  sign-in method: Google, Apple or email.
 - A domain name and a Cloudflare account if you want HTTPS through a tunnel.
   Caddy serves plain HTTP on `proxy:80`; TLS is terminated in front of it.
 
@@ -30,22 +31,27 @@ credentials → OAuth client ID → Web application**.
 - Set `GOOGLE_REDIRECT_URL`, `GOOGLE_AUTH_SUCCESS_REDIRECT` and
   `GOOGLE_AUTH_FAILURE_REDIRECT` to the same host.
 
-Google is the default sign-in. People added before they sign in are placeholders and claim
-their account later. Sign in with Apple (below) is optional and needs its own Apple setup.
+Google is optional. Set both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to offer it, or
+leave both empty; setting only one refuses startup. Without those credentials, Google is
+omitted and `/v1/auth/google/*` answers 404. Without Google, Apple or email sign-in, the
+server refuses to start. People added before they sign in are placeholders and claim their
+account later. Sign in with Apple (below) is optional and needs its own Apple setup.
 
 ### Email sign-in
 
 Email sign-in works with any SMTP provider or operator-managed relay. Set `SMTP_HOST`, sender
 `EMAIL_FROM`, and the matching port and TLS mode in `.env.api`; optional SMTP credentials must
 be supplied as a pair. Configure SPF, DKIM and DMARC for the sender domain using the records
-published by your mail provider. To check delivery and alignment, sign in with an email address
-and inspect the received message headers for SPF, DKIM and DMARC results.
+published by your mail provider. DigitalOcean and some other hosts block outbound SMTP ports
+25, 465 and 587; Resend also supports port 2465 with implicit TLS (`SMTP_TLS=tls`) and port
+2587 with STARTTLS. To check delivery and alignment, sign in with an email address and inspect
+the received message headers for SPF, DKIM and DMARC results.
 
 ### Sign in with Apple (optional)
 
 The iOS app offers Sign in with Apple (App Store review rule 4.8), and the web app shows the
 same button. It stays off until every value below is set, so leave all of them empty to keep
-Google as the only way in. Each server needs its own Services ID, key and return URL.
+Apple off. Each server needs its own Services ID, key and return URL.
 
 1. In the Apple Developer portal, open the App ID `app.chipin.mobile` and enable
    **Sign In with Apple**. The app's entitlement comes from `mobile/app.config.ts`.
@@ -120,7 +126,7 @@ cp .env.web.example .env.web
 | `SESSION_TTL` | `168h` |
 | `OAUTH_ACCESS_TOKEN_TTL` | `1h` |
 | `OAUTH_REFRESH_TOKEN_TTL` | `2160h` (90 days) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the OAuth client |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | both from the OAuth client, or both empty; Google sign-in is optional |
 | `GOOGLE_REDIRECT_URL` | `https://chipin.example.com/api/auth/google/callback` |
 | `GOOGLE_AUTH_SUCCESS_REDIRECT` | `https://chipin.example.com/auth/callback` |
 | `GOOGLE_AUTH_FAILURE_REDIRECT` | `https://chipin.example.com/auth/callback` |
@@ -128,7 +134,7 @@ cp .env.web.example .env.web
 | `APPLE_SERVICES_ID` | empty, or the Services ID whose return URL is below |
 | `APPLE_REDIRECT_URL` | `https://chipin.example.com/api/auth/apple/callback` |
 | `APPLE_BUNDLE_ID` | `app.chipin.mobile` |
-| `REVIEW_ACCOUNT_EMAIL`, `REVIEW_ACCOUNT_PASSWORD_HASH` | empty (the App Review account is off without them); see section 9 |
+| `REVIEW_ACCOUNT_EMAIL`, `REVIEW_ACCOUNT_CODE` | empty (the review account is off without them); see section 9 |
 | `UPLOAD_DIR` | `/data/uploads` (the `uploads` volume) |
 | `FX_BASE_URL` | `https://api.frankfurter.dev` |
 | `FX_FALLBACK_BASE_URL` | comma-separated rate sources tried in order, `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies,https://latest.currency-api.pages.dev/v1/currencies` by default. They supply the currencies Frankfurter does not publish, such as TWD. Empty switches the fallback off |
@@ -368,40 +374,25 @@ server that signs in with Google. Leave it off on a deployed instance: any
 
 ## 9. The App Review account (optional)
 
-Apple has to open the app during App Review. The review account is one person on the server who
-signs in with an email and a password instead of Google or Apple, and whose data belongs to them
-alone, so a reviewer never sees another person's expenses.
+The review account is one person on the server with a fixed six-digit code. The reviewer signs in
+with **Continue with email**; no mail is sent to the review address. Enter the code in App Store
+Connect's password field when providing the review account credentials.
 
-Turn it on with two settings in `.env.api`:
+Set both values in `.env.api`; email sign-in must be enabled with `SMTP_HOST`, or the API refuses
+to start:
 
 | Variable | Value |
 | --- | --- |
 | `REVIEW_ACCOUNT_EMAIL` | the address App Review signs in with, for example `review@example.com` |
-| `REVIEW_ACCOUNT_PASSWORD_HASH` | a bcrypt hash at cost 12 or more, in single quotes, made by the command below |
+| `REVIEW_ACCOUNT_CODE` | exactly six digits, for example output from `shuf -i 100000-999999 -n 1` |
 
-Make the hash without the password in the shell history and without Compose eating the hash's `$`:
+To generate a code on a system without `shuf`, use `openssl rand -hex 16 | tr -cd '0-9' | head -c 6`
+and confirm it contains exactly six digits before saving it. Keep the code in your private `.env.api`
+file and in App Store Connect; do not commit it.
 
-```sh
-read -rs -p 'Review password: ' PASSWORD && echo
-printf '%s' "$PASSWORD" | docker compose run -T --rm api review-account hash
-unset PASSWORD
-```
-
-`hash` reads the password from the standard input up to the first newline and prints the one line
-that goes into `.env.api`, single quotes included:
-
-```sh
-REVIEW_ACCOUNT_PASSWORD_HASH='$2a$12$...'
-```
-
-Keep the single quotes: `.env.api` is read as a shell file, so an unquoted hash loses everything
-from its first `$` and the API then refuses to start. `-T` is needed because the password
-arrives on a pipe rather than a terminal; `hash` reads nothing else and logs nothing.
-
-Set both variables or neither: with one of them set, with an address that is not an email, or with
-a hash that is not bcrypt at cost 12 or more, the API refuses to start and says which setting is
-wrong. With both set, `GET /v1/server` lists `review` last in `auth_providers`, and the web app and
-the mobile app show a quiet **App Review sign-in** link under the Google and Apple buttons.
+Set both variables or neither. With one set, an invalid email, a code that is not exactly six digits,
+or email sign-in disabled because `SMTP_HOST` is unset, the API refuses to start. The review
+account is not a sign-in provider and never appears in `auth_providers`.
 
 Fill the account:
 
@@ -409,65 +400,45 @@ Fill the account:
 docker compose run --rm api review-account seed
 ```
 
-It creates the person ("App Review") if it is missing, then fills the data every screen draws: a
-home group, a supper club and a trip, expenses across every split method (one of them monthly), a
-payment, a couple of direct expenses, and two conversions, one inside the trip's group and one
-direct with a friend. Every other person in that data is a placeholder with no email and no
-password, so no real account is touched. `seed` refuses when the account already has data
-and says to reset first.
+It creates the person ("App Review") if missing, then fills the data every screen draws: a home
+group, a supper club and a trip, expenses across every split method (one monthly), a payment,
+direct expenses and conversions. Other people in the data are placeholders with no email, so no
+real account is touched. `seed` refuses when the account already has data and says to reset first.
 
-Empty it again before the next review, keeping the person and the password:
+Empty it again before the next review, keeping the person and code:
 
 ```sh
 docker compose run --rm api review-account reset        # prints the plan, deletes nothing
 docker compose run --rm api review-account reset --yes  # deletes what the plan named
 ```
 
-`reset` prints what it would delete first: the groups, the direct expenses, the direct
-conversions, the placeholder people it owns, how many activities it clears, agent connections and
-their tokens, and receipt files. It deletes only groups where the review person is the only
-person who has ever signed in and is or was on a record, and only direct rows whose other people
-are all their own placeholders. A group or a direct row shared with a real person, a placeholder
-another person is friends with, or any row the command cannot reach leaves the reset refusing
-before it deletes anything: it names what blocked it, exits non-zero and leaves the database
-untouched. Rows that were already soft deleted, archived or stopped count too: the review person's
-undone conversions, deleted expenses and comments, archived groups and stopped schedules go with
-the rest. It deletes the row references in the transaction and the receipt files once it commits,
-as deleting a person does. Sessions are kept, so the reviewer stays signed in if they are looking
-at the app. If a row changes under it while it works, it rolls back and exits non-zero rather than
-delete half. The command has no flag for an email or a user ID; it finds the person through the
-review identity only, and it does its work in one transaction. Both commands are in the production
-API image, so `docker compose run` needs no extra tooling, and the reviewer's password stays
-in `.env.api` as a hash.
-
-Sign-in attempts are counted for the server, not for the address: ten wrong passwords in fifteen
-minutes answer 429 for the review sign-in to everyone until the window clears. With a single
-review account there is nobody else to lock out. To clear the counter before the window ends:
-
-```sh
-docker compose exec -T redis redis-cli DEL review_sign_in:failures
-```
-
-To turn the account off, remove both settings and restart the API:
-
-```sh
-docker compose up -d api
-```
-
-The route then answers 404 and `auth_providers` drops `review`, so both clients stop offering it.
-Turning it off does **not** end the sessions the account already has: the reviewer keeps reading
-until their session expires (`SESSION_TTL`, seven days by default). To end them now, delete the
-person's sessions in Redis (a session is a `session:` key listed in the person's
-`user-sessions:` set):
+`reset` prints what it would delete first: the groups, direct expenses and conversions, owned
+placeholder people, activities, agent connections and their tokens, and receipt files. It deletes
+only groups where the review person is the only person who has ever signed in and is or was on a
+record, and only direct rows whose other people are all their own placeholders. Shared data or a
+row the command cannot reach makes it refuse before deleting anything. Previously deleted,
+archived or stopped rows are included. It removes the row references in one transaction and the
+receipt files after commit; if a row changes while it works, it rolls back rather than partially
+delete. The command selects the review identity itself and accepts no email or user ID. Sessions
+are kept, so the reviewer stays signed in if they are looking at the app. To end them now, delete
+the person's sessions in Redis:
 
 ```sh
 id="$(docker compose exec -T db psql -U chipin -d chipin -tAc "SELECT user_id FROM sign_in_identities WHERE provider = 'review' AND subject = 'app-review'")"
 docker compose exec -T redis redis-cli DEL $(docker compose exec -T redis redis-cli SMEMBERS "user-sessions:$id") "user-sessions:$id"
 ```
 
-Deleting the account in the app (Settings → Delete account) revokes its sessions once the
-transaction commits and leaves the person deleted; `seed` creates a new one with a new ID
-when the next review needs it.
+To turn off the review account, remove both settings and restart the API. The email routes then
+handle the address as an ordinary email sign-in address; no review identity is available. Deleting
+the account in the app (Settings → Delete account) revokes its sessions once the transaction commits;
+`seed` creates a new person when the next review needs it.
+
+Ten wrong review codes in fifteen minutes close review sign-in for the server until its attempt
+window clears. To clear the counter before then:
+
+```sh
+docker compose exec -T redis redis-cli DEL review_sign_in:failures
+```
 
 ## Reports
 
@@ -637,8 +608,8 @@ proxies `getchipin.app` to the two loopback ports. Every service logs with the
    Sign in with Apple: the template already carries the Services ID and the
    return URL for `getchipin.app`. Fill in `APPLE_TEAM_ID`, `APPLE_KEY_ID` and the
    `.p8` on one line with `\n` escapes from the "Sign in with Apple" section above;
-   until all of them are set, `/v1/server` keeps listing Google only and neither
-   client shows the Apple button.
+   until all of them are set, `/v1/server` omits Apple. Keep at least one of Google, Apple or
+   email enabled.
 
 3. Pull the images. The GHCR packages can stay private: log in once on the
    droplet with a token that has `read:packages`, then `deploy.sh` can pull.

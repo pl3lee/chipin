@@ -18,6 +18,8 @@ if ! ( cd "$ROOT_DIR/api" && env \
 	LOCAL_AUTH_BYPASS=true \
 	DATABASE_URL="$E2E_DATABASE_URL" \
 	REDIS_ADDR="127.0.0.1:${E2E_REDIS_PORT}" \
+	SMTP_HOST=127.0.0.1 SMTP_PORT="$E2E_MAILPIT_SMTP_PORT" SMTP_TLS=none EMAIL_FROM='ChipIn <no-reply@chipin.test>' \
+	REVIEW_ACCOUNT_EMAIL="$E2E_REVIEW_EMAIL" REVIEW_ACCOUNT_CODE="$E2E_REVIEW_CODE" \
 	FX_BASE_URL="$E2E_FX_URL" \
 	FX_FALLBACK_BASE_URL="$E2E_FX_URL/v1/currencies" \
 	"$BIN_DIR/seed" -reset "$@" ) > "$LOG_DIR/seed.log" 2>&1; then
@@ -37,3 +39,4 @@ clear_review_attempts() {
 	fi
 }
 clear_review_attempts
+curl -fsS -X DELETE "$E2E_MAILPIT_URL/api/v1/messages" >/dev/null

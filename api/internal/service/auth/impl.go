@@ -37,11 +37,15 @@ type AuthServiceImpl struct {
 	analytics         domainanalytics.Recorder
 	now               func() time.Time
 	emailCodes        EmailSignInCodes
+	reviewSignIn      ReviewSignIn
 }
 
 func (s *AuthServiceImpl) StartEmailSignIn(ctx context.Context, rawAddress string) error {
 	if s.emailCodes == nil {
 		return errors.New("email sign-in is not configured")
+	}
+	if s.reviewSignIn != nil && s.reviewSignIn.IsReviewAddress(rawAddress) {
+		return nil
 	}
 	_, err := s.emailCodes.Send(ctx, rawAddress)
 	return err
@@ -50,6 +54,10 @@ func (s *AuthServiceImpl) StartEmailSignIn(ctx context.Context, rawAddress strin
 func (s *AuthServiceImpl) LoginWithEmail(ctx context.Context, input LoginWithEmailInput) (LoginOutput, error) {
 	if s.emailCodes == nil {
 		return LoginOutput{}, errors.New("email sign-in is not configured")
+	}
+	if s.reviewSignIn != nil && s.reviewSignIn.IsReviewAddress(input.Email) {
+		out, err := s.reviewSignIn.SignIn(ctx, input.Email, input.Code)
+		return LoginOutput(out), err
 	}
 	address, err := s.emailCodes.Check(ctx, input.Email, input.Code)
 	if err != nil {
@@ -69,7 +77,7 @@ func NewAuthService(
 	signupPolicy domainuser.SignupPolicy,
 	sessionTTL time.Duration,
 	analytics domainanalytics.Recorder,
-	emailCodes EmailSignInCodes) *AuthServiceImpl {
+	emailCodes EmailSignInCodes, reviewSignIn ReviewSignIn) *AuthServiceImpl {
 	return &AuthServiceImpl{
 		userRepository:    userRepository,
 		oauthRepository:   oauthRepository,
@@ -82,6 +90,7 @@ func NewAuthService(
 		analytics:         analytics,
 		now:               func() time.Time { return time.Now().UTC() },
 		emailCodes:        emailCodes,
+		reviewSignIn:      reviewSignIn,
 	}
 }
 

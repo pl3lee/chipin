@@ -75,9 +75,7 @@ export type FirstRunAction =
   | { kind: "push"; path: string }
 
 const isAuthScreen = (pathname: string): boolean =>
-  pathname.startsWith("/sign-in") ||
-  pathname.startsWith("/review-sign-in") ||
-  pathname.startsWith("/connect")
+  pathname.startsWith("/sign-in") || pathname.startsWith("/connect")
 
 /**
  * Decides where the gate sends a person, or that it waits for the flow or does

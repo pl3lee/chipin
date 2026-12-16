@@ -21,6 +21,7 @@ macOS runners) to generate the throwaway Apple key.
 | --- | --- | --- |
 | PostgreSQL 17 | `docker run` container `chipin-e2e-postgres-<postgres port>`, data on tmpfs | `brew install postgresql@17`, cluster in `e2e/.run/pgdata` |
 | Redis 7 | `docker run` container `chipin-e2e-redis-<redis port>`, data on tmpfs | `brew install redis`, process with data in `e2e/.run/redis-data` |
+| Mailpit | `docker run` container `chipin-e2e-mailpit-<smtp port>` | `brew install mailpit`, data in `e2e/.run` |
 | fake FX server | `e2e/fx-stub`, built with Go | same |
 | API | `go build ./cmd/api`, run with `APP_ENV=test` and `LOCAL_AUTH_BYPASS=true` | same |
 | invite-only API | a second process of the same build on `E2E_INVITED_API_PORT`, `SIGNUP_MODE=invited` | same |
@@ -31,10 +32,7 @@ FX stub into `e2e/.run/bin` and writes `e2e/.run/go-bin.stamp`, a hash of the Go
 API and the FX stub plus the toolchain. A later run of the same sources reuses those binaries
 instead of building them again; CI caches the directory by that hash. The API runs its migrations with that goose binary and then
 seeds with the `cmd/seed` binary and `-reset`. It then starts the API with a review account, so
-the App Review sign-in is on: `up.sh`
-makes a bcrypt hash of `E2E_REVIEW_PASSWORD` with `review-account hash`, runs
-`review-account seed` and passes both settings to the API. A suite that signs in through that form
-uses `E2E_REVIEW_EMAIL` and `E2E_REVIEW_PASSWORD`. The web app runs its production build with
+the review account is seeded with `E2E_REVIEW_EMAIL` and the fixed six-digit `E2E_REVIEW_CODE`; email sign-in needs SMTP, which the harness routes to Mailpit. Suites read delivered codes from the Mailpit search API (`GET /api/v1/search?query=to:<address>`); the code is the first six digits of the newest message subject, `<code> is your ChipIn code`. The web app runs its production build with
 `API_ORIGIN` pointing at the API, a fixed `SESSION_COOKIE_SECRET`, and `SESSION_COOKIE_SECURE=false`
 so the session cookie works over plain http.
 
@@ -79,11 +77,14 @@ wants the same names.
 | `E2E_INVITED_API_PORT` | `18081` | invite-only API listen port (`127.0.0.1`) |
 | `E2E_INVITED_EMAIL` | `invited@example.com` | the one email `SIGNUP_ALLOWED_EMAILS` lets through on that API |
 | `E2E_REVIEW_EMAIL` | `review@example.com` | the App Review account's address (`REVIEW_ACCOUNT_EMAIL`) |
-| `E2E_REVIEW_PASSWORD` | `app-review-password` | the App Review account's password; `up.sh` hashes it, so no hash is in the repository |
+| `E2E_REVIEW_CODE` | `424242` | fixed six-digit App Review code |
+| `E2E_MAILPIT_SMTP_PORT` | `11025` | Mailpit SMTP port |
+| `E2E_MAILPIT_HTTP_PORT` | `18025` | Mailpit HTTP API port |
+| `E2E_MAILPIT_URL` | `http://127.0.0.1:18025` | Mailpit HTTP API base |
 | `E2E_APPLE_PRIVATE_KEY` | a throwaway P-256 key `up.sh` generates into `e2e/.run/apple-private-key` | the Apple .p8 key, so the server lists Apple |
 
 `e2e/lib.sh` also exports the URLs a suite needs: `E2E_WEB_URL`, `E2E_API_URL`,
-`E2E_INVITED_API_URL`, `E2E_FX_URL` and `E2E_ANDROID_WEB_URL`.
+`E2E_INVITED_API_URL`, `E2E_FX_URL`, `E2E_ANDROID_WEB_URL` and `E2E_MAILPIT_URL`.
 
 The API runs with `APP_ENV=test` and `LOCAL_AUTH_BYPASS=true`, so a request without
 credentials is `dev@chipin.local` ("Dev User", default currency USD) and the web app signs that
@@ -170,7 +171,7 @@ their currencies:
 | Taipei night market | TWD | 960.00 | Priya Nair |
 
 A second person, **App Review** (`review@example.com`, no default currency change), is signed in
-through the API's password form and owns data of its own: a home group, a supper club and a trip,
+through the email form with the fixed review code and owns data of its own: a home group, a supper club and a trip,
 expenses covering every split method (one of them a monthly schedule), a payment, direct expenses,
 and conversions both inside a group and direct with a friend. Everyone else in that data is a
 placeholder with no email, so the review person shares nothing with the dev user. `e2e/reset.sh`

@@ -91,6 +91,8 @@ E2E_API_URL="$E2E_API_URL" E2E_TOUR_OUT="$OUT" python3 "$TOUR_DIR/seed.py"
 source "$OUT/seed.env"
 
 flow_env=(
+	-e "E2E_REVIEW_EMAIL=$E2E_REVIEW_EMAIL"
+	-e "E2E_REVIEW_CODE=$E2E_REVIEW_CODE"
 	-e "PLATFORM=android"
 	-e "SERVER_URL=$E2E_ANDROID_WEB_URL"
 	-e "INVITE_TOKEN=$INVITE_TOKEN"
@@ -182,7 +184,7 @@ write_index() {
 41-settings-delete-account|mobile/src/app/settings/delete-account.tsx|What deleting keeps and removes, never confirmed
 42-settings-notifications|mobile/src/app/settings/notifications.tsx|The three notification switches and the rule under each
 43-sign-in|mobile/src/app/sign-in.tsx|The sign-in screen after signing out
-44-review-sign-in|mobile/src/app/review-sign-in.tsx|The App Review sign-in form
+44-email-sign-in|mobile/src/app/email-sign-in.tsx|Email sign-in for the App Review account
 ROWS
 	} >"$OUT/index.md"
 	printf '%s' "$missing"

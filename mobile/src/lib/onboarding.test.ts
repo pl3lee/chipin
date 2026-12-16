@@ -448,7 +448,6 @@ describe("firstRunAction", () => {
     expect(gate({ pathname: "/onboarding" })).toEqual({ kind: "none" })
     expect(gate({ pathname: "/onboarding/about" })).toEqual({ kind: "none" })
     expect(gate({ pathname: "/sign-in" })).toEqual({ kind: "none" })
-    expect(gate({ pathname: "/review-sign-in" })).toEqual({ kind: "none" })
     expect(gate({ pathname: "/connect" })).toEqual({ kind: "none" })
   })
 })

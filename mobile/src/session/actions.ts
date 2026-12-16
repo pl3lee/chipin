@@ -17,7 +17,6 @@ import {
   requestAppleSession,
   requestEmailCode,
   requestEmailSession,
-  requestReviewSession,
   SIGNUP_CLOSED_MESSAGE,
 } from "./api"
 import { appleSignInRequest, isAppleSignInCancellation } from "./apple"
@@ -59,7 +58,6 @@ export type SessionActions = {
   retry: () => Promise<void>
   signInWithApple: () => Promise<void>
   signInWithGoogle: () => Promise<void>
-  signInWithReview: (email: string, password: string) => Promise<void>
   sendEmailCode: (email: string) => Promise<void>
   signInWithEmailCode: (email: string, code: string) => Promise<void>
   signOut: () => Promise<void>
@@ -275,14 +273,6 @@ export const createSessionActions = (): SessionActions => {
     return signInWithAppleSheet()
   }
 
-  // The App Review sign-in is the server's own password form, not a provider
-  // round trip: the token it returns is stored like any other session.
-  const signInWithReview = async (email: string, password: string) => {
-    const origin = requireOrigin()
-    const token = await requestReviewSession(origin, email, password)
-    await beginSession(token)
-  }
-
   const sendEmailCode = async (email: string) =>
     requestEmailCode(requireOrigin(), email)
   const signInWithEmailCode = async (email: string, code: string) => {
@@ -305,7 +295,6 @@ export const createSessionActions = (): SessionActions => {
     retry,
     signInWithApple,
     signInWithGoogle,
-    signInWithReview,
     sendEmailCode,
     signInWithEmailCode,
     signOut,

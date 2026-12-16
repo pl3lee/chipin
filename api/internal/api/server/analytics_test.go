@@ -36,7 +36,7 @@ func TestServerRoutes_InfoAnnouncesNoAnalyticsWithoutAProjectToken(t *testing.T)
 	require.Empty(t, cmp.Diff(serverInfoBodyFields{
 		Analytics:     json.RawMessage("null"),
 		APIVersion:    1,
-		AuthProviders: []string{"google"},
+		AuthProviders: []string{},
 		Service:       "chipin",
 		SignupMode:    "open",
 	}, body))
@@ -62,7 +62,7 @@ func TestServerRoutes_InfoAnnouncesAnalyticsWithAProjectToken(t *testing.T) {
 		Service:       "chipin",
 		APIVersion:    1,
 		SignupMode:    "open",
-		AuthProviders: []string{"google"},
+		AuthProviders: []string{},
 		Analytics: &serverapi.AnalyticsBody{
 			PostHogToken: "phc_example",
 			PostHogHost:  "https://us.i.posthog.com",

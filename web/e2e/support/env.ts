@@ -14,9 +14,13 @@ export const e2eEnv = {
     portUrl("E2E_INVITED_API_PORT", "18081")
   ),
   invitedEmail: read("E2E_INVITED_EMAIL", "invited@example.com"),
+  mailpitUrl: read(
+    "E2E_MAILPIT_URL",
+    portUrl("E2E_MAILPIT_HTTP_PORT", "18025")
+  ),
   repoRoot: new URL("../../../", import.meta.url).pathname.replace(/\/$/, ""),
   reviewEmail: read("E2E_REVIEW_EMAIL", "review@example.com"),
-  reviewPassword: read("E2E_REVIEW_PASSWORD", "app-review-password"),
+  reviewCode: read("E2E_REVIEW_CODE", "424242"),
   sessionSecret: read("E2E_SESSION_SECRET", "chipin-e2e-session-secret"),
   webUrl: read("E2E_WEB_URL", portUrl("E2E_WEB_PORT", "15173")),
 }

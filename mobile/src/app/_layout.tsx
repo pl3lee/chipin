@@ -100,7 +100,6 @@ function RootNavigator() {
             guard={session.origin !== null && session.token === null}
           >
             <Stack.Screen name="sign-in" />
-            <Stack.Screen name="review-sign-in" />
             <Stack.Screen name="email-sign-in" />
             <Stack.Screen name="email-sign-in-code" />
           </Stack.Protected>

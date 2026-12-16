@@ -71,13 +71,14 @@ func (s *Server) URL() string {
 }
 
 type ServerOptions struct {
-	Apple                     AppleOptions
-	LocalAuthBypass           bool
-	ReviewAccountEmail        string
-	ReviewAccountPasswordHash string
-	SignupMode                domainuser.SignupMode
-	EmailGateway              app.EmailGateway
-	ReportWebhookURL          string
+	Apple              AppleOptions
+	LocalAuthBypass    bool
+	ReviewAccountEmail string
+	ReviewAccountCode  string
+	SignupMode         domainuser.SignupMode
+	EmailGateway       app.EmailGateway
+	ReportWebhookURL   string
+	GoogleDisabled     bool
 }
 
 func WithReportWebhookURL(url string) ServerOption {
@@ -106,10 +107,10 @@ func WithLocalAuthBypass() ServerOption {
 	}
 }
 
-func WithReviewAccount(email string, passwordHash string) ServerOption {
+func WithReviewAccount(email string, code string) ServerOption {
 	return func(options *ServerOptions) {
 		options.ReviewAccountEmail = email
-		options.ReviewAccountPasswordHash = passwordHash
+		options.ReviewAccountCode = code
 	}
 }
 
@@ -121,6 +122,10 @@ func WithSignupMode(mode domainuser.SignupMode) ServerOption {
 
 func WithEmailGateway(gateway app.EmailGateway) ServerOption {
 	return func(options *ServerOptions) { options.EmailGateway = gateway }
+}
+
+func WithoutGoogle() ServerOption {
+	return func(options *ServerOptions) { options.GoogleDisabled = true }
 }
 
 func WithApple(apple AppleOptions) ServerOption {
@@ -186,7 +191,9 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		E2EAuthSecret:             IntegrationSecret,
 		LocalAuthBypass:           options.LocalAuthBypass,
 		ReviewAccountEmail:        options.ReviewAccountEmail,
-		ReviewAccountPasswordHash: options.ReviewAccountPasswordHash,
+		ReviewAccountCode:         options.ReviewAccountCode,
+		GoogleClientID:            "integration-google-client",
+		GoogleClientSecret:        "integration-google-secret",
 		SignupMode:                options.SignupMode,
 		AppleBaseURL:              options.Apple.BaseURL,
 		AppleBundleID:             options.Apple.BundleID,
@@ -201,6 +208,13 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		ReportWebhookURL:          options.ReportWebhookURL,
 		OAuthAccessTokenTTL:       time.Hour,
 		OAuthRefreshTokenTTL:      90 * 24 * time.Hour,
+	}
+	if options.GoogleDisabled {
+		cfg.GoogleClientID = ""
+		cfg.GoogleClientSecret = ""
+	}
+	if options.EmailGateway != nil || options.ReviewAccountEmail != "" {
+		cfg.SMTPHost = "integration-mail"
 	}
 	if options.EmailGateway != nil {
 		cfg.SMTPHost = "smtp.integration.test"

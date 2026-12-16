@@ -212,13 +212,14 @@ Every row is a user-facing web flow with the spec and test that covers it.
 | Invite-only server refuses an uninvited email | `invited.spec.ts` · refuses an email that was not invited |
 | Invite-only server lets an allow-listed email in | `invited.spec.ts` · lets an allow-listed email sign up |
 
-### App Review sign-in
+### Email sign-in
 
 | Flow | Spec · test |
 | --- | --- |
-| Sign the App Review account in through its own page | `review-sign-in.spec.ts` · signs the review account in from its own page |
-| A wrong password stays on the page, in words a reviewer can act on | `review-sign-in.spec.ts` · answers a wrong password in the page, not on another screen |
-| Ten failures in the window close the sign-in with the 429 sentence | `review-sign-in.spec.ts` · closes the sign-in after ten failures in the window |
+| Sign up through email and reach onboarding | `email-sign-in.spec.ts` · signs up by email and opens onboarding |
+| Connect email from Settings with a code delivered through Mailpit | `email-sign-in.spec.ts` · connects email from Settings sign-in methods |
+| Sign in to the review account through email | `review-sign-in.spec.ts` · signs the review account in through email |
+| Show an actionable error for a wrong review code | `review-sign-in.spec.ts` · shows a useful error for a wrong code |
 
 ### Phone
 
@@ -232,7 +233,7 @@ Every row is a user-facing web flow with the spec and test that covers it.
 | Flow | Why |
 | --- | --- |
 | Real Google sign-in and its callback | Needs a Google OAuth client and a real consent screen. The harness signs in through `LOCAL_AUTH_BYPASS`, which is the same session the callback creates. |
-| The signed-out landing page, its `?error=signup_closed` banner and the **App Review sign-in** link | The bypass signs every request in, so the landing page cannot be reached with this harness. The rule behind the banner is covered in `invited.spec.ts`; the link and the review page behind it are covered in `app-review.test.ts` and `review-sign-in.spec.ts`. The landing page's **Open in the ChipIn app** card has no browser coverage for the same reason and is covered only by `app/lib/open-in-app.test.ts`. |
+| The signed-out landing page and its `?error=signup_closed` banner | The bypass signs every request in, so the landing page cannot be reached with this harness. The rule behind the banner is covered in `invited.spec.ts`; the review account email form is covered in `review-sign-in.spec.ts`. The landing page's **Open in the ChipIn app** card has no browser coverage for the same reason and is covered only by `app/lib/open-in-app.test.ts`. |
 | `/.well-known/*` discovery documents and `/auth.md` | They are documents for agents, with no screen to drive; the API tests cover their content. |
 | The MCP endpoint itself (`/mcp`) | It is an agent API, not a web screen. |
 | Restoring an already-deleted conversion from its detail sheet | The list restore and the detail's undo/restore call the same mutation; the list path is covered. |
