@@ -130,13 +130,15 @@ Mobile conventions, applied on every screen:
   puts each row in its own bordered box.
 - **Empty states.** The title is a sentence that ends with a full stop.
 - **No resting cards in Settings.** Every Settings screen, on web and mobile, sits on the page
-  itself. A section is its label (the one section-label style), then its rows or fields between
-  hairline dividers on the page gutter, then whitespace before the next section. No section is
-  a bordered, filled or tinted box, and no section header has an icon in a badge. Only floating
-  layers (sheets, menus, dialogs, toasts) and form controls have a container. A row is tappable
-  across its full width and shows a chevron when it opens a screen. A destructive section
+  itself. A section is its label (the one section-label style), then its rows between hairline
+  dividers on the page gutter (form fields are spaced by whitespace, not dividers), then
+  whitespace before the next section. No section is a bordered, filled or tinted box, and no
+  section header has an icon in a badge. Only floating layers (sheets, menus, dialogs, toasts),
+  form controls and feedback notices (see Feedback) have a container. A row is tappable across
+  its full width, and a row that only opens a screen shows a chevron. A destructive section
   (Delete account) is its label, one muted line and the destructive action, with no box around
-  it. Exactly one hairline separates two sections, and a section label that only repeats the
+  it; on mobile that action is a row with the destructive icon in place of the chevron.
+  Exactly one hairline separates two sections, and a section label that only repeats the
   name of its tab or screen (Profile under the Profile tab) is left out, with its description.
 
 ### Landing `/` (signed out)
