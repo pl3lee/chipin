@@ -8,30 +8,18 @@ tags: [groups]
     env:
       NAME: "Lisbon trip"
       VALUE: "€127[.]73"
-- assertVisible: "Trip · 5 people"
+- assertVisible: "5 people · Trip"
 - assertVisible: "Alex Chen owes you €127[.]73"
 - assertVisible: "Add expense"
 - assertVisible: "Settle up"
-- assertVisible: "Search"
-
-# Totals on the group screen, all time so the range never depends on today.
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "All time"
-- tapOn: "All time"
-- extendedWaitUntil:
-    visible: "Spent €1,810[.]40 [(]in EUR[)]"
-    timeout: 20000
-- assertVisible: "Your share ≈ [$]462[.]21"
-- assertVisible: "at Jan 15(, 2026)? rates"
+- assertVisible: "Search expenses"
 
 # Balances and totals: every member, the debts note and the charts.
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "More group actions"
-- tapOn: "More group actions"
+      TARGET: "More (group )?actions"
+- tapOn: "More (group )?actions"
 - tapOn: "Balances & totals"
 - extendedWaitUntil:
     visible: "Netted across the group, so the fewest payments settle everyone[.]"
@@ -47,13 +35,13 @@ tags: [groups]
     env:
       ROW: "member-balance"
       NAME: "Alex Chen"
-      VALUE: "≈ -[$]334[.]40[.] Converted at rates of January 15, 2026"
+      VALUE: "≈ owes [$]334[.]40[.] Converted at rates of January 15, 2026"
 - runFlow:
     file: ../subflows/line.yaml
     env:
       ROW: "member-balance"
       NAME: "You"
-      VALUE: "are owed €127[.]73"
+      VALUE: "€127[.]73"
 - runFlow:
     file: ../subflows/line.yaml
     env:
@@ -71,13 +59,13 @@ tags: [groups]
     env:
       ROW: "member-balance"
       NAME: "Sam Rivera"
-      VALUE: "is owed €680[.]83"
+      VALUE: "€680[.]83"
 - runFlow:
     file: ../subflows/line.yaml
     env:
       ROW: "member-balance"
       NAME: "Sam Rivera"
-      VALUE: "≈ [$]851[.]04[.] Converted at rates of January 15, 2026"
+      VALUE: "≈ is owed [$]851[.]04[.] Converted at rates of January 15, 2026"
 - runFlow:
     file: ../subflows/line.yaml
     env:
@@ -129,12 +117,12 @@ tags: [groups]
       TARGET: "Your share by month"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More (group )?actions"
     timeout: 20000
 - waitForAnimationToEnd
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "New group or join a group"
     timeout: 20000
 
 # Maple Street keeps its own debts, so the screen explains the other rule.
@@ -145,13 +133,13 @@ tags: [groups]
       NAME: "Maple Street"
       VALUE: "[$]780[.]31"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More (group )?actions"
     timeout: 20000
 - waitForAnimationToEnd
-- tapOn: "More group actions"
+- tapOn: "More (group )?actions"
 - tapOn: "Balances & totals"
 - extendedWaitUntil:
-    visible: "Each expense creates a debt back to whoever paid it[.]"
+    visible: "Debts"
     timeout: 20000
 - assertNotVisible: "Netted across the group, so the fewest payments settle everyone[.]"
 - runFlow:

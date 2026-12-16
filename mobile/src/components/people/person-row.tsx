@@ -98,6 +98,7 @@ export function PersonRow({
   return (
     <Pressable
       accessibilityHint="Opens this person"
+      collapsable={false}
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({

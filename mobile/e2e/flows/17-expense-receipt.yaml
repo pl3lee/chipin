@@ -54,7 +54,7 @@ tags: [expenses]
       TARGET: "Remove receipt"
 - tapOn: "Save"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More (group )?actions"
     timeout: 30000
 - waitForAnimationToEnd
 

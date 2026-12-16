@@ -8,7 +8,7 @@ tags: [groups]
     env:
       NAME: "Lisbon trip"
       VALUE: "€127[.]73"
-- tapOn: "More group actions"
+- tapOn: "More (group )?actions"
 - tapOn: "Share invite link"
 - extendedWaitUntil:
     visible: "Sharing (text|link)|Copy( link)?"

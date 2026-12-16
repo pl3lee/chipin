@@ -26,9 +26,9 @@ tags: [settings]
 - assertVisible: "First rows"
 - tapOn: "Change"
 - extendedWaitUntil:
-    visible: "Done"
+    visible: "Close"
     timeout: 20000
-- assertVisible: "Done"
+- assertVisible: "Close"
 - tapOn: "Sunday suppers"
 - tapOn: "Choose a CSV file"
 
@@ -62,7 +62,7 @@ tags: [settings]
 - runFlow: ../subflows/back.yaml
 - tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "New group or join a group"
     timeout: 20000
 - runFlow:
     file: ../subflows/open-row.yaml
@@ -71,10 +71,10 @@ tags: [settings]
       NAME: "Sunday suppers"
       VALUE: "[$]343[.]21"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More (group )?actions"
     timeout: 20000
 - waitForAnimationToEnd
-- assertVisible: "Other · 6 people"
+- assertVisible: "6 people · Other"
 - runFlow:
     file: ../subflows/expense.yaml
     env:
@@ -136,10 +136,10 @@ tags: [settings]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "More group actions"
+      TARGET: "More (group )?actions"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "New group or join a group"
     timeout: 20000
 - tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:

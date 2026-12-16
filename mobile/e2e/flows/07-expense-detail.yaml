@@ -92,9 +92,7 @@ tags: [expenses]
       TARGET: "The seafood rice was the best meal of the trip[.]"
 
 # A comment joins the thread, where its author can delete it.
-- assertVisible:
-    text: "2"
-    rightOf: "Comments"
+- assertVisible: "Comments 2"
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -104,9 +102,7 @@ tags: [expenses]
 - inputText: "Split after the trip"
 - pressKey: Enter
 - extendedWaitUntil:
-    visible:
-      text: "3"
-      rightOf: "Comments"
+    visible: "Comments 3"
     timeout: 20000
 - runFlow:
     file: ../subflows/top.yaml
@@ -128,7 +124,7 @@ tags: [expenses]
       TARGET: "You added Taberna do Mar dinner.*"
 
 # Delete lives in the header menu and offers Undo, which puts the expense back.
-- tapOn: "More actions"
+- tapOn: "More (group )?actions"
 - tapOn: "Delete"
 - tapOn:
     text: "Delete"
@@ -141,7 +137,7 @@ tags: [expenses]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "More group actions"
+      TARGET: "More (group )?actions"
 - runFlow:
     file: ../subflows/expense.yaml
     env:
@@ -168,7 +164,7 @@ tags: [expenses]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "More group actions"
+      TARGET: "More (group )?actions"
 - runFlow:
     file: ../subflows/expense.yaml
     env:
@@ -200,7 +196,7 @@ tags: [expenses]
       VALUE: "€16[.]92"
 
 # Edit lives in the header menu and moves the expense to yesterday.
-- tapOn: "More actions"
+- tapOn: "More (group )?actions"
 - tapOn: "Edit"
 - extendedWaitUntil:
     visible: "Edit expense"
@@ -235,7 +231,7 @@ tags: [expenses]
     file: ../subflows/top.yaml
     env:
       TARGET: "Time Out Market lunch"
-- tapOn: "More actions"
+- tapOn: "More (group )?actions"
 - tapOn: "Duplicate"
 - extendedWaitUntil:
     visible: "Duplicate expense"

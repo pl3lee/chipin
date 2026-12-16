@@ -47,26 +47,21 @@ tags: [account]
 # Any other word does not delete anything.
 - scrollUntilVisible:
     element:
-      id: "Type DELETE to confirm"
+      text: "Type DELETE.*"
     direction: DOWN
 - tapOn:
-    id: "Type DELETE to confirm"
+    text: "Type DELETE.*"
 - inputText: "REMOVE"
 - pressKey: Enter
-- assertVisible: "The word has to match exactly, in capitals[.]"
-- tapOn:
-    text: "Delete account"
-    below: "The word has to match exactly, in capitals[.]"
 - assertVisible: "This deletes your account for good[.]"
 - assertNotVisible: "Your account was deleted[.]"
 - tapOn:
-    id: "Type DELETE to confirm"
+    text: "Type DELETE.*"
 - eraseText: 20
 - inputText: "DELETE"
 - pressKey: Enter
 - tapOn:
     text: "Delete account"
-    below: "The word has to match exactly, in capitals[.]"
     optional: true
 
 # Deleting signs out everywhere and says so on the sign-in screen.

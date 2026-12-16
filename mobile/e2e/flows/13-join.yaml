@@ -12,7 +12,7 @@ tags: [join]
       platform: iOS
     commands:
       - extendedWaitUntil:
-          visible: "(Open in .ChipIn.[?]|Join Sunday suppers)"
+          visible: "(Open in .ChipIn.[?]|Sunday suppers)"
           timeout: 30000
       - runFlow:
           when:
@@ -20,7 +20,7 @@ tags: [join]
           commands:
             - tapOn: "Open"
 - extendedWaitUntil:
-    visible: "Join Sunday suppers"
+    visible: "You are already a member of Sunday suppers[.]"
     timeout: 60000
 - assertNotVisible: "Join a group on .+[?]"
 - assertVisible: "You are already a member of Sunday suppers[.]"
@@ -61,7 +61,7 @@ tags: [join]
       platform: iOS
     commands:
       - extendedWaitUntil:
-          visible: "(Open in .ChipIn.[?]|Join Sunday suppers)"
+          visible: "(Open in .ChipIn.[?]|Sunday suppers)"
           timeout: 30000
       - runFlow:
           when:
@@ -69,13 +69,13 @@ tags: [join]
           commands:
             - tapOn: "Open"
 - extendedWaitUntil:
-    visible: "Join Sunday suppers"
+    visible: "You are already a member of Sunday suppers[.]"
     timeout: 90000
 - assertVisible: "5 people · .+"
 - assertVisible: "You are already a member of Sunday suppers[.]"
 - tapOn: "Open Sunday suppers"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More (group )?actions"
     timeout: 20000
 - waitForAnimationToEnd
 - assertVisible: "Sunday suppers"
@@ -85,15 +85,12 @@ tags: [join]
 - runFlow: ../subflows/back.yaml
 - tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "New group or join a group"
     timeout: 45000
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Join a group"
+- tapOn: "New group or join a group"
 - tapOn: "Join a group"
 - extendedWaitUntil:
-    visible: "Paste the invite link[.] It works whether or not you are signed in[.]"
+    visible: "It works whether or not you are signed in[.]"
     timeout: 20000
 - tapOn:
     id: "Invite link"
@@ -106,20 +103,19 @@ tags: [join]
     visible: "Join a group on other[.]example[.]com[?]"
     timeout: 20000
 - tapOn: "Cancel"
-- extendedWaitUntil:
-    visible: "Invite on other[.]example[.]com"
-    timeout: 20000
-- tapOn: "Cancel"
-- extendedWaitUntil:
-    notVisible: "Paste the invite link[.] It works whether or not you are signed in[.]"
-    timeout: 20000
 - runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Join a group"
+    when:
+      visible: "Invite on other[.]example[.]com"
+    commands:
+      - tapOn: "Cancel"
+- tapOn: "([\uE000-\uF8FF], Groups(, .*)?|Groups, tab.*)"
+- extendedWaitUntil:
+    visible: "New group or join a group"
+    timeout: 45000
+- tapOn: "New group or join a group"
 - tapOn: "Join a group"
 - extendedWaitUntil:
-    visible: "Paste the invite link[.] It works whether or not you are signed in[.]"
+    visible: "It works whether or not you are signed in[.]"
     timeout: 20000
 - tapOn:
     id: "Invite link"

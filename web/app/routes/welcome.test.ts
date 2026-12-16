@@ -15,11 +15,23 @@ vi.mock("~/lib/session.server", () => ({
   skipWelcomeFor: vi.fn(),
 }))
 
-import { completeOnboarding, fetchApi } from "~/lib/api.server"
-import { getOptionalUser } from "~/lib/auth.server"
-import { clearWelcomeSkipped, skipWelcomeFor } from "~/lib/session.server"
+vi.mock("~/lib/analytics.server", () => ({
+  reportServerProductEvent: vi.fn(),
+}))
 
-const loadAction = async () => (await import("./welcome")).action
+vi.mock("~/lib/current-person.server", () => ({
+  writeCurrentPerson: vi.fn(),
+}))
+
+vi.mock("~/features/settings/currency-combobox", () => ({
+  CurrencyCombobox: () => null,
+}))
+
+import { completeOnboarding } from "~/lib/api.server"
+import { getOptionalUser } from "~/lib/auth.server"
+import { writeCurrentPerson } from "~/lib/current-person.server"
+import { clearWelcomeSkipped, skipWelcomeFor } from "~/lib/session.server"
+import { action } from "./welcome"
 
 const formRequest = (fields: Record<string, string>) =>
   new Request("http://localhost/welcome", {
@@ -36,7 +48,6 @@ const person = (id: string) =>
   }) as never
 
 const respond = async (fields: Record<string, string>) => {
-  const action = await loadAction()
   try {
     return (await action({ request: formRequest(fields) } as never)) as Response
   } catch (thrown) {
@@ -112,12 +123,13 @@ describe("welcome action", () => {
     ["0", "/welcome", "aboutSaved"],
     ["1", "/app", "finishSetup"],
   ])("carries the masked-name notice across a save redirect (%s)", async (standalone, path, savedParam) => {
-    vi.mocked(fetchApi).mockResolvedValue({
+    vi.mocked(writeCurrentPerson).mockResolvedValue({
+      ok: true,
       response: new Response(null, {
         headers: { "Chipin-Masked-Fields": "display_name" },
       }),
       sessionCookie: undefined,
-    })
+    } as never)
 
     const response = await respond({
       default_currency: "USD",

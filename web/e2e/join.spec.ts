@@ -106,8 +106,9 @@ test.describe("join", () => {
 
     await page.goto(path)
     await expect(
-      page.getByRole("heading", { level: 1, name: "Join Lisbon trip" })
+      page.getByRole("heading", { level: 1, name: "Lisbon trip" })
     ).toBeVisible()
+    await expect(page.getByText("Lisbon trip").first()).toBeVisible()
 
     const iphone = await browser.newContext({
       ...devices["iPhone 13"],

@@ -97,6 +97,7 @@ const GroupRow = ({
   return (
     <Pressable
       accessibilityHint="Opens the group"
+      collapsable={false}
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({

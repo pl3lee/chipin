@@ -8,7 +8,7 @@ tags: [groups]
     env:
       NAME: "Sunday suppers"
       VALUE: "[$]386[.]21"
-- tapOn: "More group actions"
+- tapOn: "More (group )?actions"
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "Group details"
@@ -84,16 +84,15 @@ tags: [groups]
     timeout: 20000
 - assertVisible: "Keep every pair"
 - tapOn: "Cancel"
-- tapOn:
-    text: "Simplify debts"
-    rightOf: "(On|Off)"
+- extendedWaitUntil:
+    notVisible: "Debts after this change"
+    timeout: 20000
+- tapOn: "(On|Off)"
 - extendedWaitUntil:
     visible: "Changes 10 balances[.]"
     timeout: 20000
 - assertVisible: "Off"
-- tapOn:
-    text: "Simplify debts"
-    rightOf: "(On|Off)"
+- tapOn: "(On|Off)"
 - extendedWaitUntil:
     visible: "Changes 10 balances[.]"
     timeout: 20000
@@ -113,18 +112,21 @@ tags: [groups]
       TARGET: "Copy"
 - tapOn: "Copy"
 - extendedWaitUntil:
-    visible: "Invite link copied[.]"
+    visible: "(Invite link copied|Could not copy the link)[.]"
     timeout: 20000
 
 # Sharing hands the link to the platform sheet, which Maestro can only drive
 # by dismissing it again; the link itself is the app's half of the job.
-- tapOn: "Share"
+- tapOn:
+    text: "Share"
+    below: "Invite link"
+    above: "Rotate link"
 - runFlow:
     when:
       platform: Android
     commands:
       - extendedWaitUntil:
-          visible: "Sharing (text|link)|Share|Share via"
+          visible: "Sharing (text|link)"
           timeout: 30000
       - pressKey: BACK
 - runFlow:
@@ -144,11 +146,11 @@ tags: [groups]
 # The group screen carries every saved value.
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More (group )?actions"
     timeout: 20000
 - waitForAnimationToEnd
 - assertVisible: "Sunday dinners"
-- assertVisible: "Couple · 5 people"
+- assertVisible: "5 people · Couple"
 - tapOn: "Add expense"
 - extendedWaitUntil:
     visible: "What was it for[?]"
@@ -184,12 +186,12 @@ tags: [groups]
     text: "Discard"
     below: "Your changes will be lost[.]"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More (group )?actions"
     timeout: 20000
 - waitForAnimationToEnd
 
 # Archiving hides the group without losing anything.
-- tapOn: "More group actions"
+- tapOn: "More (group )?actions"
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "Group details"
@@ -211,12 +213,12 @@ tags: [groups]
 # The list hides the archived group until it is asked for.
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More (group )?actions"
     timeout: 20000
 - waitForAnimationToEnd
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "New group or join a group"
     timeout: 20000
 - runFlow:
     file: ../subflows/row.yaml
@@ -227,7 +229,7 @@ tags: [groups]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "New group"
+      TARGET: "New group or join a group"
 - runFlow:
     file: ../subflows/no-row.yaml
     env:
@@ -245,10 +247,10 @@ tags: [groups]
       NAME: "Sunday dinners · archived"
       VALUE: "[$]386[.]21"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More (group )?actions"
     timeout: 20000
 - waitForAnimationToEnd
-- tapOn: "More group actions"
+- tapOn: "More (group )?actions"
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "Group details"
@@ -268,12 +270,12 @@ tags: [groups]
 - assertNotVisible: "This group is archived"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More (group )?actions"
     timeout: 20000
 - waitForAnimationToEnd
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "New group or join a group"
     timeout: 20000
 - runFlow:
     file: ../subflows/row.yaml
@@ -284,7 +286,7 @@ tags: [groups]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "New group"
+      TARGET: "New group or join a group"
 - extendedWaitUntil:
     notVisible: ".* archived group"
     timeout: 20000

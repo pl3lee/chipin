@@ -334,6 +334,7 @@ function PersonRow({
       <View style={personLineFrame}>
         <Pressable
           accessibilityHint="Opens this person"
+          collapsable={false}
           accessibilityRole="button"
           onPress={onOpen}
           style={({ pressed }) => ({

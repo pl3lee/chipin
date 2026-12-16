@@ -26,6 +26,8 @@ test.describe("payments", () => {
     const dialog = await openFriend(page, "Sam Rivera")
     await expect(page).toHaveURL(/\/app\/friends\//)
     await dialog.getByRole("button", { name: "Other payment" }).click()
+    await dialog.getByRole("button", { name: "I paid Sam Rivera" }).click()
+    await dialog.getByLabel("Currency").selectOption({ label: "USD" })
     const record = dialog.getByRole("button", { name: "Record payment" })
     await expect(record).toBeDisabled()
     await expect(record).toHaveAccessibleDescription(
@@ -41,7 +43,7 @@ test.describe("payments", () => {
     await expectToast(page, "Recorded · Sam Rivera owes you $100.00 now")
     await expect(page.getByText(/you owe Sam \$286\.21/)).toBeVisible()
     await expect(
-      page.getByRole("link", { name: /You paid Sam Rivera \$100\.00/ })
+      page.getByRole("link", { name: /Sam Rivera.*\$100\.00/ })
     ).toBeVisible()
 
     const payments = await devApi.expenses("?kind=payment")
@@ -60,13 +62,10 @@ test.describe("payments", () => {
       .getByRole("link")
       .click()
 
-    await page
-      .getByRole("link", { name: /You paid Alex Chen \$120\.00/ })
-      .click()
+    await page.getByRole("link", { name: /Alex Chen.*\$120\.00/ }).click()
     const detail = page.getByRole("dialog", { name: "You paid Alex" })
     await expect(detail).toBeVisible()
-    await detail.getByRole("button", { name: "More actions" }).click()
-    await page.getByRole("menuitem", { name: "Edit" }).click()
+    await detail.getByRole("button", { name: "Edit" }).click()
 
     const editor = page.getByRole("dialog", { name: "Edit payment" })
     await expect(editor.getByLabel("Amount")).toHaveValue("120.00")
@@ -77,9 +76,7 @@ test.describe("payments", () => {
     const payments = await devApi.expenses(`?group_id=${group.id}&kind=payment`)
     expect(payments.some((entry) => entry.total_minor === 12500)).toBe(true)
 
-    await page
-      .getByRole("link", { name: /You paid Alex Chen \$125\.00/ })
-      .click()
+    await page.getByRole("link", { name: /Alex Chen.*\$125\.00/ }).click()
     const updatedDetail = page.getByRole("dialog", { name: "You paid Alex" })
     await updatedDetail.getByRole("button", { name: "More actions" }).click()
     await page.getByRole("menuitem", { name: "Delete" }).click()
@@ -91,7 +88,7 @@ test.describe("payments", () => {
       .click()
     await expectToast(page, "Expense restored")
     await expect(
-      page.getByRole("link", { name: /You paid Alex Chen \$125\.00/ })
+      page.getByRole("link", { name: /Alex Chen.*\$125\.00/ })
     ).toBeVisible()
   })
 })

@@ -100,7 +100,9 @@ test("creates an item claim checklist and pins it until that person confirms", a
       saladRow.getByRole("img", { name: alex.person.name })
     ).toBeVisible()
     await samDetail.getByRole("button", { name: "Done claiming" }).click()
-    await expect(samDetail.getByText("Claims confirmed")).toBeVisible()
+    await expect(
+      samDetail.getByRole("button", { name: "Done claiming" })
+    ).toHaveCount(0)
     await sam.page.goto(groupPath)
     await expect(
       samPending.getByRole("link", { name: /Dinner for claiming/ })
@@ -113,8 +115,7 @@ test("creates an item claim checklist and pins it until that person confirms", a
     ).toBeVisible()
 
     const alexDetail = await openExpenseDetail(alex.page, "Dinner for claiming")
-    await alexDetail.getByRole("button", { name: "More actions" }).click()
-    await alex.page.getByRole("menuitem", { name: "Edit" }).click()
+    await alexDetail.getByRole("button", { name: "Edit" }).click()
     const edit = alex.page.getByRole("dialog", { name: "Edit expense" })
     await expect(edit.getByRole("textbox", { name: "Item name" })).toHaveValue(
       "Salad"

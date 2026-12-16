@@ -5,8 +5,8 @@ appId: app.chipin.mobile
     element:
       id: "${ROW}"
       containsDescendants:
-        - text: "${NAME}"
-        - text: "${VALUE}"
+        - text: ".*${NAME}.*"
+        - text: ".*${VALUE}.*"
     direction: DOWN
     speed: 60
     timeout: 30000

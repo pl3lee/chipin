@@ -10,7 +10,7 @@ tags: [dark]
     env:
       ROW: "balance-row"
       NAME: "Alex Chen"
-      VALUE: "you owe [$]780[.]31"
+      VALUE: "[$]780[.]31"
 - takeScreenshot: dark-home
 
 # A group in dark appearance.

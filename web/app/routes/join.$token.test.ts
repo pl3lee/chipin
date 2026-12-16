@@ -4,12 +4,12 @@ vi.mock("~/lib/auth.server", () => ({
   getOptionalUser: vi.fn(),
 }))
 
-import { getOptionalUser } from "~/lib/auth.server"
+vi.mock("~/features/groups/join-group", () => ({
+  JoinGroup: () => null,
+}))
 
-const loadLoader = async () => {
-  const { loader } = await import("./join.$token")
-  return loader
-}
+import { getOptionalUser } from "~/lib/auth.server"
+import { loader } from "./join.$token"
 
 describe("join/:token", () => {
   beforeEach(() => {
@@ -20,7 +20,6 @@ describe("join/:token", () => {
   })
 
   it("sends a signed-out invitee to the provider choice, keeping the invite", async () => {
-    const loader = await loadLoader()
     const response = await loader({
       params: { token: "invite-token" },
       request: new Request(

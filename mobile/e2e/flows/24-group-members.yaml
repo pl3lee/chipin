@@ -8,7 +8,7 @@ tags: [groups]
     env:
       NAME: "Maple Street"
       VALUE: "[$]780[.]31"
-- tapOn: "More group actions"
+- tapOn: "More (group )?actions"
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "Group details"
@@ -63,14 +63,14 @@ tags: [groups]
     file: ../subflows/top.yaml
     env:
       TARGET: "Remove Lee"
-- assertVisible: "lee@example[.]com · placeholder"
+- assertVisible: "lee@example[.]com"
+- assertVisible: "Placeholder · not signed up yet"
 
 # A person who is settled up can be removed.
 - tapOn: "Remove Lee"
 - tapOn:
     text: "Remove"
     below: "They lose access to this group's expenses[.] Their past expenses stay on the ledger[.]"
-    rightOf: "Cancel"
 # The alert covers the list while it is open, so the removal has landed once its
 # body is gone.
 - extendedWaitUntil:
@@ -89,10 +89,10 @@ tags: [groups]
     timeout: 20000
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More (group )?actions"
     timeout: 20000
 - waitForAnimationToEnd
-- assertVisible: "Home · 3 people"
+- assertVisible: "3 people · Home"
 
 # An expense now starts with the new member.
 - tapOn: "Add expense"
@@ -102,12 +102,12 @@ tags: [groups]
 - assertVisible: "Maple Street · 3 people"
 - tapOn: "Cancel"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More (group )?actions"
     timeout: 20000
 - waitForAnimationToEnd
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "New group"
+    visible: "New group or join a group"
     timeout: 20000
 
 # The export of one group.

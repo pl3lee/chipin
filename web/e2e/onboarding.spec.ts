@@ -84,7 +84,7 @@ test.describe("first-run onboarding", () => {
     await person.page.getByRole("button", { name: "Continue" }).click()
 
     await expect(startHeading(person.page)).toBeVisible()
-    await person.page.getByRole("button", { name: "Skip" }).click()
+    await person.page.getByRole("button", { name: /^Look around/ }).click()
 
     await expect(person.page).toHaveURL(deepLink)
     await expect(

@@ -77,7 +77,7 @@ tags: [expenses]
       TARGET: ".*All assigned.*"
 - tapOn: "Save"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More (group )?actions"
     timeout: 30000
 - waitForAnimationToEnd
 

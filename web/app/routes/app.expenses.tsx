@@ -27,7 +27,13 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react"
-import { useMemo, useState, useSyncExternalStore } from "react"
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { useSearchParams } from "react-router"
 
 import { ExpenseList } from "~/components/expense-list"
@@ -240,6 +246,10 @@ export default function AllExpensesRoute() {
     () => parseExpensesSearch(searchParams),
     [searchParams]
   )
+  const filtersRef = useRef(filters)
+  useEffect(() => {
+    filtersRef.current = filters
+  }, [filters])
   const [filtersOpen, setFiltersOpen] = useState(false)
   const isPhone = useIsPhone()
 
@@ -276,14 +286,21 @@ export default function AllExpensesRoute() {
   const chips = activeExpenseFilterChips(filters, names)
   const dateError = expenseSearchDateError(filters)
 
-  const update = (patch: Partial<ExpenseSearchFilters>) => {
-    setSearchParams(expensesSearchParams({ ...filters, ...patch }), {
+  const replaceFilters = (
+    change: (current: ExpenseSearchFilters) => ExpenseSearchFilters
+  ) => {
+    const next = change(filtersRef.current)
+    filtersRef.current = next
+    setSearchParams(expensesSearchParams(next), {
       preventScrollReset: true,
       replace: true,
     })
   }
 
-  const clearFilters = () => update(clearExpenseSearchFilters(filters))
+  const update = (patch: Partial<ExpenseSearchFilters>) =>
+    replaceFilters((current) => ({ ...current, ...patch }))
+
+  const clearFilters = () => replaceFilters(clearExpenseSearchFilters)
   const emptyActions = expenseSearchEmptyActions(filters)
 
   return (
@@ -456,7 +473,11 @@ export default function AllExpensesRoute() {
               <button
                 aria-label={`Remove ${chip.label} filter`}
                 className="flex size-9 items-center justify-center rounded-full hover:bg-background/60 sm:size-5"
-                onClick={() => update(removeExpenseFilter(filters, chip.key))}
+                onClick={() =>
+                  replaceFilters((current) =>
+                    removeExpenseFilter(current, chip.key)
+                  )
+                }
                 type="button"
               >
                 <X className="size-3" />
@@ -489,7 +510,7 @@ export default function AllExpensesRoute() {
               <div className="flex flex-wrap justify-center gap-2">
                 {emptyActions.clearSearch ? (
                   <Button
-                    onClick={() => update(clearExpenseSearchText(filters))}
+                    onClick={() => replaceFilters(clearExpenseSearchText)}
                     variant="outline"
                   >
                     {expenseSearchClearSearchLabel}

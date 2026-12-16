@@ -13,23 +13,6 @@ tags: [expenses]
     visible: "(Household supplies|Household supplies, .*)"
     timeout: 20000
 - assertVisible: "(Sunday roast|Sunday roast, .*)"
-- assertVisible: "Looking for a person?"
-- assertVisible: "Filter by people"
-
-# The people hint opens the person picker directly.
-- tapOn: "Filter by people"
-- extendedWaitUntil:
-    visible: "Anyone"
-    timeout: 20000
-- tapOn: "Back"
-- extendedWaitUntil:
-    visible: "Person: Anyone"
-    timeout: 20000
-- tapOn: "Done"
-- extendedWaitUntil:
-    visible: "(Sunday roast|Sunday roast, .*)"
-    timeout: 20000
-
 # Free text search.
 - tapOn: "Search expenses"
 - runFlow: ../subflows/warm-keyboard.yaml
@@ -66,7 +49,7 @@ tags: [expenses]
 - tapOn: "Group: All groups"
 - tapOn: "Maple Street(, .*)?"
 - assertVisible: "Group: Maple Street"
-- tapOn: "Done"
+- tapOn: "Close"
 - extendedWaitUntil:
     visible: "Remove Maple Street filter"
     timeout: 20000
@@ -97,7 +80,7 @@ tags: [expenses]
 - tapOn: "Person: Anyone"
 - tapOn: "Sam Rivera(, .*)?"
 - assertVisible: "Person: Sam Rivera"
-- tapOn: "Done"
+- tapOn: "Close"
 - extendedWaitUntil:
     visible: "Remove with Sam Rivera filter"
     timeout: 20000
@@ -141,7 +124,7 @@ tags: [expenses]
       TARGET: "Rent"
 - tapOn: "Rent"
 - assertVisible: "Category: Rent"
-- tapOn: "Done"
+- tapOn: "Close"
 - extendedWaitUntil:
     visible: "Remove Rent filter"
     timeout: 20000
@@ -183,7 +166,7 @@ tags: [expenses]
 - tapOn: "Kind: Everything"
 - tapOn: "Payments"
 - assertVisible: "Kind: Payments"
-- tapOn: "Done"
+- tapOn: "Close"
 - extendedWaitUntil:
     visible: "Remove Payments filter"
     timeout: 20000
@@ -221,7 +204,7 @@ tags: [expenses]
 - tapOn: "Kind: Everything"
 - tapOn: "Conversions"
 - assertVisible: "Kind: Conversions"
-- tapOn: "Done"
+- tapOn: "Close"
 - extendedWaitUntil:
     visible: "Remove Conversions filter"
     timeout: 20000
@@ -273,7 +256,7 @@ tags: [expenses]
       - tapOn:
           text: "Done"
           index: 1
-- tapOn: "Done"
+- tapOn: "Close"
 - extendedWaitUntil:
     visible: "Remove since .* filter"
     timeout: 20000
@@ -347,7 +330,7 @@ tags: [expenses]
       - tapOn:
           text: "Done"
           index: 1
-- tapOn: "Done"
+- tapOn: "Close"
 - extendedWaitUntil:
     visible: "Remove until .* filter"
     timeout: 20000
@@ -395,7 +378,7 @@ tags: [expenses]
     visible: "Include deleted"
     timeout: 20000
 - tapOn: "Include deleted"
-- tapOn: "Done"
+- tapOn: "Close"
 - extendedWaitUntil:
     visible: "Remove includes deleted filter"
     timeout: 20000

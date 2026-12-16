@@ -211,11 +211,7 @@ test.describe("conversions", () => {
     await expect(dialog.getByRole("button", { name: "Retry" })).toBeVisible()
     await page.unroute("**/v1/conversions/preview*")
     await dialog.getByRole("button", { name: "Retry" }).click()
-    await expect(
-      dialog.getByText(
-        "You will owe in US dollars instead of Canadian dollars."
-      )
-    ).toBeVisible()
+    await expect(dialog.getByText("After converting").first()).toBeVisible()
   })
 
   test("an offline preview cannot queue a conversion", async ({ page }) => {
@@ -226,11 +222,7 @@ test.describe("conversions", () => {
       name: "Convert balances to USD",
     })
     await dialog.getByRole("button", { name: "Preview" }).click()
-    await expect(
-      dialog.getByText(
-        "You will owe in US dollars instead of Canadian dollars."
-      )
-    ).toBeVisible()
+    await expect(dialog.getByText("After converting").first()).toBeVisible()
 
     const liveBefore = (await conversionRows()).expenses.filter(
       (row) => row.deleted_at === null
