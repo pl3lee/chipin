@@ -529,14 +529,17 @@ git tag mobile-v0.1.0   # after bumping "version" in mobile/package.json
 git push origin mobile-v0.1.0
 ```
 
-Both starts are checked before anything builds: a dispatch from any ref other
-than `refs/heads/main`, a run whose commit is not on `origin/main`, a tag that
-does not name the version in `mobile/package.json`, a `preview` build asked to
-submit, a missing `EXPO_TOKEN`, project id or account, a missing App Store
-Connect key id, issuer id or `.p8` key for TestFlight, and a submit profile that
-would publish to a public Play track all fail with a message that names what is
-wrong. The rules live in `mobile/scripts/release-guard.mjs`, and
-`pnpm --filter mobile test` covers each one; the YAML only passes values in.
+The ref, tag and input checks run once before either build: a dispatch from any
+ref other than `refs/heads/main`, a run whose commit is not on `origin/main`, a
+tag that does not name the version in `mobile/package.json`, and a `preview`
+build asked to submit all fail with a message that names what is wrong. Each
+platform job then checks its own settings, so one platform can fail while the
+other builds and submits. The rules live in `mobile/scripts/release-guard.mjs`,
+and `pnpm --filter mobile test` covers each one; the YAML only passes values in.
+Each platform job fails with a message naming a missing `EXPO_TOKEN`, project id
+or account; the iOS job also names a missing App Store Connect key id, issuer id
+or `.p8` key for TestFlight, and the Android job names a submit profile that
+would publish to a public Play track.
 Both jobs check out the commit the run is for, so a tag that moves mid-run does
 not change what is built.
 
@@ -546,9 +549,24 @@ submits it for Beta App Review, because EAS itself adds only the internal group.
 `mobile/scripts/testflight-publish.mjs` waits for Apple to process the build,
 then makes both calls with the App Store Connect key from step 9 below.
 
-If the build succeeds and that step fails, do not use **Re-run job**: it builds
-again. Run the step by hand instead, from the repository root, with the build
-number from the build-number step in the `ios` job log:
+Each production iOS run uploads its signed IPA as the `ChipIn-ipa-<attempt>`
+artifact for 7 days. Preview iOS runs upload nothing: an ad hoc IPA lists the
+testers' device IDs, and artifacts in a public repository are readable by
+anyone signed in to GitHub. A CI preview iOS run proves the build only. To
+install a preview on a device, run a preview build by hand on EAS using the
+commands in [The EAS CLI](#the-eas-cli).
+
+If `eas submit` fails, do not use **Re-run job**: it builds again and takes a
+new build number. First check the submission on [expo.dev](https://expo.dev) and
+the build in App Store Connect. If the upload did not reach Apple, download the
+run's `ChipIn-ipa-<attempt>` artifact and, from `mobile/`, submit it:
+
+```bash
+npx eas-cli@27.11.0 submit --platform ios --profile production --path <path to ChipIn.ipa> --non-interactive
+```
+
+Then run `testflight-publish.mjs` by hand from the repository root with the
+build number from the build-number step in the `ios` job log:
 
 ```bash
 ASC_KEY_ID=<key id> \
@@ -558,6 +576,10 @@ IOS_BUILD_NUMBER=<build number> \
 TESTFLIGHT_GROUP="Public testers" \
 node mobile/scripts/testflight-publish.mjs
 ```
+
+If the build and submit succeed and only **Send the iOS build to public testers**
+fails, do not use **Re-run job**; run `testflight-publish.mjs` by hand with the
+build number from the build-number step, using the command above.
 
 These checks catch a mistake; they are not a barrier. GitHub runs the workflow
 file of the tagged commit, so whoever can push a `mobile-v*` tag can push one
@@ -573,9 +595,10 @@ build.
 The Android job allows 360 minutes, GitHub's maximum, because the EAS queue can
 be longer than that. If it stops first, the build continues at
 [expo.dev](https://expo.dev); read its page before restarting. The iOS job stops
-its local build when the job stops. Check the `ios` log and EAS project build
-number before restarting, because the remote build number may already have been
-taken.
+its local build when the job stops. If the `ios` job stops before **Submit iOS**,
+start again: the skipped build number does no harm, and App Store Connect accepts
+gaps. If it stops during **Submit iOS**, check the submission on
+[expo.dev](https://expo.dev) before starting again.
 
 iOS builds run on GitHub's `macos-26` runner with `eas build --local`. They are
 free for a public repository and do not count against the Expo build limit.

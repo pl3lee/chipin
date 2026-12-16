@@ -36,6 +36,9 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  EAS_CLI_VERSION: 27.11.0
+
 jobs:
   check:
     name: Check the release
@@ -107,14 +110,12 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install the EAS CLI
-        env:
-          EAS_CLI_VERSION: 27.11.0
         run: |
           npm install --global "eas-cli@$EAS_CLI_VERSION"
           eas --version
 
       - name: Select Xcode
-        # Expo's Swift package needs Swift tools 6.2, so the image's default Xcode is too old.
+        # Use the Xcode version that e2e-mobile.yml builds and tests the app with.
         run: |
           sudo xcode-select -s /Applications/Xcode_26.4.1.app
           xcodebuild -version
@@ -139,7 +140,8 @@ jobs:
         id: build-number
         run: |
           set -euo pipefail
-          build_number="$(unzip -p "$RUNNER_TEMP/ChipIn.ipa" 'Payload/*.app/Info.plist' | plutil -extract CFBundleVersion raw -)"
+          plist="$(unzip -Z1 "$RUNNER_TEMP/ChipIn.ipa" | grep -E '^Payload/[^/]+\.app/Info\.plist$')"
+          build_number="$(unzip -p "$RUNNER_TEMP/ChipIn.ipa" "$plist" | plutil -extract CFBundleVersion raw -)"
           if [ -z "$build_number" ]; then
             echo "IPA has no CFBundleVersion" >&2
             exit 1
@@ -148,9 +150,10 @@ jobs:
           echo "number=$build_number" >> "$GITHUB_OUTPUT"
 
       - name: Upload iOS build
+        if: ${{ needs.check.outputs.profile == 'production' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: ChipIn-ipa
+          name: ChipIn-ipa-${{ github.run_attempt }}
           path: ${{ runner.temp }}/ChipIn.ipa
           retention-days: 7
 
@@ -212,8 +215,6 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install the EAS CLI
-        env:
-          EAS_CLI_VERSION: 27.11.0
         run: |
           npm install --global "eas-cli@$EAS_CLI_VERSION"
           eas --version
