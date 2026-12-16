@@ -520,7 +520,9 @@ of two ways:
   profile and submits them.
 - **A dispatch**, with `platform` (`all`, `ios`, `android`), `profile`
   (`preview`, `production`) and `submit` (a boolean, off by default). A dispatch
-  runs from `main` only, and `submit` with `preview` is refused.
+  runs from `main` only, and `submit` with `preview` is refused. `all` starts
+  separate iOS and Android jobs; each waits for environment approval, so approve
+  both jobs together.
 
 ```bash
 git tag mobile-v0.1.0   # after bumping "version" in mobile/package.json
@@ -546,7 +548,7 @@ then makes both calls with the App Store Connect key from step 9 below.
 
 If the build succeeds and that step fails, do not use **Re-run job**: it builds
 again. Run the step by hand instead, from the repository root, with the build
-number from the run's page on [expo.dev](https://expo.dev):
+number from the build-number step in the `ios` job log:
 
 ```bash
 ASC_KEY_ID=<key id> \
@@ -565,14 +567,20 @@ those tags.
 
 One release runs at a time. GitHub keeps a single pending run per group, so a
 second release waits for the first and a third replaces the waiting second one;
-a running release is never cancelled, and a cancelled run would not stop the EAS
-build anyway.
+a running release is never cancelled. Cancelling Android does not stop its EAS
+build.
 
-The release job allows 360 minutes, GitHub's maximum, because the free EAS queue
-can be longer than that. If the job stops first, the build goes on at
-[expo.dev](https://expo.dev): read its page before starting the release again,
-because a second build of the same version would take a new remote build number
-and leave the first one stranded.
+The Android job allows 360 minutes, GitHub's maximum, because the EAS queue can
+be longer than that. If it stops first, the build continues at
+[expo.dev](https://expo.dev); read its page before restarting. The iOS job stops
+its local build when the job stops. Check the `ios` log and EAS project build
+number before restarting, because the remote build number may already have been
+taken.
+
+iOS builds run on GitHub's `macos-26` runner with `eas build --local`. They are
+free for a public repository and do not count against the Expo build limit.
+Android builds run on EAS. EAS holds signing credentials and remote build
+numbers for both platforms, and still submits both builds.
 
 ### Versions
 
@@ -616,8 +624,8 @@ dependencies; the `cli.version` range in `eas.json` is satisfied by it. Run the
 same version by hand, from `mobile/` as the workflow does: EAS takes the git
 repository around the app directory
 ([monorepos](https://docs.expo.dev/build-reference/build-with-monorepos/)). This
-machine is Linux, so iOS builds run on EAS too, and a local build needs the
-project id and account:
+machine is Linux, so a hand-run iOS build still needs the EAS cloud. A build run
+by hand needs the project id and account:
 
 ```bash
 export EAS_PROJECT_ID=<project id> EXPO_OWNER=<account>
