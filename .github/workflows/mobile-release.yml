@@ -27,14 +27,17 @@ on:
     tags:
       - "mobile-v*"
 
-# A second release waits for the first and never cancels it: a cancelled run
-# does not stop the EAS build.
+# A second release waits for the first and never cancels it: cancelling Android
+# does not stop its EAS build.
 concurrency:
   group: mobile-release
   cancel-in-progress: false
 
 permissions:
   contents: read
+
+env:
+  EAS_CLI_VERSION: 27.11.0
 
 jobs:
   check:
@@ -66,11 +69,12 @@ jobs:
           RELEASE_SUBMIT: ${{ inputs.submit }}
         run: node mobile/scripts/release-guard.mjs ref >> "$GITHUB_OUTPUT"
 
-  release:
-    name: Build and submit
+  ios:
+    name: Build and submit iOS
     needs: check
-    runs-on: ubuntu-latest
-    timeout-minutes: 360
+    if: ${{ needs.check.outputs.platform != 'android' }}
+    runs-on: macos-26
+    timeout-minutes: 180
     environment: mobile-release
     steps:
       - name: Check out the release commit
@@ -88,7 +92,7 @@ jobs:
           ASC_API_KEY_P8_SET: ${{ secrets.ASC_API_KEY_P8 != '' }}
           EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
           EXPO_OWNER: ${{ vars.EXPO_OWNER }}
-          RELEASE_PLATFORM: ${{ needs.check.outputs.platform }}
+          RELEASE_PLATFORM: ios
           RELEASE_PROFILE: ${{ needs.check.outputs.profile }}
           RELEASE_SUBMIT: ${{ needs.check.outputs.submit }}
         run: node mobile/scripts/release-guard.mjs secrets
@@ -106,8 +110,124 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install the EAS CLI
+        run: |
+          npm install --global "eas-cli@$EAS_CLI_VERSION"
+          eas --version
+
+      - name: Select Xcode
+        # Use the Xcode version that e2e-mobile.yml builds and tests the app with.
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.4.1.app
+          xcodebuild -version
+
+      - name: Check local iOS build tools
+        run: |
+          fastlane --version
+          pod --version
+
+      - name: Build iOS
+        working-directory: mobile
         env:
-          EAS_CLI_VERSION: 27.11.0
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+          EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+          RELEASE_PROFILE: ${{ needs.check.outputs.profile }}
+        run: |
+          set -euo pipefail
+          eas build --platform ios --profile "$RELEASE_PROFILE" --local --non-interactive --output "$RUNNER_TEMP/ChipIn.ipa"
+
+      - name: Read the iOS build
+        id: build-number
+        run: |
+          set -euo pipefail
+          plist="$(unzip -Z1 "$RUNNER_TEMP/ChipIn.ipa" | grep -E '^Payload/[^/]+\.app/Info\.plist$' || true)"
+          if [ -z "$plist" ]; then
+            echo 'IPA has no Payload/<app>.app/Info.plist' >&2
+            exit 1
+          fi
+          build_number="$(unzip -p "$RUNNER_TEMP/ChipIn.ipa" "$plist" | plutil -extract CFBundleVersion raw -)"
+          if [ -z "$build_number" ]; then
+            echo "IPA has no CFBundleVersion" >&2
+            exit 1
+          fi
+          echo "iOS build number: $build_number"
+          echo "number=$build_number" >> "$GITHUB_OUTPUT"
+          profile="${plist%Info.plist}embedded.mobileprovision"
+          profile_text="$(unzip -p "$RUNNER_TEMP/ChipIn.ipa" "$profile" | LC_ALL=C tr -d '\000')"
+          if printf '%s' "$profile_text" | grep -q '<key>ProvisionedDevices</key>'; then
+            echo "iOS provisioning profile lists devices; skipping IPA upload"
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "iOS provisioning profile has no device list; uploading IPA"
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload iOS build
+        if: ${{ steps.build-number.outputs.upload == 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ChipIn-ipa-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ChipIn.ipa
+          retention-days: 7
+
+      - name: Submit iOS
+        if: ${{ needs.check.outputs.submit == 'true' }}
+        working-directory: mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+          EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+          RELEASE_PROFILE: ${{ needs.check.outputs.profile }}
+        run: eas submit --platform ios --profile "$RELEASE_PROFILE" --path "$RUNNER_TEMP/ChipIn.ipa" --non-interactive
+
+      - name: Send the iOS build to public testers
+        if: ${{ needs.check.outputs.testflight == 'true' }}
+        timeout-minutes: 70
+        env:
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          IOS_BUILD_NUMBER: ${{ steps.build-number.outputs.number }}
+          TESTFLIGHT_GROUP: Public testers
+        run: node mobile/scripts/testflight-publish.mjs
+
+  android:
+    name: Build and submit Android
+    needs: check
+    if: ${{ needs.check.outputs.platform != 'ios' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    environment: mobile-release
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Check the release settings
+        env:
+          EXPO_TOKEN_SET: ${{ secrets.EXPO_TOKEN != '' }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+          EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+          RELEASE_PLATFORM: android
+          RELEASE_PROFILE: ${{ needs.check.outputs.profile }}
+          RELEASE_SUBMIT: ${{ needs.check.outputs.submit }}
+        run: node mobile/scripts/release-guard.mjs secrets
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install the EAS CLI
         run: |
           npm install --global "eas-cli@$EAS_CLI_VERSION"
           eas --version
@@ -118,24 +238,9 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
           EXPO_OWNER: ${{ vars.EXPO_OWNER }}
-          RELEASE_PLATFORM: ${{ needs.check.outputs.platform }}
           RELEASE_PROFILE: ${{ needs.check.outputs.profile }}
           RELEASE_SUBMIT: ${{ needs.check.outputs.submit }}
         run: |
-          args=(build --platform "$RELEASE_PLATFORM" --profile "$RELEASE_PROFILE" --non-interactive --wait)
-          if [ "$RELEASE_SUBMIT" = "true" ]; then
-            args+=(--auto-submit)
-          fi
-          # --json keeps stdout for the builds; eas writes its logs to stderr, which stays visible.
-          eas "${args[@]}" --json > "$RUNNER_TEMP/eas-build.json"
-
-      - name: Send the iOS build to public testers
-        if: ${{ needs.check.outputs.testflight == 'true' }}
-        timeout-minutes: 70
-        env:
-          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
-          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
-          EAS_BUILD_JSON: ${{ runner.temp }}/eas-build.json
-          TESTFLIGHT_GROUP: Public testers
-        run: node mobile/scripts/testflight-publish.mjs
+          args=(build --platform android --profile "$RELEASE_PROFILE" --non-interactive --wait)
+          if [ "$RELEASE_SUBMIT" = "true" ]; then args+=(--auto-submit); fi
+          eas "${args[@]}"

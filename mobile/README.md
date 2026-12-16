@@ -520,21 +520,26 @@ of two ways:
   profile and submits them.
 - **A dispatch**, with `platform` (`all`, `ios`, `android`), `profile`
   (`preview`, `production`) and `submit` (a boolean, off by default). A dispatch
-  runs from `main` only, and `submit` with `preview` is refused.
+  runs from `main` only, and `submit` with `preview` is refused. `all` starts
+  separate iOS and Android jobs; each waits for environment approval, so approve
+  both jobs together.
 
 ```bash
 git tag mobile-v0.1.0   # after bumping "version" in mobile/package.json
 git push origin mobile-v0.1.0
 ```
 
-Both starts are checked before anything builds: a dispatch from any ref other
-than `refs/heads/main`, a run whose commit is not on `origin/main`, a tag that
-does not name the version in `mobile/package.json`, a `preview` build asked to
-submit, a missing `EXPO_TOKEN`, project id or account, a missing App Store
-Connect key id, issuer id or `.p8` key for TestFlight, and a submit profile that
-would publish to a public Play track all fail with a message that names what is
-wrong. The rules live in `mobile/scripts/release-guard.mjs`, and
-`pnpm --filter mobile test` covers each one; the YAML only passes values in.
+The ref, tag and input checks run once before either build: a dispatch from any
+ref other than `refs/heads/main`, a run whose commit is not on `origin/main`, a
+tag that does not name the version in `mobile/package.json`, and a `preview`
+build asked to submit all fail with a message that names what is wrong. Each
+platform job then checks its own settings, so one platform can fail while the
+other builds and submits. The rules live in `mobile/scripts/release-guard.mjs`,
+and `pnpm --filter mobile test` covers each one; the YAML only passes values in.
+Each platform job fails with a message naming a missing `EXPO_TOKEN`, project id
+or account; the iOS job also names a missing App Store Connect key id, issuer id
+or `.p8` key for TestFlight, and the Android job names a submit profile that
+would publish to a public Play track.
 Both jobs check out the commit the run is for, so a tag that moves mid-run does
 not change what is built.
 
@@ -544,9 +549,28 @@ submits it for Beta App Review, because EAS itself adds only the internal group.
 `mobile/scripts/testflight-publish.mjs` waits for Apple to process the build,
 then makes both calls with the App Store Connect key from step 9 below.
 
-If the build succeeds and that step fails, do not use **Re-run job**: it builds
-again. Run the step by hand instead, from the repository root, with the build
-number from the run's page on [expo.dev](https://expo.dev):
+Each iOS run uploads its signed IPA as the `ChipIn-ipa-<attempt>` artifact for
+7 days unless its provisioning profile lists devices, as an ad hoc build such
+as preview does. An ad hoc IPA lists the testers' device IDs, and artifacts in
+a public repository are readable by anyone signed in to GitHub. A CI preview
+iOS run proves the build only. To install a preview on a device, run a preview
+build by hand on EAS using the commands in [The EAS CLI](#the-eas-cli).
+
+If `eas submit` fails, do not use **Re-run job**: it builds again and takes a
+new build number. First check the submission on [expo.dev](https://expo.dev) and
+the build in App Store Connect. If the upload did not reach Apple, download the
+run's `ChipIn-ipa-<attempt>` artifact. From a checkout of the release commit,
+export `EAS_PROJECT_ID` and `EXPO_OWNER` as in [The EAS CLI](#the-eas-cli), and
+log in to EAS with `npx eas-cli@27.11.0 login` or set `EXPO_TOKEN`. Then, from
+`mobile/`, submit it:
+
+```bash
+export EAS_PROJECT_ID=<project id> EXPO_OWNER=<account>
+npx eas-cli@27.11.0 submit --platform ios --profile production --path "$HOME/Downloads/ChipIn.ipa" --non-interactive
+```
+
+Then run `testflight-publish.mjs` by hand from the repository root with the
+build number from the build-number step in the `ios` job log:
 
 ```bash
 ASC_KEY_ID=<key id> \
@@ -557,6 +581,10 @@ TESTFLIGHT_GROUP="Public testers" \
 node mobile/scripts/testflight-publish.mjs
 ```
 
+If the build and submit succeed and only **Send the iOS build to public testers**
+fails, do not use **Re-run job**; run `testflight-publish.mjs` by hand with the
+build number from the build-number step, using the command above.
+
 These checks catch a mistake; they are not a barrier. GitHub runs the workflow
 file of the tagged commit, so whoever can push a `mobile-v*` tag can push one
 whose workflow has no check at all. Step 4 below is the real limit: a reviewer
@@ -565,14 +593,21 @@ those tags.
 
 One release runs at a time. GitHub keeps a single pending run per group, so a
 second release waits for the first and a third replaces the waiting second one;
-a running release is never cancelled, and a cancelled run would not stop the EAS
-build anyway.
+a running release is never cancelled. Cancelling Android does not stop its EAS
+build.
 
-The release job allows 360 minutes, GitHub's maximum, because the free EAS queue
-can be longer than that. If the job stops first, the build goes on at
-[expo.dev](https://expo.dev): read its page before starting the release again,
-because a second build of the same version would take a new remote build number
-and leave the first one stranded.
+The Android job allows 360 minutes, GitHub's maximum, because the EAS queue can
+be longer than that. If it stops first, the build continues at
+[expo.dev](https://expo.dev); read its page before restarting. The iOS job stops
+its local build when the job stops. If the `ios` job stops before **Submit iOS**,
+start again: the skipped build number does no harm, and App Store Connect accepts
+gaps. If it stops during **Submit iOS**, check the submission on
+[expo.dev](https://expo.dev) before starting again.
+
+iOS builds run on GitHub's `macos-26` runner with `eas build --local`. They are
+free for a public repository and do not count against the Expo build limit.
+Android builds run on EAS. EAS holds signing credentials and remote build
+numbers for both platforms, and still submits both builds.
 
 ### Versions
 
@@ -616,8 +651,8 @@ dependencies; the `cli.version` range in `eas.json` is satisfied by it. Run the
 same version by hand, from `mobile/` as the workflow does: EAS takes the git
 repository around the app directory
 ([monorepos](https://docs.expo.dev/build-reference/build-with-monorepos/)). This
-machine is Linux, so iOS builds run on EAS too, and a local build needs the
-project id and account:
+machine is Linux, so a hand-run iOS build still needs the EAS cloud. A build run
+by hand needs the project id and account:
 
 ```bash
 export EAS_PROJECT_ID=<project id> EXPO_OWNER=<account>

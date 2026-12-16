@@ -40,28 +40,7 @@ const readAppId = () => {
 
 const readBuildNumber = () => {
   const chosen = process.env.IOS_BUILD_NUMBER?.trim() ?? ""
-  if (chosen !== "") {
-    return chosen
-  }
-  const path = process.env.EAS_BUILD_JSON?.trim() ?? ""
-  if (path === "") {
-    fail(
-      "IOS_BUILD_NUMBER and EAS_BUILD_JSON are both unset: one must name the iOS build"
-    )
-  }
-  let builds
-  try {
-    builds = JSON.parse(readFileSync(path, "utf8"))
-  } catch (error) {
-    fail(`cannot read ${path}: ${error.message}`)
-  }
-  const ios = Array.isArray(builds)
-    ? builds.find((build) => build.platform === "IOS" && build.appBuildVersion)
-    : undefined
-  return (
-    ios?.appBuildVersion ??
-    fail(`${path} has no iOS build number: set IOS_BUILD_NUMBER`)
-  )
+  return chosen !== "" ? chosen : fail("IOS_BUILD_NUMBER is missing")
 }
 
 const readKey = () => {
