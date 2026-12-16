@@ -14,4 +14,5 @@ export type SignInMethodBodyProvider = typeof SignInMethodBodyProvider[keyof typ
 export const SignInMethodBodyProvider = {
   google: 'google',
   apple: 'apple',
+  email: 'email',
 } as const;
