@@ -91,7 +91,7 @@ const countUserSignInMethods = `-- name: CountUserSignInMethods :one
 SELECT count(*)
 FROM sign_in_identities
 WHERE user_id = $1::uuid
-  AND provider IN ('google', 'apple')
+  AND provider IN ('google', 'apple', 'email')
 `
 
 func (q *Queries) CountUserSignInMethods(ctx context.Context, userID pgtype.UUID) (int64, error) {

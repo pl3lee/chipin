@@ -70,13 +70,18 @@ type FXGateway interface {
 	GetRates(ctx context.Context, base money.Currency) (domainfx.Rates, error)
 }
 
+type EmailGateway interface {
+	SendSignInCode(context.Context, string, string) error
+}
+
 // Options swaps the gateways a test cannot build from configuration. Every field
 // left nil is built the way a deployed server builds it.
 type Options struct {
 	// Analytics receives product events and unexpected server errors.
 	Analytics domainanalytics.Recorder
 	// FX supplies the exchange rates. Nil builds the gateway cfg names.
-	FX FXGateway
+	FX           FXGateway
+	EmailGateway EmailGateway
 }
 
 // App is the wired server: the handler to serve, the analytics recorder to
@@ -178,7 +183,11 @@ func Build(
 
 	var emailCodesService authservice.EmailSignInCodes
 	if cfg.EmailConfigured() {
-		emailCodesService = signincodeservice.NewSignInCodeService(emailcoderepo.NewSignInCodeRepository(redisClient), emailcoderepo.NewSendLimitRepository(redisClient), emailgateway.NewEmailGateway(emailgateway.Config{Host: cfg.SMTPHost, Port: cfg.SMTPPort, TLS: cfg.SMTPTLS, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.EmailFrom}))
+		gateway := options.EmailGateway
+		if gateway == nil {
+			gateway = emailgateway.NewEmailGateway(emailgateway.Config{Host: cfg.SMTPHost, Port: cfg.SMTPPort, TLS: cfg.SMTPTLS, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.EmailFrom})
+		}
+		emailCodesService = signincodeservice.NewSignInCodeService(emailcoderepo.NewSignInCodeRepository(redisClient), emailcoderepo.NewSendLimitRepository(redisClient), gateway)
 	}
 	authSvc := authservice.NewAuthService(
 		userRepository,
