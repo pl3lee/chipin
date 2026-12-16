@@ -1,15 +1,16 @@
 import { Ionicons } from "@expo/vector-icons"
-import type { ReactNode } from "react"
+import { Children, type ReactNode } from "react"
 import type { DimensionValue, ViewStyle } from "react-native"
 import { ActivityIndicator, Pressable, View } from "react-native"
 
+import { Divider } from "@/components/divider"
+import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
 import {
   SkeletonBlock,
   SkeletonCircle,
   SkeletonText,
 } from "@/components/skeleton"
 import { AppText, type TextTone } from "@/components/text"
-import type { ThemeColors } from "@/theme/tokens"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -18,26 +19,20 @@ const ROW_FRAME: ViewStyle = {
   flexDirection: "row",
   gap: 12,
   minHeight: 56,
-  paddingHorizontal: 14,
   paddingVertical: 12,
 }
+const BLOCK_PADDING = 12
 const LEADING_SIZE = 40
 const CHEVRON_SIZE = 18
 
-const groupCard = (colors: ThemeColors): ViewStyle => ({
-  backgroundColor: colors.border,
-  borderColor: colors.border,
-  borderRadius: radii.card,
-  borderWidth: 1,
-  gap: 1,
-  overflow: "hidden",
-})
-
-const block = (colors: ThemeColors, gap: number): ViewStyle => ({
-  backgroundColor: colors.card,
-  gap,
-  padding: 16,
-})
+function withDividers(children: ReactNode): ReactNode {
+  return Children.map(Children.toArray(children), (child, index) => (
+    <>
+      {index > 0 ? <Divider /> : null}
+      {child}
+    </>
+  ))
+}
 
 export function SettingsGroup({
   children,
@@ -46,16 +41,11 @@ export function SettingsGroup({
   children: ReactNode
   title?: string
 }) {
-  const { colors } = useTheme()
-
   return (
-    <View style={{ gap: 8 }}>
-      {title ? (
-        <AppText tone="muted" variant="small">
-          {title}
-        </AppText>
-      ) : null}
-      <View style={groupCard(colors)}>{children}</View>
+    <View>
+      {title ? <SectionLabel>{title}</SectionLabel> : null}
+      <Divider />
+      {withDividers(children)}
     </View>
   )
 }
@@ -67,12 +57,11 @@ export function SettingsGroupSkeleton({
   children: ReactNode
   title?: DimensionValue
 }) {
-  const { colors } = useTheme()
-
   return (
-    <View style={{ gap: 8 }}>
-      {title ? <SkeletonText variant="small" width={title} /> : null}
-      <View style={groupCard(colors)}>{children}</View>
+    <View>
+      {title ? <SectionLabelSkeleton width={title} /> : null}
+      <Divider />
+      {withDividers(children)}
     </View>
   )
 }
@@ -84,9 +73,7 @@ export function SettingsBlock({
   children: ReactNode
   gap?: number
 }) {
-  const { colors } = useTheme()
-
-  return <View style={block(colors, gap)}>{children}</View>
+  return <View style={{ gap, paddingVertical: BLOCK_PADDING }}>{children}</View>
 }
 
 export function SettingsRow({
@@ -118,7 +105,7 @@ export function SettingsRow({
 }) {
   const { colors } = useTheme()
   const content = (
-    <View style={[ROW_FRAME, { backgroundColor: colors.card }]}>
+    <View style={ROW_FRAME}>
       {leading}
       <View style={{ flex: 1, gap: 2 }}>
         <AppText tone={destructive ? "owe" : "ink"} variant="body">
@@ -192,10 +179,8 @@ export function SettingsRowSkeleton({
   leading?: boolean
   trailing?: ReactNode
 }) {
-  const { colors } = useTheme()
-
   return (
-    <View style={[ROW_FRAME, { backgroundColor: colors.card }]}>
+    <View style={ROW_FRAME}>
       {leading ? <SkeletonCircle size={LEADING_SIZE} /> : null}
       <View style={{ flex: 1, gap: 2 }}>
         <SkeletonText variant="body" width="45%" />

@@ -80,12 +80,10 @@ function PreferenceRow({
       onPress={() => onChange(!value)}
       style={({ pressed }) => ({
         alignItems: "center",
-        backgroundColor: colors.card,
         flexDirection: "row",
         gap: 12,
         minHeight: 56,
         opacity: pressed || disabled ? 0.65 : 1,
-        paddingHorizontal: 14,
         paddingVertical: 12,
       })}
     >
