@@ -11,6 +11,7 @@ import {
   Undo2,
   Upload,
 } from "lucide-react"
+import { useState } from "react"
 import { Link } from "react-router"
 import { AvatarStack } from "~/components/avatar-stack"
 import { Badge } from "~/components/ui/badge"
@@ -22,6 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
+import { ReportDialog } from "~/features/people/report-dialog"
 import { pluralize } from "~/lib/plural"
 
 import { GroupKindIcon } from "./group-kind-icon"
@@ -48,6 +50,7 @@ export function GroupHeader({
   onUnarchive,
   showSettleUp,
 }: GroupHeaderProps) {
+  const [reportOpen, setReportOpen] = useState(false)
   const members = group.members ?? []
   const isArchived = group.archived_at !== null
 
@@ -129,9 +132,20 @@ export function GroupHeader({
                 Archive group
               </DropdownMenuItem>
             )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => setReportOpen(true)}>
+              Report group
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <ReportDialog
+        kind="group"
+        onOpenChange={setReportOpen}
+        open={reportOpen}
+        targetId={group.id}
+        title="Report group"
+      />
     </header>
   )
 }

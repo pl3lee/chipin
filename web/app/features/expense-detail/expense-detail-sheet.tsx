@@ -31,6 +31,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
 import { Input } from "~/components/ui/input"
@@ -51,6 +52,8 @@ import {
 import { ConversionDetail } from "~/features/conversion/conversion-detail"
 import { useOptionalExpenseEditor } from "~/features/expense-editor/editor-context"
 import { isClaimChecklist } from "~/features/expenses/item-claims"
+import { BlockPersonDialog } from "~/features/people/block-person-dialog"
+import { ReportDialog } from "~/features/people/report-dialog"
 import { useOptionalSettleUp } from "~/features/settle-up/settle-up-context"
 import { errorMessage } from "~/features/shell/error-message"
 import {
@@ -262,6 +265,15 @@ function ExpenseDetail({
   const settleUp = useOptionalSettleUp()
   const queryClient = useQueryClient()
   const [commentDraft, setCommentDraft] = useState("")
+  const [reportTarget, setReportTarget] = useState<{
+    id: string
+    kind: "expense" | "comment"
+    title: string
+    reportedName?: string
+  } | null>(null)
+  const [blocking, setBlocking] = useState<{ id: string; name: string } | null>(
+    null
+  )
   const [showHistory, setShowHistory] = useState(false)
   const [optimisticComments, setOptimisticComments] = useState<CommentBody[]>(
     []
@@ -439,6 +451,18 @@ function ExpenseDetail({
                       >
                         <Trash2 />
                         Delete
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        onClick={() =>
+                          setReportTarget({
+                            id: expense.id,
+                            kind: "expense",
+                            title: "Report expense",
+                          })
+                        }
+                      >
+                        Report
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -735,6 +759,47 @@ function ExpenseDetail({
                     <Trash2 />
                   </Button>
                 ) : null}
+                {comment.author.id !== meId &&
+                !comment.id.startsWith("optimistic-") ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          aria-label="Comment actions"
+                          className="size-11 sm:size-7"
+                          size="icon-sm"
+                          variant="ghost"
+                        />
+                      }
+                    >
+                      <MoreHorizontal />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onClick={() =>
+                          setReportTarget({
+                            id: comment.id,
+                            kind: "comment",
+                            title: "Report comment",
+                            reportedName: displayName(comment.author, meId),
+                          })
+                        }
+                      >
+                        Report comment
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() =>
+                          setBlocking({
+                            id: comment.author.id,
+                            name: displayName(comment.author, meId),
+                          })
+                        }
+                      >
+                        Block {displayName(comment.author, meId)}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : null}
               </div>
             ))}
           </div>
@@ -829,6 +894,28 @@ function ExpenseDetail({
           </section>
         ) : null}
       </SheetBody>
+      {reportTarget ? (
+        <ReportDialog
+          kind={reportTarget.kind}
+          onOpenChange={(open) => {
+            if (!open) setReportTarget(null)
+          }}
+          open
+          targetId={reportTarget.id}
+          title={reportTarget.title}
+          reportedName={reportTarget.reportedName}
+        />
+      ) : null}
+      {blocking ? (
+        <BlockPersonDialog
+          name={blocking.name}
+          onOpenChange={(open) => {
+            if (!open) setBlocking(null)
+          }}
+          open
+          personId={blocking.id}
+        />
+      ) : null}
     </div>
   )
 }

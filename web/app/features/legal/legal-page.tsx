@@ -4,7 +4,7 @@ import { BrandLogo } from "~/components/brand-mark"
 
 import { PublicFooter } from "./public-footer"
 
-export const legalUpdated = "December 12, 2026"
+export const legalUpdated = "December 16, 2026"
 
 export const legalLinkClassName =
   "rounded-sm underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"

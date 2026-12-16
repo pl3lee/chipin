@@ -35,6 +35,7 @@ import { useGroupArchive } from "@/components/groups/use-group-archive"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { LoadMoreError } from "@/components/load-more-error"
+import { ReportFormSheet } from "@/components/report-form-sheet"
 import { contentColumn } from "@/components/screen"
 import { SectionError } from "@/components/section-error"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
@@ -117,6 +118,7 @@ export default function GroupDetailScreen() {
   const inviteUrl = useGroupInviteUrl(group?.invite_url ?? "")
 
   const [menuOpen, setMenuOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
 
   const error = groupQuery.error ?? meQuery.error
@@ -182,6 +184,7 @@ export default function GroupDetailScreen() {
           label: "Balances & totals",
           onPress: () => router.push(`/group/${group.id}/balances`),
         },
+        { label: "Report group", onPress: () => setReportOpen(true) },
         {
           label: "Settings",
           onPress: () => router.push(`/group/${group.id}/settings`),
@@ -497,6 +500,14 @@ export default function GroupDetailScreen() {
         title={group?.name}
         visible={menuOpen}
       />
+      {group ? (
+        <ReportFormSheet
+          kind="group"
+          onClose={() => setReportOpen(false)}
+          targetId={group.id}
+          visible={reportOpen}
+        />
+      ) : null}
     </SafeAreaView>
   )
 }

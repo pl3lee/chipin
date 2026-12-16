@@ -30,14 +30,17 @@ import { HeaderAction } from "@/components/header-action"
 import { Money } from "@/components/money"
 import { FriendFormSheet } from "@/components/people/friend-form-sheet"
 import { Sheet } from "@/components/people/sheet"
+import { ReportFormSheet } from "@/components/report-form-sheet"
 import { Screen } from "@/components/screen"
 import { SectionError } from "@/components/section-error"
 import { SectionLabel } from "@/components/section-label"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { useToast } from "@/components/toast"
+import { useBlockPerson } from "@/components/use-block-person"
 import {
   useDeleteV1FriendsByPersonId,
+  useGetV1Blocks,
   useGetV1Expenses,
   useGetV1FriendsByPersonIdBalance,
   useGetV1Me,
@@ -68,6 +71,8 @@ export default function FriendScreen() {
   const balanceQuery = useGetV1FriendsByPersonIdBalance(personId, {
     query: { subscribed },
   })
+  const blocksQuery = useGetV1Blocks()
+  const { confirmBlock, unblock } = useBlockPerson()
   const expensesQuery = useGetV1Expenses(
     { limit: "50", person_id: personId },
     { query: { subscribed } }
@@ -78,6 +83,7 @@ export default function FriendScreen() {
   const [moreOpen, setMoreOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [removeOpen, setRemoveOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
 
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
@@ -166,6 +172,9 @@ export default function FriendScreen() {
     isError: expensesQuery.isError,
   })
   const person = body?.person
+  const isBlocked = (successData(blocksQuery.data?.data)?.blocked ?? []).some(
+    (item) => item.id === person?.id
+  )
   const canConvertDirect = canConvertBalances(body?.direct)
   const lines = body ? friendBalanceLines(body) : []
   const firstName = person ? friendShortName(person) : ""
@@ -467,6 +476,26 @@ export default function FriendScreen() {
                 onPress={() => setEditOpen(true)}
               />
             ) : null}
+            {!person.is_placeholder &&
+            !person.is_deleted &&
+            person.id !== meId ? (
+              <>
+                <FriendSheetRow
+                  icon="flag-outline"
+                  label={`Report ${person.name}`}
+                  onPress={() => setReportOpen(true)}
+                />
+                <FriendSheetRow
+                  icon={isBlocked ? "person-add-outline" : "ban-outline"}
+                  label={`${isBlocked ? "Unblock" : "Block"} ${person.name}`}
+                  onPress={() =>
+                    isBlocked
+                      ? void unblock(person.id, person.name)
+                      : confirmBlock(person.id, person.name)
+                  }
+                />
+              </>
+            ) : null}
             <FriendSheetRow
               destructive
               disabled={deleteFriend.isPending}
@@ -482,6 +511,13 @@ export default function FriendScreen() {
             onClose={() => setEditOpen(false)}
             person={person}
             visible={editOpen}
+          />
+          <ReportFormSheet
+            displayName={person.name}
+            kind="person"
+            onClose={() => setReportOpen(false)}
+            targetId={person.id}
+            visible={reportOpen}
           />
 
           <ConfirmSheet

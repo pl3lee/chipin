@@ -10,7 +10,13 @@ import {
 import { displayName, PLACEHOLDER_STATUS_LABEL } from "@chipin/core/person"
 import type { SectionState } from "@chipin/core/section-error"
 import { useQueryClient } from "@tanstack/react-query"
-import { LogOut, Plus, TriangleAlert, UserMinus } from "lucide-react"
+import {
+  LogOut,
+  MoreHorizontal,
+  Plus,
+  TriangleAlert,
+  UserMinus,
+} from "lucide-react"
 import { useState } from "react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
@@ -31,12 +37,20 @@ import {
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu"
+import {
   Field,
   FieldDescription,
   FieldGroup,
   FieldLabel,
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
+import { BlockPersonDialog } from "~/features/people/block-person-dialog"
+import { ReportDialog } from "~/features/people/report-dialog"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1GroupsByGroupIdMembersByPersonId,
@@ -77,6 +91,11 @@ export function GroupMembersCard({
     name: string
   } | null>(null)
   const [searchKey, setSearchKey] = useState(0)
+  const [moderationTarget, setModerationTarget] = useState<{
+    id: string
+    name: string
+    mode: "report" | "block"
+  } | null>(null)
 
   const invalidate = () => queryClient.invalidateQueries()
 
@@ -199,19 +218,60 @@ export function GroupMembersCard({
                   ) : null}
                 </div>
                 {!isMe ? (
-                  <Button
-                    disabled={!canRemove}
-                    aria-label={`Remove ${displayName(member, meId)}`}
-                    onClick={() => {
-                      setRemoveError(null)
-                      setRemoving(member)
-                    }}
-                    size="sm"
-                    variant="ghost"
-                  >
-                    <UserMinus />
-                    Remove
-                  </Button>
+                  <>
+                    {!member.is_placeholder && !member.is_deleted ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={
+                            <Button
+                              aria-label={`Actions for ${displayName(member, meId)}`}
+                              size="icon-sm"
+                              variant="ghost"
+                            />
+                          }
+                        >
+                          <MoreHorizontal />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            onClick={() =>
+                              setModerationTarget({
+                                id: member.id,
+                                name: displayName(member, meId),
+                                mode: "report",
+                              })
+                            }
+                          >
+                            Report {displayName(member, meId)}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() =>
+                              setModerationTarget({
+                                id: member.id,
+                                name: displayName(member, meId),
+                                mode: "block",
+                              })
+                            }
+                          >
+                            Block {displayName(member, meId)}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
+                    <Button
+                      disabled={!canRemove}
+                      aria-label={`Remove ${displayName(member, meId)}`}
+                      onClick={() => {
+                        setRemoveError(null)
+                        setRemoving(member)
+                      }}
+                      size="sm"
+                      variant="ghost"
+                    >
+                      <UserMinus />
+                      Remove
+                    </Button>
+                  </>
                 ) : null}
               </li>
             )
@@ -335,6 +395,28 @@ export function GroupMembersCard({
           </Button>
         </div>
       </CardContent>
+      {moderationTarget?.mode === "report" ? (
+        <ReportDialog
+          kind="person"
+          onOpenChange={(open) => {
+            if (!open) setModerationTarget(null)
+          }}
+          open
+          reportedName={moderationTarget.name}
+          targetId={moderationTarget.id}
+          title={`Report ${moderationTarget.name}`}
+        />
+      ) : null}
+      {moderationTarget?.mode === "block" ? (
+        <BlockPersonDialog
+          name={moderationTarget.name}
+          onOpenChange={(open) => {
+            if (!open) setModerationTarget(null)
+          }}
+          open
+          personId={moderationTarget.id}
+        />
+      ) : null}
 
       <AlertDialog
         onOpenChange={(open) => {

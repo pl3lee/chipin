@@ -243,6 +243,16 @@ export function PrivacyPolicy() {
         </p>
       </LegalSection>
 
+      <LegalSection title="Reports and blocks">
+        <p>
+          A report stores who sent it, the reported item and a copy of its text
+          at that moment, the reason and any optional details. It may be posted
+          to the server operator&apos;s notification channel so they can review
+          it. A block is visible only to the person who made it; the blocked
+          person is not told.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Who else sees your data">
         <LegalList>
           <li>

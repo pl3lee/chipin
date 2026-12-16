@@ -8,6 +8,10 @@ describe("sectionLoadError", () => {
       title: "Couldn't load expenses.",
       body: null,
     })
+    expect(sectionLoadError("blocked")).toEqual({
+      title: "Couldn't load blocked people.",
+      body: null,
+    })
     expect(sectionLoadError("totals")).toEqual({
       title: "Couldn't load totals.",
       body: null,

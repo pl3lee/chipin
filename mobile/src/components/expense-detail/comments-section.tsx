@@ -31,12 +31,14 @@ export function CommentsSection({
   meId,
   onAdd,
   onDelete,
+  onLongPressComment,
   readOnly = false,
 }: {
   comments: readonly CommentBody[]
   meId: string
   onAdd: (body: string) => Promise<void>
   onDelete: (comment: CommentBody) => void
+  onLongPressComment: (comment: CommentBody) => void
   readOnly?: boolean
 }) {
   const { colors } = useTheme()
@@ -69,7 +71,27 @@ export function CommentsSection({
       {comments.length > 0 ? (
         <View style={{ gap: 14 }}>
           {comments.map((comment) => (
-            <View key={comment.id} style={COMMENT_ROW}>
+            <Pressable
+              accessibilityActions={[
+                { name: "longpress", label: "Report or block" },
+              ]}
+              accessibilityHint="Long press to report this comment or block its author."
+              accessibilityRole="button"
+              key={comment.id}
+              delayLongPress={350}
+              onAccessibilityAction={(event) => {
+                if (
+                  event.nativeEvent.actionName === "longpress" &&
+                  comment.author.id !== meId
+                ) {
+                  onLongPressComment(comment)
+                }
+              }}
+              onLongPress={() => {
+                if (comment.author.id !== meId) onLongPressComment(comment)
+              }}
+              style={COMMENT_ROW}
+            >
               <Avatar
                 id={comment.author.id}
                 isPlaceholder={comment.author.is_placeholder}
@@ -120,7 +142,7 @@ export function CommentsSection({
                   />
                 </Pressable>
               ) : null}
-            </View>
+            </Pressable>
           ))}
         </View>
       ) : null}

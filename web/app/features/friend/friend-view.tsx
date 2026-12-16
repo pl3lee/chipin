@@ -51,11 +51,17 @@ import { Skeleton } from "~/components/ui/skeleton"
 import { ApproxAmount } from "~/features/conversion/approx-amount"
 import { ConvertDialog } from "~/features/conversion/convert-dialog"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
+import {
+  BlockPersonDialog,
+  useUnblockPerson,
+} from "~/features/people/block-person-dialog"
+import { ReportDialog } from "~/features/people/report-dialog"
 import { useSettleUp } from "~/features/settle-up/settle-up-context"
 import { errorMessage } from "~/features/shell/error-message"
 import { useMe } from "~/features/shell/use-me"
 import {
   useDeleteV1FriendsByPersonId,
+  useGetV1Blocks,
   useGetV1FriendsByPersonIdBalance,
   usePostV1Reminders,
 } from "~/generated/api/client"
@@ -140,6 +146,7 @@ export function FriendView() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const balanceQuery = useGetV1FriendsByPersonIdBalance(personId ?? "")
+  const blocksQuery = useGetV1Blocks()
   const { open: openExpenseEditor } = useExpenseEditor()
   const { open: openSettleUp } = useSettleUp()
   const remindMutation = usePostV1Reminders()
@@ -148,6 +155,9 @@ export function FriendView() {
   const [removeOpen, setRemoveOpen] = useState(false)
   const [removeError, setRemoveError] = useState<string | null>(null)
   const [convertOpen, setConvertOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [blockOpen, setBlockOpen] = useState(false)
+  const unblockPerson = useUnblockPerson()
 
   const body = successData(balanceQuery.data?.data)
 
@@ -332,6 +342,28 @@ export function FriendView() {
                   Convert balances
                 </DropdownMenuItem>
               ) : null}
+              {!person.is_placeholder &&
+              !person.is_deleted &&
+              person.id !== me.id ? (
+                <>
+                  <DropdownMenuItem onClick={() => setReportOpen(true)}>
+                    Report {person.name}
+                  </DropdownMenuItem>
+                  {(successData(blocksQuery.data?.data)?.blocked ?? []).some(
+                    (entry) => entry.id === person.id
+                  ) ? (
+                    <DropdownMenuItem
+                      onClick={() => void unblockPerson(person.id, person.name)}
+                    >
+                      Unblock {person.name}
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem onClick={() => setBlockOpen(true)}>
+                      Block {person.name}
+                    </DropdownMenuItem>
+                  )}
+                </>
+              ) : null}
               {person.is_placeholder ? (
                 <DropdownMenuItem onClick={() => setEditOpen(true)}>
                   <Pencil />
@@ -420,6 +452,24 @@ export function FriendView() {
         open={convertOpen}
         scope={{ name: person.name, personId: person.id }}
       />
+      {!person.is_placeholder && !person.is_deleted && person.id !== me.id ? (
+        <>
+          <ReportDialog
+            kind="person"
+            onOpenChange={setReportOpen}
+            open={reportOpen}
+            reportedName={person.name}
+            targetId={person.id}
+            title={`Report ${person.name}`}
+          />
+          <BlockPersonDialog
+            name={person.name}
+            onOpenChange={setBlockOpen}
+            open={blockOpen}
+            personId={person.id}
+          />
+        </>
+      ) : null}
 
       <AlertDialog
         onOpenChange={(open) => {
