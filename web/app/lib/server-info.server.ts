@@ -4,7 +4,7 @@ import type { AnalyticsTarget } from "~/lib/analytics"
 import { env } from "~/lib/env.server"
 
 // AuthProvider is a sign-in method this server offers, from GET /v1/server.
-export type AuthProvider = "apple" | "google" | "review"
+export type AuthProvider = "apple" | "email" | "google" | "review"
 
 export type ServerInfo = {
   analytics: AnalyticsTarget | null
@@ -46,7 +46,12 @@ const parseAnalytics = (value: unknown): AnalyticsTarget | null => {
 }
 
 const authProvider = (value: string): AuthProvider | null => {
-  if (value === "google" || value === "apple" || value === "review") {
+  if (
+    value === "google" ||
+    value === "apple" ||
+    value === "review" ||
+    value === "email"
+  ) {
     return value
   }
 

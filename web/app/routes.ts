@@ -27,6 +27,7 @@ export default [
   route("app-review", "routes/app-review.tsx"),
   route("auth/google/start", "routes/auth.google.start.ts"),
   route("auth/apple/start", "routes/auth.apple.start.ts"),
+  route("auth/email", "routes/auth.email.ts"),
   route("auth/callback", "routes/auth.callback.ts"),
   route("auth/logout", "routes/auth.logout.ts"),
   route("auth/delete-account", "routes/auth.delete-account.ts"),
