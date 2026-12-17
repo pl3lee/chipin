@@ -209,18 +209,15 @@ ensure_apple_key() {
 	E2E_APPLE_PRIVATE_KEY="$(cat "$E2E_APPLE_PRIVATE_KEY_FILE")"
 }
 
-start_api() {
-	log "starting the API on port ${E2E_API_PORT}"
-
-	# APP_ENV=test enables POST /test/auth/session, the hidden route the suites
-	# use to sign a second person in; LOCAL_AUTH_BYPASS still applies because
-	# only APP_ENV=production refuses it.
+run_api() {
+	local name="$1" port="$2" label="$3"
+	shift 3
+	log "starting the ${label} on port ${port}"
 	(
 		cd "$ROOT_DIR/api"
 		exec env \
 			APP_ENV=test \
-			LOCAL_AUTH_BYPASS=true \
-			APP_ADDR="127.0.0.1:${E2E_API_PORT}" \
+			APP_ADDR="127.0.0.1:${port}" \
 			DATABASE_URL="$E2E_DATABASE_URL" \
 			REDIS_ADDR="127.0.0.1:${E2E_REDIS_PORT}" \
 			FX_BASE_URL="$E2E_FX_URL" \
@@ -234,45 +231,38 @@ start_api() {
 			APPLE_SERVICES_ID="$E2E_APPLE_SERVICES_ID" \
 			APPLE_PRIVATE_KEY="$E2E_APPLE_PRIVATE_KEY" \
 			APPLE_REDIRECT_URL="$E2E_APPLE_REDIRECT_URL" \
-			UPLOAD_DIR="$RUN_DIR/uploads" \
+			UPLOAD_DIR="$RUN_DIR/uploads-${name}" \
+			"$@" \
 			"$BIN_DIR/api"
-	) >> "$LOG_DIR/api.log" 2>&1 &
-	write_pid api "$!"
-	wait_for_http "${E2E_API_URL}/healthz" "API" 60 || fail_with_log "the API did not answer" "$LOG_DIR/api.log"
+	) >> "$LOG_DIR/${name}.log" 2>&1 &
+	write_pid "$name" "$!"
+	wait_for_http "http://127.0.0.1:${port}/healthz" "$label" 60 ||
+		fail_with_log "the ${label} did not answer" "$LOG_DIR/${name}.log"
+}
+
+# APP_ENV=test enables POST /test/auth/session, the hidden route the suites use
+# to sign a second person in; LOCAL_AUTH_BYPASS still applies because only
+# APP_ENV=production refuses it.
+start_api() {
+	run_api api "$E2E_API_PORT" API LOCAL_AUTH_BYPASS=true
 }
 
 # The invite-only spec needs a server whose SIGNUP_MODE is invited. A second
 # process on the same database and Redis is cheaper than a second stack: it
 # shares the seeded people and only answers the sign-up questions.
 start_invited_api() {
-	log "starting the invite-only API on port ${E2E_INVITED_API_PORT}"
-	(
-		cd "$ROOT_DIR/api"
-		exec env \
-			APP_ENV=test \
-			SIGNUP_MODE=invited \
-			SIGNUP_ALLOWED_EMAILS="$E2E_INVITED_EMAIL" \
-			LOCAL_AUTH_BYPASS=true \
-			APP_ADDR="127.0.0.1:${E2E_INVITED_API_PORT}" \
-			DATABASE_URL="$E2E_DATABASE_URL" \
-			REDIS_ADDR="127.0.0.1:${E2E_REDIS_PORT}" \
-			SMTP_HOST=127.0.0.1 SMTP_PORT="$E2E_MAILPIT_SMTP_PORT" SMTP_TLS=none SMTP_USERNAME= SMTP_PASSWORD= EMAIL_FROM='ChipIn <no-reply@chipin.test>' \
-			REVIEW_ACCOUNT_EMAIL="$E2E_REVIEW_EMAIL" REVIEW_ACCOUNT_CODE="$E2E_REVIEW_CODE" \
-			GOOGLE_CLIENT_ID=e2e-google-client GOOGLE_CLIENT_SECRET=e2e-google-secret \
-			FX_BASE_URL="$E2E_FX_URL" \
-			FX_FALLBACK_BASE_URL="$E2E_FX_URL/v1/currencies" \
-			E2E_AUTH_SECRET="$E2E_AUTH_SECRET" \
-			APPLE_KEY_ID="$E2E_APPLE_KEY_ID" \
-			APPLE_TEAM_ID="$E2E_APPLE_TEAM_ID" \
-			APPLE_SERVICES_ID="$E2E_APPLE_SERVICES_ID" \
-			APPLE_PRIVATE_KEY="$E2E_APPLE_PRIVATE_KEY" \
-			APPLE_REDIRECT_URL="$E2E_APPLE_REDIRECT_URL" \
-			UPLOAD_DIR="$RUN_DIR/uploads-invited" \
-			"$BIN_DIR/api"
-	) >> "$LOG_DIR/api-invited.log" 2>&1 &
-	write_pid api-invited "$!"
-	wait_for_http "${E2E_INVITED_API_URL}/healthz" "invite-only API" 60 ||
-		fail_with_log "the invite-only API did not answer" "$LOG_DIR/api-invited.log"
+	run_api api-invited "$E2E_INVITED_API_PORT" "invite-only API" \
+		LOCAL_AUTH_BYPASS=true SIGNUP_MODE=invited SIGNUP_ALLOWED_EMAILS="$E2E_INVITED_EMAIL"
+}
+
+# The sign-in specs need a browser that starts signed out, which
+# LOCAL_AUTH_BYPASS never allows, so a web app and API pair runs without it.
+start_signed_out_api() {
+	run_api api-signed-out "$E2E_SIGNED_OUT_API_PORT" "signed-out API" \
+		LOCAL_AUTH_BYPASS=false SIGNUP_MODE=open
+	if [ "$(curl -s -o /dev/null -w '%{http_code}' "${E2E_SIGNED_OUT_API_URL}/v1/me")" != 401 ]; then
+		fail_with_log "the signed-out API signed an anonymous request in" "$LOG_DIR/api-signed-out.log"
+	fi
 }
 
 web_sources_hash() {
@@ -285,6 +275,25 @@ web_sources_hash() {
 		} | sort | xargs shasum -a 256
 	)" || return 1
 	printf '%s\n%s\n' "$(node --version)" "$files" | shasum -a 256 | cut -d' ' -f1
+}
+
+run_web() {
+	local name="$1" port="$2" api_origin="$3"
+	shift 3
+	log "starting the ${name} app on port ${port}"
+	(
+		cd "$ROOT_DIR/web"
+		exec env \
+			NODE_ENV=production \
+			HOST=0.0.0.0 \
+			PORT="$port" \
+			API_ORIGIN="$api_origin" \
+			SESSION_COOKIE_SECRET="$E2E_SESSION_SECRET" \
+			SESSION_COOKIE_SECURE=false \
+			"$@" \
+			node server.js
+	) >> "$LOG_DIR/${name}.log" 2>&1 &
+	write_pid "$name" "$!"
 }
 
 start_web() {
@@ -306,32 +315,20 @@ start_web() {
 		printf '%s\n' "$hash" > "$stamp"
 	fi
 
-	log "starting the web app on port ${E2E_WEB_PORT}"
-	(
-		cd "$ROOT_DIR/web"
-		exec env \
-			NODE_ENV=production \
-			HOST=0.0.0.0 \
-			PORT="$E2E_WEB_PORT" \
-			API_ORIGIN="$E2E_API_URL" \
-			LOCAL_AUTH_BYPASS=true \
-			SESSION_COOKIE_SECRET="$E2E_SESSION_SECRET" \
-			SESSION_COOKIE_SECURE=false \
-			node server.js
-	) >> "$LOG_DIR/web.log" 2>&1 &
-	write_pid web "$!"
+	run_web web "$E2E_WEB_PORT" "$E2E_API_URL" LOCAL_AUTH_BYPASS=true
+	run_web web-signed-out "$E2E_SIGNED_OUT_WEB_PORT" "$E2E_SIGNED_OUT_API_URL" LOCAL_AUTH_BYPASS=false
 }
 
 verify_discovery() {
-	local deadline=$(( $(date +%s) + 120 )) body
+	local url="$1" sign_in="$2" name="$3" deadline=$(( $(date +%s) + 120 )) body
 	while :; do
-		body="$(curl -fsS --max-time 2 "${E2E_WEB_URL}/auth/mobile/discovery" 2>/dev/null || true)"
-		if [[ "$body" == *'"service":"chipin"'* && "$body" == *'"signIn":"local-bypass"'* ]]; then
+		body="$(curl -fsS --max-time 2 "${url}/auth/mobile/discovery" 2>/dev/null || true)"
+		if [[ "$body" == *'"service":"chipin"'* && "$body" == *"\"signIn\":\"${sign_in}\""* ]]; then
 			break
 		fi
 		if [ "$(date +%s)" -ge "$deadline" ]; then
-			log "discovery did not answer with signIn=local-bypass: ${body:-<no response>}"
-			tail -n 30 "$LOG_DIR/web.log" >&2 || true
+			log "${url} discovery did not answer with signIn=${sign_in}: ${body:-<no response>}"
+			tail -n 30 "$LOG_DIR/${name}.log" >&2 || true
 			exit 1
 		fi
 		sleep 1
@@ -375,15 +372,18 @@ main() {
 	ensure_apple_key
 	start_api
 	start_invited_api
+	start_signed_out_api
 	start_web
 
 	local discovery
-	discovery="$(verify_discovery)"
+	discovery="$(verify_discovery "$E2E_WEB_URL" local-bypass web)"
+	verify_discovery "$E2E_SIGNED_OUT_WEB_URL" google web-signed-out >/dev/null
 	log "discovery: $discovery"
 	log "stack ready"
 	log "web     $E2E_WEB_URL (Android emulator: $E2E_ANDROID_WEB_URL)"
 	log "api     $E2E_API_URL"
 	log "invited $E2E_INVITED_API_URL"
+	log "signed out $E2E_SIGNED_OUT_WEB_URL (API $E2E_SIGNED_OUT_API_URL)"
 	log "fx      $E2E_FX_URL"
 	log "logs    $LOG_DIR"
 	log "stop    $E2E_DIR/down.sh"

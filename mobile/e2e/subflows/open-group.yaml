@@ -1,7 +1,16 @@
 appId: app.chipin.mobile
 ---
 # Opens the group NAME from Home, through the Groups tab. VALUE is its balance.
+- waitForAnimationToEnd
 - tapOn: "(.*, )?Groups(, .*)?"
+- waitForAnimationToEnd
+# See "Lost tab tap" in mobile/e2e/README.md.
+- runFlow:
+    when:
+      platform: Android
+      visible: '(.*, )?Overall, .*'
+    commands:
+      - tapOn: "(.*, )?Groups(, .*)?"
 - runFlow:
     when:
       visible: "Join a group"

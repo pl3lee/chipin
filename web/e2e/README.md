@@ -41,7 +41,9 @@ weighs 20s. `playwright test --shard i/4` is not used because it hands a shard w
 The API runs with `APP_ENV=test` and `E2E_AUTH_SECRET`, so `POST /test/auth/session` creates a real
 account for a test email. The suite uses that for multi-user flows (a second member's activity, joining
 an invite, leaving a group). One spec asserts the invite-only server rules against the second API on
-`E2E_INVITED_API_PORT`.
+`E2E_INVITED_API_PORT`. The bypass signs every browser in, so the email sign-up test and the App
+Review sign-in spec use the signed-out web app on `E2E_SIGNED_OUT_WEB_URL`, whose API runs without
+it. The other email test, which connects email from Settings, stays on the main app.
 
 Locators use roles and accessible names. Where the app had a control without one, the suite test
 failed first; two small `fix(web)` commits added the missing names or behaviour.
@@ -233,7 +235,7 @@ Every row is a user-facing web flow with the spec and test that covers it.
 | Flow | Why |
 | --- | --- |
 | Real Google sign-in and its callback | Needs a Google OAuth client and a real consent screen. The harness signs in through `LOCAL_AUTH_BYPASS`, which is the same session the callback creates. |
-| The signed-out landing page and its `?error=signup_closed` banner | The bypass signs every request in, so the landing page cannot be reached with this harness. The rule behind the banner is covered in `invited.spec.ts`; the review account email form is covered in `review-sign-in.spec.ts`. The landing page's **Open in the ChipIn app** card has no browser coverage for the same reason and is covered only by `app/lib/open-in-app.test.ts`. |
+| The landing page's `?error=signup_closed` banner and **Open in the ChipIn app** card | Not written yet; the signed-out web app on `E2E_SIGNED_OUT_WEB_URL` can reach them. The rule behind the banner is covered in `invited.spec.ts`, and the card in `app/lib/open-in-app.test.ts`. |
 | `/.well-known/*` discovery documents and `/auth.md` | They are documents for agents, with no screen to drive; the API tests cover their content. |
 | The MCP endpoint itself (`/mcp`) | It is an agent API, not a web screen. |
 | Restoring an already-deleted conversion from its detail sheet | The list restore and the detail's undo/restore call the same mutation; the list path is covered. |
