@@ -219,7 +219,7 @@ export function SplitPanel({
               key={item.key}
               style={{
                 backgroundColor: colors.card,
-                borderColor: colors.fieldBorder,
+                borderColor: colors.border,
                 borderRadius: radii.control,
                 borderWidth: 1,
                 gap: 8,
@@ -360,7 +360,7 @@ export function SplitPanel({
               onPress={() => dispatch({ type: "addItem" })}
               style={({ pressed }) => ({
                 alignItems: "center",
-                borderColor: colors.fieldBorder,
+                borderColor: colors.border,
                 borderRadius: radii.control,
                 borderWidth: 1,
                 flexDirection: "row",

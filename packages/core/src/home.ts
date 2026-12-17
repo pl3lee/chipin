@@ -51,13 +51,13 @@ export type HomePersonSource = {
   label: string
 }
 
-export type HomeSourceAmount = {
+type HomeSourceAmount = {
   amountMinor: number
   currency: string
   direction: "owe" | "owed"
 }
 
-export type HomeSourceGroup = {
+type HomeSourceGroup = {
   key: string
   label: string
   amounts: HomeSourceAmount[]
@@ -322,9 +322,7 @@ export const homePersonSourcesMixed = (entry: HomePerson): boolean =>
   entry.sources.some((source) => source.amountMinor > 0) &&
   entry.sources.some((source) => source.amountMinor < 0)
 
-export const homePersonSourceGroups = (
-  entry: HomePerson
-): HomeSourceGroup[] => {
+const homePersonSourceGroups = (entry: HomePerson): HomeSourceGroup[] => {
   const groups = new Map<string, HomeSourceGroup>()
   for (const source of entry.sources) {
     const key = source.groupId ?? "direct"
@@ -343,23 +341,45 @@ export const homePersonSourceGroups = (
   return [...groups.values()]
 }
 
-export const homePersonSourcesLine = (entry: HomePerson): string => {
+export const homePersonSourceParts = (
+  entry: HomePerson
+): BalanceSentencePart[] => {
   const mixed = homePersonSourcesMixed(entry)
-  return homePersonSourceGroups(entry)
-    .map(({ label, amounts: groupAmounts }) => {
-      const amounts = groupAmounts.map(
-        ({ amountMinor, currency, direction }) => {
-          const amount = formatMoney(amountMinor, currency)
-          if (!mixed) {
-            return amount
-          }
-          return `${direction === "owed" ? SOURCE_DIRECTION_OWED : SOURCE_DIRECTION_OWE} ${amount}`
-        }
-      )
-      return label + (mixed ? ", " : " ") + amounts.join(" and ")
-    })
-    .join(HOME_SOURCES_SEPARATOR)
+  return homePersonSourceGroups(entry).flatMap(
+    ({ label, amounts }, groupIndex) => [
+      ...(groupIndex > 0
+        ? [{ kind: "text" as const, text: HOME_SOURCES_SEPARATOR }]
+        : []),
+      { kind: "text" as const, text: `${label}${mixed ? ", " : " "}` },
+      ...amounts.flatMap((amount, amountIndex) => [
+        ...(amountIndex > 0 ? [{ kind: "text" as const, text: " and " }] : []),
+        ...(mixed
+          ? [
+              {
+                kind: "text" as const,
+                text: `${amount.direction === "owed" ? SOURCE_DIRECTION_OWED : SOURCE_DIRECTION_OWE} `,
+              },
+            ]
+          : []),
+        {
+          kind: "money" as const,
+          amountMinor: amount.amountMinor,
+          currency: amount.currency,
+          direction: amount.direction,
+        },
+      ]),
+    ]
+  )
 }
+
+export const homePersonSourcesLine = (entry: HomePerson): string =>
+  homePersonSourceParts(entry)
+    .map((part) =>
+      part.kind === "text"
+        ? part.text
+        : formatMoney(part.amountMinor, part.currency)
+    )
+    .join("")
 
 export const homePersonCanSettle = (entry: HomePerson): boolean =>
   entry.balances.some((balance) => balance.amountMinor < 0)

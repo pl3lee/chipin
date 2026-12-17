@@ -7,12 +7,14 @@ import { AppText } from "./text"
 export function TextLink({
   children,
   disabled,
+  disclosure,
   expanded,
   onPress,
   tone = "muted",
 }: {
   children: string
   disabled?: boolean
+  disclosure?: boolean
   expanded?: boolean
   onPress: () => void
   tone?: "accent" | "muted"
@@ -35,7 +37,7 @@ export function TextLink({
         <AppText tone={tone} variant="small">
           {children}
         </AppText>
-        {expanded !== undefined ? (
+        {disclosure && expanded !== undefined ? (
           <Ionicons
             color={colors[tone]}
             name={expanded ? "chevron-up" : "chevron-down"}

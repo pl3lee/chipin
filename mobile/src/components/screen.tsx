@@ -7,6 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { useKeyboardHeight } from "@/components/keyboard"
 import type { PullToRefresh } from "@/lib/use-pull-to-refresh"
+import { spacing } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 // Long-form screens keep a readable measure on tablets instead of stretching a
@@ -14,6 +15,7 @@ import { useTheme } from "@/theme/use-theme"
 export const CONTENT_MAX_WIDTH = 640
 
 export const TAB_BAR_HEIGHT = 49
+const FLOATING_FOOTER_GAP = 12
 
 const TAB_ROUTES: ReadonlySet<string> = new Set([
   "/",
@@ -84,7 +86,9 @@ export function Screen({
     insets.bottom +
     keyboardHeight +
     (footer ? footerHeight : 0) +
-    (floatingFooter ? floatingFooterHeight + 8 + 16 : 0) +
+    (floatingFooter
+      ? floatingFooterHeight + FLOATING_FOOTER_GAP + spacing.lg
+      : 0) +
     (isTabRoute(pathname) ? TAB_BAR_HEIGHT : 0)
 
   return (
@@ -143,12 +147,10 @@ export function Screen({
             onLayout={measureFloatingFooter}
             pointerEvents="box-none"
             style={{
-              bottom:
-                (isTabRoute(pathname) ? TAB_BAR_HEIGHT : 0) + 8 + insets.bottom,
+              bottom: FLOATING_FOOTER_GAP,
               position: "absolute",
-              right: 20,
+              right: 0,
               left: 0,
-              alignItems: "flex-end",
               zIndex: 2,
             }}
           >

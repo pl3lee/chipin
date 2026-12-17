@@ -41,7 +41,7 @@ export function PersonField({
         style={({ pressed }) => ({
           alignItems: "center",
           backgroundColor: colors.card,
-          borderColor: colors.border,
+          borderColor: colors.fieldBorder,
           borderRadius: radii.control,
           borderWidth: 1,
           flexDirection: "row",

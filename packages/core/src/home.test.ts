@@ -21,7 +21,6 @@ import {
   homePersonBalanceLine,
   homePersonBalanceParts,
   homePersonCanSettle,
-  homePersonSourceGroups,
   homePersonSourcesLine,
   homeStanding,
   homeSummary,
@@ -302,37 +301,38 @@ describe("homePeople", () => {
     )
   })
 
-  it("groups mixed directions under one repeated source label", () => {
+  it("joins both directions from one source with and", () => {
     const people = homePeople([
       {
         balances: [
-          { amount_minor: -1000, currency: "USD" },
-          { amount_minor: 2000, currency: "EUR" },
+          { amount_minor: -27699, currency: "JPY" },
+          { amount_minor: 1767, currency: "CAD" },
         ],
         groups: [
           {
-            balances: [{ amount_minor: -1000, currency: "USD" }],
+            balances: [
+              { amount_minor: -27699, currency: "JPY" },
+              { amount_minor: 1767, currency: "CAD" },
+            ],
             group_id: "g1",
-            group_name: "Weekend",
-          },
-          {
-            balances: [{ amount_minor: 2000, currency: "EUR" }],
-            group_id: "g2",
-            group_name: "Weekend",
+            group_name: "Kyoto trip",
           },
         ],
         person: person("f10", "Sam Rivera"),
       },
     ])
     expect(people.active[0] && homePersonSourcesLine(people.active[0])).toBe(
-      "Weekend, owes you €20.00 · Weekend, you owe $10.00"
+      "Kyoto trip, you owe ¥27,699 and owes you CA$17.67"
     )
   })
 
-  it("groups amounts by group id and keeps same-name groups separate", () => {
+  it("keeps same-name sources separate in two currencies", () => {
     const row = homePeople([
       {
-        balances: [{ amount_minor: 3500, currency: "USD" }],
+        balances: [
+          { amount_minor: 3000, currency: "USD" },
+          { amount_minor: 500, currency: "EUR" },
+        ],
         groups: [
           {
             balances: [
@@ -353,21 +353,9 @@ describe("homePeople", () => {
     ]).active[0]
     expect(row).toBeDefined()
     if (!row) throw new Error("Expected friend row")
-    expect(homePersonSourceGroups(row)).toEqual([
-      {
-        key: "same-name-b",
-        label: "Weekend",
-        amounts: [{ amountMinor: 2000, currency: "USD", direction: "owed" }],
-      },
-      {
-        key: "same-name-a",
-        label: "Weekend",
-        amounts: [
-          { amountMinor: 1000, currency: "USD", direction: "owed" },
-          { amountMinor: 500, currency: "EUR", direction: "owed" },
-        ],
-      },
-    ])
+    expect(homePersonSourcesLine(row)).toBe(
+      "Weekend $20.00 · Weekend $10.00 and €5.00"
+    )
   })
 
   it("allows settling only when a balance is owed by me", () => {

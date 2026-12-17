@@ -7,7 +7,6 @@ import {
 import {
   HOME_CONVERSION_PREFIX,
   HOME_CONVERSION_SUFFIX,
-  HOME_SOURCES_SEPARATOR,
   HOME_SUMMARY_LABELS,
   type HomeConversionPart,
   type HomeFigures,
@@ -21,14 +20,10 @@ import {
   homePeople,
   homePersonBalanceParts,
   homePersonCanSettle,
-  homePersonSourceGroups,
-  homePersonSourcesLine,
-  homePersonSourcesMixed,
+  homePersonSourceParts,
   homeStanding,
   homeSummary,
   homeSummaryGroups,
-  SOURCE_DIRECTION_OWE,
-  SOURCE_DIRECTION_OWED,
 } from "@chipin/core/home"
 import { ChevronDown, ChevronUp, Info, Plus, UsersRound, X } from "lucide-react"
 import { useEffect, useState } from "react"
@@ -311,6 +306,16 @@ function Summary({ figures }: { figures: HomeFigures }) {
 function PersonRow({ entry }: { entry: HomePerson }) {
   const { open } = useSettleUp()
   const balanceParts = homePersonBalanceParts(entry)
+  const sourcePartOccurrences = new Map<string, number>()
+  const sourceParts = homePersonSourceParts(entry).map((part) => {
+    const identity =
+      part.kind === "text"
+        ? `text:${part.text}`
+        : `money:${part.currency}:${part.direction}`
+    const occurrence = sourcePartOccurrences.get(identity) ?? 0
+    sourcePartOccurrences.set(identity, occurrence + 1)
+    return { identity: `${identity}:${occurrence}`, part }
+  })
 
   return (
     <li className="group flex flex-col gap-2 border-border/70 border-b py-3 sm:flex-row sm:items-center sm:gap-3">
@@ -358,27 +363,18 @@ function PersonRow({ entry }: { entry: HomePerson }) {
           />
           {entry.sources.length > 0 ? (
             <span className="mt-0.5 block text-muted-foreground text-xs">
-              <span className="sr-only">{homePersonSourcesLine(entry)}</span>
-              {homePersonSourceGroups(entry).map((group, index) => (
-                <span aria-hidden="true" key={group.key}>
-                  {index > 0 ? HOME_SOURCES_SEPARATOR : ""}
-                  {group.label}
-                  {homePersonSourcesMixed(entry) ? ", " : " "}
-                  {group.amounts.map((amount, amountIndex) => (
-                    <span key={amount.currency}>
-                      {amountIndex > 0 ? " and " : ""}
-                      {homePersonSourcesMixed(entry)
-                        ? `${amount.direction === "owed" ? SOURCE_DIRECTION_OWED : SOURCE_DIRECTION_OWE} `
-                        : null}
-                      <Money
-                        amountMinor={amount.amountMinor}
-                        currency={amount.currency}
-                        tone={amount.direction}
-                      />
-                    </span>
-                  ))}
-                </span>
-              ))}
+              {sourceParts.map(({ identity, part }) =>
+                part.kind === "text" ? (
+                  <span key={identity}>{part.text}</span>
+                ) : (
+                  <Money
+                    key={identity}
+                    amountMinor={part.amountMinor}
+                    currency={part.currency}
+                    tone={part.direction}
+                  />
+                )
+              )}
             </span>
           ) : null}
         </span>
@@ -413,11 +409,7 @@ function SettledPeople({ people }: { people: HomePerson["person"][] }) {
   return (
     <div className="mt-3">
       <button
-        aria-label={
-          open
-            ? "Hide settled friends"
-            : `Show ${pluralize(people.length, "settled friend")}`
-        }
+        aria-expanded={open}
         className="min-h-11 text-primary text-sm underline-offset-4 transition-colors hover:underline"
         onClick={() => setOpen((value) => !value)}
         type="button"

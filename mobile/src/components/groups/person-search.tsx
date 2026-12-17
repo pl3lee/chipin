@@ -106,7 +106,7 @@ export function PersonSearch({
         <View
           style={{
             backgroundColor: colors.card,
-            borderColor: colors.fieldBorder,
+            borderColor: colors.border,
             borderRadius: radii.card,
             borderWidth: 1,
             overflow: "hidden",
@@ -169,7 +169,7 @@ export function PersonSearch({
             <View
               style={{
                 alignItems: "center",
-                borderColor: colors.fieldBorder,
+                borderColor: colors.border,
                 borderRadius: 15,
                 borderStyle: "dashed",
                 borderWidth: 1,
