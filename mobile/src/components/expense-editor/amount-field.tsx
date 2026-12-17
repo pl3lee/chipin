@@ -75,7 +75,7 @@ export function AmountField({
         <View
           style={{
             backgroundColor: itemized ? colors.cardAlt : colors.card,
-            borderColor: error ? colors.owe : colors.border,
+            borderColor: error ? colors.owe : colors.fieldBorder,
             borderRadius: radii.control,
             borderWidth: 1,
             flex: 1,

@@ -1021,7 +1021,7 @@ export function ExpenseEditorForm({
                     styles.notes,
                     {
                       backgroundColor: colors.card,
-                      borderColor: colors.border,
+                      borderColor: colors.fieldBorder,
                       color: colors.ink,
                       fontFamily: fonts.body,
                     },

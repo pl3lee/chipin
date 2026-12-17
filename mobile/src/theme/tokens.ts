@@ -2,6 +2,7 @@ export type ThemeColors = {
   accent: string
   accentSoft: string
   border: string
+  fieldBorder: string
   card: string
   cardAlt: string
   ink: string
@@ -23,6 +24,7 @@ export const palettes: { dark: ThemeColors; light: ThemeColors } = {
     accent: "#2F5D4B",
     accentSoft: "#E4EDE6",
     border: "#E4DACA",
+    fieldBorder: "#8A765E",
     card: "#FFFDF8",
     cardAlt: "#F2EBDF",
     ink: "#2B2620",
@@ -42,6 +44,7 @@ export const palettes: { dark: ThemeColors; light: ThemeColors } = {
     accent: "#8FC7AC",
     accentSoft: "#22332B",
     border: "#5E564F",
+    fieldBorder: "#A08B70",
     card: "#211E1A",
     cardAlt: "#2A2621",
     ink: "#F3EDE2",

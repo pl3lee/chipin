@@ -84,7 +84,7 @@ export function TextField({
         style={{
           alignItems: "center",
           backgroundColor: colors.card,
-          borderColor: error ? colors.owe : colors.border,
+          borderColor: error ? colors.owe : colors.fieldBorder,
           borderRadius: radii.control,
           borderWidth: 1,
           flexDirection: "row",

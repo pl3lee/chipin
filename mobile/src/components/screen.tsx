@@ -46,6 +46,7 @@ export function Screen({
   children,
   contentStyle,
   footer,
+  floatingFooter,
   header,
   refresh,
   scrollRef,
@@ -53,6 +54,7 @@ export function Screen({
   children: ReactNode
   contentStyle?: StyleProp<ViewStyle>
   footer?: ReactNode
+  floatingFooter?: ReactNode
   // Rendered above the scroll body, so a short form keeps its title and back
   // action in view while the keyboard is up and the body scrolls to a field.
   header?: ReactNode
@@ -65,9 +67,13 @@ export function Screen({
   const pathname = usePathname()
   const keyboardHeight = useKeyboardHeight()
   const [footerHeight, setFooterHeight] = useState(0)
+  const [floatingFooterHeight, setFloatingFooterHeight] = useState(0)
 
   const measureFooter = (event: LayoutChangeEvent) => {
     setFooterHeight(event.nativeEvent.layout.height)
+  }
+  const measureFloatingFooter = (event: LayoutChangeEvent) => {
+    setFloatingFooterHeight(event.nativeEvent.layout.height)
   }
 
   // The scroll needs the keyboard and footer heights as bottom padding so a
@@ -78,6 +84,7 @@ export function Screen({
     insets.bottom +
     keyboardHeight +
     (footer ? footerHeight : 0) +
+    (floatingFooter ? floatingFooterHeight + 8 + 16 : 0) +
     (isTabRoute(pathname) ? TAB_BAR_HEIGHT : 0)
 
   return (
@@ -128,6 +135,24 @@ export function Screen({
         {footer ? (
           <View collapsable={false} onLayout={measureFooter}>
             {footer}
+          </View>
+        ) : null}
+        {floatingFooter ? (
+          <View
+            collapsable={false}
+            onLayout={measureFloatingFooter}
+            pointerEvents="box-none"
+            style={{
+              bottom:
+                (isTabRoute(pathname) ? TAB_BAR_HEIGHT : 0) + 8 + insets.bottom,
+              position: "absolute",
+              right: 20,
+              left: 0,
+              alignItems: "flex-end",
+              zIndex: 2,
+            }}
+          >
+            {floatingFooter}
           </View>
         ) : null}
       </View>

@@ -53,7 +53,7 @@ export function PersonSearch({
         style={{
           alignItems: "center",
           backgroundColor: colors.card,
-          borderColor: colors.border,
+          borderColor: colors.fieldBorder,
           borderRadius: radii.control,
           borderWidth: 1,
           flexDirection: "row",
@@ -106,7 +106,7 @@ export function PersonSearch({
         <View
           style={{
             backgroundColor: colors.card,
-            borderColor: colors.border,
+            borderColor: colors.fieldBorder,
             borderRadius: radii.card,
             borderWidth: 1,
             overflow: "hidden",
@@ -169,7 +169,7 @@ export function PersonSearch({
             <View
               style={{
                 alignItems: "center",
-                borderColor: colors.border,
+                borderColor: colors.fieldBorder,
                 borderRadius: 15,
                 borderStyle: "dashed",
                 borderWidth: 1,

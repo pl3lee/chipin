@@ -101,7 +101,7 @@ export function PaidByPanel({
                     styles.amount,
                     {
                       backgroundColor: colors.card,
-                      borderColor: error ? colors.owe : colors.border,
+                      borderColor: error ? colors.owe : colors.fieldBorder,
                       color: colors.ink,
                       fontFamily: fonts.mono,
                     },

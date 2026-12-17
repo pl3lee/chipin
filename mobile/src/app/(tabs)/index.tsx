@@ -22,6 +22,8 @@ import {
   homeNetGroups,
   homePeople,
   homePersonBalanceParts,
+  homePersonCanSettle,
+  homePersonSourceGroups,
   homePersonSourcesLine,
   homePersonSourcesMixed,
   homeStanding,
@@ -44,7 +46,7 @@ import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { Money } from "@/components/money"
-import { contentColumn, Screen } from "@/components/screen"
+import { Screen } from "@/components/screen"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextLink } from "@/components/text-link"
@@ -318,7 +320,7 @@ function PersonRow({
   const balanceParts = homePersonBalanceParts(entry)
   const sourcesMixed = homePersonSourcesMixed(entry)
 
-  const settleUp = (
+  const settleUp = homePersonCanSettle(entry) ? (
     <Pressable
       accessibilityLabel={`Settle up with ${name}`}
       accessibilityRole="button"
@@ -332,7 +334,7 @@ function PersonRow({
         Settle up
       </AppText>
     </Pressable>
-  )
+  ) : null
 
   return (
     <View style={personRowFrame}>
@@ -387,27 +389,29 @@ function PersonRow({
                 tone="muted"
                 variant="caption"
               >
-                {entry.sources.map((source, index) => (
-                  <AppText
-                    key={`${source.groupId ?? "direct"}-${source.currency}`}
-                    tone="muted"
-                    variant="caption"
-                  >
+                {homePersonSourceGroups(entry).map((group, index) => (
+                  <AppText key={group.key} tone="muted" variant="caption">
                     {index > 0 ? HOME_SOURCES_SEPARATOR : ""}
-                    {source.label}
-                    {sourcesMixed
-                      ? `, ${
-                          source.amountMinor > 0
-                            ? SOURCE_DIRECTION_OWED
-                            : SOURCE_DIRECTION_OWE
-                        } `
-                      : " "}
-                    <Money
-                      amountMinor={Math.abs(source.amountMinor)}
-                      currency={source.currency}
-                      tone={source.amountMinor > 0 ? "owed" : "owe"}
-                      variant="caption"
-                    />
+                    {group.label}
+                    {sourcesMixed ? ", " : " "}
+                    {group.amounts.map((amount, amountIndex) => (
+                      <AppText
+                        key={amount.currency}
+                        tone="muted"
+                        variant="caption"
+                      >
+                        {amountIndex > 0 ? " and " : ""}
+                        {sourcesMixed
+                          ? `${amount.direction === "owe" ? SOURCE_DIRECTION_OWE : SOURCE_DIRECTION_OWED} `
+                          : ""}
+                        <Money
+                          amountMinor={amount.amountMinor}
+                          currency={amount.currency}
+                          tone={amount.direction}
+                          variant="caption"
+                        />
+                      </AppText>
+                    ))}
                   </AppText>
                 ))}
               </AppText>
@@ -511,38 +515,33 @@ export default function HomeScreen() {
 
   return (
     <Screen
-      footer={
-        <View style={{ alignItems: "center", paddingVertical: 4 }}>
-          <View
-            style={[
-              contentColumn,
-              { alignItems: "flex-end", paddingHorizontal: 20 },
-            ]}
-          >
-            <Pressable
-              accessibilityLabel="Add expense"
-              accessibilityRole="button"
-              onPress={() => router.push("/expense/new")}
-              style={({ pressed }) => ({
-                alignItems: "center",
-                backgroundColor: colors.accent,
-                borderRadius: radii.pill,
-                elevation: 6,
-                flexDirection: "row",
-                gap: 6,
-                minHeight: 48,
-                opacity: pressed ? 0.85 : 1,
-                paddingHorizontal: 18,
-              })}
-              testID="add-expense-pill"
-            >
-              <Ionicons color={colors.onAccent} name="add" size={20} />
-              <AppText tone="onAccent" variant="heading">
-                Add expense
-              </AppText>
-            </Pressable>
-          </View>
-        </View>
+      floatingFooter={
+        <Pressable
+          accessibilityLabel="Add expense"
+          accessibilityRole="button"
+          onPress={() => router.push("/expense/new")}
+          style={({ pressed }) => ({
+            alignItems: "center",
+            backgroundColor: colors.accent,
+            borderRadius: radii.pill,
+            elevation: 6,
+            shadowColor: "#000",
+            shadowOpacity: 0.18,
+            shadowRadius: 8,
+            shadowOffset: { width: 0, height: 3 },
+            flexDirection: "row",
+            gap: 6,
+            minHeight: 48,
+            opacity: pressed ? 0.85 : 1,
+            paddingHorizontal: 18,
+          })}
+          testID="add-expense-pill"
+        >
+          <Ionicons color={colors.onAccent} name="add" size={20} />
+          <AppText tone="onAccent" variant="heading">
+            Add expense
+          </AppText>
+        </Pressable>
       }
       refresh={refresh}
     >
@@ -629,6 +628,7 @@ export default function HomeScreen() {
           <TextLink
             expanded={settledOpen}
             onPress={() => setSettledOpen((open) => !open)}
+            tone="accent"
           >
             {settledOpen
               ? "Hide settled friends"

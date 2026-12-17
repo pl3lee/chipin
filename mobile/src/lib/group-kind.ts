@@ -13,7 +13,7 @@ const OTHER_KIND: GroupKindDefinition = {
 }
 
 export const GROUP_KINDS: readonly GroupKindDefinition[] = [
-  { hint: "Rent, bills and shared living", id: "home", label: "Home" },
+  { hint: "Rent, bills and shared living", id: "home", label: "Household" },
   { hint: "Travel, holidays and weekends away", id: "trip", label: "Trip" },
   { hint: "Two people sharing everything", id: "couple", label: "Couple" },
   OTHER_KIND,

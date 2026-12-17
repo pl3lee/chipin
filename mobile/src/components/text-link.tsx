@@ -1,4 +1,6 @@
-import { Pressable } from "react-native"
+import { Ionicons } from "@expo/vector-icons"
+import { Pressable, View } from "react-native"
+import { useTheme } from "@/theme/use-theme"
 
 import { AppText } from "./text"
 
@@ -15,6 +17,7 @@ export function TextLink({
   onPress: () => void
   tone?: "accent" | "muted"
 }) {
+  const { colors } = useTheme()
   return (
     <Pressable
       accessibilityRole="button"
@@ -28,9 +31,18 @@ export function TextLink({
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      <AppText tone={tone} variant="small">
-        {children}
-      </AppText>
+      <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
+        <AppText tone={tone} variant="small">
+          {children}
+        </AppText>
+        {expanded !== undefined ? (
+          <Ionicons
+            color={colors[tone]}
+            name={expanded ? "chevron-up" : "chevron-down"}
+            size={16}
+          />
+        ) : null}
+      </View>
     </Pressable>
   )
 }

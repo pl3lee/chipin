@@ -20,6 +20,8 @@ import {
   homePersonApproxParts,
   homePersonBalanceLine,
   homePersonBalanceParts,
+  homePersonCanSettle,
+  homePersonSourceGroups,
   homePersonSourcesLine,
   homeStanding,
   homeSummary,
@@ -295,6 +297,90 @@ describe("homePeople", () => {
         label: "Weekend",
       },
     ])
+    expect(people.active[0] && homePersonSourcesLine(people.active[0])).toBe(
+      "Weekend $20.00 · Weekend $10.00"
+    )
+  })
+
+  it("groups mixed directions under one repeated source label", () => {
+    const people = homePeople([
+      {
+        balances: [
+          { amount_minor: -1000, currency: "USD" },
+          { amount_minor: 2000, currency: "EUR" },
+        ],
+        groups: [
+          {
+            balances: [{ amount_minor: -1000, currency: "USD" }],
+            group_id: "g1",
+            group_name: "Weekend",
+          },
+          {
+            balances: [{ amount_minor: 2000, currency: "EUR" }],
+            group_id: "g2",
+            group_name: "Weekend",
+          },
+        ],
+        person: person("f10", "Sam Rivera"),
+      },
+    ])
+    expect(people.active[0] && homePersonSourcesLine(people.active[0])).toBe(
+      "Weekend, owes you €20.00 · Weekend, you owe $10.00"
+    )
+  })
+
+  it("groups amounts by group id and keeps same-name groups separate", () => {
+    const row = homePeople([
+      {
+        balances: [{ amount_minor: 3500, currency: "USD" }],
+        groups: [
+          {
+            balances: [
+              { amount_minor: 1000, currency: "USD" },
+              { amount_minor: 500, currency: "EUR" },
+            ],
+            group_id: "same-name-a",
+            group_name: "Weekend",
+          },
+          {
+            balances: [{ amount_minor: 2000, currency: "USD" }],
+            group_id: "same-name-b",
+            group_name: "Weekend",
+          },
+        ],
+        person: person("f11", "Lee"),
+      },
+    ]).active[0]
+    expect(row).toBeDefined()
+    if (!row) throw new Error("Expected friend row")
+    expect(homePersonSourceGroups(row)).toEqual([
+      {
+        key: "same-name-b",
+        label: "Weekend",
+        amounts: [{ amountMinor: 2000, currency: "USD", direction: "owed" }],
+      },
+      {
+        key: "same-name-a",
+        label: "Weekend",
+        amounts: [
+          { amountMinor: 1000, currency: "USD", direction: "owed" },
+          { amountMinor: 500, currency: "EUR", direction: "owed" },
+        ],
+      },
+    ])
+  })
+
+  it("allows settling only when a balance is owed by me", () => {
+    const people = homePeople([
+      friend("f1", "Alex", [{ amount_minor: -500, currency: "USD" }]),
+      friend("f2", "Sam", [{ amount_minor: 500, currency: "USD" }]),
+    ])
+    const [owes, owed] = people.active
+    expect(owes).toBeDefined()
+    expect(owed).toBeDefined()
+    if (!owes || !owed) throw new Error("Expected two active friends")
+    expect(homePersonCanSettle(owes)).toBe(true)
+    expect(homePersonCanSettle(owed)).toBe(false)
   })
 
   it("has no sources without a breakdown", () => {

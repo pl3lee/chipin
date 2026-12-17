@@ -170,7 +170,7 @@ export function SplitPanel({
                         styles.amount,
                         {
                           backgroundColor: colors.card,
-                          borderColor: error ? colors.owe : colors.border,
+                          borderColor: error ? colors.owe : colors.fieldBorder,
                           color: colors.ink,
                           fontFamily: fonts.mono,
                         },
@@ -219,7 +219,7 @@ export function SplitPanel({
               key={item.key}
               style={{
                 backgroundColor: colors.card,
-                borderColor: colors.border,
+                borderColor: colors.fieldBorder,
                 borderRadius: radii.control,
                 borderWidth: 1,
                 gap: 8,
@@ -244,7 +244,7 @@ export function SplitPanel({
                   style={[
                     styles.itemName,
                     {
-                      borderColor: error ? colors.owe : colors.border,
+                      borderColor: error ? colors.owe : colors.fieldBorder,
                       color: colors.ink,
                       fontFamily: fonts.body,
                     },
@@ -267,7 +267,7 @@ export function SplitPanel({
                   style={[
                     styles.amount,
                     {
-                      borderColor: error ? colors.owe : colors.border,
+                      borderColor: error ? colors.owe : colors.fieldBorder,
                       color: colors.ink,
                       fontFamily: fonts.mono,
                     },
@@ -360,7 +360,7 @@ export function SplitPanel({
               onPress={() => dispatch({ type: "addItem" })}
               style={({ pressed }) => ({
                 alignItems: "center",
-                borderColor: colors.border,
+                borderColor: colors.fieldBorder,
                 borderRadius: radii.control,
                 borderWidth: 1,
                 flexDirection: "row",
@@ -392,7 +392,7 @@ export function SplitPanel({
                   styles.amount,
                   {
                     backgroundColor: colors.card,
-                    borderColor: error ? colors.owe : colors.border,
+                    borderColor: error ? colors.owe : colors.fieldBorder,
                     color: colors.ink,
                     fontFamily: fonts.mono,
                   },
