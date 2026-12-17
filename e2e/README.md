@@ -117,6 +117,9 @@ sign-in or the App Review sign-in, uses the signed-out pair instead: an API on
 share the database, Redis and Mailpit with the main stack. Point such a spec at
 `E2E_SIGNED_OUT_WEB_URL` with `test.use({ baseURL })`.
 
+A second stack beside this one must move every `*_PORT` variable, the two signed-out ports
+included.
+
 ## How each suite uses it
 
 | Suite | Origin to use |

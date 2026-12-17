@@ -209,9 +209,6 @@ ensure_apple_key() {
 	E2E_APPLE_PRIVATE_KEY="$(cat "$E2E_APPLE_PRIVATE_KEY_FILE")"
 }
 
-# run_api starts one API process on the shared database and Redis. NAME names
-# its pid and log files, PORT is where it listens, LABEL names it in messages,
-# and any further NAME=value arguments are added to its environment.
 run_api() {
 	local name="$1" port="$2" label="$3"
 	shift 3
@@ -261,7 +258,8 @@ start_invited_api() {
 # The sign-in specs need a browser that starts signed out, which
 # LOCAL_AUTH_BYPASS never allows, so a web app and API pair runs without it.
 start_signed_out_api() {
-	run_api api-signed-out "$E2E_SIGNED_OUT_API_PORT" "signed-out API"
+	run_api api-signed-out "$E2E_SIGNED_OUT_API_PORT" "signed-out API" \
+		LOCAL_AUTH_BYPASS=false SIGNUP_MODE=open
 }
 
 web_sources_hash() {
@@ -296,13 +294,9 @@ start_web() {
 	fi
 
 	run_web web "$E2E_WEB_PORT" "$E2E_API_URL" LOCAL_AUTH_BYPASS=true
-	run_web web-signed-out "$E2E_SIGNED_OUT_WEB_PORT" "$E2E_SIGNED_OUT_API_URL"
-	wait_for_http "$E2E_SIGNED_OUT_WEB_URL/" "signed-out web app" 120 ||
-		fail_with_log "the signed-out web app did not answer" "$LOG_DIR/web-signed-out.log"
+	run_web web-signed-out "$E2E_SIGNED_OUT_WEB_PORT" "$E2E_SIGNED_OUT_API_URL" LOCAL_AUTH_BYPASS=false
 }
 
-# run_web serves the built web app as NAME on PORT against API_ORIGIN, with any
-# further NAME=value arguments added to its environment.
 run_web() {
 	local name="$1" port="$2" api_origin="$3"
 	shift 3
@@ -320,6 +314,8 @@ run_web() {
 			node server.js
 	) >> "$LOG_DIR/${name}.log" 2>&1 &
 	write_pid "$name" "$!"
+	wait_for_http "http://127.0.0.1:${port}/privacy" "the ${name} app" 120 ||
+		fail_with_log "the ${name} app did not answer" "$LOG_DIR/${name}.log"
 }
 
 verify_discovery() {
@@ -356,7 +352,7 @@ main() {
 	mkdir -p "$LOG_DIR" "$BIN_DIR"
 	printf '%s\n' "$platform" > "$RUN_DIR/platform"
 
-	if [ -f "$RUN_DIR/api.pid" ] || [ -f "$RUN_DIR/web.pid" ] || [ -f "$RUN_DIR/fx.pid" ] || [ -f "$RUN_DIR/web-signed-out.pid" ]; then
+	if [ -f "$RUN_DIR/api.pid" ] || [ -f "$RUN_DIR/web.pid" ] || [ -f "$RUN_DIR/fx.pid" ]; then
 		log "stopping the stack from a previous run"
 		"$E2E_DIR/down.sh"
 	fi

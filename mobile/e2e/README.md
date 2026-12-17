@@ -114,6 +114,12 @@ only the new screen has (`More group actions`, `Paid by`) after opening it.
 Each flow runs once. There is no retry: a flow that passes on a second try has a
 cause to find.
 
+Open risk on Android, not explained yet:
+
+- **Lost tab tap**: Maestro sent a Groups tab tap at the tab's bounds just after Home
+  loaded, and the screen stayed on Home. `open-group.yaml` taps once more on Android while
+  Home still shows, so the suite can hide the cause.
+
 ### iOS, on request only
 
 Start iOS by hand: `gh workflow run e2e-mobile.yml --ref <branch> -f ios=true` (add
@@ -126,12 +132,6 @@ Open risks on iOS, not explained yet:
   not proven. `warm-keyboard.yaml` avoids the condition, so the suite can hide it.
 - **Lost Back tap**: in one run the app did not react to a Back tap that UIKit received
   (flow 20).
-
-Open risk on Android, not explained yet:
-
-- **Lost tab tap**: the app sometimes did not react to a Groups tab tap that Maestro sent
-  just after Home loaded, and the screen stayed on Home. `open-group.yaml` taps once more
-  while Home still shows, so the suite can hide it.
 
 ### The iOS build
 
