@@ -1,7 +1,7 @@
 # iPhone screenshots
 
-A person with one iPhone runs this, from a TestFlight build. No iOS run is green in CI, so nothing
-here is automated, and an Android picture must never stand in for an iPhone one.
+The five App Store screenshots are captured on an iPhone 18 Pro Max simulator from the local
+App Review ledger. Android pictures must never stand in for iPhone ones.
 
 ## What App Store Connect asks for
 
@@ -41,25 +41,36 @@ The same five as the Android set, from the App Review account, in this order.
 | File | Screen |
 | --- | --- |
 | `01-home.png` | Home, with the people and their balances |
-| `02-group.png` | Sunset apartment, opened at the top, totals on **All time** |
+| `02-group.png` | Sunset apartment, opened at the top |
 | `03-split.png` | Add expense in Sunset apartment: "Groceries", 96, the split panel open on **Equally**. Cancel afterwards |
-| `04-currency.png` | Kyoto trip, opened at the top, totals on **All time** |
+| `04-currency.png` | Kyoto trip, opened at the top |
 | `05-settle-up.png` | Settle up with Noor Haddad, the Sunday suppers suggestion chosen. Do not record it |
 
-## Steps
+## Generate from CI
 
-1. Sign in on the official server with **Continue with email** and `review@getchipin.app`. Enter
-   the six-digit code provided in App Store Connect where it asks for the password; no mailbox is needed.
-2. Set the light appearance, turn on Do Not Disturb, and charge the phone. Open Activity once, so no
-   badge shows on the tab bar.
-3. Take the five pictures: side button and volume up.
-4. Look at each one: no keyboard, no notification, no server address.
-5. Copy the five files, with the names above, into `mobile/store/raw/ios/`.
-6. Run `pnpm --filter mobile store:compose`.
+Manually run `.github/workflows/e2e-mobile.yml` with `ios_store_screenshots` enabled. The workflow
+builds the iOS app, starts the local harness with the App Review ledger, captures all five screens,
+and uploads the `ios-screenshots` artifact.
+
+Download the artifact and copy its five PNGs into `mobile/store/raw/ios/`, keeping the names in
+“The five screens” above. Then run:
+
+```sh
+pnpm --filter mobile store:compose
+pnpm --filter mobile store:check
+```
 
 The command refuses a missing or extra file and a size that is not in the table. It writes
 `store/ios/medium` and `store/ios/large`, and `pnpm --filter mobile store:check` then checks both.
 Upload each folder to its own display size.
+
+## Manual fallback
+
+On an iPhone, sign in to the official server with **Continue with email** and the review address
+given in App Store Connect's App Review information; enter the six-digit code where it asks for the
+password. Set light appearance, enable Do Not Disturb, open Activity once, then capture the five
+screens above with no keyboard, notification, or server address visible. Copy the PNGs into
+`mobile/store/raw/ios/` and run the compose and check commands above.
 
 This path was tested with synthetic pictures of 1206 x 2622, 1260 x 2736 and 1320 x 2868, and never
 with a real iPhone.

@@ -48,6 +48,11 @@ on:
         required: false
         default: false
         type: boolean
+      ios_store_screenshots:
+        description: Take the five App Store iPhone screenshots and skip the flow shards
+        required: false
+        default: false
+        type: boolean
       screen_tour:
         description: Take a PNG of every screen on five device profiles and skip the flow shards
         required: false
@@ -73,13 +78,14 @@ env:
   E2E_ANDROID_ORIGIN: http://10.0.2.2:15173
 
 # The app is built once per platform and tested in shards, so no job carries the
-# whole suite. iOS runs only on a manual run with the `ios` input. On iOS a JS change goes into the native app that is already built.
+# whole suite. iOS runs only on a manual run with the `ios` or
+# `ios_store_screenshots` input. On iOS a JS change goes into the native app that is already built.
 
 jobs:
   build-ios:
     name: iOS build
-    if: ${{ inputs.ios }}
-    runs-on: macos-26
+    if: ${{ inputs.ios || inputs.ios_store_screenshots }}
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -98,12 +104,11 @@ jobs:
           key: pods-${{ runner.os }}-${{ hashFiles('mobile/package.json') }}
           restore-keys: pods-${{ runner.os }}-
 
-      # Expo's Swift package asks for Swift tools 6.2, so the image's default
-      # Xcode 16 is too old; `patches/expo-modules-jsi@58.0.24.patch` carries
-      # Expo's own fix for the concurrency error Xcode 26 reports.
+      # Expo's Swift package needs Swift tools 6.2; the expo-modules-jsi patch
+      # carries Expo's fix for the Swift 6 concurrency error.
       - name: Select Xcode
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.4.1.app
+          sudo xcode-select -s /Applications/Xcode_27.2.app
           xcodebuild -version
 
       - name: Install dependencies
@@ -227,8 +232,8 @@ jobs:
   test-ios:
     name: iOS flows ${{ matrix.shard }}/4
     needs: build-ios
-    if: ${{ inputs.ios }}
-    runs-on: macos-26
+    if: ${{ inputs.ios && !inputs.ios_store_screenshots }}
+    runs-on: xcode-27
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -279,7 +284,7 @@ jobs:
       - name: Boot a simulator and install the app
         run: |
           set -x
-          sudo xcode-select -s /Applications/Xcode_26.4.1.app
+          sudo xcode-select -s /Applications/Xcode_27.2.app
           xcrun simctl erase all
           device="$(xcrun simctl list devices available | grep -E 'iPhone 1[6-9]|iPhone 2[0-9]' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')"
           echo "MAESTRO_UDID=$device" >> "$GITHUB_ENV"
@@ -344,6 +349,111 @@ jobs:
             mobile/e2e/.run
             e2e/.run/logs
             ios-app.log
+          if-no-files-found: ignore
+
+      - name: Stop the stack
+        if: always()
+        run: e2e/down.sh
+
+  ios-store-screenshots:
+    name: App Store screenshots
+    needs: build-ios
+    if: ${{ inputs.ios_store_screenshots }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ./api/go.mod
+          cache-dependency-path: ./api/go.sum
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Start the stack
+        run: |
+          started=$(date +%s)
+          e2e/up.sh
+          echo "STACK_SECONDS=$(( $(date +%s) - started ))" >> "$GITHUB_ENV"
+
+      - name: Install Maestro
+        run: |
+          for attempt in 1 2 3; do
+            curl -Ls "https://get.maestro.mobile.dev" | MAESTRO_VERSION="$MAESTRO_VERSION_IOS" bash
+            if "$HOME/.maestro/bin/maestro" --version; then
+              echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+              exit 0
+            fi
+            [ "$attempt" = 3 ] && exit 1
+            rm -rf "$HOME/.maestro"
+            sleep 10
+          done
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ios-app
+          path: ${{ runner.temp }}/ios-app
+
+      - name: Boot iPhone 18 Pro Max on iOS 27.2 and install the app
+        run: |
+          set -x
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcrun simctl erase all
+          devices="$(xcrun simctl list devices available)"
+          device="$(printf '%s\n' "$devices" | awk -F'[()]' '
+            /-- iOS 27[.]2 --/ { runtime=1; next }
+            /^-- / { runtime=0 }
+            runtime && /iPhone 18 Pro Max/ { print $2; exit }
+          ')"
+          if [ -z "$device" ]; then
+            echo "::error::iPhone 18 Pro Max simulator on iOS 27.2 is unavailable"
+            printf '%s\n' "$devices"
+            exit 1
+          fi
+          xcrun simctl boot "$device" || true
+          xcrun simctl bootstatus "$device"
+          # The first focus on a fresh simulator otherwise covers the keyboard with an introduction.
+          xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+          # Apple Intelligence can place a banner over the app header after boot.
+          xcrun simctl spawn "$device" launchctl disable system/com.apple.followupd
+          loaded=1
+          for _ in $(seq 1 15); do
+            xcrun simctl spawn "$device" launchctl bootout system/com.apple.followupd || true
+            if ! xcrun simctl spawn "$device" launchctl list | grep com.apple.followupd; then
+              loaded=0
+              break
+            fi
+            sleep 2
+          done
+          if [ "$loaded" = 1 ]; then
+            echo "::error::followupd is still loaded"
+            exit 1
+          fi
+          xcrun simctl ui "$device" appearance light
+          xcrun simctl status_bar "$device" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          ditto -x -k "$RUNNER_TEMP/ios-app/ios-app.zip" "$RUNNER_TEMP/app"
+          xcrun simctl install "$device" "$RUNNER_TEMP/app/ChipIn.app"
+          echo "MAESTRO_UDID=$device" >> "$GITHUB_ENV"
+
+      - name: Take the screenshots
+        timeout-minutes: 25
+        run: mobile/e2e/store/run.sh ios
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-screenshots
+          include-hidden-files: true
+          path: |
+            mobile/e2e/.run/store
+            mobile/e2e/.run/logs
           if-no-files-found: ignore
 
       - name: Stop the stack
@@ -418,7 +528,7 @@ jobs:
   test-android:
     name: Android flows ${{ matrix.shard }}/8
     needs: build-android
-    if: ${{ !inputs.store_screenshots && !inputs.screen_tour }}
+    if: ${{ !inputs.store_screenshots && !inputs.screen_tour && !inputs.ios_store_screenshots }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:

@@ -1,0 +1,102 @@
+appId: app.chipin.mobile
+name: App Store screenshots from the App Review ledger
+tags: [store]
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "(Connect to your server|This server signs you in for local development.|Home)"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Connect to your server"
+    file: ../subflows/connect.yaml
+- runFlow:
+    when:
+      visible: "This server signs you in for local development."
+    commands:
+      - tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "(.*, )?Overall, you are owed [$]684[.]63( *≈)?(, .*)?"
+    timeout: 45000
+- tapOn: "(.*, )?Activity(, .*)?"
+- extendedWaitUntil:
+    visible: "Today"
+    timeout: 45000
+- waitForAnimationToEnd
+- tapOn: "(.*, )?Home(, .*)?"
+- extendedWaitUntil:
+    visible: "(.*, )?Overall, you are owed [$]684[.]63( *≈)?(, .*)?"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 01-home
+- runFlow:
+    file: ../subflows/open-group.yaml
+    env:
+      NAME: "Sunset apartment"
+      VALUE: "You are owed [$]831[.]59"
+- extendedWaitUntil:
+    visible: "Expenses"
+    timeout: 45000
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "More actions"
+    timeout: 45000
+- takeScreenshot: 02-group
+- runFlow:
+    file: ../subflows/start-expense.yaml
+    env:
+      TITLE: "Groceries"
+- tapOn: "Amount in USD"
+- inputText: "96"
+- pressKey: Enter
+- tapOn: "(?i)\\s*equally"
+- extendedWaitUntil:
+    visible: "Itemize"
+    timeout: 45000
+- extendedWaitUntil:
+    visible: "Split equally between 3 people"
+    timeout: 45000
+- hideKeyboard
+- waitForAnimationToEnd
+- takeScreenshot: 03-split
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Discard this expense[?]"
+    timeout: 20000
+- tapOn: "Discard"
+- waitForAnimationToEnd
+- runFlow: ../subflows/back.yaml
+- runFlow:
+    file: ../subflows/open-group.yaml
+    env:
+      NAME: "Kyoto trip"
+      VALUE: "You owe [$]173[.]34"
+- extendedWaitUntil:
+    visible: "Expenses"
+    timeout: 45000
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "More actions"
+    timeout: 45000
+- takeScreenshot: 04-currency
+- runFlow: ../subflows/back.yaml
+- tapOn: "(.*, )?Home(, .*)?"
+- extendedWaitUntil:
+    visible: "(.*, )?Overall, you are owed [$]684[.]63( *≈)?(, .*)?"
+    timeout: 60000
+- tapOn: "Settle up with Noor Haddad"
+- extendedWaitUntil:
+    visible: "(.*, )?Other payment(, .*)?"
+    timeout: 45000
+- tapOn:
+    id: "suggestion-row"
+    index: 0
+- scrollUntilVisible:
+    element:
+      text: "Record .* payment"
+    direction: DOWN
+    speed: 60
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 05-settle-up

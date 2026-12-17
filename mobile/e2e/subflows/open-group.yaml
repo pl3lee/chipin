@@ -1,7 +1,7 @@
 appId: app.chipin.mobile
 ---
 # Opens the group NAME from Home, through the Groups tab. VALUE is its balance.
-- tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
+- tapOn: "(.*, )?Groups(, .*)?"
 - runFlow:
     when:
       visible: "Join a group"

@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons"
 import { BricolageGrotesque_600SemiBold } from "@expo-google-fonts/bricolage-grotesque/600SemiBold"
 import { Geist_400Regular } from "@expo-google-fonts/geist/400Regular"
 import { Geist_500Medium } from "@expo-google-fonts/geist/500Medium"
@@ -30,6 +31,7 @@ startQueryEnvironment()
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
+    ...Ionicons.font,
     BricolageGrotesque_600SemiBold,
     Geist_400Regular,
     Geist_500Medium,
