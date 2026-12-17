@@ -35,11 +35,13 @@ tags: [store]
     env:
       NAME: "Sunset apartment"
       VALUE: "You are owed [$]831[.]59"
-- tapOn: "All time"
 - extendedWaitUntil:
-    visible: "Spent .*"
+    visible: "Expenses"
     timeout: 45000
 - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "More actions"
+    timeout: 45000
 - takeScreenshot: 02-group
 - runFlow:
     file: ../subflows/start-expense.yaml
@@ -70,11 +72,13 @@ tags: [store]
     env:
       NAME: "Kyoto trip"
       VALUE: "You owe [$]173[.]34"
-- tapOn: "All time"
 - extendedWaitUntil:
-    visible: "Spent .*"
+    visible: "Expenses"
     timeout: 45000
 - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "More actions"
+    timeout: 45000
 - takeScreenshot: 04-currency
 - runFlow: ../subflows/back.yaml
 - tapOn: "(.*, )?Home(, .*)?"

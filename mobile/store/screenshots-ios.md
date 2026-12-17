@@ -41,9 +41,9 @@ The same five as the Android set, from the App Review account, in this order.
 | File | Screen |
 | --- | --- |
 | `01-home.png` | Home, with the people and their balances |
-| `02-group.png` | Sunset apartment, opened at the top, totals on **All time** |
+| `02-group.png` | Sunset apartment, opened at the top |
 | `03-split.png` | Add expense in Sunset apartment: "Groceries", 96, the split panel open on **Equally**. Cancel afterwards |
-| `04-currency.png` | Kyoto trip, opened at the top, totals on **All time** |
+| `04-currency.png` | Kyoto trip, opened at the top |
 | `05-settle-up.png` | Settle up with Noor Haddad, the Sunday suppers suggestion chosen. Do not record it |
 
 ## Generate from CI
