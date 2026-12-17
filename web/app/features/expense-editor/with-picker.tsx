@@ -103,7 +103,7 @@ export function WithPicker({
     <div className="space-y-2">
       <div
         className={cn(
-          "flex min-h-10 flex-wrap items-center gap-1.5 rounded-md border border-input bg-card bg-clip-padding px-1.5 py-1.5 transition-[color,border-color,box-shadow] focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25",
+          "flex min-h-10 flex-wrap items-center gap-1.5 rounded-md border border-input bg-card bg-clip-padding px-1.5 py-1.5 transition-[color,border-color,box-shadow] focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/25",
           error && "border-destructive"
         )}
       >

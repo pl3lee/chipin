@@ -10,6 +10,8 @@ Warm, calm, precise. It should feel like a well-made paper ledger, not a SaaS da
 - Surfaces: warm off-white page (`oklch(0.985 0.006 85)`), white cards with a 1px warm border
   (`oklch(0.91 0.01 85)`), no heavy shadows (only `0 1px 0` hairlines and a soft shadow on
   floating layers). Dark mode: warm charcoal (`oklch(0.18 0.008 75)`), cards one step lighter.
+- Form fields (text inputs, amount fields, selects) draw a 1px border with at least 3:1 contrast
+  against both the field fill and the page, in light and dark mode; cards keep their hairline.
 - Ink: near-black warm text (`oklch(0.22 0.01 75)`), muted text `oklch(0.52 0.015 75)`.
 - One accent, deep green "ledger ink" `oklch(0.45 0.09 165)` for primary actions, focus rings,
   selection.
@@ -67,7 +69,8 @@ sign out). Friends are not listed one by one in the sidebar.
 Mobile (< 768px): no hamburger needed for primary navigation; bottom tab bar with Home, Groups,
 Friends, Activity; a floating **+** adds an expense; account menu from the avatar in the
 top bar. The app's Home instead floats a labelled **+ Add expense** pill at the bottom right
-above the tabs, at least 44dp tall, with the list padded so it never covers the last row.
+above the tabs, at least 44dp tall. It floats over the list, which scrolls under it and stays
+visible to its left; the list's bottom padding lets the last row rest above the pill.
 On a tablet the app keeps the phone layout inside a 640dp column down the middle of the screen and
 the tab bar stays a cluster under it, rather than stretching a phone column across the display.
 
@@ -267,19 +270,26 @@ the page that asked for it, where the flow opens only for a person who has not f
   people who share a name (a signed-up Noor and a name-only placeholder Noor) stay two rows, the
   placeholder's dashed avatar and its accessible name ("Noor Haddad, not signed up yet") saying
   which is which. Each row: avatar, name, one sentence per currency
-  ("you owe $780.31", "owes you €127.73") and, under the amount, one muted line listing every
-  source with its amount, largest first ("Sunset apartment $639.85 · Direct $60.00"; each group
-  from the balance breakdown by group id, archived groups included, and Direct for non-group
-  expenses). The row opens the friend page; a **Settle up** button appears on the row (on
-  hover on desktop, always on mobile).
-- Below the list, a muted link "Show 1 settled friend". No separate settle-up strip, no
-  owe/owed columns.
+  ("you owe $780.31", "owes you €127.73"); when the row has more than one currency, a muted
+  line under it gives the total in my default currency ("≈ owes you $691.97"). Under that, one
+  muted line lists every source once, largest first ("Sunset apartment $639.85 · Direct
+  $60.00"; each group from the balance breakdown by group id, archived groups included, and
+  Direct for non-group expenses). A source with more than one currency joins its amounts with
+  "and" ("Kyoto trip ¥27,699 and CA$17.66"). When the row has amounts in both directions, each
+  amount says its direction, still naming the source once ("Kyoto trip, you owe ¥27,699 and
+  owes you CA$17.67"). The row opens the friend page. A **Settle up** button appears on the
+  row only when I owe that person something in any currency (on hover on desktop, always on
+  mobile); a row where only they owe me has no button, and its friend page settles up.
+- Below the list, a link "Show 1 settled friend" in the accent color with a chevron (down
+  while hidden, up as "Hide settled friends"), at least 44dp tall on mobile. No separate
+  settle-up strip, no owe/owed columns.
 - Empty state: one sentence, a **New group** button (on web **Add expense** sits beside it; on
   mobile the floating pill is that button) plus a text link to import a Splitwise CSV.
 
 ### Group `/app/groups/:id`
 
-- Header: group name (title), member avatars + count as one quiet line, actions **Add expense**
+- Header: group name (title), member avatars + count and the group kind as one quiet line
+  ("3 people · Household"; the kinds read Household, Trip, Couple and Other), actions **Add expense**
   (primary), **Settle up**, `⋯` (Balances & totals, Settings, Copy invite link, Export CSV,
   Import CSV, Archive).
 - Under the title, my position as sentences: "You owe Alex $780.31" (one line per debt

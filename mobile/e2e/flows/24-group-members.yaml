@@ -92,7 +92,7 @@ tags: [groups]
     visible: "More actions"
     timeout: 20000
 - waitForAnimationToEnd
-- assertVisible: "3 people · Home"
+- assertVisible: "3 people · Household"
 
 # An expense now starts with the new member.
 - tapOn: "Add expense"

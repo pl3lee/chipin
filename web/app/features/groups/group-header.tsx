@@ -25,7 +25,7 @@ import {
 } from "~/components/ui/dropdown-menu"
 import { ReportDialog } from "~/features/people/report-dialog"
 import { pluralize } from "~/lib/plural"
-
+import { groupKind } from "./group-kind"
 import { GroupKindIcon } from "./group-kind-icon"
 import { groupExportCsvUrl, groupImportUrl } from "./group-links"
 
@@ -66,7 +66,10 @@ export function GroupHeader({
         </div>
         <div className="mt-2 flex items-center gap-2 text-muted-foreground text-sm">
           <AvatarStack people={members} size="sm" />
-          <span>{pluralize(members.length, "person", "people")}</span>
+          <span>
+            {pluralize(members.length, "person", "people")} ·{" "}
+            {groupKind(group.kind).label}
+          </span>
         </div>
       </div>
 

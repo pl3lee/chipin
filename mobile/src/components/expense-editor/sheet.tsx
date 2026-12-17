@@ -109,7 +109,7 @@ export function SheetSearch({
     <View
       style={{
         backgroundColor: colors.card,
-        borderColor: colors.border,
+        borderColor: colors.fieldBorder,
         borderRadius: 10,
         borderWidth: 1,
         marginHorizontal: 20,

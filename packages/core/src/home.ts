@@ -51,6 +51,17 @@ export type HomePersonSource = {
   label: string
 }
 
+type HomeSourceAmount = {
+  amountMinor: number
+  currency: string
+  direction: "owe" | "owed"
+}
+
+type HomeSourceGroup = {
+  label: string
+  amounts: HomeSourceAmount[]
+}
+
 export type HomeMoney = {
   amountMinor: number
   currency: string
@@ -303,27 +314,72 @@ const sourcesFor = (friend: FriendBalanceBody): HomePersonSource[] => {
   })
 }
 
-export const SOURCE_DIRECTION_OWED = "owes you"
-export const SOURCE_DIRECTION_OWE = "you owe"
+const SOURCE_DIRECTION_OWED = "owes you"
+const SOURCE_DIRECTION_OWE = "you owe"
 
-export const homePersonSourcesMixed = (entry: HomePerson): boolean =>
+const homePersonSourcesMixed = (entry: HomePerson): boolean =>
   entry.sources.some((source) => source.amountMinor > 0) &&
   entry.sources.some((source) => source.amountMinor < 0)
 
-export const homePersonSourcesLine = (entry: HomePerson): string => {
-  const mixed = homePersonSourcesMixed(entry)
-  return entry.sources
-    .map((source) => {
-      const amount = formatMoney(Math.abs(source.amountMinor), source.currency)
-      if (!mixed) {
-        return source.label + " " + amount
-      }
-      const direction =
-        source.amountMinor > 0 ? SOURCE_DIRECTION_OWED : SOURCE_DIRECTION_OWE
-      return source.label + ", " + direction + " " + amount
+const homePersonSourceGroups = (entry: HomePerson): HomeSourceGroup[] => {
+  const groups = new Map<string | null, HomeSourceGroup>()
+  for (const source of entry.sources) {
+    const group = groups.get(source.groupId) ?? {
+      label: source.label,
+      amounts: [],
+    }
+    group.amounts.push({
+      amountMinor: Math.abs(source.amountMinor),
+      currency: source.currency,
+      direction: source.amountMinor > 0 ? "owed" : "owe",
     })
-    .join(HOME_SOURCES_SEPARATOR)
+    groups.set(source.groupId, group)
+  }
+  return [...groups.values()]
 }
+
+export const homePersonSourceParts = (
+  entry: HomePerson
+): BalanceSentencePart[] => {
+  const mixed = homePersonSourcesMixed(entry)
+  return homePersonSourceGroups(entry).flatMap(
+    ({ label, amounts }, groupIndex) => [
+      ...(groupIndex > 0
+        ? [{ kind: "text" as const, text: HOME_SOURCES_SEPARATOR }]
+        : []),
+      { kind: "text" as const, text: `${label}${mixed ? ", " : " "}` },
+      ...amounts.flatMap((amount, amountIndex) => [
+        ...(amountIndex > 0 ? [{ kind: "text" as const, text: " and " }] : []),
+        ...(mixed
+          ? [
+              {
+                kind: "text" as const,
+                text: `${amount.direction === "owed" ? SOURCE_DIRECTION_OWED : SOURCE_DIRECTION_OWE} `,
+              },
+            ]
+          : []),
+        {
+          kind: "money" as const,
+          amountMinor: amount.amountMinor,
+          currency: amount.currency,
+          direction: amount.direction,
+        },
+      ]),
+    ]
+  )
+}
+
+export const homePersonSourcesLine = (entry: HomePerson): string =>
+  homePersonSourceParts(entry)
+    .map((part) =>
+      part.kind === "text"
+        ? part.text
+        : formatMoney(part.amountMinor, part.currency)
+    )
+    .join("")
+
+export const homePersonCanSettle = (entry: HomePerson): boolean =>
+  entry.balances.some((balance) => balance.amountMinor < 0)
 
 export type HomeConversionPart = HomeMoney & {
   direction: "owe" | "owed"

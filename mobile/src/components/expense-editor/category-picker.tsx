@@ -131,7 +131,7 @@ export function CategoryPicker({
         style={({ pressed }) => ({
           alignItems: "center",
           backgroundColor: colors.card,
-          borderColor: invalid ? colors.owe : colors.border,
+          borderColor: invalid ? colors.owe : colors.fieldBorder,
           borderRadius: 10,
           borderWidth: 1,
           height: CATEGORY_TILE_SIZE,

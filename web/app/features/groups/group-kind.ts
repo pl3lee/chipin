@@ -14,7 +14,7 @@ export const GROUP_KINDS: readonly GroupKindDefinition[] = [
     hint: "Rent, bills and shared living",
     icon: House,
     id: "home",
-    label: "Home",
+    label: "Household",
   },
   {
     hint: "Travel, holidays and weekends away",

@@ -24,7 +24,7 @@ test.describe("groups", () => {
     ).toBeVisible()
     await expect(
       page.getByRole("link", {
-        name: /Home Maple Street 2 people You owe \$780\.31/,
+        name: /Household Maple Street 2 people You owe \$780\.31/,
       })
     ).toBeVisible()
     await expect(

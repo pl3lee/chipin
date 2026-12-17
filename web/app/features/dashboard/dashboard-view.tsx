@@ -7,7 +7,6 @@ import {
 import {
   HOME_CONVERSION_PREFIX,
   HOME_CONVERSION_SUFFIX,
-  HOME_SOURCES_SEPARATOR,
   HOME_SUMMARY_LABELS,
   type HomeConversionPart,
   type HomeFigures,
@@ -20,15 +19,13 @@ import {
   homeFigures,
   homePeople,
   homePersonBalanceParts,
-  homePersonSourcesLine,
-  homePersonSourcesMixed,
+  homePersonCanSettle,
+  homePersonSourceParts,
   homeStanding,
   homeSummary,
   homeSummaryGroups,
-  SOURCE_DIRECTION_OWE,
-  SOURCE_DIRECTION_OWED,
 } from "@chipin/core/home"
-import { Info, Plus, UsersRound, X } from "lucide-react"
+import { ChevronDown, ChevronUp, Info, Plus, UsersRound, X } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 import { toast } from "sonner"
@@ -356,40 +353,34 @@ function PersonRow({ entry }: { entry: HomePerson }) {
           />
           {entry.sources.length > 0 ? (
             <span className="mt-0.5 block text-muted-foreground text-xs">
-              <span className="sr-only">{homePersonSourcesLine(entry)}</span>
-              {entry.sources.map((source, index) => (
-                <span
-                  aria-hidden="true"
-                  key={`${source.groupId ?? "direct"}-${source.currency}`}
-                >
-                  {index > 0 ? HOME_SOURCES_SEPARATOR : ""}
-                  {source.label}
-                  {homePersonSourcesMixed(entry)
-                    ? `, ${
-                        source.amountMinor > 0
-                          ? SOURCE_DIRECTION_OWED
-                          : SOURCE_DIRECTION_OWE
-                      } `
-                    : " "}
-                  <Money
-                    amountMinor={Math.abs(source.amountMinor)}
-                    currency={source.currency}
-                    tone={source.amountMinor > 0 ? "owed" : "owe"}
-                  />
+              {homePersonSourceParts(entry).map((part, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: source sentence parts are in a fixed order
+                <span key={index}>
+                  {part.kind === "text" ? (
+                    part.text
+                  ) : (
+                    <Money
+                      amountMinor={part.amountMinor}
+                      currency={part.currency}
+                      tone={part.direction}
+                    />
+                  )}
                 </span>
               ))}
             </span>
           ) : null}
         </span>
       </Link>
-      <Button
-        className="ml-11 min-h-11 shrink-0 self-start sm:ml-0 sm:min-h-8 sm:self-center"
-        onClick={() => open({ personId: entry.person.id })}
-        size="sm"
-        variant="outline"
-      >
-        Settle up
-      </Button>
+      {homePersonCanSettle(entry) ? (
+        <Button
+          className="ml-11 min-h-11 shrink-0 self-start sm:ml-0 sm:min-h-8 sm:self-center"
+          onClick={() => open({ personId: entry.person.id })}
+          size="sm"
+          variant="outline"
+        >
+          Settle up
+        </Button>
+      ) : null}
     </li>
   )
 }
@@ -410,13 +401,19 @@ function SettledPeople({ people }: { people: HomePerson["person"][] }) {
   return (
     <div className="mt-3">
       <button
-        className="text-muted-foreground text-sm underline-offset-4 transition-colors hover:text-foreground hover:underline"
+        aria-expanded={open}
+        className="min-h-11 text-primary text-sm underline-offset-4 transition-colors hover:underline"
         onClick={() => setOpen((value) => !value)}
         type="button"
       >
         {open
           ? "Hide settled friends"
           : `Show ${pluralize(people.length, "settled friend")}`}
+        {open ? (
+          <ChevronUp aria-hidden="true" className="ml-1 inline size-4" />
+        ) : (
+          <ChevronDown aria-hidden="true" className="ml-1 inline size-4" />
+        )}
       </button>
       {open ? (
         <ul className="mt-2 space-y-1">

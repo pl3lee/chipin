@@ -170,7 +170,7 @@ export function SplitPanel({
                         styles.amount,
                         {
                           backgroundColor: colors.card,
-                          borderColor: error ? colors.owe : colors.border,
+                          borderColor: error ? colors.owe : colors.fieldBorder,
                           color: colors.ink,
                           fontFamily: fonts.mono,
                         },
@@ -244,7 +244,7 @@ export function SplitPanel({
                   style={[
                     styles.itemName,
                     {
-                      borderColor: error ? colors.owe : colors.border,
+                      borderColor: error ? colors.owe : colors.fieldBorder,
                       color: colors.ink,
                       fontFamily: fonts.body,
                     },
@@ -267,7 +267,7 @@ export function SplitPanel({
                   style={[
                     styles.amount,
                     {
-                      borderColor: error ? colors.owe : colors.border,
+                      borderColor: error ? colors.owe : colors.fieldBorder,
                       color: colors.ink,
                       fontFamily: fonts.mono,
                     },
@@ -392,7 +392,7 @@ export function SplitPanel({
                   styles.amount,
                   {
                     backgroundColor: colors.card,
-                    borderColor: error ? colors.owe : colors.border,
+                    borderColor: error ? colors.owe : colors.fieldBorder,
                     color: colors.ink,
                     fontFamily: fonts.mono,
                   },
