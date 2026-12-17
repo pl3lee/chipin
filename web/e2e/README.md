@@ -41,8 +41,9 @@ weighs 20s. `playwright test --shard i/4` is not used because it hands a shard w
 The API runs with `APP_ENV=test` and `E2E_AUTH_SECRET`, so `POST /test/auth/session` creates a real
 account for a test email. The suite uses that for multi-user flows (a second member's activity, joining
 an invite, leaving a group). One spec asserts the invite-only server rules against the second API on
-`E2E_INVITED_API_PORT`. The bypass signs every browser in, so the email and App Review sign-in
-specs use the signed-out web app on `E2E_SIGNED_OUT_WEB_URL`, whose API runs without it.
+`E2E_INVITED_API_PORT`. The bypass signs every browser in, so the email sign-up test and the App
+Review sign-in spec use the signed-out web app on `E2E_SIGNED_OUT_WEB_URL`, whose API runs without
+it. The other email test, which connects email from Settings, stays on the main app.
 
 Locators use roles and accessible names. Where the app had a control without one, the suite test
 failed first; two small `fix(web)` commits added the missing names or behaviour.

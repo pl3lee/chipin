@@ -260,6 +260,9 @@ start_invited_api() {
 start_signed_out_api() {
 	run_api api-signed-out "$E2E_SIGNED_OUT_API_PORT" "signed-out API" \
 		LOCAL_AUTH_BYPASS=false SIGNUP_MODE=open
+	if [ "$(curl -s -o /dev/null -w '%{http_code}' "${E2E_SIGNED_OUT_API_URL}/v1/me")" != 401 ]; then
+		fail_with_log "the signed-out API signed an anonymous request in" "$LOG_DIR/api-signed-out.log"
+	fi
 }
 
 web_sources_hash() {
@@ -272,6 +275,25 @@ web_sources_hash() {
 		} | sort | xargs shasum -a 256
 	)" || return 1
 	printf '%s\n%s\n' "$(node --version)" "$files" | shasum -a 256 | cut -d' ' -f1
+}
+
+run_web() {
+	local name="$1" port="$2" api_origin="$3"
+	shift 3
+	log "starting the ${name} app on port ${port}"
+	(
+		cd "$ROOT_DIR/web"
+		exec env \
+			NODE_ENV=production \
+			HOST=0.0.0.0 \
+			PORT="$port" \
+			API_ORIGIN="$api_origin" \
+			SESSION_COOKIE_SECRET="$E2E_SESSION_SECRET" \
+			SESSION_COOKIE_SECURE=false \
+			"$@" \
+			node server.js
+	) >> "$LOG_DIR/${name}.log" 2>&1 &
+	write_pid "$name" "$!"
 }
 
 start_web() {
@@ -297,37 +319,16 @@ start_web() {
 	run_web web-signed-out "$E2E_SIGNED_OUT_WEB_PORT" "$E2E_SIGNED_OUT_API_URL" LOCAL_AUTH_BYPASS=false
 }
 
-run_web() {
-	local name="$1" port="$2" api_origin="$3"
-	shift 3
-	log "starting the ${name} app on port ${port}"
-	(
-		cd "$ROOT_DIR/web"
-		exec env \
-			NODE_ENV=production \
-			HOST=0.0.0.0 \
-			PORT="$port" \
-			API_ORIGIN="$api_origin" \
-			SESSION_COOKIE_SECRET="$E2E_SESSION_SECRET" \
-			SESSION_COOKIE_SECURE=false \
-			"$@" \
-			node server.js
-	) >> "$LOG_DIR/${name}.log" 2>&1 &
-	write_pid "$name" "$!"
-	wait_for_http "http://127.0.0.1:${port}/privacy" "the ${name} app" 120 ||
-		fail_with_log "the ${name} app did not answer" "$LOG_DIR/${name}.log"
-}
-
 verify_discovery() {
-	local deadline=$(( $(date +%s) + 120 )) body
+	local url="$1" sign_in="$2" name="$3" deadline=$(( $(date +%s) + 120 )) body
 	while :; do
-		body="$(curl -fsS --max-time 2 "${E2E_WEB_URL}/auth/mobile/discovery" 2>/dev/null || true)"
-		if [[ "$body" == *'"service":"chipin"'* && "$body" == *'"signIn":"local-bypass"'* ]]; then
+		body="$(curl -fsS --max-time 2 "${url}/auth/mobile/discovery" 2>/dev/null || true)"
+		if [[ "$body" == *'"service":"chipin"'* && "$body" == *"\"signIn\":\"${sign_in}\""* ]]; then
 			break
 		fi
 		if [ "$(date +%s)" -ge "$deadline" ]; then
-			log "discovery did not answer with signIn=local-bypass: ${body:-<no response>}"
-			tail -n 30 "$LOG_DIR/web.log" >&2 || true
+			log "${url} discovery did not answer with signIn=${sign_in}: ${body:-<no response>}"
+			tail -n 30 "$LOG_DIR/${name}.log" >&2 || true
 			exit 1
 		fi
 		sleep 1
@@ -375,7 +376,8 @@ main() {
 	start_web
 
 	local discovery
-	discovery="$(verify_discovery)"
+	discovery="$(verify_discovery "$E2E_WEB_URL" local-bypass web)"
+	verify_discovery "$E2E_SIGNED_OUT_WEB_URL" google web-signed-out >/dev/null
 	log "discovery: $discovery"
 	log "stack ready"
 	log "web     $E2E_WEB_URL (Android emulator: $E2E_ANDROID_WEB_URL)"
