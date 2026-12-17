@@ -28,7 +28,7 @@ test.describe("legal pages", () => {
         page.getByRole("heading", { level: 1, name: legal.heading })
       ).toBeVisible()
       await expect(
-        page.getByText("Last updated: December 12, 2026")
+        page.getByText("Last updated: December 16, 2026")
       ).toBeVisible()
       await expect(page.getByRole("button", { name: /^Account:/ })).toHaveCount(
         0

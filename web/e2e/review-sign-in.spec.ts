@@ -8,6 +8,8 @@ test.beforeEach(async () => {
 })
 
 test.describe("App Review sign-in", () => {
+  test.use({ baseURL: e2eEnv.signedOutWebUrl })
+
   test("signs the review account in through email", async ({ page }) => {
     await page.goto("/")
     await page.getByLabel("Email").fill(e2eEnv.reviewEmail)

@@ -22,6 +22,10 @@ export const e2eEnv = {
   reviewEmail: read("E2E_REVIEW_EMAIL", "review@example.com"),
   reviewCode: read("E2E_REVIEW_CODE", "424242"),
   sessionSecret: read("E2E_SESSION_SECRET", "chipin-e2e-session-secret"),
+  signedOutWebUrl: read(
+    "E2E_SIGNED_OUT_WEB_URL",
+    portUrl("E2E_SIGNED_OUT_WEB_PORT", "15174")
+  ),
   webUrl: read("E2E_WEB_URL", portUrl("E2E_WEB_PORT", "15173")),
 }
 

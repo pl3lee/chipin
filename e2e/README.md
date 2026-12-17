@@ -26,6 +26,7 @@ macOS runners) to generate the throwaway Apple key.
 | API | `go build ./cmd/api`, run with `APP_ENV=test` and `LOCAL_AUTH_BYPASS=true` | same |
 | invite-only API | a second process of the same build on `E2E_INVITED_API_PORT`, `SIGNUP_MODE=invited` | same |
 | web app | `react-router build` + `node server.js`, bound to `0.0.0.0` | same |
+| signed-out pair | a third API process and a second web process without `LOCAL_AUTH_BYPASS` | same |
 
 `up.sh` builds the API, the seed command, the review command, the goose migrations binary and the
 FX stub into `e2e/.run/bin` and writes `e2e/.run/go-bin.stamp`, a hash of the Go sources of the
@@ -75,6 +76,8 @@ wants the same names.
 | `E2E_SESSION_SECRET` | `chipin-e2e-session-secret` | fixed web cookie secret |
 | `E2E_AUTH_SECRET` | `chipin-e2e-auth-secret` | fixed API `E2E_AUTH_SECRET` for the test sign-in path |
 | `E2E_INVITED_API_PORT` | `18081` | invite-only API listen port (`127.0.0.1`) |
+| `E2E_SIGNED_OUT_API_PORT` | `18082` | signed-out API listen port (`127.0.0.1`) |
+| `E2E_SIGNED_OUT_WEB_PORT` | `15174` | signed-out web app port, bound to `0.0.0.0` |
 | `E2E_INVITED_EMAIL` | `invited@example.com` | the one email `SIGNUP_ALLOWED_EMAILS` lets through on that API |
 | `E2E_REVIEW_EMAIL` | `review@example.com` | the App Review account's address (`REVIEW_ACCOUNT_EMAIL`) |
 | `E2E_REVIEW_CODE` | `424242` | fixed six-digit App Review code |
@@ -84,7 +87,7 @@ wants the same names.
 | `E2E_APPLE_PRIVATE_KEY` | a throwaway P-256 key `up.sh` generates into `e2e/.run/apple-private-key` | the Apple .p8 key, so the server lists Apple |
 
 `e2e/lib.sh` also exports the URLs a suite needs: `E2E_WEB_URL`, `E2E_API_URL`,
-`E2E_INVITED_API_URL`, `E2E_FX_URL`, `E2E_ANDROID_WEB_URL` and `E2E_MAILPIT_URL`.
+`E2E_INVITED_API_URL`, `E2E_SIGNED_OUT_WEB_URL`, `E2E_SIGNED_OUT_API_URL`, `E2E_FX_URL`, `E2E_ANDROID_WEB_URL` and `E2E_MAILPIT_URL`.
 
 The API runs with `APP_ENV=test` and `LOCAL_AUTH_BYPASS=true`, so a request without
 credentials is `dev@chipin.local` ("Dev User", default currency USD) and the web app signs that
@@ -107,6 +110,12 @@ the database and Redis, runs with `SIGNUP_MODE=invited`, and sets
 `SIGNUP_ALLOWED_EMAILS=$E2E_INVITED_EMAIL`, so a suite can check both "this server is invite-only"
 and the allow-list without a second PostgreSQL. Add `E2E_INVITED_API_URL` to a suite that needs it;
 it answers the same routes as the main API, including the test sign-in.
+
+`LOCAL_AUTH_BYPASS` signs every browser in, so a spec that starts signed out, such as email
+sign-in or the App Review sign-in, uses the signed-out pair instead: an API on
+`E2E_SIGNED_OUT_API_PORT` and a web app on `E2E_SIGNED_OUT_WEB_PORT`, both without the flag. They
+share the database, Redis and Mailpit with the main stack. Point such a spec at
+`E2E_SIGNED_OUT_WEB_URL` with `test.use({ baseURL })`.
 
 ## How each suite uses it
 

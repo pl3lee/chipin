@@ -22,19 +22,23 @@ test.beforeEach(async () => {
   await resetSeed()
 })
 
-test("signs up by email and opens onboarding", async ({ page }) => {
-  const email = address("signup")
-  await page.goto("/")
-  await page.getByLabel("Email").fill(email)
-  await page.getByRole("button", { name: "Email me a code" }).click()
-  await expect(page.getByText("Check your email")).toBeVisible()
-  let code = ""
-  await expect
-    .poll(async () => (code = await mailCode(email)))
-    .toMatch(/^\d{6}$/)
-  await page.getByLabel("Code").fill(code)
-  await expect(page).toHaveURL(/\/welcome\?return_to=%2Fapp/)
-  await expect(page.getByRole("heading", { name: "About you" })).toBeVisible()
+test.describe("signed out", () => {
+  test.use({ baseURL: e2eEnv.signedOutWebUrl })
+
+  test("signs up by email and opens onboarding", async ({ page }) => {
+    const email = address("signup")
+    await page.goto("/")
+    await page.getByLabel("Email").fill(email)
+    await page.getByRole("button", { name: "Email me a code" }).click()
+    await expect(page.getByText("Check your email")).toBeVisible()
+    let code = ""
+    await expect
+      .poll(async () => (code = await mailCode(email)))
+      .toMatch(/^\d{6}$/)
+    await page.getByLabel("Code").fill(code)
+    await expect(page).toHaveURL(/\/welcome\?return_to=%2Fapp/)
+    await expect(page.getByRole("heading", { name: "About you" })).toBeVisible()
+  })
 })
 
 test("connects email from Settings sign-in methods", async ({ page }) => {

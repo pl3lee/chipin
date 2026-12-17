@@ -127,6 +127,12 @@ Open risks on iOS, not explained yet:
 - **Lost Back tap**: in one run the app did not react to a Back tap that UIKit received
   (flow 20).
 
+Open risk on Android, not explained yet:
+
+- **Lost tab tap**: the app sometimes did not react to a Groups tab tap that Maestro sent
+  just after Home loaded, and the screen stayed on Home. `open-group.yaml` taps once more
+  while Home still shows, so the suite can hide it.
+
 ### The iOS build
 
 CI compiles the native iOS app only when `ci/ios-native-key.sh` gives a new key:
