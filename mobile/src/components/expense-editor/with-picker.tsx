@@ -126,7 +126,7 @@ export function WithPicker({
           style={({ pressed }) => ({
             alignItems: "center",
             backgroundColor: colors.card,
-            borderColor: error ? colors.owe : colors.border,
+            borderColor: error ? colors.owe : colors.fieldBorder,
             borderRadius: 999,
             borderWidth: 1,
             flexDirection: "row",

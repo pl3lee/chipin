@@ -408,7 +408,9 @@ function PersonRow({
         </Pressable>
         {stacked ? null : settleUp}
       </View>
-      {stacked ? <View style={settleIndent}>{settleUp}</View> : null}
+      {stacked && settleUp ? (
+        <View style={settleIndent}>{settleUp}</View>
+      ) : null}
     </View>
   )
 }

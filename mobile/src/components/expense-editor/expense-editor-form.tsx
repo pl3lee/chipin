@@ -871,7 +871,7 @@ export function ExpenseEditorForm({
                       backgroundColor: colors.card,
                       borderColor: errorFor("description")
                         ? colors.owe
-                        : colors.border,
+                        : colors.fieldBorder,
                       color: colors.ink,
                       fontFamily: fonts.body,
                     },

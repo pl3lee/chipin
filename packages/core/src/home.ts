@@ -58,7 +58,6 @@ type HomeSourceAmount = {
 }
 
 type HomeSourceGroup = {
-  key: string
   label: string
   amounts: HomeSourceAmount[]
 }
@@ -315,19 +314,17 @@ const sourcesFor = (friend: FriendBalanceBody): HomePersonSource[] => {
   })
 }
 
-export const SOURCE_DIRECTION_OWED = "owes you"
-export const SOURCE_DIRECTION_OWE = "you owe"
+const SOURCE_DIRECTION_OWED = "owes you"
+const SOURCE_DIRECTION_OWE = "you owe"
 
-export const homePersonSourcesMixed = (entry: HomePerson): boolean =>
+const homePersonSourcesMixed = (entry: HomePerson): boolean =>
   entry.sources.some((source) => source.amountMinor > 0) &&
   entry.sources.some((source) => source.amountMinor < 0)
 
 const homePersonSourceGroups = (entry: HomePerson): HomeSourceGroup[] => {
-  const groups = new Map<string, HomeSourceGroup>()
+  const groups = new Map<string | null, HomeSourceGroup>()
   for (const source of entry.sources) {
-    const key = source.groupId ?? "direct"
-    const group = groups.get(key) ?? {
-      key,
+    const group = groups.get(source.groupId) ?? {
       label: source.label,
       amounts: [],
     }
@@ -336,7 +333,7 @@ const homePersonSourceGroups = (entry: HomePerson): HomeSourceGroup[] => {
       currency: source.currency,
       direction: source.amountMinor > 0 ? "owed" : "owe",
     })
-    groups.set(key, group)
+    groups.set(source.groupId, group)
   }
   return [...groups.values()]
 }

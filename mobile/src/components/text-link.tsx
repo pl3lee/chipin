@@ -22,6 +22,7 @@ export function TextLink({
   const { colors } = useTheme()
   return (
     <Pressable
+      accessibilityLabel={children}
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled === true, expanded }}
       disabled={disabled}
@@ -39,6 +40,9 @@ export function TextLink({
         </AppText>
         {disclosure && expanded !== undefined ? (
           <Ionicons
+            accessible={false}
+            importantForAccessibility="no"
+            aria-hidden
             color={colors[tone]}
             name={expanded ? "chevron-up" : "chevron-down"}
             size={16}

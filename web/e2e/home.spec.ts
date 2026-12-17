@@ -24,9 +24,9 @@ test.describe("home", () => {
     await page.getByRole("button", { name: /Includes CA\$200\.00/ }).click()
     await expect(page.getByText("rates dated 15 Jan 2026")).toBeVisible()
 
-    const rows = page
-      .getByRole("listitem")
-      .filter({ has: page.getByRole("button", { name: "Settle up" }) })
+    const rows = page.getByRole("link", {
+      name: /(?:Alex Chen|Sam Rivera|Priya Nair|Jordan Blake)/,
+    })
     await expect(rows).toHaveCount(4)
 
     const alexRow = page.getByRole("link", {
@@ -43,6 +43,12 @@ test.describe("home", () => {
         .filter({ hasText: "Alex Chen" })
         .getByRole("button", { name: "Settle up" })
     ).toBeVisible()
+    await expect(
+      page
+        .getByRole("listitem")
+        .filter({ hasText: "Sam Rivera" })
+        .getByRole("button", { name: "Settle up" })
+    ).toBeVisible()
 
     const samRow = page.getByRole("link", {
       name: /Sam Rivera.*owes you ฿600\.00, and you owe \$386\.21 approximately you owe \$371\.21 converted at rates of 15 Jan 2026/,
@@ -54,11 +60,19 @@ test.describe("home", () => {
       name: /Priya Nair.*owes you ¥2,400 and NT\$480\.00 approximately you are owed \$30\.00 converted at rates of 15 Jan 2026/,
     })
     await expect(priyaRow).toBeVisible()
-    await expect(priyaRow).toContainText("Direct ¥2,400")
-    await expect(priyaRow).toContainText("Direct NT$480.00")
-    await expect(
-      page.getByRole("link", { name: /Jordan Blake.*owes you \$60\.00/ })
-    ).toBeVisible()
+    await expect(priyaRow).toContainText("Direct NT$480.00 and ¥2,400")
+    const jordanRow = page.getByRole("link", {
+      name: /Jordan Blake.*owes you \$60\.00/,
+    })
+    await expect(jordanRow).toBeVisible()
+    for (const name of ["Priya Nair", "Jordan Blake"]) {
+      await expect(
+        page
+          .getByRole("listitem")
+          .filter({ hasText: name })
+          .getByRole("button", { name: "Settle up" })
+      ).toHaveCount(0)
+    }
   })
 
   test("opens the friend page from a person row", async ({ page }) => {

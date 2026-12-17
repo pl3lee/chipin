@@ -306,16 +306,6 @@ function Summary({ figures }: { figures: HomeFigures }) {
 function PersonRow({ entry }: { entry: HomePerson }) {
   const { open } = useSettleUp()
   const balanceParts = homePersonBalanceParts(entry)
-  const sourcePartOccurrences = new Map<string, number>()
-  const sourceParts = homePersonSourceParts(entry).map((part) => {
-    const identity =
-      part.kind === "text"
-        ? `text:${part.text}`
-        : `money:${part.currency}:${part.direction}`
-    const occurrence = sourcePartOccurrences.get(identity) ?? 0
-    sourcePartOccurrences.set(identity, occurrence + 1)
-    return { identity: `${identity}:${occurrence}`, part }
-  })
 
   return (
     <li className="group flex flex-col gap-2 border-border/70 border-b py-3 sm:flex-row sm:items-center sm:gap-3">
@@ -363,18 +353,20 @@ function PersonRow({ entry }: { entry: HomePerson }) {
           />
           {entry.sources.length > 0 ? (
             <span className="mt-0.5 block text-muted-foreground text-xs">
-              {sourceParts.map(({ identity, part }) =>
-                part.kind === "text" ? (
-                  <span key={identity}>{part.text}</span>
-                ) : (
-                  <Money
-                    key={identity}
-                    amountMinor={part.amountMinor}
-                    currency={part.currency}
-                    tone={part.direction}
-                  />
-                )
-              )}
+              {homePersonSourceParts(entry).map((part, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: source sentence parts are in a fixed order
+                <span key={index}>
+                  {part.kind === "text" ? (
+                    part.text
+                  ) : (
+                    <Money
+                      amountMinor={part.amountMinor}
+                      currency={part.currency}
+                      tone={part.direction}
+                    />
+                  )}
+                </span>
+              ))}
             </span>
           ) : null}
         </span>
