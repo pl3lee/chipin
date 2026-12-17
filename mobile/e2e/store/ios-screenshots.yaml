@@ -34,7 +34,7 @@ tags: [store]
     file: ../subflows/open-group.yaml
     env:
       NAME: "Sunset apartment"
-      VALUE: "[$]831[.]59"
+      VALUE: "You are owed [$]831[.]59"
 - tapOn: "All time"
 - extendedWaitUntil:
     visible: "Spent .*"
@@ -69,7 +69,7 @@ tags: [store]
     file: ../subflows/open-group.yaml
     env:
       NAME: "Kyoto trip"
-      VALUE: "[$]173[.]34"
+      VALUE: "You owe [$]173[.]34"
 - tapOn: "All time"
 - extendedWaitUntil:
     visible: "Spent .*"
