@@ -87,7 +87,7 @@ tags: [store]
     timeout: 60000
 - tapOn: "Settle up with Noor Haddad"
 - extendedWaitUntil:
-    visible: "Other payment"
+    visible: "(.*, )?Other payment(, .*)?"
     timeout: 45000
 - tapOn:
     id: "suggestion-row"
