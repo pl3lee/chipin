@@ -6,7 +6,7 @@ import { SkeletonBlock } from "@/components/skeleton"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
-const ICONS: Record<GroupKind, LucideIcon> = {
+export const GROUP_KIND_ICONS: Record<GroupKind, LucideIcon> = {
   couple: Heart,
   home: House,
   other: UsersRound,
@@ -23,7 +23,7 @@ export function GroupKindIcon({
   size?: keyof typeof SIZES
 }) {
   const { colors } = useTheme()
-  const Icon = ICONS[groupKind(kind).id]
+  const Icon = GROUP_KIND_ICONS[groupKind(kind).id]
   const box = SIZES[size]
 
   return (

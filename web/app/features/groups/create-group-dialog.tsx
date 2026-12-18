@@ -11,7 +11,6 @@ import {
   type GroupKind,
 } from "@chipin/core/group-kind"
 import { useQueryClient } from "@tanstack/react-query"
-import { Heart, House, Plane, UsersRound } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { useBlocker, useNavigate } from "react-router"
 import { toast } from "sonner"
@@ -47,6 +46,7 @@ import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import { errorMessage } from "~/features/shell/error-message"
 import { useGetV1Me, usePostV1Groups } from "~/generated/api/client"
+import { GROUP_KIND_ICONS } from "./group-kind-icon"
 import { PersonSearch } from "./person-search"
 
 type NewPerson = {
@@ -261,24 +261,20 @@ export function CreateGroupDialog({
                 }}
                 value={[kind]}
               >
-                {GROUP_KINDS.map((entry) => (
-                  <ToggleGroupItem
-                    className="min-h-12 w-full min-w-0 justify-center gap-1.5 px-3 text-xs sm:min-h-11 sm:w-auto sm:flex-none sm:shrink-0 sm:text-sm"
-                    key={entry.id}
-                    value={entry.id}
-                  >
-                    {entry.id === "home" ? (
-                      <House />
-                    ) : entry.id === "trip" ? (
-                      <Plane />
-                    ) : entry.id === "couple" ? (
-                      <Heart />
-                    ) : (
-                      <UsersRound />
-                    )}
-                    {entry.label}
-                  </ToggleGroupItem>
-                ))}
+                {GROUP_KINDS.map((entry) => {
+                  const Icon = GROUP_KIND_ICONS[entry.id]
+
+                  return (
+                    <ToggleGroupItem
+                      className="min-h-12 w-full min-w-0 justify-center gap-1.5 px-3 text-xs sm:min-h-11 sm:w-auto sm:flex-none sm:shrink-0 sm:text-sm"
+                      key={entry.id}
+                      value={entry.id}
+                    >
+                      <Icon />
+                      {entry.label}
+                    </ToggleGroupItem>
+                  )
+                })}
               </ToggleGroup>
             </Field>
 

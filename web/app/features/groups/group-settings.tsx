@@ -25,14 +25,10 @@ import { useQueryClient } from "@tanstack/react-query"
 import {
   Archive,
   Copy,
-  Heart,
-  House,
-  Plane,
   RotateCw,
   Trash2,
   TriangleAlert,
   Undo2,
-  UsersRound,
 } from "lucide-react"
 import { type ReactNode, useEffect, useId, useState } from "react"
 import { useNavigate } from "react-router"
@@ -73,6 +69,7 @@ import {
   usePostV1GroupsByGroupIdInviteRotate,
 } from "~/generated/api/client"
 import { toDebtLines } from "./group-balance"
+import { GROUP_KIND_ICONS } from "./group-kind-icon"
 import { copyToClipboard } from "./group-links"
 import { GroupMembersCard } from "./group-members-card"
 import { useGroupArchive } from "./use-group-archive"
@@ -187,24 +184,20 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
             }}
             value={[kind]}
           >
-            {GROUP_KINDS.map((entry) => (
-              <ToggleGroupItem
-                className="min-h-11 w-full min-w-0 justify-center px-2 text-xs sm:min-h-8 sm:w-auto sm:shrink-0 sm:px-3 sm:text-sm"
-                key={entry.id}
-                value={entry.id}
-              >
-                {entry.id === "home" ? (
-                  <House />
-                ) : entry.id === "trip" ? (
-                  <Plane />
-                ) : entry.id === "couple" ? (
-                  <Heart />
-                ) : (
-                  <UsersRound />
-                )}
-                {entry.label}
-              </ToggleGroupItem>
-            ))}
+            {GROUP_KINDS.map((entry) => {
+              const Icon = GROUP_KIND_ICONS[entry.id]
+
+              return (
+                <ToggleGroupItem
+                  className="min-h-11 w-full min-w-0 justify-center px-2 text-xs sm:min-h-8 sm:w-auto sm:shrink-0 sm:px-3 sm:text-sm"
+                  key={entry.id}
+                  value={entry.id}
+                >
+                  <Icon />
+                  {entry.label}
+                </ToggleGroupItem>
+              )
+            })}
           </ToggleGroup>
         </Field>
 

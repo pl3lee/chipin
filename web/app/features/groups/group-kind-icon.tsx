@@ -2,7 +2,7 @@ import { type GroupKind, groupKind } from "@chipin/core/group-kind"
 import { Heart, House, type LucideIcon, Plane, UsersRound } from "lucide-react"
 import { cn } from "~/lib/utils"
 
-const ICONS: Record<GroupKind, LucideIcon> = {
+export const GROUP_KIND_ICONS: Record<GroupKind, LucideIcon> = {
   couple: Heart,
   home: House,
   other: UsersRound,
@@ -27,7 +27,7 @@ export function GroupKindIcon({
   size = "md",
 }: GroupKindIconProps) {
   const definition = groupKind(kind)
-  const Icon = ICONS[definition.id]
+  const Icon = GROUP_KIND_ICONS[definition.id]
 
   return (
     <span
