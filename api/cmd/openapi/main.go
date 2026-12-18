@@ -8,14 +8,14 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
-	"github.com/pl3lee/chipin/api/internal/api"
 	"github.com/pl3lee/chipin/api/internal/config"
+	httpapi "github.com/pl3lee/chipin/api/internal/transport/httpapi"
 )
 
 func main() {
 	router := chi.NewRouter()
 	app := humachi.New(router, huma.DefaultConfig("ChipIn API", "0.1.0"))
-	api.RegisterRoutes(app, config.Config{}, api.Dependencies{})
+	httpapi.RegisterRoutes(app, config.Config{}, httpapi.Dependencies{})
 	if err := os.MkdirAll("openapi", 0o755); err != nil {
 		panic(err)
 	}

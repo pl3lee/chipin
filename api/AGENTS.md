@@ -37,10 +37,10 @@ For each domain package:
 
 ## Extending the API
 
-- `internal/api/router.go` owns `Dependencies` (one field per service) and `RegisterRoutes`.
+- `internal/transport/httpapi/router.go` owns `Dependencies` (one field per service) and `RegisterRoutes`.
 - A feature package exports `RegisterRoutes(api huma.API, ...its services)` and is called from `RegisterRoutes`.
   Adding a feature touches its own package and one line in the router.
-- Auth for handlers goes through `internal/api/shared`: `AuthenticateMixed` for people and agents,
+- Auth for handlers goes through `internal/transport/httpapi/shared`: `AuthenticateMixed` for people and agents,
   `AuthenticateSession` for browser-only flows. The returned `shared.Principal` exposes `ViaAgent()`
   (the value activities record), `SessionOnly()`, and the authenticated `User`.
 - Person-shaped responses use `shared.PersonBody` / `shared.NewPerson`.

@@ -14,7 +14,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/pl3lee/chipin/api/internal/api"
 	"github.com/pl3lee/chipin/api/internal/config"
 	domainanalytics "github.com/pl3lee/chipin/api/internal/domain/analytics"
 	domainfx "github.com/pl3lee/chipin/api/internal/domain/fx"
@@ -68,6 +67,7 @@ import (
 	reportservice "github.com/pl3lee/chipin/api/internal/service/report"
 	signincodeservice "github.com/pl3lee/chipin/api/internal/service/signincode"
 	signinmethodservice "github.com/pl3lee/chipin/api/internal/service/signinmethod"
+	httpapi "github.com/pl3lee/chipin/api/internal/transport/httpapi"
 )
 
 // FXGateway is the exchange-rate source the balance, insight, expense and
@@ -219,7 +219,7 @@ func Build(
 		slog.Info("app review sign-in enabled")
 	}
 
-	var localSession api.LocalSessionCreator
+	var localSession httpapi.LocalSessionCreator
 	if cfg.LocalAuthBypass {
 		localBypassSvc := authservice.NewLocalBypassService(signInRepository, sessionRepository, cfg.SessionTTL)
 		bypassUser, err := localBypassSvc.EnsureUser(ctx)
@@ -284,7 +284,7 @@ func Build(
 		workers.Push = pushService
 	}
 
-	handler := api.New(cfg, api.Dependencies{
+	handler := httpapi.New(cfg, httpapi.Dependencies{
 		AuthService:         authSvc,
 		AccountService:      accountService,
 		OAuthService:        oauthSvc,
