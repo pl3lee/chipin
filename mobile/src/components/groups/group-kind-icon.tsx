@@ -1,9 +1,8 @@
+import { type GroupKind, groupKind } from "@chipin/core/group-kind"
 import type { LucideIcon } from "lucide-react-native"
 import { Heart, House, Plane, UsersRound } from "lucide-react-native"
 import { View } from "react-native"
-
 import { SkeletonBlock } from "@/components/skeleton"
-import { type GroupKind, groupKind } from "@/lib/group-kind"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 

@@ -10,6 +10,7 @@ import {
   DISCARD_GROUP_TITLE,
 } from "@chipin/core/discard-group"
 import type { UpdateGroupRequestBody } from "@chipin/core/generated/model"
+import { DEFAULT_GROUP_KIND, type GroupKind } from "@chipin/core/group-kind"
 import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
@@ -43,7 +44,6 @@ import {
   type DraftMember,
   memberPayload,
 } from "@/lib/group-create"
-import { DEFAULT_GROUP_KIND, type GroupKind } from "@/lib/group-kind"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { askPushPermission } from "@/notifications/push-devices"
 import { radii } from "@/theme/tokens"

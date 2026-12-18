@@ -13,6 +13,7 @@ import type {
 } from "@chipin/core/generated/model"
 import { groupDeleteState } from "@chipin/core/group-archive"
 import { INVITE_COPY_FAILED } from "@chipin/core/group-invite"
+import { GROUP_KINDS, type GroupKind } from "@chipin/core/group-kind"
 import { displayName } from "@chipin/core/person"
 import type { SectionState } from "@chipin/core/section-error"
 import {
@@ -24,10 +25,14 @@ import { useQueryClient } from "@tanstack/react-query"
 import {
   Archive,
   Copy,
+  Heart,
+  House,
+  Plane,
   RotateCw,
   Trash2,
   TriangleAlert,
   Undo2,
+  UsersRound,
 } from "lucide-react"
 import { type ReactNode, useEffect, useId, useState } from "react"
 import { useNavigate } from "react-router"
@@ -68,7 +73,6 @@ import {
   usePostV1GroupsByGroupIdInviteRotate,
 } from "~/generated/api/client"
 import { toDebtLines } from "./group-balance"
-import { GROUP_KINDS, type GroupKind } from "./group-kind"
 import { copyToClipboard } from "./group-links"
 import { GroupMembersCard } from "./group-members-card"
 import { useGroupArchive } from "./use-group-archive"
@@ -189,7 +193,15 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
                 key={entry.id}
                 value={entry.id}
               >
-                <entry.icon />
+                {entry.id === "home" ? (
+                  <House />
+                ) : entry.id === "trip" ? (
+                  <Plane />
+                ) : entry.id === "couple" ? (
+                  <Heart />
+                ) : (
+                  <UsersRound />
+                )}
                 {entry.label}
               </ToggleGroupItem>
             ))}
