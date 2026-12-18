@@ -1,5 +1,6 @@
 import type { ListExpensesResponseBody } from "@chipin/core/generated/model"
 import { INVITE_COPY_FAILED } from "@chipin/core/group-invite"
+import { groupKind } from "@chipin/core/group-kind"
 import { TOTALS_NO_EXPENSES_TITLE } from "@chipin/core/group-totals"
 import {
   GROUP_UNAVAILABLE_ACTION,
@@ -52,7 +53,6 @@ import {
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { groupDebts } from "@/lib/group-debts"
-import { groupKind } from "@/lib/group-kind"
 import { pluralize } from "@/lib/plural"
 import { useGroup } from "@/lib/use-group"
 import { useGroupInviteUrl } from "@/lib/use-invite-url"

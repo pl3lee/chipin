@@ -1,4 +1,5 @@
 import type { GroupBody } from "@chipin/core/generated/model"
+import { type GroupKind, isGroupKind } from "@chipin/core/group-kind"
 import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { View } from "react-native"
@@ -13,7 +14,6 @@ import { TextField, TextFieldSkeleton } from "@/components/text-field"
 import { useToast } from "@/components/toast"
 import { usePatchV1GroupsByGroupId } from "@/generated/api/client"
 import { describeError } from "@/lib/errors"
-import { type GroupKind, isGroupKind } from "@/lib/group-kind"
 import { useStackedRows } from "@/theme/layout"
 
 import { GroupKindPicker, GroupKindPickerSkeleton } from "./group-kind-picker"

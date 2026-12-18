@@ -1,4 +1,5 @@
 import type { GroupBody } from "@chipin/core/generated/model"
+import { groupKind } from "@chipin/core/group-kind"
 import {
   Archive,
   Download,
@@ -25,7 +26,6 @@ import {
 } from "~/components/ui/dropdown-menu"
 import { ReportDialog } from "~/features/people/report-dialog"
 import { pluralize } from "~/lib/plural"
-import { groupKind } from "./group-kind"
 import { GroupKindIcon } from "./group-kind-icon"
 import { groupExportCsvUrl, groupImportUrl } from "./group-links"
 

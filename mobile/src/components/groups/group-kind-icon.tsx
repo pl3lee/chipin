@@ -1,13 +1,12 @@
+import { type GroupKind, groupKind } from "@chipin/core/group-kind"
 import type { LucideIcon } from "lucide-react-native"
 import { Heart, House, Plane, UsersRound } from "lucide-react-native"
 import { View } from "react-native"
-
 import { SkeletonBlock } from "@/components/skeleton"
-import { type GroupKind, groupKind } from "@/lib/group-kind"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
-const ICONS: Record<GroupKind, LucideIcon> = {
+export const GROUP_KIND_ICONS: Record<GroupKind, LucideIcon> = {
   couple: Heart,
   home: House,
   other: UsersRound,
@@ -24,7 +23,7 @@ export function GroupKindIcon({
   size?: keyof typeof SIZES
 }) {
   const { colors } = useTheme()
-  const Icon = ICONS[groupKind(kind).id]
+  const Icon = GROUP_KIND_ICONS[groupKind(kind).id]
   const box = SIZES[size]
 
   return (

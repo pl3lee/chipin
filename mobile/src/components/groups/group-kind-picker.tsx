@@ -1,23 +1,14 @@
-import type { LucideIcon } from "lucide-react-native"
-import { Heart, House, Plane, UsersRound } from "lucide-react-native"
+import { GROUP_KINDS, type GroupKind, groupKind } from "@chipin/core/group-kind"
 import { Pressable, View } from "react-native"
-
 import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { GROUP_KINDS, type GroupKind, groupKind } from "@/lib/group-kind"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
+import { GROUP_KIND_ICONS } from "./group-kind-icon"
 
 const GRID_GAP = 8
 const TILE_HEIGHT = 64
 const TILE_ICON_SIZE = 20
-
-const ICONS: Record<GroupKind, LucideIcon> = {
-  couple: Heart,
-  home: House,
-  other: UsersRound,
-  trip: Plane,
-}
 
 export function GroupKindPicker({
   disabled = false,
@@ -35,7 +26,7 @@ export function GroupKindPicker({
       <View style={{ flexDirection: "row", gap: GRID_GAP }}>
         {GROUP_KINDS.map((entry) => {
           const selected = entry.id === value
-          const Icon = ICONS[entry.id]
+          const Icon = GROUP_KIND_ICONS[entry.id]
 
           return (
             <Pressable

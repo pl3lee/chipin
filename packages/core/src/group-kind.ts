@@ -1,9 +1,9 @@
 export type GroupKind = "home" | "trip" | "couple" | "other"
 
 export type GroupKindDefinition = {
-  hint: string
   id: GroupKind
   label: string
+  hint: string
 }
 
 const OTHER_KIND: GroupKindDefinition = {

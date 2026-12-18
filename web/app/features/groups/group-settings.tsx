@@ -13,6 +13,7 @@ import type {
 } from "@chipin/core/generated/model"
 import { groupDeleteState } from "@chipin/core/group-archive"
 import { INVITE_COPY_FAILED } from "@chipin/core/group-invite"
+import { GROUP_KINDS, type GroupKind } from "@chipin/core/group-kind"
 import { displayName } from "@chipin/core/person"
 import type { SectionState } from "@chipin/core/section-error"
 import {
@@ -68,7 +69,7 @@ import {
   usePostV1GroupsByGroupIdInviteRotate,
 } from "~/generated/api/client"
 import { toDebtLines } from "./group-balance"
-import { GROUP_KINDS, type GroupKind } from "./group-kind"
+import { GROUP_KIND_ICONS } from "./group-kind-icon"
 import { copyToClipboard } from "./group-links"
 import { GroupMembersCard } from "./group-members-card"
 import { useGroupArchive } from "./use-group-archive"
@@ -183,16 +184,20 @@ function GroupDetailsCard({ group }: { group: GroupBody }) {
             }}
             value={[kind]}
           >
-            {GROUP_KINDS.map((entry) => (
-              <ToggleGroupItem
-                className="min-h-11 w-full min-w-0 justify-center px-2 text-xs sm:min-h-8 sm:w-auto sm:shrink-0 sm:px-3 sm:text-sm"
-                key={entry.id}
-                value={entry.id}
-              >
-                <entry.icon />
-                {entry.label}
-              </ToggleGroupItem>
-            ))}
+            {GROUP_KINDS.map((entry) => {
+              const Icon = GROUP_KIND_ICONS[entry.id]
+
+              return (
+                <ToggleGroupItem
+                  className="min-h-11 w-full min-w-0 justify-center px-2 text-xs sm:min-h-8 sm:w-auto sm:shrink-0 sm:px-3 sm:text-sm"
+                  key={entry.id}
+                  value={entry.id}
+                >
+                  <Icon />
+                  {entry.label}
+                </ToggleGroupItem>
+              )
+            })}
           </ToggleGroup>
         </Field>
 
