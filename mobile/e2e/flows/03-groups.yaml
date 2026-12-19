@@ -3,7 +3,11 @@ name: Groups list, create a group and delete it
 tags: [groups]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Groups"
+      MARKER: "New group or join a group"
 - extendedWaitUntil:
     visible: "New group or join a group"
     timeout: 45000

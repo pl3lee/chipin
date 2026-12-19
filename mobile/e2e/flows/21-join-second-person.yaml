@@ -56,7 +56,11 @@ tags: [join]
       EFFECT: "You borrowed"
       AMOUNT: "[$]50[.]00"
 - runFlow: ../subflows/back.yaml
-- tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Home"
+      MARKER: "Overall, .*"
 - extendedWaitUntil:
     visible: "Overall, you owe [$]791[.]86( *≈)?"
     timeout: 20000
@@ -72,7 +76,11 @@ tags: [join]
     file: ../subflows/top.yaml
     env:
       TARGET: "Overall, you owe [$]791[.]86( *≈)?"
-- tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Groups"
+      MARKER: "New group or join a group"
 - extendedWaitUntil:
     visible: "New group or join a group"
     timeout: 20000

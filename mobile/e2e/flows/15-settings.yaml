@@ -3,7 +3,11 @@ name: Settings - profile, recurring, export share sheet, agents, server
 tags: [settings]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Settings"
+      MARKER: "(Dev User|Dev User, .*|Settings)"
 - extendedWaitUntil:
     visible: "(Dev User|Dev User, .*)"
     timeout: 45000

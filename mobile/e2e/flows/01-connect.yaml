@@ -65,7 +65,11 @@ tags: [connect]
     timeout: 60000
 
 # Sign out, then sign in again with Continue.
-- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Settings"
+      MARKER: "(Dev User|Dev User, .*|Settings)"
 - extendedWaitUntil:
     visible: "(Dev User|Dev User, .*)"
     timeout: 45000

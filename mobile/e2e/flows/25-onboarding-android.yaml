@@ -105,7 +105,11 @@ tags: [onboarding]
 # Closing the sheet leaves the Friends tab. Back from Home can't reopen setup.
 - tapOn: "Close"
 - assertNotVisible: "Email [(]optional[)]"
-- tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Home"
+      MARKER: "Overall, .*"
 - extendedWaitUntil:
     visible: "Overall, you owe [$]741[.]86"
     timeout: 60000
@@ -123,7 +127,11 @@ tags: [onboarding]
 - assertNotVisible: "Split anything"
 
 # Settings shows the introduction again, and only the introduction.
-- tapOn: "([\uE000-\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Settings"
+      MARKER: "(Dev User|Dev User, .*|Settings)"
 - runFlow:
     file: ../subflows/down.yaml
     env:

@@ -191,13 +191,21 @@ tags: [currency]
 - extendedWaitUntil:
     visible: "New group or join a group"
     timeout: 20000
-- tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Activity"
+      MARKER: "(Today|Yesterday|Mark all read|Nothing yet|Nothing from others)"
 - extendedWaitUntil:
     visible: ".*You converted Maple Street balances to USD.*"
     timeout: 20000
 
 # The conversions filter keeps the conversion and drops the expenses.
-- tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Home"
+      MARKER: "Overall, .*"
 - tapOn: "Search expenses"
 - extendedWaitUntil:
     visible: "All expenses"

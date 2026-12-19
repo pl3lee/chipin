@@ -3,7 +3,11 @@ name: Friends - add, detail, settle up by suggestion and manually, remind, remov
 tags: [people]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: "([\\uE000-\\uF8FF], Friends(, .*)?|Friends, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Friends"
+      MARKER: "(Search|Add a friend|Friends)"
 - extendedWaitUntil:
     visible: "Add friend"
     timeout: 45000

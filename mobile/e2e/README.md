@@ -18,6 +18,7 @@ in light mode with a clean status bar.
 - Prefer a stable label or text regex. Add a `testID` only when the control has no stable label, and keep that change in its own commit.
 - iOS merges tappable row labels. Android exposes separate text nodes. Put `collapsable={false}` beside a plain line’s `testID` so the person and amount stay under that view.
 - After opening a pushed screen, wait for a locator unique to it. The previous list can still contain the row label.
+- Use `More actions` as the group screen marker.
 - Warm the keyboard after tapping the field and before the first `inputText` or `eraseText`.
 - Investigate failures that disappear on a retry.
 
@@ -25,7 +26,7 @@ in light mode with a clean status bar.
 
 A cold APK build has taken around twelve minutes before flows begin.
 
-- **Lost tab tap**. An initial Groups tap after Home loaded left the app on Home. The follow-up tap can hide the cause.
+- **Lost tab tap**. An initial Groups tap after Home loaded left the app on Home. Every tab uses `open-tab.yaml`, which waits for the target screen marker and taps once more on Android if it is missing.
 
 ## iOS, on request only
 
