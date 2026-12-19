@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -84,7 +85,7 @@ func (r *SessionRepositoryImpl) RevokeSessionsForUser(ctx context.Context, userI
 func (r *SessionRepositoryImpl) GetSessionByTokenHash(ctx context.Context, input domainsession.Session) (domainsession.Session, error) {
 	payload, err := r.redisClient.Get(ctx, redisSessionKey(input.TokenHash)).Bytes()
 	if err != nil {
-		if err == redis.Nil {
+		if errors.Is(err, redis.Nil) {
 			return domainsession.Session{}, fmt.Errorf("get session by token hash: %w", domainsession.ErrSessionNotFound)
 		}
 

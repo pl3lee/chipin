@@ -31,8 +31,8 @@ type appleAuthorizationUser struct {
 }
 
 type applePersonName struct {
-	FirstName string `json:"firstName"`
-	LastName  string `json:"lastName"`
+	FirstName string `json:"firstName"` //nolint:tagliatelle // Apple sends camelCase
+	LastName  string `json:"lastName"` //nolint:tagliatelle // Apple sends camelCase
 }
 
 func (n applePersonName) displayName() string {

@@ -2,3 +2,67 @@ version: "2"
 
 linters:
   default: standard
+  enable:
+    - depguard
+    - errorlint
+    - tagliatelle
+    - forbidigo
+  settings:
+    depguard:
+      rules:
+        domain:
+          files:
+            - "**/internal/domain/**/*.go"
+          deny:
+            - pkg: github.com/pl3lee/chipin/api/internal/service
+              desc: domain must not depend on service
+            - pkg: github.com/pl3lee/chipin/api/internal/repository
+              desc: domain must not depend on repository
+            - pkg: github.com/pl3lee/chipin/api/internal/gateway
+              desc: domain must not depend on gateway
+            - pkg: github.com/pl3lee/chipin/api/internal/transport
+              desc: domain must not depend on transport
+            - pkg: github.com/pl3lee/chipin/api/internal/repository/db/sqlc
+              desc: domain must not depend on sqlc
+        service:
+          files:
+            - "**/internal/service/**/*.go"
+          deny:
+            - pkg: github.com/pl3lee/chipin/api/internal/transport
+              desc: service must not depend on transport
+            - pkg: github.com/pl3lee/chipin/api/internal/repository/db/sqlc
+              desc: service must not depend on sqlc
+        transport:
+          files:
+            - "**/internal/transport/**/*.go"
+          deny:
+            - pkg: github.com/pl3lee/chipin/api/internal/repository
+              desc: transport must not depend on repository
+            - pkg: github.com/pl3lee/chipin/api/internal/repository/db/sqlc
+              desc: transport must not depend on sqlc
+        gateway:
+          files:
+            - "**/internal/gateway/**/*.go"
+          deny:
+            - pkg: github.com/pl3lee/chipin/api/internal/service
+              desc: gateway must not depend on service
+            - pkg: github.com/pl3lee/chipin/api/internal/transport
+              desc: gateway must not depend on transport
+    tagliatelle:
+      case:
+        rules:
+          json: snake
+    forbidigo:
+      forbid:
+        - pattern: reflect\.DeepEqual
+          msg: use go-cmp instead
+        - pattern: github\.com/stretchr/testify
+          msg: use go-cmp instead
+  exclusions:
+    rules:
+      - path: internal/(domain|gateway|repository|service)/.*\.go$
+        linters:
+          - tagliatelle
+      - path: cmd/.*\.go$
+        linters:
+          - tagliatelle

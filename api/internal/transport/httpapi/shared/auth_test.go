@@ -2,6 +2,7 @@ package shared
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
 
@@ -147,7 +148,8 @@ func TestAuthenticateSessionRefusesAnAgentToken(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "needs a browser session")
 
-	problem, ok := err.(*ErrorModel)
+	var problem *ErrorModel
+	ok := errors.As(err, &problem)
 	require.True(t, ok)
 	require.Equal(t, http.StatusForbidden, problem.GetStatus())
 	require.Equal(t, ErrorKeySessionRequired, problem.Key)

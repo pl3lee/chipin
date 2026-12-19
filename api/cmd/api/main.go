@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"log/slog"
@@ -34,7 +35,7 @@ func main() {
 	}
 
 	exitCode := 0
-	if err := run(ctx, cfg); err != nil && err != http.ErrServerClosed {
+	if err := run(ctx, cfg); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		slog.Error("api stopped", "error", err)
 		exitCode = 1
 	}
