@@ -7,10 +7,7 @@ tags: [people]
     file: ../subflows/open-tab.yaml
     env:
       TAB: "Friends"
-      MARKER: "(Search|Add a friend|Friends)"
-- extendedWaitUntil:
-    visible: "Add friend"
-    timeout: 45000
+      MARKER: "Add friend"
 - extendedWaitUntil:
     visible: "Owes you"
     timeout: 45000

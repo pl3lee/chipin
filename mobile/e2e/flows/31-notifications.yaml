@@ -37,6 +37,7 @@ tags: [settings]
     visible:
       id: "notification-switch-comments"
       checked: false
+      enabled: true
     timeout: 20000
 - waitForAnimationToEnd
 
@@ -59,6 +60,7 @@ tags: [settings]
     visible:
       id: "notification-switch-comments"
       checked: true
+      enabled: true
     timeout: 20000
 - waitForAnimationToEnd
 - runFlow: ../subflows/back.yaml

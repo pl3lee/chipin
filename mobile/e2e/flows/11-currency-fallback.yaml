@@ -7,7 +7,7 @@ tags: [currency]
     file: ../subflows/open-tab.yaml
     env:
       TAB: "Friends"
-      MARKER: "(Search|Add a friend|Friends)"
+      MARKER: "Add friend"
 
 # Priya's balance is held in yen and Taiwan dollars; the first provider has no
 # Taiwan dollar rate, so this only converts when the fallback is wired up.

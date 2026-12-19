@@ -3,6 +3,7 @@ import type {
   UpdatePreferencesRequestBody,
 } from "@chipin/core/generated/model"
 import { Ionicons } from "@expo/vector-icons"
+import { useQueryClient } from "@tanstack/react-query"
 import { useFocusEffect, useRouter } from "expo-router"
 import { useCallback, useEffect, useState } from "react"
 import { AppState, Linking, Pressable, Switch, View } from "react-native"
@@ -15,6 +16,7 @@ import { SettingsGroup, SettingsRowSkeleton } from "@/components/settings/rows"
 import { SkeletonBlock } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import {
+  getGetV1MeNotificationPreferencesQueryKey,
   useGetV1MeNotificationPreferences,
   usePatchV1MeNotificationPreferences,
 } from "@/generated/api/client"
@@ -110,12 +112,22 @@ function PreferenceRow({
 
 export default function NotificationsScreen() {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const { colors } = useTheme()
   const subscribed = useScreenSubscribed()
   const preferencesQuery = useGetV1MeNotificationPreferences({
     query: { subscribed },
   })
-  const savePreferences = usePatchV1MeNotificationPreferences()
+  const savePreferences = usePatchV1MeNotificationPreferences({
+    mutation: {
+      // The draft covers this visit. Reopening must reload the saved value.
+      onSuccess: () =>
+        queryClient.invalidateQueries({
+          queryKey: getGetV1MeNotificationPreferencesQueryKey(),
+          refetchType: "none",
+        }),
+    },
+  })
   const [draft, setDraft] = useState<NotificationPreferencesBody | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [permission, setPermission] = useState<PushPermissionState>("granted")

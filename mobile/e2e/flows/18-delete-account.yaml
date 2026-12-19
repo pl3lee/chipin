@@ -9,10 +9,7 @@ tags: [account]
     file: ../subflows/open-tab.yaml
     env:
       TAB: "Friends"
-      MARKER: "(Search|Add a friend|Friends)"
-- extendedWaitUntil:
-    visible: "Add friend"
-    timeout: 45000
+      MARKER: "Add friend"
 - tapOn: "Add friend"
 - extendedWaitUntil:
     visible: "Add a friend"
@@ -94,10 +91,7 @@ tags: [account]
     file: ../subflows/open-tab.yaml
     env:
       TAB: "Friends"
-      MARKER: "(Search|Add a friend|Friends)"
-- extendedWaitUntil:
-    visible: "Add friend"
-    timeout: 20000
+      MARKER: "Add friend"
 - runFlow:
     file: ../subflows/no-row.yaml
     env:
