@@ -3,7 +3,11 @@ name: Settings - notifications, a switch saved and put back
 tags: [settings]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Settings"
+      MARKER: "(Dev User|Dev User, .*|Settings)"
 - extendedWaitUntil:
     visible: "(Dev User|Dev User, .*)"
     timeout: 45000
@@ -33,6 +37,7 @@ tags: [settings]
     visible:
       id: "notification-switch-comments"
       checked: false
+      enabled: true
     timeout: 20000
 - waitForAnimationToEnd
 
@@ -55,6 +60,7 @@ tags: [settings]
     visible:
       id: "notification-switch-comments"
       checked: true
+      enabled: true
     timeout: 20000
 - waitForAnimationToEnd
 - runFlow: ../subflows/back.yaml

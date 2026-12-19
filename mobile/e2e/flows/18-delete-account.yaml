@@ -5,10 +5,11 @@ tags: [account]
 - runFlow: ../subflows/boot.yaml
 
 # A disposable person, so the ledger that is deleted has something in it.
-- tapOn: "([\\uE000-\\uF8FF], Friends(, .*)?|Friends, tab.*)"
-- extendedWaitUntil:
-    visible: "Add friend"
-    timeout: 45000
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Friends"
+      MARKER: "Add friend"
 - tapOn: "Add friend"
 - extendedWaitUntil:
     visible: "Add a friend"
@@ -33,7 +34,11 @@ tags: [account]
     timeout: 15000
 
 # Settings → Delete account states what stays and what goes.
-- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Settings"
+      MARKER: "(Dev User|Dev User, .*|Settings)"
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -82,10 +87,11 @@ tags: [account]
 - extendedWaitUntil:
     visible: "Add a group or an expense and ChipIn keeps track of who owes whom[.]"
     timeout: 60000
-- tapOn: "([\\uE000-\\uF8FF], Friends(, .*)?|Friends, tab.*)"
-- extendedWaitUntil:
-    visible: "Add friend"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Friends"
+      MARKER: "Add friend"
 - runFlow:
     file: ../subflows/no-row.yaml
     env:

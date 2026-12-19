@@ -3,7 +3,11 @@ name: A currency with no rate, a conversion undone and restored, and its activit
 tags: [currency]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: "([\\uE000-\\uF8FF], Friends(, .*)?|Friends, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Friends"
+      MARKER: "Add friend"
 - runFlow:
     file: ../subflows/open-row.yaml
     env:
@@ -111,7 +115,11 @@ tags: [currency]
     timeout: 20000
 
 # Each step is in the activity, and a row opens the conversion.
-- tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Activity"
+      MARKER: "(Today|Yesterday|Mark all read|Nothing yet|Nothing from others)"
 - extendedWaitUntil:
     visible: ".*You converted your balance to USD.*"
     timeout: 20000

@@ -3,7 +3,11 @@ name: Convert a friend's direct balance
 tags: [currency]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: "([\\uE000-\\uF8FF], Friends(, .*)?|Friends, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Friends"
+      MARKER: "Add friend"
 - runFlow:
     file: ../subflows/open-row.yaml
     env:

@@ -10,7 +10,11 @@ tags: [activity]
       platform: Android
     commands:
       - assertVisible: "(.*, )?52(, .*)?"
-- tapOn: "(.*, )?Activity(, .*)?"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Activity"
+      MARKER: "(Today|Yesterday|Mark all read|Nothing yet|Nothing from others)"
 
 # The unread rows sit under the divider and stay unread while the screen is open.
 - extendedWaitUntil:
@@ -21,8 +25,16 @@ tags: [activity]
 
 # Switching away from the tab marks the loaded page read (the two older rows
 # stay unread until Mark all read); switching back shows no divider.
-- tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
-- tapOn: "(.*, )?Activity(, .*)?"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Groups"
+      MARKER: "New group or join a group"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Activity"
+      MARKER: "(Today|Yesterday|Mark all read|Nothing yet|Nothing from others)"
 - extendedWaitUntil:
     notVisible: "Unread[.] .*Trip 51.*"
     timeout: 45000
@@ -71,7 +83,11 @@ tags: [activity]
     commands:
       - assertNotVisible: "(.*, )?52(, .*)?"
       - assertNotVisible: "(.*, )?2(, .*)?"
-- tapOn: "(.*, )?Activity(, .*)?"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Activity"
+      MARKER: "(Today|Yesterday|Mark all read|Nothing yet|Nothing from others)"
 - extendedWaitUntil:
     visible: "(Today|Yesterday)"
     timeout: 45000

@@ -9,7 +9,7 @@ name: Tour - a group, its balances, its settings and an empty one
 
 - openLink: "chipin://group/${GROUP_SUNSET}"
 - extendedWaitUntil:
-    visible: "More group actions"
+    visible: "More actions"
     timeout: 45000
 - waitForAnimationToEnd
 - takeScreenshot: 13-group-detail

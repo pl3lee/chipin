@@ -3,7 +3,11 @@ name: Import a Splitwise CSV from the document picker and map its people
 tags: [settings]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Settings"
+      MARKER: "(Dev User|Dev User, .*|Settings)"
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -60,7 +64,11 @@ tags: [settings]
 # Farm shop: $60 paid by you, $12 each. Cinema: $25 paid by Sam, $5 each.
 # $386.21 owed, less $48 lent, plus $5 borrowed.
 - runFlow: ../subflows/back.yaml
-- tapOn: "([\\uE000-\\uF8FF], Groups(, .*)?|Groups, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Groups"
+      MARKER: "New group or join a group"
 - extendedWaitUntil:
     visible: "New group or join a group"
     timeout: 20000
@@ -141,7 +149,11 @@ tags: [settings]
 - extendedWaitUntil:
     visible: "New group or join a group"
     timeout: 20000
-- tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Home"
+      MARKER: "Overall, .*"
 - extendedWaitUntil:
     visible: "Overall, you owe [$]698[.]86( *≈)?"
     timeout: 20000

@@ -3,7 +3,11 @@ name: A currency the first rates provider does not publish converts through the 
 tags: [currency]
 ---
 - runFlow: ../subflows/boot.yaml
-- tapOn: "([\\uE000-\\uF8FF], Friends(, .*)?|Friends, tab.*)"
+- runFlow:
+    file: ../subflows/open-tab.yaml
+    env:
+      TAB: "Friends"
+      MARKER: "Add friend"
 
 # Priya's balance is held in yen and Taiwan dollars; the first provider has no
 # Taiwan dollar rate, so this only converts when the fallback is wired up.
