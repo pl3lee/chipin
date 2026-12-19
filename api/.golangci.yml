@@ -2,3 +2,97 @@ version: "2"
 
 linters:
   default: standard
+  enable:
+    - depguard
+    - errorlint
+    - tagliatelle
+    - forbidigo
+  settings:
+    errorlint:
+      errorf: false
+    depguard:
+      rules:
+        domain:
+          files:
+            - "**/internal/domain/**/*.go"
+          deny:
+            - pkg: github.com/pl3lee/chipin/api/internal/service
+              desc: domain must not depend on service
+            - pkg: github.com/pl3lee/chipin/api/internal/repository
+              desc: domain must not depend on repository
+            - pkg: github.com/pl3lee/chipin/api/internal/gateway
+              desc: domain must not depend on gateway
+            - pkg: github.com/pl3lee/chipin/api/internal/transport
+              desc: domain must not depend on transport
+            - pkg: github.com/jackc/pgx
+              desc: domain must not depend on pgx
+            - pkg: github.com/redis/go-redis
+              desc: domain must not depend on Redis
+            - pkg: github.com/danielgtaylor/huma
+              desc: domain must not depend on Huma
+            - pkg: net/http
+              desc: domain must not depend on HTTP
+        service:
+          files:
+            - "**/internal/service/**/*.go"
+          deny:
+            - pkg: github.com/pl3lee/chipin/api/internal/transport
+              desc: service must not depend on transport
+            - pkg: github.com/pl3lee/chipin/api/internal/repository/db/sqlc
+              desc: service must not depend on sqlc
+        service-production:
+          files:
+            - "**/internal/service/**/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/pl3lee/chipin/api/internal/repository
+              desc: service must not depend on repository
+        repository:
+          files:
+            - "**/internal/repository/**/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/pl3lee/chipin/api/internal/service
+              desc: repository must not depend on service
+            - pkg: github.com/pl3lee/chipin/api/internal/transport
+              desc: repository must not depend on transport
+            - pkg: github.com/pl3lee/chipin/api/internal/gateway
+              desc: repository must not depend on gateway
+        transport:
+          files:
+            - "**/internal/transport/**/*.go"
+          deny:
+            - pkg: github.com/pl3lee/chipin/api/internal/repository
+              desc: transport must not depend on repository
+        gateway:
+          files:
+            - "**/internal/gateway/**/*.go"
+          deny:
+            - pkg: github.com/pl3lee/chipin/api/internal/service
+              desc: gateway must not depend on service
+            - pkg: github.com/pl3lee/chipin/api/internal/transport
+              desc: gateway must not depend on transport
+    tagliatelle:
+      case:
+        rules:
+          json: snake
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: reflect\.DeepEqual
+          msg: use go-cmp instead
+        - pattern: ^uuid\.(New|NewString|NewRandom)$
+          pkg: ^github\.com/google/uuid$
+          msg: row IDs use uuid.NewV7
+  exclusions:
+    rules:
+      - path: _test\.go$
+        text: row IDs use uuid\.NewV7
+        linters:
+          - forbidigo
+      - path: internal/(domain|gateway|repository|service)/.*\.go$
+        linters:
+          - tagliatelle
+      - path: cmd/.*\.go$
+        linters:
+          - tagliatelle

@@ -32,12 +32,6 @@ func (a ReviewAccount) Configured() bool {
 	return a.Email != "" && a.Code != ""
 }
 
-// ReviewAttemptLimiter reserves failed review sign-in attempts.
-type ReviewAttemptLimiter interface {
-	Reserve(ctx context.Context, key string, limit int64, window time.Duration) (bool, error)
-	Release(ctx context.Context, key string) error
-}
-
 // ReviewSignInServiceImpl signs in the fixed review identity and never links or
 // claims a person by email.
 type ReviewSignInServiceImpl struct {

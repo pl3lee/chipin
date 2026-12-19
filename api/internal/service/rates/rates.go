@@ -11,10 +11,6 @@ import (
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 )
 
-type Gateway interface {
-	GetRates(ctx context.Context, base money.Currency) (domainfx.Rates, error)
-}
-
 // Cache is the rate tables one request uses. A currency no source publishes is
 // remembered on its own, so it costs one call and leaves every other currency
 // convertible; a gateway outage makes every later call fail fast.
