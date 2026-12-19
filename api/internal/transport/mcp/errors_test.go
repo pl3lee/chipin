@@ -150,7 +150,7 @@ func TestToolRatesUnavailableReturnsFixedSentenceAndLogsErrorClass(t *testing.T)
 
 	balances := NewBalanceServiceMock(t)
 	balances.EXPECT().GetBalances(mock.Anything, mock.Anything).
-		Return(balanceservice.BalancesOutput{}, fmt.Errorf("fetch fx rates: %w: %w", domainfx.ErrRatesUnavailable, errors.New("dial tcp 10.0.0.8:443: connect: connection refused")))
+		Return(balanceservice.BalancesOutput{}, fmt.Errorf("fetch fx rates: %w: %v", domainfx.ErrRatesUnavailable, errors.New("dial tcp 10.0.0.8:443: connect: connection refused")))
 	result := callToolOverTransport(t, Services{Balances: balances}, "get_balances", map[string]any{})
 
 	requireToolErrorResult(t, result, "Exchange rates are unavailable right now. Try again later.")

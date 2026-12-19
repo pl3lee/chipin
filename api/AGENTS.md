@@ -3,6 +3,7 @@
 - Keep domain business logic with its domain types.
 - Prefer concrete services when wiring production handlers.
 - Define only the repository and gateway methods each service needs.
+- Define a port in the package that consumes it.
 - Prefer concrete pointers from service and repository constructors.
 - Return standard Go errors from service, repository, and gateway methods.
 - Translate infrastructure failures to domain sentinels only when they represent meaningful domain states.

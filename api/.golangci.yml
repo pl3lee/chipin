@@ -24,6 +24,14 @@ linters:
               desc: domain must not depend on gateway
             - pkg: github.com/pl3lee/chipin/api/internal/transport
               desc: domain must not depend on transport
+            - pkg: github.com/jackc/pgx
+              desc: domain must not depend on pgx
+            - pkg: github.com/redis/go-redis
+              desc: domain must not depend on Redis
+            - pkg: github.com/danielgtaylor/huma
+              desc: domain must not depend on Huma
+            - pkg: net/http
+              desc: domain must not depend on HTTP
         service:
           files:
             - "**/internal/service/**/*.go"
@@ -69,10 +77,12 @@ linters:
         rules:
           json: snake
     forbidigo:
+      analyze-types: true
       forbid:
         - pattern: reflect\.DeepEqual
           msg: use go-cmp instead
         - pattern: ^uuid\.(New|NewString|NewRandom)$
+          pkg: ^github\.com/google/uuid$
           msg: row IDs use uuid.NewV7
   exclusions:
     rules:
