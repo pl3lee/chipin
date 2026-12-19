@@ -9,6 +9,7 @@ e2e/down.sh    # stop everything
 ## Ports and environment
 
 Source [`e2e/lib.sh`](lib.sh) in shell suites to share harness defaults.
+For a second stack, change every `*_PORT` variable, including both signed-out ports.
 
 ## How each suite uses it
 
@@ -24,3 +25,6 @@ See the [web suite](../web/e2e/README.md) and the [mobile suite](../mobile/e2e/R
 ## Troubleshooting
 
 - Read logs under `e2e/.run/logs/` when a step fails; `e2e/down.sh` leaves them in place.
+- Test sign-in applies `needs_onboarding` only when it creates the person.
+- After `e2e/reset.sh`, reload any open browser tab before checking seeded data.
+- `e2e/down.sh` leaves dev ports 8080, 5180 and 8081 and the `chipin-app` Compose project alone.

@@ -1,9 +1,11 @@
 # Web source map upload (opt-in)
 
+Provide the operator key and the variables shown in the local upload command.
+
 - Operator key — a personal API key (`phx_...`) scoped to error tracking,
   not the public project token. Locally via `POSTHOG_CLI_API_KEY`; in
   Docker via a BuildKit secret mount. Never a build argument, never
-  committed.
+  committed, never written to disk by the script.
 
 ## Local commands
 
@@ -20,6 +22,8 @@ CHIPIN_WEB_SOURCEMAPS=1 \
 
 Do not deploy the build directory between the two commands: it contains
 public maps until the script runs.
+
+During injection, the pinned CLI contacts the configured host to create or look up the release.
 
 ## GitHub Actions setup
 

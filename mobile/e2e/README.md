@@ -8,10 +8,10 @@ mobile/e2e/run.sh android mobile/e2e/flows/07-expense-detail.yaml
 
 ## Store screenshots
 
-`store/` holds a second flow that is not in this list: it walks the App Review ledger
-(`e2e/reset.sh -review`) and takes the five raw Google Play screenshots. Only a `workflow_dispatch` with `store_screenshots=true` starts it, and the
-runner clears the status bar and the light appearance first. See
-[`../store/README.md`](../store/README.md).
+Dispatch `e2e-mobile.yml` with `store_screenshots=true` for [Android](../store/README.md) or
+`ios_store_screenshots=true` for [iOS](../store/screenshots-ios.md).
+Both flows seed the App Review ledger. Android captures five raw Play Store screenshots
+in light mode with a clean status bar.
 
 ## Adding a flow
 
@@ -39,6 +39,7 @@ Start iOS by hand: `gh workflow run e2e-mobile.yml --ref <branch> -f ios=true` (
 
 ## Not covered, and why
 
+- The suite checks notification preferences. Push delivery is outside its coverage.
 - The headless camera has no representative scene for receipt capture or scanning QR codes.
 - Real provider consent and browser agent consent require screens outside the app that the suite does not drive.
 - The suite opens deep links directly. Tapping one in Messages would require driving a second app.
