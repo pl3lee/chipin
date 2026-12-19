@@ -12,8 +12,9 @@ Two stacks exist. Choose one before you start anything.
 | dev | `pnpm dev:phone` | Daily work. Live reload on the API and the web app, Metro for a phone, a database per worktree. API 8080, web 5173, Metro 8081. |
 | e2e | `e2e/up.sh` | A fully isolated run: own containers and a fresh tmpfs database reseeded each run. Production web build. API 18080, web 15173. No hot reload. |
 
-Ports, variables and the full behaviour are in [`README.md`](../../../README.md), the "Test on your
-phone" section of [`mobile/README.md`](../../../mobile/README.md) and [`e2e/README.md`](../../../e2e/README.md).
+See [`README.md`](../../../README.md) and the [phone setup guide](../../../mobile/README.md#test-on-your-phone)
+for development. See [`e2e/lib.sh`](../../../e2e/lib.sh) for harness ports and variables and
+[`e2e/README.md`](../../../e2e/README.md) for usage.
 `scripts/dev-phone.sh` is the source of truth for the dev stack: read it rather than trusting a
 summary.
 Email sign-in codes from the dev stack arrive in Mailpit at <http://localhost:18125>.
