@@ -5,6 +5,9 @@ It is self-hostable, and agents operate it through MCP as well as people through
 
 ## Language
 
+`packages/core/src/copy-terms.test.ts` checks UI copy only. Lines marked (prose only) guide code and docs.
+Keep each `_Avoid_` list on one line.
+
 **Person**:
 Anyone who can take part in an expense. A person is a **Member** (signed in at least once) or a
 **Placeholder** (added by name or email, has not signed in yet).
@@ -107,7 +110,7 @@ saved with nobody on it, and is then **unclaimed**: the payers carry it until so
 so balances are always complete. Several people who claim one line share it equally. Any member
 who can see the expense can claim or unclaim a line for themselves or for another member, such as
 a placeholder.
-_Avoid_: claim (alone; that word means a placeholder claim), assign, pick
+_Avoid_: claim (alone; that word means a placeholder claim), assign, pick (prose only)
 
 **Done Claiming**:
 A person's confirmation of their own item choices. An expense set to collect item claims stays

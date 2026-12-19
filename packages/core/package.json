@@ -14,6 +14,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.12",
+    "entities": "4.5.0",
     "orval": "^8.53.0",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"

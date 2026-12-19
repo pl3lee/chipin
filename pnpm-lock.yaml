@@ -11,7 +11,11 @@ patchedDependencies:
 
 importers:
 
-  .: {}
+  .:
+    devDependencies:
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
   mobile:
     dependencies:
@@ -166,6 +170,9 @@ importers:
       '@biomejs/biome':
         specifier: 2.4.12
         version: 2.4.12
+      entities:
+        specifier: 4.5.0
+        version: 4.5.0
       orval:
         specifier: ^8.53.0
         version: 8.53.0(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(prettier@3.10.1)(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(typescript@5.9.3)))(typedoc@0.28.20(typescript@5.9.3))(valibot@1.5.0(typescript@5.9.3))(zod@4.6.7)
