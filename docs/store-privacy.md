@@ -46,7 +46,7 @@ Two answers are the same for every row:
 | Push notifications: the Expo push token of each phone that turned them on, its platform (iOS or Android), and which kinds the person kept on | `push_devices` and the three `push_*` columns on `users` (`api/migrations/00012_push_notifications.sql`) | Until the app removes the token at Sign out or Delete account, until the account is deleted, or until Expo refuses it as no longer registered |
 | Reports: reporter, what was reported, the reported person, reason, the reporter's details, a snapshot of the reported text, when it was resolved | `content_reports`; when the operator sets `REPORT_WEBHOOK_URL`, a summary is also posted to that URL | Kept for the operator's records; not deleted with either account |
 | Blocks: who blocked whom, and when | `blocks` | Until unblocked, or until the blocker's account is deleted |
-| Server logs covering the method, templated route, status, duration and request ID for API requests apart from health checks and telemetry relay calls | `api/internal/api/logging.go` | Log rotation of the host |
+| Server logs covering the method, templated route, status, duration and request ID for API requests apart from health checks and telemetry relay calls | `api/internal/transport/httpapi/logging.go` | Log rotation of the host |
 | Telemetry reports sent off the server when the operator has turned them on covering the internal person ID, fixed product and diagnostic event names, platform, service, environment, release, request ID, request method, route template, status, duration, severity, a stable error kind and cleaned stack frames | Sent to the destination the connected server's operator chose, through `POST /v1/telemetry` for client diagnostics and the product analytics and error paths in `docs/SPEC.md` | Kept by that destination for as long as its settings keep them. Ordinary successful traffic is sampled, while slow requests of at least one second, failures and worker warnings are retained in structured logs |
 
 ## Apple App Privacy
@@ -114,7 +114,7 @@ Notes for the reviewer:
   confirm how the current store guidance categorises a masked opt-in recording.
 - The API does not store an IP address: the OAuth server keeps no client IP for a registration,
   a device request or a connection, and the HTTP request log does not record it
-  (`api/internal/api/logging.go`).
+  (`api/internal/transport/httpapi/logging.go`).
 
 ## Google Play Data safety
 
@@ -144,7 +144,7 @@ amounts, comment text) through Expo's push service, which hands it to Apple or G
 It is not an advertising identifier and is not used for tracking.
 
 The "App interactions" row exists because the API logs requests as part of running the service
-apart from health checks and telemetry relay calls (`api/internal/api/logging.go`). The "Crash logs", "Diagnostics" and "Device or other
+apart from health checks and telemetry relay calls (`api/internal/transport/httpapi/logging.go`). The "Crash logs", "Diagnostics" and "Device or other
 IDs" rows are the telemetry reports ChipIn sends to the destination chosen by the connected
 server's operator. They cover the expanded product events in `docs/SPEC.md` for signing in,
 groups, invites, expenses, payments, settle-up starts, receipt uploads, finishing the
@@ -184,7 +184,7 @@ is described in the reviewer note above.
 - Push tokens, their platform and the three preferences: `api/migrations/00012_push_notifications.sql`
   and `api/internal/repository/push/impl.go`; the dispatcher in `api/internal/service/push` posts
   through `api/internal/gateway/expopush` to `EXPO_PUSH_URL` (`api/internal/config/config.go:177`).
-- Request logging in `api/internal/api/logging.go` records the method, templated route,
+- Request logging in `api/internal/transport/httpapi/logging.go` records the method, templated route,
   status, duration and request ID and skips health checks and telemetry relay calls. It
   records no raw addresses or bodies.
 - Agent connections, tokens and pending requests: `api/internal/service/oauth/impl.go`,

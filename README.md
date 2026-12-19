@@ -58,8 +58,8 @@ integer minor units plus an ISO 4217 currency code, never as a float.
 | `api/internal/service` | Application behavior |
 | `api/internal/repository` | PostgreSQL and Redis persistence, sqlc queries |
 | `api/internal/gateway` | FX, rate limiting and receipt storage |
-| `api/internal/api` | Huma/Chi handlers, the MCP mount and the OAuth routes |
-| `api/internal/mcp` | MCP tools, reference resolution and decimal amount conversion |
+| `api/internal/transport/httpapi` | Huma/Chi handlers, the MCP mount and the OAuth routes |
+| `api/internal/transport/mcp` | MCP tools, reference resolution and decimal amount conversion |
 | `api/migrations` | goose migrations; `00001_init.sql` is the schema |
 | `api/openapi` | Generated OpenAPI JSON and YAML used to generate the clients |
 | `web/app` | React Router routes, features and UI components |

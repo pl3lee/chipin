@@ -15,17 +15,17 @@ template-schema: '{{.Template}}.schema.json'
 packages:
   github.com/pl3lee/chipin/api/internal/app:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/server:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/server:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/shared:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/shared:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/account:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/oauth:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/oauth:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/oauth:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/auth:
     config: { all: true }
@@ -33,21 +33,21 @@ packages:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/signincode:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/auth:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/auth:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/me:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/me:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/activity:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/activity:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/friends:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/friends:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/groups:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/groups:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/invites:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/invites:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/people:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/people:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/reminders:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/reminders:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/activity:
     config: { all: true }
@@ -59,27 +59,27 @@ packages:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/block:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/expenses:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/expenses:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/payments:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/payments:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/conversions:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/conversions:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/conversion:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/rates:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/recurring:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/recurring:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/expense:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/recurring:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/balances:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/balances:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/insights:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/insights:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/fx:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/fx:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/domain/analytics:
     config: { all: true }
@@ -87,13 +87,13 @@ packages:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/insights:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/csvexchange:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/csvexchange:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/csvexchange:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/mcp:
+  github.com/pl3lee/chipin/api/internal/transport/mcp:
     config: { all: true }
-  github.com/pl3lee/chipin/api/internal/api/push:
+  github.com/pl3lee/chipin/api/internal/transport/httpapi/push:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/push:
     config: { all: true }
