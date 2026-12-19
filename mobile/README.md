@@ -22,8 +22,9 @@
 ## Store listing
 
 What App Store Connect and Google Play take is in [`store/`](store/README.md): the store text with
-the count of every limited field, the age rating, content rights and export compliance facts, the
-five Play screenshots, and the steps for the iPhone screenshots, which need a person with one phone.
+the count of every limited field, the age rating, content rights and export compliance facts,
+and five Play screenshots. The iOS CI job captures [iPhone screenshots](store/screenshots-ios.md)
+on a simulator. A physical iPhone is optional.
 The data answers are [`../docs/store-privacy.md`](../docs/store-privacy.md).
 
 The first release targets iPhone because iPad layouts have not been checked. Apple lets an app add iPad support later but never remove it.
@@ -90,6 +91,8 @@ DATABASE_URL='postgres://chipin:chipin@localhost:54329/<db>?sslmode=disable' mak
 
 ### Development builds
 
+For standalone Metro, `pnpm --filter mobile start` targets the development client. Add `--go` for Expo Go.
+
 A local iOS development build needs macOS and Xcode. A development build keeps working when the store's Expo Go moves to a newer SDK because it carries its own native code.
 
 Maintainers make EAS development builds using access to the EAS project.
@@ -104,8 +107,8 @@ For a native iOS check, ask a maintainer to run the [`e2e-mobile`](../.github/wo
 ### The second user
 
 The second account appears as **App Review** and shares a seeded group with Dev User.
-Sign in with **Continue with email** using the second-user address in the ready block
-(`friend@chipin.local` by default), then enter the fixed code `424242`. Mailpit
+Sign in with **Continue with email** using the second-user address and code in the ready block.
+The defaults are `friend@chipin.local` and `424242` (`DEV_FRIEND_CODE` overrides the code). Mailpit
 runs with the dev stack at <http://localhost:18125>; its message API is available for ordinary
 email sign-in tests. To switch users on the phone, sign out in Settings and use **Continue with email**.
 
@@ -128,7 +131,8 @@ REACT_NATIVE_PACKAGER_HOSTNAME=<host> pnpm --filter mobile exec expo start --lan
 
 `--port 8082` keeps this Metro off port 8081, which belongs to `pnpm dev:phone`, and `--go`
 opens the app in Expo Go. On the connect screen enter `http://<host>:15173`, where `<host>` is the
-computer's LAN or tailnet address. See the [E2E harness README](../e2e/README.md) for its settings.
+computer's LAN or tailnet address. See [`e2e/lib.sh`](../e2e/lib.sh) for stack settings and the
+[E2E README](../e2e/README.md) for suite instructions.
 
 ## Default server and HTTPS in release builds
 
@@ -137,6 +141,8 @@ Use HTTPS for store builds connecting to self-hosted LAN servers so sessions sta
 On Android, give your LAN server a TLS certificate to reach it from a store build.
 
 ## Sign-in
+
+Persist the server origin and session token only in `expo-secure-store`. Keep both out of other stores and persisted caches.
 
 Check the discovery service marker to distinguish ChipIn from captive portals or proxies that also return HTTP 200.
 
@@ -323,7 +329,7 @@ Keep credentials out of the repository. Do it in this order.
     [`../docs/store-privacy.md`](../docs/store-privacy.md).
 
 13. **Android certificate fingerprints.** When something does need a fingerprint, use the **App Signing** certificate's SHA-256 from Play Console → App integrity. Google Play re-signs the app.
-14. **Export compliance.** The current declaration lets TestFlight review proceed without a **Missing Compliance** prompt ([TestFlight](https://docs.expo.dev/submit/testflight/)). Review the app and every linked library before changing the declaration.
+14. **Export compliance.** `ITSAppUsesNonExemptEncryption: false` lets TestFlight review proceed without a **Missing Compliance** prompt ([TestFlight](https://docs.expo.dev/submit/testflight/)). Review the app and every linked library before changing the declaration.
 15. **The external TestFlight group and Test Information.** In App Store Connect, create an external group named **Public testers**. Fill in **Test Information** with the beta app description, feedback email, Beta App Review contact, and review-account sign-in details.
 
 To release from a tag, bump `version` in
@@ -353,11 +359,13 @@ Keep the API mutator independent of session lifecycle to avoid an import cycle t
 
 ## Push notifications
 
+If permission is still unasked, ask once after the first successful group creation, group join or reminder. Never ask at launch.
+
 Delivery belongs to the Expo project, not to this repository:
 
 - **iOS:** upload the APNs key under `eas credentials` → iOS → Push Notifications.
 
-- **Android:** configure the Firebase client file (`google-services.json`) in the build and the FCM V1 service-account key on the Expo project. Android push setup is planned with the Android release. The app logs a warning and skips registration if token acquisition fails.
+- **Android:** For setup, point `android.googleServicesFile` at `google-services.json` in the build and configure the FCM V1 key on Expo. The field is currently unset. Android push setup is planned with the Android release. The app logs a warning and skips registration if token acquisition fails.
 
 ## Data freshness and pull to refresh
 
