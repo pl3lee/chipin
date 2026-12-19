@@ -84,13 +84,13 @@ On mobile, preserve the invite through About you and restore it after an app res
 
 ### Home `/app`
 
-- On mobile, render the net position in the headline and make the converted subtotal notice a 44dp action that exposes the rate date and amounts.
+- Render the net position in the headline. On mobile, make the converted subtotal notice a 44dp action that exposes the rate date and amounts.
 - Both clients render distinct rows for same-name people, including accessible placeholder identification, and sort nonzero balances largest first.
 - Let people reveal settled friends and offer group creation, expense entry and Splitwise import in the empty state.
 
 ### Group `/app/groups/:id`
 
-- On mobile, preserve the group expense list through pagination errors, distinguish unavailable groups from retryable errors, and provide the archive Undo and deletion guard. For a 404, show “This group is not available.” with a link to Groups.
+- Preserve the group expense list through pagination errors, distinguish unavailable groups from retryable errors, and provide the archive Undo and deletion guard. For a 404, show “This group is not available.” with a link to Groups.
 - Show the sharing card only on the first visit after creating a group and dismiss it after a successful share or copy. For placeholders, use “Share a link so {names} can join.”
 - On mobile, show debts and spending in Balances & totals and keep member balances, simplify preview and removal guards in Settings.
 - Failed refreshes keep cached section data visible.
@@ -165,7 +165,8 @@ Keep the import preview’s current mapping visible alongside the editable place
 
 ### Notifications (mobile only)
 
-On the invite path, ask for notification permission only after the person joins the group.
+If notification permission is still unasked, ask once after the first successful group creation,
+join, or reminder. Never ask at launch.
 
 ### Policy and support `/privacy`, `/terms`, `/support`
 
@@ -200,6 +201,8 @@ claim, receipt or editor screens.
 ### Report and block (web and mobile)
 
 Keep report and block actions in existing menus. Confirm blocking, offer Undo, hide blocked comments and exclude them from counts, and place refusals beside the action that failed. Use “You can't add this person.” for a blocked write.
+
+Show **Blocked people** in Settings for every account, including the App Review account.
 
 ### Delete account (Settings, web and mobile)
 
@@ -248,6 +251,7 @@ deleted for you. Linked from the landing page footer.
 ### Open in the ChipIn app (web, phone browsers only)
 
 Offer the app on the landing page for a well-formed invite token. Link to the App Store on iOS and make the app link carry the page's own origin.
+Add a Play Store link only once the Android app is available there.
 
 ### Invite from another server (mobile)
 
@@ -274,11 +278,11 @@ versions below the supported minimum as outdated.
 ## Interaction rules
 
 - Apply toast feedback and available destructive Undo across mutations on both clients.
-- Optimistic updates only for comments and marking read; everything else waits for the server
-  and invalidates queries (balances, group, activity) after success.
+- Wait for server confirmation and invalidate affected queries after success. Use optimistic updates only
+  for comments, marking read, and web per-person item claims and unclaims.
 - Support `G` then `D`, `A`, or `E` for navigation. Escape closes the active layer.
-- Shape page-load skeletons like the content.
-- Empty states always offer the next action.
-- All money rendered by one `<Money>` component (`amount_minor`, `currency`, optional `tone`)
-  using `Intl.NumberFormat` with the currency's minor exponent.
+- Show content-shaped skeletons and omit spinners during initial page-content loads.
+- Point empty states to a useful next action when one exists. It may already be on the screen.
+- Use the platform's `Money` component for ordinary amounts and the shared currency formatter
+  for inline text or inputs.
 - Use semantic buttons, associated labels, visible focus, and signals beyond color. Keep mobile touch targets at least 44dp.
