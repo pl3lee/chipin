@@ -940,9 +940,8 @@ lines is read from its items. Rules:
 
 ### Currency conversion endpoints
 
-- `GET /v1/conversions/preview?group_id|person_id&currency=CAD` → `{ currency, rates_date,
-  rates: [{ currency, rate, date }], legs: [{ person, from: [Money], to: Money }] }`: what each
-  person's balance becomes, without writing. `rates` is the plan's rate table: one exact
+- Conversion preview shows what each person's balance becomes without writing. `rates` is the plan's
+  rate table: one exact
   decimal quote per converted currency into the target, each with the date of the table it came
   from; `rates_date` is the latest of those dates. `from` lists every balance
   before the conversion — their net in each converted currency, then their existing balance in
@@ -959,10 +958,8 @@ lines is read from its items. Rules:
   conversion that needs only Frankfurter's quotes still succeeds. A balance read never fails
   because of either: the rows held in a currency without a rate lose their `converted` figure and
   every other row keeps theirs.
-- `POST /v1/conversions` `{ group_id? , person_id?, currency, date? }` (exactly one of group_id and
-  person_id) → `{ id, scope, group_id, currency, rates_date, rates: [{ currency, rate, date }],
-  created_by: Person, created_at, deleted_at, legs }` (201), where `rates` is the stored
-  conversion's rate table, as on the preview. Conversions recorded before 2026-12-13 have no
+- Creating a conversion requires exactly one of group_id and person_id. The stored conversion's
+  rates are its rate table, as on the preview. Conversions recorded before 2026-12-13 have no
   target-currency part in `from`, and their rates carry no date. Access follows recording a
   payment: a current
   group member, or one of the two people of a direct friendship. `date` (`YYYY-MM-DD`) is the
@@ -972,9 +969,8 @@ lines is read from its items. Rules:
   `invalid_request`. Without `date` the rows carry the
   UTC date, which is what an agent's `convert_balances` gets. Clients show `created_at` in the
   viewer's time zone.
-- `GET /v1/conversions/{id}` → the same body. `DELETE /v1/conversions/{id}` soft deletes every
-  ledger leg (undo; 204) and records `conversion_deleted`. `POST /v1/conversions/{id}/restore`
-  brings them back, records `conversion_restored` and returns the conversion; restoring one that
+- Deleting a conversion soft deletes every ledger leg (undo) and records `conversion_deleted`.
+  Restoring brings them back and records `conversion_restored`; restoring one that
   is not deleted changes nothing and records nothing.
 - Lists that return expenses and payments (a group's or friend's expense list, `GET /v1/expenses`)
   show a conversion as one item, as described under Expenses. The export
@@ -984,10 +980,6 @@ lines is read from its items. Rules:
 
 ### Activity
 
-`Activity`: `{ id, kind, actor: Person | null, via_agent, group_id, group_name, expense_id,
-payload: { expense_description, total_minor, currency, changed_fields, comment_body,
-subject_person: Person | null }, my_effect_minor,
-subject_expense: { currency, total_minor, kind }, created_at, read }`.
 `subject_expense` (kind "expense" or "payment") carries the subject expense's live values,
 read with `my_effect_minor` from its current payer and share rows, and only while the caller
 can still access that expense (the same membership/involvement rule as
@@ -998,12 +990,10 @@ the live values when `subject_expense` is present, and from its payload `total_m
 `currency` as a neutral recorded total otherwise; a deleted expense or an item claim always
 uses the payload pair.
 
-- `GET /v1/activity?group_id&from_others&cursor&limit` → `{ activities: [Activity], next_cursor }`.
-  `from_others=true` leaves out activities whose actor is the caller. It does not change
-  `GET /v1/activity/unread-count`, which stays the count of all unread activities.
-- `GET /v1/activity/unread-count` → `{ count }`.
-- `POST /v1/activity/read` `{ activity_ids?: [] }` (omitted = all) → 204. At most 200
-  `activity_ids` per request.
+Activity listing supports `group_id`, `from_others`, cursor and limit filters. `from_others=true`
+leaves out activities whose actor is the caller. It does not change the unread count, which stays
+the count of all unread activities. Marking activities read may target at most 200 ids per request;
+when omitted, all are marked read.
 
 ### Push notifications
 
