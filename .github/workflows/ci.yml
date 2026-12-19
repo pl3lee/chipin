@@ -209,6 +209,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check workflow action pins
+        run: node scripts/check-pinned-actions.mjs
+
       - name: Check the generated API client is current
         run: |
           pnpm --filter web api:generate

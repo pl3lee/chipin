@@ -31,6 +31,36 @@
     "enabled": true,
     "rules": {
       "recommended": true,
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": ["react", "react/**"],
+                "message": "Shared core code cannot depend on React."
+              },
+              {
+                "group": ["react-dom", "react-dom/**"],
+                "message": "Shared core code cannot depend on DOM rendering."
+              },
+              {
+                "group": [
+                  "react-native",
+                  "react-native/**",
+                  "react-native-*",
+                  "react-native-*/**"
+                ],
+                "message": "Shared core code cannot depend on React Native."
+              },
+              {
+                "group": ["expo", "expo/**", "expo-*", "expo-*/**", "@expo/**"],
+                "message": "Shared core code cannot depend on Expo."
+              }
+            ]
+          }
+        }
+      },
       "nursery": { "useSortedClasses": "error" }
     }
   },
