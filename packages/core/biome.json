@@ -74,9 +74,20 @@
                   "@react-router/*",
                   "@react-router/**",
                   "@tanstack/react-*",
-                  "@tanstack/react-*/**"
+                  "@tanstack/react-*/**",
+                  "@base-ui/*",
+                  "@base-ui/**"
                 ],
                 "message": "Shared core code cannot depend on React platform adapters."
+              },
+              {
+                "group": [
+                  "../**/web",
+                  "../**/web/**",
+                  "../**/mobile",
+                  "../**/mobile/**"
+                ],
+                "message": "Shared core code cannot import the web or mobile client."
               }
             ]
           }

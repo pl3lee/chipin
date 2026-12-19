@@ -6,6 +6,7 @@ It is self-hostable, and agents operate it through MCP as well as people through
 ## Language
 
 `packages/core/src/copy-terms.test.ts` checks UI copy only. Lines marked (prose only) guide code and docs.
+Keep each `_Avoid_` list on one line.
 
 **Person**:
 Anyone who can take part in an expense. A person is a **Member** (signed in at least once) or a
