@@ -397,7 +397,7 @@ Auth and agent authorization:
 
 ### Server information
 
-- Discovery is public and uncached. `telemetry` is always present with every field: the resolved provider and gates, the
+- Discovery is public, requires no authentication, and uses `Cache-Control: no-store` so settings are never served stale. `telemetry` is always present with every field: the resolved provider and gates, the
   replay sampling rate, the environment and release, and the public PostHog destination in
   `posthog_token`/`posthog_host` only when the active PostHog provider actually needs it
   and the host passes the validation above (empty strings otherwise, so a raw unsafe host
@@ -426,6 +426,8 @@ Errors carry a stable machine-readable `key` and a `detail`; clients switch on `
 parse `detail`. An error with a known recovery also carries `recovery`, shown after `detail`. A 409 `balance_not_settled` or `group_not_archived` is the exception in wording: its `detail` is a
 human sentence naming the unsettled balance or the step to take first, starting with a capital
 letter and ending with a full stop.
+
+`is_placeholder` is false for a deleted person, so `is_deleted` is the only signal that a person is gone.
 
 ### Sign in with Apple
 
@@ -498,6 +500,15 @@ Codes:
   any other failure before the server accepts the message), the new code is deleted and the answer is 503 `email_unavailable`; the
   failure is logged without the code. These routes never log their request bodies or a code.
 
+| Answer | Meaning |
+| --- | --- |
+| 422 `invalid_email` | the address is not a valid email address |
+| 401 `invalid_code` | the code is wrong; the issued code is still alive |
+| 410 `code_expired` | no live code: expired, spent, replaced, or five wrong tries |
+| 429 `too_many_attempts` | a send limit is reached |
+| 503 `email_unavailable` | the mail could not be sent |
+| 403 `signup_closed` | correct code, but this server is invite-only and the person may not sign up |
+
 The mail has the subject "`<code>` is your ChipIn code" and a plain-text and an HTML part with the
 same words: "Your ChipIn code is `<code>`. It expires in 10 minutes. If you did not ask for it, you
 can ignore this email." The HTML part shows the code large, in a monospace face, with no images,
@@ -512,7 +523,7 @@ mail. It exists only when the server sets both `REVIEW_ACCOUNT_EMAIL` and `REVIE
 address, a code that is not six digits, or no `SMTP_HOST`, the API refuses to start. It is not a
 provider: `auth_providers` never names it.
 
-- Email start with the review address (compared after trimming and lowercasing) issues no code,
+- Email start with the review address (compared after trimming and lowercasing) answers 204 as for any address, but issues no code,
   sends no mail and counts toward no send
   limit.
 - Email verification with the review address checks the code against `REVIEW_ACCOUNT_CODE` in
