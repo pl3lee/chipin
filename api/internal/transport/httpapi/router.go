@@ -36,7 +36,6 @@ import (
 	sharedapi "github.com/pl3lee/chipin/api/internal/transport/httpapi/shared"
 	telemetryapi "github.com/pl3lee/chipin/api/internal/transport/httpapi/telemetry"
 	mcpapi "github.com/pl3lee/chipin/api/internal/transport/mcp"
-	mcpserver "github.com/pl3lee/chipin/api/internal/transport/mcp"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
@@ -50,7 +49,7 @@ type Dependencies struct {
 	OAuthService        oauthapi.Service
 	PeopleService       peopleapi.Service
 	FriendsService      friendsapi.Service
-	MCPPeople           mcpserver.PeopleService
+	MCPPeople           mcpapi.PeopleService
 	GroupService        groupsapi.Service
 	InviteService       invitesapi.Service
 	ActivityService     activityapi.Service
@@ -138,7 +137,7 @@ func New(cfg config.Config, deps Dependencies) http.Handler {
 	humaAPI := humachi.New(router, apiConfig)
 	RegisterRoutes(humaAPI, cfg, deps)
 	oauthapi.RegisterRawRoutes(router, oauthapi.NewAgentHandler(deps.OAuthService, cfg.PublicAppOrigin, oauthapi.SupportedScopes))
-	mcpapi.RegisterRoutes(router, deps.AuthService, mcpserver.Services{
+	mcpapi.RegisterRoutes(router, deps.AuthService, mcpapi.Services{
 		People:      deps.MCPPeople,
 		Groups:      deps.GroupService,
 		Balances:    deps.BalanceService,

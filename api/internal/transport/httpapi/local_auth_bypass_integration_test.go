@@ -1,7 +1,7 @@
 //go:build integration
 // +build integration
 
-package api_test
+package httpapi_test
 
 import (
 	"net/http"
