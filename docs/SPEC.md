@@ -997,311 +997,114 @@ when omitted, all are marked read.
 
 ### Push notifications
 
-A push notification is a short message about one or more activities, sent to a person's phones.
-Only the mobile app registers for pushes; web has none (see "Platform differences" in
-`mobile/README.md`). Every endpoint below needs a session: an OAuth access token gets 403
-`session_required`.
+Only mobile registers for pushes. It removes its token before signing out or deleting the
+account. See "Platform differences" in `mobile/README.md`. Every push and notification
+preferences endpoint requires a session.
 
-- `PUT /v1/me/push-devices` `{ token, platform }` → 204. `token` is an Expo push token
-  (`ExponentPushToken[…]` or `ExpoPushToken[…]`, at most 200 characters); `platform` is `ios` or
-  `android`. Anything else gets 422. The call is an upsert keyed by token: a token registered by
-  another person moves to the caller, because one phone belongs to whoever is signed in on it.
-- `DELETE /v1/me/push-devices?token=` → 204, also when the caller has no such token. The app calls
-  it before it signs out or deletes the account.
-- `GET /v1/me/notification-preferences` → `{ expenses, payments, comments }`, three booleans,
-  each true until the person turns it off.
-- `PATCH /v1/me/notification-preferences` `{ expenses?, payments?, comments? }` → the full
-  preferences.
+The dispatcher evaluates the recipient's preferences and the expense as they are at dispatch
+time. It runs every 5 seconds and decides each person's batch in a separate transaction under
+a per-person advisory lock, so concurrent API processes cannot split or repeat a batch and one
+person's failure does not stop dispatch for others.
 
-Deleting an account deletes its devices.
+Expo delivery uses `EXPO_PUSH_URL` (default `https://exp.host/--/api/v2/push/send`).
+`PUSH_NOTIFICATIONS=off` stops the dispatcher and leaves rows pending. Self-hosted servers send
+to the same Expo project as the official server because Expo holds the app's APNs key.
 
-**Which activities push.** When an activity is recorded, each recipient except the actor gets a
-pending push (`activity_recipients.push_state = 'pending'`); rows recorded before this feature
-have `'none'` and never push. A dispatcher decides each pending row when it sends, with the
-recipient's preferences and the expense as it is at that moment. "Involved" means the recipient
-is a payer or has a share row on the expense; "my effect" is paid − owed on that expense, in the
-expense's currency.
-
-| Kind | Pushes to | Preference |
-| --- | --- | --- |
-| `expense_created` | involved recipients | `expenses` |
-| `expense_updated` | involved recipients, only when `changed_fields` has `amount`, `currency`, `payers` or `split` | `expenses` |
-| `expense_deleted` | recipients who were involved | `expenses` |
-| `member_added` | the added person only (`subject_person_id`) | `expenses` |
-| `payment_recorded` | the payment's payer and receiver | `payments` |
-| `reminder_sent` | the reminded person | `payments` |
-| `comment_added` | involved recipients | `comments` |
-
-A `comment_added` row whose recipient blocked the actor is skipped as well. Every other kind, and
-every row that fails its condition, whose preference is off, or that the
-recipient already read in the feed before it was sent, becomes `'skipped'`. A person removed from an expense by an edit is not involved afterwards, so the edit
-stays in their feed only.
-
-**Batching.** The dispatcher runs every 5 seconds. It sends a person's pending rows when the
-newest is at least 20 seconds old or the oldest at least 2 minutes old, so a burst of entries
-becomes one push. Each person is decided in a transaction of their own, under a per-person
-advisory lock, so two API processes never split or repeat one person's batch; that transaction
-marks each row `'sent'` or `'skipped'`. A row that cannot be read is skipped, and one person's
-failure does not stop the others. A push that the provider refuses is not retried, and a failed
-request does not stop the requests after it.
-
-**Text.** Amounts are `money.FormatDecimal` and the ISO code, such as `24.50 USD`. `<actor>` is
-the actor's current name, followed by ` (via agent)` when the activity has `via_agent`. Effects:
-"you owe X" when my effect is negative, "you get back X" when positive, capitalised when it
-starts a sentence. With a zero effect the effect sentence is dropped: `Alex added Dinner.`,
-`Alex changed Dinner.` A cut comment keeps its first 119 characters (runes) and adds "…", so
-it is 120 in all.
-
-| Kind | Title | Body |
-| --- | --- | --- |
-| `expense_created` | group name, or "ChipIn" without a group | `<actor> added <description>. <Effect>.` |
-| `expense_updated` | same | `<actor> changed <description>. Now <effect>.` (`Now` omitted with no effect) |
-| `expense_deleted` | same | `<actor> deleted <description> (<total>).` |
-| `member_added` | group name | `<actor> added you to <group>.` |
-| `payment_recorded` to the receiver | same | `<payer> paid you <total>.` |
-| `payment_recorded` to the payer | same | `<actor> recorded your <total> payment to <receiver>.` |
-| `reminder_sent` | "ChipIn" | `<actor> reminded you to settle up.` |
-| `comment_added` | description | `<actor>: <comment, cut to 120 characters with "…">` |
-
-When the actor is the payer, the payer gets no push, because the actor never does. When two or
-more rows push together, one push goes out instead: title "ChipIn", body "`<n>` updates from
-`<first actor>`" when one actor made them all, else "`<n>` updates from `<first actor>` and
-`<k>` others" ("and 1 other" when `k` is 1). Every push carries `badge`, the recipient's unread count after the batch, and
-`data.path`, the app route to open: `/expense/<expense_id>` for expense, payment and comment kinds,
-`/group/<group_id>` for `member_added`, `/friend/<actor_id>` for `reminder_sent`, `/activity` for
-a combined push.
-
-**Delivery.** The server posts to Expo's push service (`EXPO_PUSH_URL`, default
-`https://exp.host/--/api/v2/push/send`), at most 100 messages a request, each with
-`sound: "default"` so iOS does not deliver it silently and `channelId: "default"`, the Android
-channel the app creates, with
-`Authorization: Bearer <EXPO_ACCESS_TOKEN>` when that is set. A ticket with the error
-`DeviceNotRegistered` deletes that token. `PUSH_NOTIFICATIONS=off` stops the dispatcher; pending
-rows then stay pending and are skipped as stale (older than 1 hour) when it starts again. A
-self-hosted server sends to the same Expo project as the official one, since Expo holds the
-app's APNs key.
+Tests: `api/internal/domain/push/models_test.go`,
+`api/internal/repository/push/impl_integration_test.go`,
+`api/internal/service/push/impl_test.go`, `api/internal/gateway/expopush/impl_test.go`,
+`api/internal/transport/httpapi/push/routes_test.go`.
 
 ### Import and export
 
-- `GET /v1/export/expenses.csv?group_id` → CSV with header
-  `Date,Description,Category,Cost,Currency,<Person name>...` where each person column is that
-  person's net effect (paid − owed) as a decimal. Same layout as the Splitwise export so it
-  imports elsewhere. A person column whose name is already taken gets ' (2)', ' (3)' and so
-  on; a real name always keeps its own column, so the numbers can skip.
-- `POST /v1/groups/{id}/import/preview` multipart `file` (a Splitwise CSV export) →
-  `{ people_columns: [string], row_count, payment_count, currencies: [string],
-  suggested_mapping: [{ column, person_id | null }],
-  sample_rows: [{ date, description, category, cost, currency, is_payment, paid_by_columns }] }`.
-  `sample_rows` holds the first three rows; `paid_by_columns` names the CSV person columns with a
-  positive net in each row, or every column when every net is zero, so clients resolve the payer
-  through the current mapping. Rows with an
-  empty date (the trailing "Total balance" line) are skipped.
-- `POST /v1/groups/{id}/import` multipart `file` + `mapping` JSON
-  `[{ column, person_id } | { column, create_placeholder_name }]` → `{ imported_count }`.
-  Reconstruction per row with cost C and nets n_i: category `Payment` → a payment from the
-  positive to the negative person. Otherwise payers are the people with n_i > 0, each paying
-  `Allocate(C, n_i)`, and every person's `owed = paid − n_i` (exact split). When every n_i is
-  0 (each person paid their own share), every person with a value in the row is both payer and
-  participant, each paying and owing `Allocate(C, equal)`, so balances are unchanged. The API
-  validates every row first. The new placeholders and group memberships, all rows, and the
-  activities commit in one transaction, including one `expense_created` activity summarising the
-  import. If validation fails, the API returns the headline in `detail` and the recovery in
-  `recovery`: a row problem reads "Row <n>: ..." (n is the file's physical line, blank lines
-  included) with recovery "Fix the file and choose it again. Nothing was imported.", and a mapping
-  problem (including a mapped person who stops being a current member before the import commits)
-  with recovery "Review the mapping and try again. Nothing was imported." No rows, placeholders or
-  memberships were imported in either case.
+Preview samples the first three rows. When every net in a row is zero, the preview lists
+every person column as a payer so clients can resolve the payers through the current mapping.
+
+For an imported expense with multiple positive nets, allocate the cost among those payers
+in proportion to their nets. Each person's exact owed amount is their paid amount minus
+their net.
+
+Tests: `api/internal/domain/splitwisecsv`, `api/internal/service/csvexchange`,
+`api/internal/transport/httpapi/csvexchange/errors_test.go`.
 
 ## Agent authorization (OAuth 2.1)
 
-Agents (MCP clients, scripts, CLIs) authenticate with OAuth 2.1 access tokens. The API is the
-authorization server and the resource server; there are no API keys. People approve an agent in
-a signed-in ChipIn client: the web app shows the consent page, and both the web app and the mobile
-app approve device codes. Browser and mobile sessions (`chs_…`) are unchanged and are not OAuth
-tokens.
+The API is both the authorization server and the resource server. Browser consent is on web.
+Device approval is on web and mobile.
 
 ### Tokens and identifiers
 
-| Thing | Format | Lifetime |
-| --- | --- | --- |
-| Registered client id | `cic_` + 32 random base62 chars | until the server deletes it |
-| Metadata document client id | the `https://` URL of the document | cached, see below |
-| Authorization code | 43 random base64url chars | 10 minutes, single use |
-| Device code / user code | 43 random base64url chars / `XXXX-XXXX` from `BCDFGHJKLMNPQRSTVWXZ` | 10 minutes |
-| Access token | `cia_` + 43 random base64url chars | 1 hour (`OAUTH_ACCESS_TOKEN_TTL`) |
-| Refresh token | `cir_` + 43 random base64url chars | 90 days from its issue, sliding with each rotation (`OAUTH_REFRESH_TOKEN_TTL`) |
+The server stores only SHA-256 hashes of codes and tokens. Each approval creates a separate
+grant for the person, client and scope set. Two machines approving the same client have
+independent grants.
 
-The server stores only SHA-256 hashes of codes and tokens. A **grant** is one approval: one person,
-one client, a scope set, and the family of tokens issued from it. Each approval creates a new grant,
-so two machines running the same client are two grants. Revoking a grant ends every token in it at
-once.
+Authorization codes expire after 10 minutes. Set `OAUTH_ACCESS_TOKEN_TTL` to override the
+access token lifetime.
 
-Scopes are `api.read` and `api.write`; a request without `scope` gets both. `GET`/`HEAD` REST calls
-and MCP read tools need `api.read`; every other REST call and the MCP write tools need `api.write`.
-A token without the scope gets 403 `insufficient_scope` with
-`WWW-Authenticate: Bearer error="insufficient_scope", scope="<needed>"` (an MCP tool returns a tool
-error that names the scope instead).
+REST `HEAD` requires `api.read` like `GET`.
 
-The audience is the server's public origin. `resource` (RFC 8707) is optional on authorize, token
-and device requests; when present it must be `<origin>`, `<origin>/` or `<origin>/mcp`, otherwise
-`invalid_target`. One token works for both REST and MCP.
+The optional `resource` is accepted as the public origin, that origin with a trailing slash,
+or that origin with `/mcp`. The same token works for REST and MCP.
 
 ### Discovery
 
-- `GET /.well-known/oauth-protected-resource` → `{ resource: "<origin>", authorization_servers:
-  ["<origin>"], scopes_supported, bearer_methods_supported: ["header"], resource_name: "ChipIn" }`.
-- `GET /.well-known/oauth-protected-resource/mcp` → the same with `resource: "<origin>/mcp"`.
-- `GET /.well-known/oauth-authorization-server` (RFC 8414) → `issuer`, `authorization_endpoint`
-  (`/oauth2/authorize`), `token_endpoint` (`/oauth2/token`), `registration_endpoint`
-  (`/oauth2/register`), `device_authorization_endpoint` (`/oauth2/device_authorization`),
-  `revocation_endpoint` (`/oauth2/revoke`), `response_types_supported: ["code"]`,
-  `grant_types_supported: ["authorization_code", "refresh_token",
-  "urn:ietf:params:oauth:grant-type:device_code"]`, `code_challenge_methods_supported: ["S256"]`,
-  `token_endpoint_auth_methods_supported: ["none"]`, `scopes_supported`,
-  `client_id_metadata_document_supported: true`.
-- Every 401 from the REST API carries `WWW-Authenticate: Bearer
-  resource_metadata="<origin>/.well-known/oauth-protected-resource"`; a 401 from `/mcp` points at
-  `.../oauth-protected-resource/mcp`.
-- `GET /auth.md` is the prose guide agents read: it follows the auth.md document format, points at
-  the metadata above, and describes registration, the browser flow and the device flow.
-
-All of these, `/oauth2/*` and `/mcp` are served on the public origin, the same one the web app uses.
+Discovery, `/auth.md`, `/oauth2/*` and `/mcp` use the web app's public origin. Discovery
+advertises the `Authorization` header as the supported way to send a bearer token.
 
 ### Clients
 
-Every client is public (no secret, `token_endpoint_auth_method: "none"`) and must use PKCE S256 for
-the code flow. A client identifies itself in one of two ways:
+Each redirect URI for dynamic registration is limited to 2048 characters.
+Client ID Metadata Document fetches time out after 5 seconds.
 
-- **Dynamic registration** (RFC 7591): `POST /oauth2/register` with JSON `{ client_name,
-  redirect_uris?, grant_types?, token_endpoint_auth_method?, client_uri?, logo_uri?, software_id?,
-  software_version? }` → 201 with `client_id`, `client_id_issued_at` and the stored metadata.
-  `grant_types` defaults to `["authorization_code", "refresh_token"]` and may also hold the device
-  grant; `authorization_code` needs at least one redirect URI. `client_name` is required, at most
-  100 characters; at most 10 redirect URIs of at most 2048 characters. A secret-based auth method
-  gets 400 `invalid_client_metadata`; a bad redirect URI gets 400 `invalid_redirect_uri`.
-- **Client ID Metadata Document**: the `client_id` is an `https://` URL with a path. The server
-  fetches it (5-second timeout, at most 5 KB, no redirects to another host), and the JSON must have
-  `client_id` equal to that URL, `client_name`, `redirect_uris`, and no secret-based auth method.
-  The document is cached for its `Cache-Control` max-age, between 5 minutes and 24 hours. The fetch
-  refuses hosts that resolve to loopback, private, link-local or unspecified addresses; outside
-  `APP_ENV=production` it also accepts `http://` on loopback so tests can serve a document.
-
-Redirect URIs: `https://` URIs match exactly. `http://localhost`, `http://127.0.0.1` and
-`http://[::1]` match with any port (RFC 8252). A private-use scheme (for example `cursor://…`)
-matches exactly; `javascript`, `data`, `file`, `vbscript`, `blob` and `about` are refused. Any other
-`http://` URI is refused.
-
-The consent page names the client by `client_name` and the host of its metadata URL, or for a
-registered client the host of its first redirect URI, with "Not verified by ChipIn" under it.
+The consent page displays the client name and the host of its metadata URL, or the host
+of the first redirect URI for a registered client, above "Not verified by ChipIn".
 
 ### Authorization code flow
 
-1. `GET /oauth2/authorize?response_type=code&client_id&redirect_uri&code_challenge
-   &code_challenge_method=S256&state?&scope?&resource?`. An unknown client or a redirect URI that
-   does not match is never redirected to: the browser goes to `<web>/authorize?error=<code>`, which
-   explains it. Every other problem (missing PKCE, bad scope, bad resource, unsupported
-   response type) redirects to the redirect URI with `error` and `state`. A valid request is stored
-   for 10 minutes and the browser goes to `<web>/authorize?request=<id>`.
-2. The web consent page needs a signed-in browser session; a signed-out visitor signs in and comes
-   back. It loads `GET /v1/oauth/authorization-requests/{id}` → `{ client: OAuthClient, scopes,
-   expires_at }` (404 `authorization_request_not_found` once used or expired) and posts
-   `POST /v1/oauth/authorization-requests/{id}/decision { approve: boolean }` → `{ redirect_to }`:
-   with `code` and `state` on approve, with `error=access_denied` and `state` on deny. The page then
-   navigates to `redirect_to`.
-3. `POST /oauth2/token` (form) `grant_type=authorization_code&code&redirect_uri&client_id
-   &code_verifier` → `{ access_token, token_type: "Bearer", expires_in, refresh_token, scope }`.
-   A code used twice fails with `invalid_grant` and revokes the grant it produced.
+An unknown client or mismatched redirect URI sends the browser to ChipIn's consent page
+with an error, without redirecting it to the supplied URI. Other authorization errors
+redirect to the validated URI with the error and state.
+
+The consent page resumes after browser sign-in. A used or expired authorization request
+returns 404 `authorization_request_not_found`. After the decision, the page navigates to
+the returned redirect.
 
 ### Device flow (RFC 8628)
 
-1. `POST /oauth2/device_authorization` (form) `client_id&scope?&resource?` → `{ device_code,
-   user_code, verification_uri: "<web>/device", verification_uri_complete:
-   "<web>/device?user_code=…", expires_in: 600, interval: 5 }`. The client must be allowed the
-   device grant (a metadata document client always is).
-2. The person enters the code in the web app (`/device`) or the mobile app (Settings → Agents →
-   **Approve a device**). Both use `GET /v1/oauth/device-requests/{user_code}` → `{ user_code,
-   client: OAuthClient, scopes, expires_at }` and `POST /v1/oauth/device-requests/{user_code}/decision
-   { approve: boolean }` → 204. The code is matched case-insensitively with spaces and dashes
-   ignored; an unknown, used or expired code gets 404 `device_request_not_found`.
-3. The client polls `POST /oauth2/token` `grant_type=urn:ietf:params:oauth:grant-type:device_code
-   &device_code&client_id` and gets `authorization_pending`, `slow_down` (polling faster than the
-   interval; the interval grows by 5 seconds), `access_denied`, `expired_token`, or the tokens.
+Metadata document clients can always use the device grant. In the mobile app, device
+approval is under Settings → Agents → **Approve a device**. An unknown, used or expired
+user code returns 404 `device_request_not_found`. A `slow_down` response increases the
+poll interval by 5 seconds. An expired device code returns `expired_token`.
 
 ### Refresh and revocation
 
-- `grant_type=refresh_token&refresh_token&client_id&scope?` rotates: the old refresh token stops
-  working and a new pair is returned. `scope` may narrow, never widen. Presenting a refresh token
-  that was already rotated revokes the whole grant (`invalid_grant`).
-- `POST /oauth2/revoke` (RFC 7009, form `token&token_type_hint?&client_id`) revokes the grant the
-  token belongs to and always answers 200.
+Refresh tokens expire 90 days from issue by default (`OAUTH_REFRESH_TOKEN_TTL`).
+Rotation starts that lifetime again.
 
 ### Connections
 
-`OAuthClient`: `{ id, name, uri (nullable), logo_uri (nullable), kind: "registered" |
-"metadata_document", verified_host (nullable) }`.
+Connections appear newest first, and `last_used_at` updates at most once a minute.
+All connection and consent routes require a browser or mobile session.
 
-- `GET /v1/oauth/connections` → `[{ id, client: OAuthClient, scopes, created_at, last_used_at }]`,
-  one per active grant, newest first. `last_used_at` is updated at most once a minute.
-- `DELETE /v1/oauth/connections/{id}` → 204: revokes the grant; its tokens get 401 at once.
+OAuth protocol errors use the RFC 6749 JSON format. Account deletion deletes grants and
+tokens, and App Review reset deletes the review person's grants.
 
-Every `/v1/oauth/*` route needs a browser or mobile session: an OAuth access token gets 403
-`session_required`, so an agent can never approve another agent or list connections. Errors on
-`/oauth2/*` use the RFC 6749 JSON shape `{ error, error_description }`; `/v1/oauth/*` uses the
-API's normal error shape.
-
-A request authenticated with an OAuth access token is an agent request: its activities have
-`via_agent: true`. Deleting an account deletes its grants and tokens; the App Review reset deletes
-the review person's grants.
+Tests: `api/internal/domain/oauth`, `api/internal/gateway/clientdocument`,
+`api/internal/service/oauth/impl_test.go`, `api/internal/transport/httpapi/oauth`.
 
 ## MCP (`/mcp`)
 
-Served by the API with the official Go SDK (`github.com/modelcontextprotocol/go-sdk`),
-Streamable HTTP, authenticated with an OAuth access token (`Authorization: Bearer cia_…`, see
-"Agent authorization (OAuth 2.1)"). A request without a valid token gets 401 with
-`WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource/mcp"`,
-so a standard MCP client discovers the server, registers and signs the person in by itself.
+MCP uses Streamable HTTP. A known co-member remains resolvable by ID after the friendship
+ends. If an explicit participant list omits a split method, the expense splits equally.
+When a group expense specifies a method and omits participants, `exact`, `percent` and
+`adjustment` still require a value for every live participant.
 
-Tools call the same services as REST. Amounts are decimal strings. People, groups and categories
-accept an id or a name; a name resolves only on a unique case-insensitive match, an ambiguous name
-fails listing the candidates, and a missing name fails listing the closest matches. `me` means the
-caller. A person name resolves against the same set as `GET /v1/people` (no 20-row cap), and
-an id also resolves to a deleted friend, so a payment still reaches them and a co-member
-stays resolvable after the friendship is removed. `create_group` with `default_currency`
-omitted uses the caller's own default currency (REST `POST /v1/groups` still requires the
-field). `get_group_balances`' sentence writes each debt as "<from> owes <to>
-<amount> <currency>". An unexpected service or database failure answers the tool with the
-generic text `internal error` and is logged server-side with the underlying cause; a bad
-argument or a domain rule keeps its own message, except exchange rates being unavailable,
-which answers "Exchange rates are unavailable right now. Try again later." (the cause is
-logged, never shown).
+Only group expenses can leave lines unclaimed. An update with `leave_unclaimed` applies
+it to the replacement lines. Each resolved line claim is its own change and records its
+own activity. Tool results include a human-readable sentence and structured JSON.
 
-`whoami`, `list_groups`, `get_group`, `create_group`, `add_group_member`, `list_friends`,
-`add_friend`, `get_balances`, `explain_balance` (friend), `get_group_balances`,
-`list_expenses` (filters as REST), `get_expense`, `add_expense`, `update_expense`,
-`delete_expense`, `restore_expense`, `claim_items`, `unclaim_items`, `record_payment`, `settle_up_suggestions`,
-`convert_balances` (group or person, target currency), `add_comment`, `list_activity`,
-`list_categories`.
+Read tools require `api.read`. This includes `explain_balance` and
+`settle_up_suggestions`. Write tools require `api.write`, including `add_expense` in
+dry-run mode and `convert_balances`.
 
-`add_expense` defaults: payer `me` paying the full amount. For a group expense naming neither
-participants nor method, the group's default split over its live members (method and weights:
-`equal`, or `shares` with each live member's default weight when any live member has one, a live
-member with no weight taking the smallest live weight). For a group expense naming `shares` but
-no participants, the live members with the group weights (weight 1 each when the group has none).
-For a group expense naming another method but no participants, the live members with that method;
-`exact`, `percent` and `adjustment` need a value for every participant. An explicit participants
-list without a method splits equally. For a direct expense, me + the named friends with method
-`equal`. Currency = group default (else my default), date today, category guessed. A line that
-names nobody is shared by every participant, unless `leave_unclaimed: true`, which leaves such
-lines unclaimed so the group's members claim them (group expenses only; a receipt-reading agent
-uses it when it does not know who ordered what).
-`get_expense` lists each line with its people or "unclaimed". `claim_items` and `unclaim_items`
-take an expense id, `items` (line ids or exact line names; a name must match one line of that
-expense) and `person` (default `me`), and apply the claim rules above. Every reference is resolved
-first, so one bad reference changes nothing; then each line is its own claim change with its own
-activity. `update_expense` takes `leave_unclaimed` too, for the replacement lines it sends. Changing its currency keeps every written amount (total, extras, payers, items and exact/adjustment participant values) in the new currency, and refuses an amount that does not fit the new currency's decimals unless that amount is passed explicitly. With one payer, that payer follows a new amount or currency. `dry_run: true` returns the computed shares without saving. Every tool result is a short human-readable sentence plus structured JSON content.
-
-Read tools (need `api.read`): `whoami`, `list_*`, `get_*`, `explain_balance`,
-`settle_up_suggestions`. Every other tool writes and needs `api.write`, including `add_expense` with
-`dry_run` and `convert_balances`.
-
-Write tools mark their activities `via_agent`.
+Tests: `api/internal/transport/mcp`.
