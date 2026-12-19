@@ -397,13 +397,7 @@ Auth and agent authorization:
 
 ### Server information
 
-- `GET /v1/server` (public, no auth, `Cache-Control: no-store` so discovery settings are
-  never served stale) →
-  `{ "service": "chipin", "api_version": 1, "signup_mode": "open" | "invited",
-  "auth_providers": ["google"], "analytics": { "posthog_token", "posthog_host" } | null,
-  "telemetry": { "provider", "events", "errors", "logs", "replay_rate", "environment",
-  "release", "posthog_token", "posthog_host" } }`.
-  `telemetry` is always present with every field: the resolved provider and gates, the
+- Discovery is public and uncached. `telemetry` is always present with every field: the resolved provider and gates, the
   replay sampling rate, the environment and release, and the public PostHog destination in
   `posthog_token`/`posthog_host` only when the active PostHog provider actually needs it
   and the host passes the validation above (empty strings otherwise, so a raw unsafe host
@@ -428,12 +422,6 @@ events and errors use PostHog, and `null` otherwise; a legacy client then starts
   without breaking a client that predates it. Without Google the Google routes
   (`/v1/auth/google/*`) answer 404 `not_found`.
 
-`Person` shape used everywhere:
-`{ "id", "name", "email" (nullable), "avatar_url", "is_placeholder", "is_deleted" }`.
-`is_placeholder` is false for a deleted person, so `is_deleted` is the only signal that a person
-is gone.
-`Money` shape: `{ "currency": "USD", "amount_minor": 1234 }`.
-
 Errors carry a stable machine-readable `key` and a `detail`; clients switch on `key`, never
 parse `detail`. An error with a known recovery also carries `recovery`, shown after `detail`. A 409 `balance_not_settled` or `group_not_archived` is the exception in wording: its `detail` is a
 human sentence naming the unsettled balance or the step to take first, starting with a capital
@@ -448,14 +436,8 @@ nonce to the OAuth state it stores, and the app hashes the nonce it keeps with S
 Apple requires. A refusal redirects to the web sign-in page with `error=apple_auth_failed`, or
 `error=signup_closed` when the server is invite-only.
 
-- `GET /v1/auth/apple/start?web_state=&invite=` → 302 to Apple with
-  `response_mode=form_post` and `scope=name email`.
-- `POST /v1/auth/apple/callback` (Apple's `application/x-www-form-urlencoded` post) →
-  303 to the web sign-in page with `state` and `sessionToken`, or `error`.
-- `POST /v1/auth/apple/mobile` `{ identity_token, authorization_code, nonce, name? }` →
-  `{ session_token }`. The iOS app sends the raw nonce and the name Apple gave on the first
-  authorization only. This is the app's equivalent of the Google mobile handoff: the session is
-  the same kind of session.
+The iOS app sends the raw nonce and the name Apple gave on the first authorization only. The
+mobile endpoint returns the usual session.
 
 Android has no Apple sheet, so the app takes the browser handoff Google uses with
 `provider=apple`: the web app's `/auth/mobile/start` forwards to `/v1/auth/apple/start` with
@@ -488,14 +470,12 @@ With `SMTP_HOST` set, a missing or malformed `EMAIL_FROM`, an unknown `SMTP_TLS`
 1–65535 or only one of the two credentials makes the API refuse to start. Nothing is checked
 against the SMTP server at start, so a server that is down only fails the sends.
 
-- `POST /v1/auth/email/start` `{ email }` → 204. The address is normalized the way every email
-  is (trimmed, lower case); an address that is not one bare mailbox (`name@domain`, with no
-  display name and no list) is 422 `invalid_email`, before any rate limit counts it. It issues a
+- Email start normalizes the address (trimmed, lower case) and accepts one bare mailbox only;
+  invalid addresses are rejected before any rate limit counts them. It issues a
   new code for the address, which replaces any earlier code for it, and mails it. The answer is the same whether
   or not the address belongs to anyone or may sign up, so the route says nothing about who is on
   the server.
-- `POST /v1/auth/email/verify` `{ email, code, invite? }` → `{ session_token }`, the same kind of
-  session the other sign-ins return. The code is compared after removing spaces and hyphens.
+- Email verification returns the usual session. The code is compared after removing spaces and hyphens.
   A correct code is spent, and the sign-in then follows the linking rule and `SIGNUP_MODE` with
   the identity `(provider "email", subject <the address>)`, whose address is verified and
   authoritative. `invite` is the group invite the person followed, as on the other sign-ins.
@@ -523,15 +503,6 @@ same words: "Your ChipIn code is `<code>`. It expires in 10 minutes. If you did 
 can ignore this email." The HTML part shows the code large, in a monospace face, with no images,
 links or tracking.
 
-| Answer | Meaning |
-| --- | --- |
-| 422 `invalid_email` | the address is not a valid email address |
-| 401 `invalid_code` | the code is wrong; the issued code is still alive |
-| 410 `code_expired` | no live code: expired, spent, replaced, or five wrong tries |
-| 429 `too_many_attempts` | a send limit is reached |
-| 503 `email_unavailable` | the mail could not be sent |
-| 403 `signup_closed` | correct code, but this server is invite-only and the person may not sign up |
-
 ### App Review sign-in
 
 The App Review account is one person a store reviewer signs in to through email sign-in with a
@@ -541,11 +512,11 @@ mail. It exists only when the server sets both `REVIEW_ACCOUNT_EMAIL` and `REVIE
 address, a code that is not six digits, or no `SMTP_HOST`, the API refuses to start. It is not a
 provider: `auth_providers` never names it.
 
-- `POST /v1/auth/email/start` with the review address (compared after trimming and lowercasing)
-  answers 204 as for any address, but issues no code, sends no mail and counts toward no send
+- Email start with the review address (compared after trimming and lowercasing) issues no code,
+  sends no mail and counts toward no send
   limit.
-- `POST /v1/auth/email/verify` with the review address checks the code against
-  `REVIEW_ACCOUNT_CODE` in constant time instead of against Redis. A match is a session for the
+- Email verification with the review address checks the code against `REVIEW_ACCOUNT_CODE` in
+  constant time instead of against Redis. A match creates a session for the
   identity `(provider "review", subject "app-review")`, never for whoever owns the address: it
   creates no person. The email sign-in routes reserve the review address, so it never gets a mailed
   code; a Google or Apple sign-in with the same address finds its own person. If another person
