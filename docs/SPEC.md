@@ -541,22 +541,18 @@ provider: `auth_providers` never names it.
 
 ### Me
 
-- `GET /v1/me` → `Person` + `default_currency` + `needs_onboarding`.
-  `needs_onboarding` is true while the person has not finished the first-run flow, and false
+- The me response includes `default_currency` and `needs_onboarding`. `needs_onboarding` is true while the person has not finished the first-run flow, and false
   once they have: it comes from `users.onboarded_at`, the moment the flow was finished. The
   column is nullable with no default, and migration `00007` backfills it for every person who
   already had a sign-in identity, so the flow only ever shows for a person new to the server.
   A person is never blocked anywhere by it: every endpoint answers as it does for a finished
   person, and a client decides for itself whether to show the flow. The local development seed
   and the App Review account are created finished.
-- `PATCH /v1/me` `{ name?, default_currency? }`. The first-run flow saves the name and currency
-  here, so a client needs no onboarding-specific write for them.
-- `POST /v1/me/onboarding/complete` → 204. Marks the flow finished and answers 204 again on a
+- The first-run flow saves the name and currency through the normal profile update. Onboarding completion marks the flow finished and answers 204 again on a
   second call: the first completion's timestamp is kept, so the flag cannot flip back. A session
   or an OAuth access token may call it, like `PATCH /v1/me`; a deleted or unknown person gets 401
   `invalid_session`.
-- `DELETE /v1/me` `{ confirm: "DELETE" }` → 204. Deletes the signed-in person's account as
-  described under Deleted persons. Browser session only: an OAuth access token gets 403
+- Account deletion behaves as described under Deleted persons. It requires a browser session; an OAuth access token gets 403
   `session_required`, and any body without `confirm: "DELETE"` gets 422 `invalid_confirm`. The web
   app clears its session cookie and the mobile app clears its stored token after the 204. There is
   no rate limit.
@@ -568,42 +564,38 @@ another remains. Every route here needs a browser session: an OAuth access token
 `session_required`, because these change how the account is taken over. The App Review person gets
 403 `not_available` on all of them, and the review identity is never a method.
 
-`SignInMethod`: `{ provider, connected, email (nullable), is_private_email }`. The list names one
-row per provider the server offers (`auth_providers`) in that order, so a
+The sign-in method list names one row per provider the server offers (`auth_providers`) in that order, so a
 provider a server does not have appears nowhere. `email` is the address that provider proved and is
 absent until connected; `is_private_email` marks Apple's Hide My Email address, which a client shows
 as hidden rather than as the relay address.
 
-- `GET /v1/me/sign-in-methods` → `{ methods: [SignInMethod] }`.
-- `POST /v1/me/sign-in-methods/{provider}/connect` `{ redirect_uri?, state? }` → `{ start_url }`.
-  Creates a single-use connect intent for the signed-in person and provider in Redis for ten
+- Connecting a provider creates a single-use intent for the signed-in person and provider in Redis for ten
   minutes, then answers the provider's authorization URL bound to that intent. `redirect_uri` is the
   app handoff: a `chipin:` URI (and, outside production, an Expo Go `exp:` one) that receives the
   result and the app `state` when the browser comes back; without it the result goes to the web
   app's `/app/settings`. Any other redirect is 422 `invalid_request`. 403 `not_available` for a
   provider the server does not offer. Email connects with a code, not a browser, so `email` here
   is 422 `invalid_request`.
-- `POST /v1/me/sign-in-methods/connect/finish` `{ code }` → 204. Redeems the one-time code a finished
+- Finishing a browser connect redeems the one-time code a finished
   browser connect left for this person and adds the held identity. Only the person the connect was
   started for may redeem it; anyone else spends the code and gets 403 `connect_mismatch` with
   nothing added. A code that is expired or already spent is 410 `connect_expired`.
-- `POST /v1/me/sign-in-methods/apple/mobile` `{ identity_token, authorization_code, nonce }` → 204.
-  The iOS app's own Apple sheet: the credential is verified exactly as `POST /v1/auth/apple/mobile`
+- In the iOS app's own Apple sheet, the credential is verified exactly as the Apple sign-in endpoint
   verifies one (audience, nonce, issuer, expiry) and added to the signed-in person. A rejected
   credential is 422 `invalid_credentials` and changes nothing: it says the sheet's answer was bad,
   not that the session ended, so the app keeps the person signed in and offers a retry. Google and
   Android Apple connect through the browser.
-- `POST /v1/me/sign-in-methods/email/start` `{ email }` → 204. Mails a sign-in code to the
+- Email connect mails a sign-in code to the
   address, exactly as `POST /v1/auth/email/start` does: the same code store (one live code per
   address, whichever route issued it), the same limits and the same answers. It is refused with
   409 `already_connected` before anything is mailed when the person already has an email identity.
-- `POST /v1/me/sign-in-methods/email/verify` `{ email, code }` → 204. Checks the code exactly as
+- Email connect verification checks the code exactly as
   `POST /v1/auth/email/verify` does, except that a wrong code is 422 `invalid_code` (a 401 on a
   signed-in route means the session ended), spends it, and adds the
   identity `(email, <the address>)` to the signed-in person, nothing else: the person's own email,
   name and placeholders are untouched. 409 `identity_in_use` when another person holds that email
   identity (the code is spent), 409 `already_connected` when this person already has one.
-- `DELETE /v1/me/sign-in-methods/{provider}` → 204. Refused while it is the person's only Google,
+- Disconnecting a provider is refused while it is the person's only Google,
   Apple or email identity (409 `last_sign_in_method`), because they could not sign in again; existing
   sessions keep working. A provider a person disconnected is not linked back by the address its
   identity proved: a later sign-in with that provider starts fresh or is refused by the sign-up
@@ -640,46 +632,30 @@ identity on the same person is a success that changes nothing.
 
 ### People and friends
 
-- `GET /v1/people?q=` → people I know (friends and current co-members) matching name or email,
-  for pickers. Max 20.
-- `GET /v1/friends` → `{ friends: [Person] }` sorted by name.
-- `POST /v1/friends` `{ name, email? }` → `Person`. Existing person with that email → befriend
+- People search shows known friends and current co-members matching name or email, for pickers (maximum 20).
+- Friends are returned sorted by name. Adding a friend with an existing person's email befriends
   them. Otherwise create a placeholder (`created_by_user_id` = me).
-- `DELETE /v1/friends/{person_id}` → 409 `balance_not_settled` when a balance remains.
-- `PATCH /v1/people/{person_id}` `{ name?, email? }` → only for placeholders I know. 409 when the
-  email belongs to another person.
+- Removing a friend is refused with `balance_not_settled` when a balance remains.
+- Only known placeholders can be edited; an email belonging to another person is refused.
 
 ### Groups
 
-`Group`: `{ id, name, kind, default_currency, simplify_debts, archived_at, created_at,
-members: [GroupMember], invite_url }`. `GroupMember`: `Person` + `default_weight`
-(nullable, the member's effective weight: null in an equal-split group and for a deleted
-member, otherwise the stored weight or, when none is stored, the smallest live weight). A
+In weighted groups, a member's effective weight is the stored weight or, when none is stored, the smallest live weight; it is null in equal-split groups and for a deleted member. A
 person added to a group or joining by invite starts with the smallest live weight in a
 weighted group, and no weight in an equal-split group. `invite_url` is a
 `/join/<token>` path when `PUBLIC_APP_ORIGIN` is empty, so clients make it
 absolute against their own origin before copying or sharing.
 
-- `GET /v1/groups?include_archived=false` → `{ groups: [Group] }`, most recently active first
+- Groups are listed most recently active first
   (latest expense date, else created_at).
-- `POST /v1/groups` `{ name, kind, default_currency, members: [{ person_id } | { name, email? }] }`.
-  The creator is always a member. New people become placeholders and friends.
-- `GET /v1/groups/{id}`, `PATCH /v1/groups/{id}` `{ name?, kind?, default_currency?,
-  simplify_debts?, default_weights?: [{ person_id, weight }] | [] }` (empty list = equal; a
-  non-empty list must include every live member, a deleted member may be listed or left out,
-  and a deleted member left out has its stored weight cleared).
-- `DELETE /v1/groups/{id}` → only an archived group can be deleted. An active group answers 409
+- The creator is always a group member; new people added become placeholders and friends. Updating weights uses an empty list for equal splits; a non-empty list must include every live member. A deleted member may be listed or left out; if left out, the stored weight is cleared.
+- Only archived groups can be deleted. An active group answers 409
   `group_not_archived` (detail "Archive this group before you delete it."); an archived group
   answers 409 `balance_not_settled` unless all zero.
-- `POST /v1/groups/{id}/archive`, `POST /v1/groups/{id}/unarchive`. Archiving only hides a
+- Archiving only hides a
   group from the default group lists; its expenses and balances keep working and new expenses
   can still be added.
-- `POST /v1/groups/{id}/members` `{ person_id } | { name, email? }` → `GroupMember`.
-- `DELETE /v1/groups/{id}/members/{person_id}` → 409 `balance_not_settled`. Me = leave.
-- `POST /v1/groups/{id}/invite/rotate` → new `invite_url`.
-- `GET /v1/invites/{token}` → `{ group: { id, name, kind, member_count }, claimable: [Person] }`
-  (name-only placeholders in the group). Requires sign-in.
-- `POST /v1/invites/{token}/accept` `{ claim_person_id? }` → `Group`. Claiming merges the
+- Joining a group starts with the smallest live weight in a weighted group, and no weight in an equal-split group. Removing a member is refused with `balance_not_settled`; removing yourself is leaving. An invite can be rotated. Invite previews require sign-in and list name-only placeholders in the group. Accepting an invite can claim a placeholder and merges the
   placeholder into me: every row that references the placeholder now references me, then the
   placeholder row is deleted, in one transaction. Recorded conversions move too: one between the
   placeholder and someone else belongs to me afterwards (its `legs` snapshot names me), and one
