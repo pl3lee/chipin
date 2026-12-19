@@ -1,6 +1,7 @@
 # ChipIn agent guide
 
 Before changing behaviour, read [CONTEXT.md](CONTEXT.md), [the API contract](docs/SPEC.md), and [the UX rules](docs/UX.md). For API work, see [api/AGENTS.md](api/AGENTS.md).
+When a feature changes the API, update the API and docs/SPEC.md first, then each client.
 
 Ship user-facing features on web and mobile in the same change. Use native mobile patterns such as stacks, sheets, and pickers.
 
