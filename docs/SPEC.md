@@ -397,13 +397,7 @@ Auth and agent authorization:
 
 ### Server information
 
-- `GET /v1/server` (public, no auth, `Cache-Control: no-store` so discovery settings are
-  never served stale) →
-  `{ "service": "chipin", "api_version": 1, "signup_mode": "open" | "invited",
-  "auth_providers": ["google"], "analytics": { "posthog_token", "posthog_host" } | null,
-  "telemetry": { "provider", "events", "errors", "logs", "replay_rate", "environment",
-  "release", "posthog_token", "posthog_host" } }`.
-  `telemetry` is always present with every field: the resolved provider and gates, the
+- Discovery is public, requires no authentication, and uses `Cache-Control: no-store` so settings are never served stale. `telemetry` is always present with every field: the resolved provider and gates, the
   replay sampling rate, the environment and release, and the public PostHog destination in
   `posthog_token`/`posthog_host` only when the active PostHog provider actually needs it
   and the host passes the validation above (empty strings otherwise, so a raw unsafe host
@@ -428,16 +422,12 @@ events and errors use PostHog, and `null` otherwise; a legacy client then starts
   without breaking a client that predates it. Without Google the Google routes
   (`/v1/auth/google/*`) answer 404 `not_found`.
 
-`Person` shape used everywhere:
-`{ "id", "name", "email" (nullable), "avatar_url", "is_placeholder", "is_deleted" }`.
-`is_placeholder` is false for a deleted person, so `is_deleted` is the only signal that a person
-is gone.
-`Money` shape: `{ "currency": "USD", "amount_minor": 1234 }`.
-
 Errors carry a stable machine-readable `key` and a `detail`; clients switch on `key`, never
 parse `detail`. An error with a known recovery also carries `recovery`, shown after `detail`. A 409 `balance_not_settled` or `group_not_archived` is the exception in wording: its `detail` is a
 human sentence naming the unsettled balance or the step to take first, starting with a capital
 letter and ending with a full stop.
+
+`is_placeholder` is false for a deleted person, so `is_deleted` is the only signal that a person is gone.
 
 ### Sign in with Apple
 
@@ -448,14 +438,8 @@ nonce to the OAuth state it stores, and the app hashes the nonce it keeps with S
 Apple requires. A refusal redirects to the web sign-in page with `error=apple_auth_failed`, or
 `error=signup_closed` when the server is invite-only.
 
-- `GET /v1/auth/apple/start?web_state=&invite=` → 302 to Apple with
-  `response_mode=form_post` and `scope=name email`.
-- `POST /v1/auth/apple/callback` (Apple's `application/x-www-form-urlencoded` post) →
-  303 to the web sign-in page with `state` and `sessionToken`, or `error`.
-- `POST /v1/auth/apple/mobile` `{ identity_token, authorization_code, nonce, name? }` →
-  `{ session_token }`. The iOS app sends the raw nonce and the name Apple gave on the first
-  authorization only. This is the app's equivalent of the Google mobile handoff: the session is
-  the same kind of session.
+The iOS app sends the raw nonce and the name Apple gave on the first authorization only. The
+mobile endpoint returns the usual session.
 
 Android has no Apple sheet, so the app takes the browser handoff Google uses with
 `provider=apple`: the web app's `/auth/mobile/start` forwards to `/v1/auth/apple/start` with
@@ -488,14 +472,12 @@ With `SMTP_HOST` set, a missing or malformed `EMAIL_FROM`, an unknown `SMTP_TLS`
 1–65535 or only one of the two credentials makes the API refuse to start. Nothing is checked
 against the SMTP server at start, so a server that is down only fails the sends.
 
-- `POST /v1/auth/email/start` `{ email }` → 204. The address is normalized the way every email
-  is (trimmed, lower case); an address that is not one bare mailbox (`name@domain`, with no
-  display name and no list) is 422 `invalid_email`, before any rate limit counts it. It issues a
+- Email start normalizes the address (trimmed, lower case) and accepts one bare mailbox only;
+  invalid addresses are rejected before any rate limit counts them. It issues a
   new code for the address, which replaces any earlier code for it, and mails it. The answer is the same whether
   or not the address belongs to anyone or may sign up, so the route says nothing about who is on
   the server.
-- `POST /v1/auth/email/verify` `{ email, code, invite? }` → `{ session_token }`, the same kind of
-  session the other sign-ins return. The code is compared after removing spaces and hyphens.
+- Email verification returns the usual session. The code is compared after removing spaces and hyphens.
   A correct code is spent, and the sign-in then follows the linking rule and `SIGNUP_MODE` with
   the identity `(provider "email", subject <the address>)`, whose address is verified and
   authoritative. `invite` is the group invite the person followed, as on the other sign-ins.
@@ -518,11 +500,6 @@ Codes:
   any other failure before the server accepts the message), the new code is deleted and the answer is 503 `email_unavailable`; the
   failure is logged without the code. These routes never log their request bodies or a code.
 
-The mail has the subject "`<code>` is your ChipIn code" and a plain-text and an HTML part with the
-same words: "Your ChipIn code is `<code>`. It expires in 10 minutes. If you did not ask for it, you
-can ignore this email." The HTML part shows the code large, in a monospace face, with no images,
-links or tracking.
-
 | Answer | Meaning |
 | --- | --- |
 | 422 `invalid_email` | the address is not a valid email address |
@@ -531,6 +508,11 @@ links or tracking.
 | 429 `too_many_attempts` | a send limit is reached |
 | 503 `email_unavailable` | the mail could not be sent |
 | 403 `signup_closed` | correct code, but this server is invite-only and the person may not sign up |
+
+The mail has the subject "`<code>` is your ChipIn code" and a plain-text and an HTML part with the
+same words: "Your ChipIn code is `<code>`. It expires in 10 minutes. If you did not ask for it, you
+can ignore this email." The HTML part shows the code large, in a monospace face, with no images,
+links or tracking.
 
 ### App Review sign-in
 
@@ -541,11 +523,11 @@ mail. It exists only when the server sets both `REVIEW_ACCOUNT_EMAIL` and `REVIE
 address, a code that is not six digits, or no `SMTP_HOST`, the API refuses to start. It is not a
 provider: `auth_providers` never names it.
 
-- `POST /v1/auth/email/start` with the review address (compared after trimming and lowercasing)
-  answers 204 as for any address, but issues no code, sends no mail and counts toward no send
+- Email start with the review address (compared after trimming and lowercasing) answers 204 as for any address, but issues no code,
+  sends no mail and counts toward no send
   limit.
-- `POST /v1/auth/email/verify` with the review address checks the code against
-  `REVIEW_ACCOUNT_CODE` in constant time instead of against Redis. A match is a session for the
+- Email verification with the review address checks the code against `REVIEW_ACCOUNT_CODE` in
+  constant time instead of against Redis. A match creates a session for the
   identity `(provider "review", subject "app-review")`, never for whoever owns the address: it
   creates no person. The email sign-in routes reserve the review address, so it never gets a mailed
   code; a Google or Apple sign-in with the same address finds its own person. If another person
@@ -559,25 +541,21 @@ provider: `auth_providers` never names it.
 
 ### Me
 
-- `GET /v1/me` → `Person` + `default_currency` + `needs_onboarding`.
-  `needs_onboarding` is true while the person has not finished the first-run flow, and false
+- The me response includes `default_currency` and `needs_onboarding`. `needs_onboarding` is true while the person has not finished the first-run flow, and false
   once they have: it comes from `users.onboarded_at`, the moment the flow was finished. The
   column is nullable with no default, and migration `00007` backfills it for every person who
   already had a sign-in identity, so the flow only ever shows for a person new to the server.
   A person is never blocked anywhere by it: every endpoint answers as it does for a finished
   person, and a client decides for itself whether to show the flow. The local development seed
   and the App Review account are created finished.
-- `PATCH /v1/me` `{ name?, default_currency? }`. The first-run flow saves the name and currency
-  here, so a client needs no onboarding-specific write for them.
-- `POST /v1/me/onboarding/complete` → 204. Marks the flow finished and answers 204 again on a
+- The first-run flow saves the name and currency through the normal profile update. Onboarding completion marks the flow finished and answers 204 again on a
   second call: the first completion's timestamp is kept, so the flag cannot flip back. A session
   or an OAuth access token may call it, like `PATCH /v1/me`; a deleted or unknown person gets 401
   `invalid_session`.
-- `DELETE /v1/me` `{ confirm: "DELETE" }` → 204. Deletes the signed-in person's account as
-  described under Deleted persons. Browser session only: an OAuth access token gets 403
-  `session_required`, and any body without `confirm: "DELETE"` gets 422 `invalid_confirm`. The web
-  app clears its session cookie and the mobile app clears its stored token after the 204. There is
-  no rate limit.
+- Account deletion behaves as described under Deleted persons. It requires a signed-in user
+  session on web or mobile. An OAuth access token gets 403 `session_required`. Any body without
+  `confirm: "DELETE"` gets 422 `invalid_confirm`. The web app clears its session cookie and
+  the mobile app clears its stored token after the 204. There is no rate limit.
 
 ### Sign-in methods
 
@@ -586,42 +564,38 @@ another remains. Every route here needs a browser session: an OAuth access token
 `session_required`, because these change how the account is taken over. The App Review person gets
 403 `not_available` on all of them, and the review identity is never a method.
 
-`SignInMethod`: `{ provider, connected, email (nullable), is_private_email }`. The list names one
-row per provider the server offers (`auth_providers`) in that order, so a
+The sign-in method list names one row per provider the server offers (`auth_providers`) in that order, so a
 provider a server does not have appears nowhere. `email` is the address that provider proved and is
 absent until connected; `is_private_email` marks Apple's Hide My Email address, which a client shows
 as hidden rather than as the relay address.
 
-- `GET /v1/me/sign-in-methods` → `{ methods: [SignInMethod] }`.
-- `POST /v1/me/sign-in-methods/{provider}/connect` `{ redirect_uri?, state? }` → `{ start_url }`.
-  Creates a single-use connect intent for the signed-in person and provider in Redis for ten
+- Connecting a provider creates a single-use intent for the signed-in person and provider in Redis for ten
   minutes, then answers the provider's authorization URL bound to that intent. `redirect_uri` is the
   app handoff: a `chipin:` URI (and, outside production, an Expo Go `exp:` one) that receives the
   result and the app `state` when the browser comes back; without it the result goes to the web
   app's `/app/settings`. Any other redirect is 422 `invalid_request`. 403 `not_available` for a
   provider the server does not offer. Email connects with a code, not a browser, so `email` here
   is 422 `invalid_request`.
-- `POST /v1/me/sign-in-methods/connect/finish` `{ code }` → 204. Redeems the one-time code a finished
+- Finishing a browser connect redeems the one-time code a finished
   browser connect left for this person and adds the held identity. Only the person the connect was
   started for may redeem it; anyone else spends the code and gets 403 `connect_mismatch` with
   nothing added. A code that is expired or already spent is 410 `connect_expired`.
-- `POST /v1/me/sign-in-methods/apple/mobile` `{ identity_token, authorization_code, nonce }` → 204.
-  The iOS app's own Apple sheet: the credential is verified exactly as `POST /v1/auth/apple/mobile`
+- In the iOS app's own Apple sheet, the credential is verified exactly as the Apple sign-in endpoint
   verifies one (audience, nonce, issuer, expiry) and added to the signed-in person. A rejected
   credential is 422 `invalid_credentials` and changes nothing: it says the sheet's answer was bad,
   not that the session ended, so the app keeps the person signed in and offers a retry. Google and
   Android Apple connect through the browser.
-- `POST /v1/me/sign-in-methods/email/start` `{ email }` → 204. Mails a sign-in code to the
+- Email connect mails a sign-in code to the
   address, exactly as `POST /v1/auth/email/start` does: the same code store (one live code per
   address, whichever route issued it), the same limits and the same answers. It is refused with
   409 `already_connected` before anything is mailed when the person already has an email identity.
-- `POST /v1/me/sign-in-methods/email/verify` `{ email, code }` → 204. Checks the code exactly as
+- Email connect verification checks the code exactly as
   `POST /v1/auth/email/verify` does, except that a wrong code is 422 `invalid_code` (a 401 on a
   signed-in route means the session ended), spends it, and adds the
   identity `(email, <the address>)` to the signed-in person, nothing else: the person's own email,
   name and placeholders are untouched. 409 `identity_in_use` when another person holds that email
   identity (the code is spent), 409 `already_connected` when this person already has one.
-- `DELETE /v1/me/sign-in-methods/{provider}` → 204. Refused while it is the person's only Google,
+- Disconnecting a provider is refused while it is the person's only Google,
   Apple or email identity (409 `last_sign_in_method`), because they could not sign in again; existing
   sessions keep working. A provider a person disconnected is not linked back by the address its
   identity proved: a later sign-in with that provider starts fresh or is refused by the sign-up
@@ -658,46 +632,30 @@ identity on the same person is a success that changes nothing.
 
 ### People and friends
 
-- `GET /v1/people?q=` → people I know (friends and current co-members) matching name or email,
-  for pickers. Max 20.
-- `GET /v1/friends` → `{ friends: [Person] }` sorted by name.
-- `POST /v1/friends` `{ name, email? }` → `Person`. Existing person with that email → befriend
+- People search shows known friends and current co-members matching name or email, for pickers (maximum 20).
+- Friends are returned sorted by name. Adding a friend with an existing person's email befriends
   them. Otherwise create a placeholder (`created_by_user_id` = me).
-- `DELETE /v1/friends/{person_id}` → 409 `balance_not_settled` when a balance remains.
-- `PATCH /v1/people/{person_id}` `{ name?, email? }` → only for placeholders I know. 409 when the
-  email belongs to another person.
+- Removing a friend is refused with `balance_not_settled` when a balance remains.
+- Only known placeholders can be edited; an email belonging to another person is refused.
 
 ### Groups
 
-`Group`: `{ id, name, kind, default_currency, simplify_debts, archived_at, created_at,
-members: [GroupMember], invite_url }`. `GroupMember`: `Person` + `default_weight`
-(nullable, the member's effective weight: null in an equal-split group and for a deleted
-member, otherwise the stored weight or, when none is stored, the smallest live weight). A
+In weighted groups, a member's effective weight is the stored weight or, when none is stored, the smallest live weight; it is null in equal-split groups and for a deleted member. A
 person added to a group or joining by invite starts with the smallest live weight in a
 weighted group, and no weight in an equal-split group. `invite_url` is a
 `/join/<token>` path when `PUBLIC_APP_ORIGIN` is empty, so clients make it
 absolute against their own origin before copying or sharing.
 
-- `GET /v1/groups?include_archived=false` → `{ groups: [Group] }`, most recently active first
+- Groups are listed most recently active first
   (latest expense date, else created_at).
-- `POST /v1/groups` `{ name, kind, default_currency, members: [{ person_id } | { name, email? }] }`.
-  The creator is always a member. New people become placeholders and friends.
-- `GET /v1/groups/{id}`, `PATCH /v1/groups/{id}` `{ name?, kind?, default_currency?,
-  simplify_debts?, default_weights?: [{ person_id, weight }] | [] }` (empty list = equal; a
-  non-empty list must include every live member, a deleted member may be listed or left out,
-  and a deleted member left out has its stored weight cleared).
-- `DELETE /v1/groups/{id}` → only an archived group can be deleted. An active group answers 409
+- The creator is always a group member; new people added become placeholders and friends. Updating weights uses an empty list for equal splits; a non-empty list must include every live member. A deleted member may be listed or left out; if left out, the stored weight is cleared.
+- Only archived groups can be deleted. An active group answers 409
   `group_not_archived` (detail "Archive this group before you delete it."); an archived group
   answers 409 `balance_not_settled` unless all zero.
-- `POST /v1/groups/{id}/archive`, `POST /v1/groups/{id}/unarchive`. Archiving only hides a
+- Archiving only hides a
   group from the default group lists; its expenses and balances keep working and new expenses
   can still be added.
-- `POST /v1/groups/{id}/members` `{ person_id } | { name, email? }` → `GroupMember`.
-- `DELETE /v1/groups/{id}/members/{person_id}` → 409 `balance_not_settled`. Me = leave.
-- `POST /v1/groups/{id}/invite/rotate` → new `invite_url`.
-- `GET /v1/invites/{token}` → `{ group: { id, name, kind, member_count }, claimable: [Person] }`
-  (name-only placeholders in the group). Requires sign-in.
-- `POST /v1/invites/{token}/accept` `{ claim_person_id? }` → `Group`. Claiming merges the
+- Joining a group starts with the smallest live weight in a weighted group, and no weight in an equal-split group. Removing a member is refused with `balance_not_settled`; removing yourself is leaving. An invite can be rotated. Invite previews require sign-in and list name-only placeholders in the group. Accepting an invite can claim a placeholder and merges the
   placeholder into me: every row that references the placeholder now references me, then the
   placeholder row is deleted, in one transaction. Recorded conversions move too: one between the
   placeholder and someone else belongs to me afterwards (its `legs` snapshot names me), and one
@@ -741,8 +699,7 @@ A report tells the server's operator about content or a person that breaks the t
 stored for the operator, who handles them by hand (`deploy/README.md`, "Reports"); nobody else
 sees them, and the reported person is never told.
 
-- `POST /v1/reports` `{ kind, target_id, reason, details? }` → 201 `{ id, created_at }`.
-  - `kind`: `comment` (a live comment on an expense the caller can see), `expense` (an expense or
+- Report kinds: `comment` (a live comment on an expense the caller can see), `expense` (an expense or
     payment the caller can see, deleted ones included: its description, notes, item names and
     receipt), `person` (a person the caller knows: a friend or a current co-member, whatever
     blocks there are; not a deleted person), `group` (a group the caller is a current member of).
@@ -775,12 +732,11 @@ sees them, and the reported person is never told.
 A block is one person hiding another person's comments and stopping new contact with them
 (see "Access rules"). Only the blocker sees it; the blocked person is never told.
 
-- `GET /v1/blocks` → `{ blocked: [Person] }`, the people the caller blocked, sorted by name.
-- `POST /v1/blocks` `{ person_id }` → 204, also when already blocked. The person must be one the
+- The blocked-people list is sorted by name. Adding a block succeeds even when already blocked. The person must be one the
   caller knows (a friend or a current co-member, whatever blocks there are); anyone else answers
   404, checked first. A known placeholder (who cannot write anything), a deleted person and the
   caller answer 422 `cannot_block`.
-- `DELETE /v1/blocks/{person_id}` → 204, also when not blocked.
+- Removing a block succeeds even when not blocked.
 - For the blocker, at read time: the comments list, `comment_count`, expense history and the
   activity feed (and its unread count) leave out comments and `comment_added` activities whose
   author or actor the caller blocked. Unblocking shows them again.
@@ -792,28 +748,6 @@ A block is one person hiding another person's comments and stopping new contact 
 
 ### Expenses and payments
 
-`ExpenseInput`:
-
-```json
-{
-  "group_id": "uuid or null",
-  "description": "Dinner at Lupa",
-  "category": "dining",
-  "currency": "USD",
-  "total_minor": 8420,
-  "date": "2026-11-20",
-  "notes": "",
-  "payers": [{ "person_id": "…", "paid_minor": 8420 }],
-  "split": {
-    "method": "equal | exact | percent | shares | adjustment | itemized",
-    "participants": [{ "person_id": "…", "value": "33.3333" }],
-    "items": [{ "id": "uuid, optional", "name": "Pasta", "amount_minor": 2400, "person_ids": ["…"] }],
-    "extras_minor": 620
-  },
-  "repeat": "none | weekly | biweekly | monthly | yearly"
-}
-```
-
 `value` is a string: minor units for `exact`/`adjustment`, decimal for `percent`/`shares`,
 omitted for `equal`/`itemized`. An item's `person_ids` may be empty on a group expense: the line
 is unclaimed (see "Item claims"). An item's `id` matters only on `PUT`: an id that names a line
@@ -824,11 +758,6 @@ every payer and participant must be a current member. For a direct expense the c
 payer or participant. All people on an expense or payment, including people who claim one of
 its lines, become friends of each other.
 
-`Expense`: `{ id, kind, group_id, group_name, description, category, currency, total_minor,
-date, notes, split_method, extras_minor, payers: [{ person: Person, paid_minor }],
-shares: [{ person: Person, owed_minor, value }], items: [{ id, name, amount_minor, person_ids }],
-repeat, recurring_schedule_id, receipt_url, comment_count, my_effect_minor, conversion_id,
-rates_date, converted, created_by: Person, updated_by: Person, created_at, updated_at, deleted_at }`.
 `recurring_schedule_id` is the expense's own schedule while `repeat` is not `none`; otherwise the
 schedule that generated it, if any. Stop a schedule only when `repeat` is not `none`.
 `created_at` and `updated_at` are RFC3339 timestamps that keep the microseconds they were stored
@@ -852,12 +781,10 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
 `GET /v1/expenses` matches ledger rows, so `expense` and `payment` never return a conversion and
 `conversion` returns the one collapsed item.
 
-- `GET /v1/expenses?group_id&person_id&q&category&kind&date_from&date_to&include_deleted&cursor&limit`
-  → `{ expenses: [Expense], next_cursor }`. `person_id` = entries involving both me and them; a
+- Expense lists use cursors. `person_id` means entries involving both me and them; a
   conversion matches when the person is in any of its legs, not only the target leg the list
   collapses to. `q` matches description and notes (ILIKE).
-- `POST /v1/expenses` `ExpenseInput` → `Expense` (201).
-- `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (an update may carry
+- Creating and reading expenses use the documented schemas. An update may carry
   `expected_updated_at`, an RFC3339 timestamp: when set and different from the expense's current
   `updated_at`, the update answers 409 "this expense changed after you saved it" and writes
   nothing; only the editor's Undo sends it. `updated_at` and `updated_by` version the whole
@@ -875,16 +802,13 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   be restored: 422 naming that person).
   Restoring a recurring expense resumes its schedule from the first occurrence on or after
   the restore day, without the missed ones.
-- `POST /v1/expenses/preview?expense_id=<uuid>` `ExpenseInput` → `{ shares: [{ person_id, owed_minor }] }` or the
-  validation error. A preview runs the same checks as saving (including that every person exists,
+- Previewing an expense returns computed shares or the validation error. A preview runs the same checks as saving (including that every person exists,
   is not a deleted person being newly added, and is a current member for a group expense), and
   writes nothing. Without `expense_id` it previews a create; with `expense_id` the preview runs
   the update rules for that expense, so an expense being edited may keep a deleted person who is
   already on it and a payment or conversion leg is refused, exactly as `PUT` refuses them. The
   web and mobile editors (with `expense_id` when editing) and the MCP dry-run use it.
-- `GET /v1/expenses/{id}/history` → `{ activities: [Activity] }`.
-- `GET|POST /v1/expenses/{id}/comments` `{ body }`, `DELETE /v1/expenses/{id}/comments/{comment_id}`
-  (author only). Deleting a comment removes its text from the activity feed, expense history,
+- Deleting a comment is author-only and removes its text from the activity feed, expense history,
   agent views and pending notifications.
 - `PUT /v1/expenses/{id}/receipt` multipart field `file` (image/jpeg, png, webp, heic, pdf;
   max 10 MB) → the complete `Expense`, `repeat` and `let_people_claim_items` included;
@@ -895,8 +819,7 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   version, an opaque SHA256 digest of the stored file reference (a fresh reference per write), so
   a replaced receipt gets a new URL while an unchanged one keeps it; clients use it as given and
   the stored path is never exposed. Stored under `UPLOAD_DIR`.
-- `POST /v1/payments` `{ group_id?, from_person_id, to_person_id, currency, amount_minor, date,
-  notes? }` → `Expense` (kind `payment`). `PUT /v1/payments/{id}` same body.
+- Payments use the documented expense schema with kind `payment`.
 - Item claims (below).
 - `GET /v1/recurring` → `{ schedules: [{ id, frequency, next_date, template: Expense }] }`.
   `DELETE /v1/recurring/{id}` stops it and moves the template expense's `updated_at` and
@@ -1017,9 +940,8 @@ lines is read from its items. Rules:
 
 ### Currency conversion endpoints
 
-- `GET /v1/conversions/preview?group_id|person_id&currency=CAD` → `{ currency, rates_date,
-  rates: [{ currency, rate, date }], legs: [{ person, from: [Money], to: Money }] }`: what each
-  person's balance becomes, without writing. `rates` is the plan's rate table: one exact
+- Conversion preview shows what each person's balance becomes without writing. `rates` is the plan's
+  rate table: one exact
   decimal quote per converted currency into the target, each with the date of the table it came
   from; `rates_date` is the latest of those dates. `from` lists every balance
   before the conversion — their net in each converted currency, then their existing balance in
@@ -1036,10 +958,8 @@ lines is read from its items. Rules:
   conversion that needs only Frankfurter's quotes still succeeds. A balance read never fails
   because of either: the rows held in a currency without a rate lose their `converted` figure and
   every other row keeps theirs.
-- `POST /v1/conversions` `{ group_id? , person_id?, currency, date? }` (exactly one of group_id and
-  person_id) → `{ id, scope, group_id, currency, rates_date, rates: [{ currency, rate, date }],
-  created_by: Person, created_at, deleted_at, legs }` (201), where `rates` is the stored
-  conversion's rate table, as on the preview. Conversions recorded before 2026-12-13 have no
+- Creating a conversion requires exactly one of group_id and person_id. The stored conversion's
+  rates are its rate table, as on the preview. Conversions recorded before 2026-12-13 have no
   target-currency part in `from`, and their rates carry no date. Access follows recording a
   payment: a current
   group member, or one of the two people of a direct friendship. `date` (`YYYY-MM-DD`) is the
@@ -1049,9 +969,8 @@ lines is read from its items. Rules:
   `invalid_request`. Without `date` the rows carry the
   UTC date, which is what an agent's `convert_balances` gets. Clients show `created_at` in the
   viewer's time zone.
-- `GET /v1/conversions/{id}` → the same body. `DELETE /v1/conversions/{id}` soft deletes every
-  ledger leg (undo; 204) and records `conversion_deleted`. `POST /v1/conversions/{id}/restore`
-  brings them back, records `conversion_restored` and returns the conversion; restoring one that
+- Deleting a conversion soft deletes every ledger leg (undo) and records `conversion_deleted`.
+  Restoring brings them back and records `conversion_restored`; restoring one that
   is not deleted changes nothing and records nothing.
 - Lists that return expenses and payments (a group's or friend's expense list, `GET /v1/expenses`)
   show a conversion as one item, as described under Expenses. The export
@@ -1061,10 +980,6 @@ lines is read from its items. Rules:
 
 ### Activity
 
-`Activity`: `{ id, kind, actor: Person | null, via_agent, group_id, group_name, expense_id,
-payload: { expense_description, total_minor, currency, changed_fields, comment_body,
-subject_person: Person | null }, my_effect_minor,
-subject_expense: { currency, total_minor, kind }, created_at, read }`.
 `subject_expense` (kind "expense" or "payment") carries the subject expense's live values,
 read with `my_effect_minor` from its current payer and share rows, and only while the caller
 can still access that expense (the same membership/involvement rule as
@@ -1075,320 +990,123 @@ the live values when `subject_expense` is present, and from its payload `total_m
 `currency` as a neutral recorded total otherwise; a deleted expense or an item claim always
 uses the payload pair.
 
-- `GET /v1/activity?group_id&from_others&cursor&limit` → `{ activities: [Activity], next_cursor }`.
-  `from_others=true` leaves out activities whose actor is the caller. It does not change
-  `GET /v1/activity/unread-count`, which stays the count of all unread activities.
-- `GET /v1/activity/unread-count` → `{ count }`.
-- `POST /v1/activity/read` `{ activity_ids?: [] }` (omitted = all) → 204. At most 200
-  `activity_ids` per request.
+Activity listing supports `group_id`, `from_others`, cursor and limit filters. `from_others=true`
+leaves out activities whose actor is the caller. It does not change the unread count, which stays
+the count of all unread activities. Marking activities read may target at most 200 ids per request;
+when omitted, all are marked read.
 
 ### Push notifications
 
-A push notification is a short message about one or more activities, sent to a person's phones.
-Only the mobile app registers for pushes; web has none (see "Platform differences" in
-`mobile/README.md`). Every endpoint below needs a session: an OAuth access token gets 403
-`session_required`.
+Only mobile registers for pushes. On sign-out, it removes the device push token before logout.
+On account deletion, the API deletes push registrations in the deletion transaction, and the
+app then forgets its local record. See "Platform differences" in `mobile/README.md`. Every
+push and notification preferences endpoint requires a session.
 
-- `PUT /v1/me/push-devices` `{ token, platform }` → 204. `token` is an Expo push token
-  (`ExponentPushToken[…]` or `ExpoPushToken[…]`, at most 200 characters); `platform` is `ios` or
-  `android`. Anything else gets 422. The call is an upsert keyed by token: a token registered by
-  another person moves to the caller, because one phone belongs to whoever is signed in on it.
-- `DELETE /v1/me/push-devices?token=` → 204, also when the caller has no such token. The app calls
-  it before it signs out or deletes the account.
-- `GET /v1/me/notification-preferences` → `{ expenses, payments, comments }`, three booleans,
-  each true until the person turns it off.
-- `PATCH /v1/me/notification-preferences` `{ expenses?, payments?, comments? }` → the full
-  preferences.
+The dispatcher evaluates the recipient's preferences and the expense as they are at dispatch
+time. It runs every 5 seconds and decides each person's batch in a separate transaction under
+a per-person advisory lock, so concurrent API processes cannot split or repeat a batch and one
+person's failure does not stop dispatch for others.
 
-Deleting an account deletes its devices.
+Expo delivery uses `EXPO_PUSH_URL` (default `https://exp.host/--/api/v2/push/send`).
+`PUSH_NOTIFICATIONS=off` stops the dispatcher and leaves rows pending. Self-hosted servers send
+to the same Expo project as the official server because Expo holds the app's APNs key.
 
-**Which activities push.** When an activity is recorded, each recipient except the actor gets a
-pending push (`activity_recipients.push_state = 'pending'`); rows recorded before this feature
-have `'none'` and never push. A dispatcher decides each pending row when it sends, with the
-recipient's preferences and the expense as it is at that moment. "Involved" means the recipient
-is a payer or has a share row on the expense; "my effect" is paid − owed on that expense, in the
-expense's currency.
-
-| Kind | Pushes to | Preference |
-| --- | --- | --- |
-| `expense_created` | involved recipients | `expenses` |
-| `expense_updated` | involved recipients, only when `changed_fields` has `amount`, `currency`, `payers` or `split` | `expenses` |
-| `expense_deleted` | recipients who were involved | `expenses` |
-| `member_added` | the added person only (`subject_person_id`) | `expenses` |
-| `payment_recorded` | the payment's payer and receiver | `payments` |
-| `reminder_sent` | the reminded person | `payments` |
-| `comment_added` | involved recipients | `comments` |
-
-A `comment_added` row whose recipient blocked the actor is skipped as well. Every other kind, and
-every row that fails its condition, whose preference is off, or that the
-recipient already read in the feed before it was sent, becomes `'skipped'`. A person removed from an expense by an edit is not involved afterwards, so the edit
-stays in their feed only.
-
-**Batching.** The dispatcher runs every 5 seconds. It sends a person's pending rows when the
-newest is at least 20 seconds old or the oldest at least 2 minutes old, so a burst of entries
-becomes one push. Each person is decided in a transaction of their own, under a per-person
-advisory lock, so two API processes never split or repeat one person's batch; that transaction
-marks each row `'sent'` or `'skipped'`. A row that cannot be read is skipped, and one person's
-failure does not stop the others. A push that the provider refuses is not retried, and a failed
-request does not stop the requests after it.
-
-**Text.** Amounts are `money.FormatDecimal` and the ISO code, such as `24.50 USD`. `<actor>` is
-the actor's current name, followed by ` (via agent)` when the activity has `via_agent`. Effects:
-"you owe X" when my effect is negative, "you get back X" when positive, capitalised when it
-starts a sentence. With a zero effect the effect sentence is dropped: `Alex added Dinner.`,
-`Alex changed Dinner.` A cut comment keeps its first 119 characters (runes) and adds "…", so
-it is 120 in all.
-
-| Kind | Title | Body |
-| --- | --- | --- |
-| `expense_created` | group name, or "ChipIn" without a group | `<actor> added <description>. <Effect>.` |
-| `expense_updated` | same | `<actor> changed <description>. Now <effect>.` (`Now` omitted with no effect) |
-| `expense_deleted` | same | `<actor> deleted <description> (<total>).` |
-| `member_added` | group name | `<actor> added you to <group>.` |
-| `payment_recorded` to the receiver | same | `<payer> paid you <total>.` |
-| `payment_recorded` to the payer | same | `<actor> recorded your <total> payment to <receiver>.` |
-| `reminder_sent` | "ChipIn" | `<actor> reminded you to settle up.` |
-| `comment_added` | description | `<actor>: <comment, cut to 120 characters with "…">` |
-
-When the actor is the payer, the payer gets no push, because the actor never does. When two or
-more rows push together, one push goes out instead: title "ChipIn", body "`<n>` updates from
-`<first actor>`" when one actor made them all, else "`<n>` updates from `<first actor>` and
-`<k>` others" ("and 1 other" when `k` is 1). Every push carries `badge`, the recipient's unread count after the batch, and
-`data.path`, the app route to open: `/expense/<expense_id>` for expense, payment and comment kinds,
-`/group/<group_id>` for `member_added`, `/friend/<actor_id>` for `reminder_sent`, `/activity` for
-a combined push.
-
-**Delivery.** The server posts to Expo's push service (`EXPO_PUSH_URL`, default
-`https://exp.host/--/api/v2/push/send`), at most 100 messages a request, each with
-`sound: "default"` so iOS does not deliver it silently and `channelId: "default"`, the Android
-channel the app creates, with
-`Authorization: Bearer <EXPO_ACCESS_TOKEN>` when that is set. A ticket with the error
-`DeviceNotRegistered` deletes that token. `PUSH_NOTIFICATIONS=off` stops the dispatcher; pending
-rows then stay pending and are skipped as stale (older than 1 hour) when it starts again. A
-self-hosted server sends to the same Expo project as the official one, since Expo holds the
-app's APNs key.
+Tests: `api/internal/domain/push/models_test.go`,
+`api/internal/repository/push/impl_integration_test.go`,
+`api/internal/service/push/impl_test.go`, `api/internal/gateway/expopush/impl_test.go`,
+`api/internal/transport/httpapi/push/routes_test.go`.
 
 ### Import and export
 
-- `GET /v1/export/expenses.csv?group_id` → CSV with header
-  `Date,Description,Category,Cost,Currency,<Person name>...` where each person column is that
-  person's net effect (paid − owed) as a decimal. Same layout as the Splitwise export so it
-  imports elsewhere. A person column whose name is already taken gets ' (2)', ' (3)' and so
-  on; a real name always keeps its own column, so the numbers can skip.
-- `POST /v1/groups/{id}/import/preview` multipart `file` (a Splitwise CSV export) →
-  `{ people_columns: [string], row_count, payment_count, currencies: [string],
-  suggested_mapping: [{ column, person_id | null }],
-  sample_rows: [{ date, description, category, cost, currency, is_payment, paid_by_columns }] }`.
-  `sample_rows` holds the first three rows; `paid_by_columns` names the CSV person columns with a
-  positive net in each row, or every column when every net is zero, so clients resolve the payer
-  through the current mapping. Rows with an
-  empty date (the trailing "Total balance" line) are skipped.
-- `POST /v1/groups/{id}/import` multipart `file` + `mapping` JSON
-  `[{ column, person_id } | { column, create_placeholder_name }]` → `{ imported_count }`.
-  Reconstruction per row with cost C and nets n_i: category `Payment` → a payment from the
-  positive to the negative person. Otherwise payers are the people with n_i > 0, each paying
-  `Allocate(C, n_i)`, and every person's `owed = paid − n_i` (exact split). When every n_i is
-  0 (each person paid their own share), every person with a value in the row is both payer and
-  participant, each paying and owing `Allocate(C, equal)`, so balances are unchanged. The API
-  validates every row first. The new placeholders and group memberships, all rows, and the
-  activities commit in one transaction, including one `expense_created` activity summarising the
-  import. If validation fails, the API returns the headline in `detail` and the recovery in
-  `recovery`: a row problem reads "Row <n>: ..." (n is the file's physical line, blank lines
-  included) with recovery "Fix the file and choose it again. Nothing was imported.", and a mapping
-  problem (including a mapped person who stops being a current member before the import commits)
-  with recovery "Review the mapping and try again. Nothing was imported." No rows, placeholders or
-  memberships were imported in either case.
+Preview samples the first three rows. When every net in a row is zero, the preview lists
+every person column as a payer so clients can resolve the payers through the current mapping.
+
+For an imported expense with multiple positive nets, allocate the cost among those payers
+in proportion to their nets. Each person's exact owed amount is their paid amount minus
+their net.
+
+Tests: `api/internal/domain/splitwisecsv`, `api/internal/service/csvexchange`,
+`api/internal/transport/httpapi/csvexchange/errors_test.go`.
 
 ## Agent authorization (OAuth 2.1)
 
-Agents (MCP clients, scripts, CLIs) authenticate with OAuth 2.1 access tokens. The API is the
-authorization server and the resource server; there are no API keys. People approve an agent in
-a signed-in ChipIn client: the web app shows the consent page, and both the web app and the mobile
-app approve device codes. Browser and mobile sessions (`chs_…`) are unchanged and are not OAuth
-tokens.
+The API is both the authorization server and the resource server. Browser consent is on web.
+Device approval is on web and mobile.
 
 ### Tokens and identifiers
 
-| Thing | Format | Lifetime |
-| --- | --- | --- |
-| Registered client id | `cic_` + 32 random base62 chars | until the server deletes it |
-| Metadata document client id | the `https://` URL of the document | cached, see below |
-| Authorization code | 43 random base64url chars | 10 minutes, single use |
-| Device code / user code | 43 random base64url chars / `XXXX-XXXX` from `BCDFGHJKLMNPQRSTVWXZ` | 10 minutes |
-| Access token | `cia_` + 43 random base64url chars | 1 hour (`OAUTH_ACCESS_TOKEN_TTL`) |
-| Refresh token | `cir_` + 43 random base64url chars | 90 days from its issue, sliding with each rotation (`OAUTH_REFRESH_TOKEN_TTL`) |
+The server stores only SHA-256 hashes of codes and tokens. Each approval creates a separate
+grant for the person, client and scope set. Two machines approving the same client have
+independent grants.
 
-The server stores only SHA-256 hashes of codes and tokens. A **grant** is one approval: one person,
-one client, a scope set, and the family of tokens issued from it. Each approval creates a new grant,
-so two machines running the same client are two grants. Revoking a grant ends every token in it at
-once.
+Authorization codes expire after 10 minutes. Set `OAUTH_ACCESS_TOKEN_TTL` to override the
+access token lifetime.
 
-Scopes are `api.read` and `api.write`; a request without `scope` gets both. `GET`/`HEAD` REST calls
-and MCP read tools need `api.read`; every other REST call and the MCP write tools need `api.write`.
-A token without the scope gets 403 `insufficient_scope` with
-`WWW-Authenticate: Bearer error="insufficient_scope", scope="<needed>"` (an MCP tool returns a tool
-error that names the scope instead).
+REST `HEAD` requires `api.read` like `GET`.
 
-The audience is the server's public origin. `resource` (RFC 8707) is optional on authorize, token
-and device requests; when present it must be `<origin>`, `<origin>/` or `<origin>/mcp`, otherwise
-`invalid_target`. One token works for both REST and MCP.
+The optional `resource` is accepted as the public origin, that origin with a trailing slash,
+or that origin with `/mcp`. The same token works for REST and MCP.
 
 ### Discovery
 
-- `GET /.well-known/oauth-protected-resource` → `{ resource: "<origin>", authorization_servers:
-  ["<origin>"], scopes_supported, bearer_methods_supported: ["header"], resource_name: "ChipIn" }`.
-- `GET /.well-known/oauth-protected-resource/mcp` → the same with `resource: "<origin>/mcp"`.
-- `GET /.well-known/oauth-authorization-server` (RFC 8414) → `issuer`, `authorization_endpoint`
-  (`/oauth2/authorize`), `token_endpoint` (`/oauth2/token`), `registration_endpoint`
-  (`/oauth2/register`), `device_authorization_endpoint` (`/oauth2/device_authorization`),
-  `revocation_endpoint` (`/oauth2/revoke`), `response_types_supported: ["code"]`,
-  `grant_types_supported: ["authorization_code", "refresh_token",
-  "urn:ietf:params:oauth:grant-type:device_code"]`, `code_challenge_methods_supported: ["S256"]`,
-  `token_endpoint_auth_methods_supported: ["none"]`, `scopes_supported`,
-  `client_id_metadata_document_supported: true`.
-- Every 401 from the REST API carries `WWW-Authenticate: Bearer
-  resource_metadata="<origin>/.well-known/oauth-protected-resource"`; a 401 from `/mcp` points at
-  `.../oauth-protected-resource/mcp`.
-- `GET /auth.md` is the prose guide agents read: it follows the auth.md document format, points at
-  the metadata above, and describes registration, the browser flow and the device flow.
-
-All of these, `/oauth2/*` and `/mcp` are served on the public origin, the same one the web app uses.
+Discovery, `/auth.md`, `/oauth2/*` and `/mcp` use the web app's public origin. Discovery
+advertises the `Authorization` header as the supported way to send a bearer token.
 
 ### Clients
 
-Every client is public (no secret, `token_endpoint_auth_method: "none"`) and must use PKCE S256 for
-the code flow. A client identifies itself in one of two ways:
+Each redirect URI for dynamic registration is limited to 2048 characters.
+Client ID Metadata Document fetches time out after 5 seconds.
 
-- **Dynamic registration** (RFC 7591): `POST /oauth2/register` with JSON `{ client_name,
-  redirect_uris?, grant_types?, token_endpoint_auth_method?, client_uri?, logo_uri?, software_id?,
-  software_version? }` → 201 with `client_id`, `client_id_issued_at` and the stored metadata.
-  `grant_types` defaults to `["authorization_code", "refresh_token"]` and may also hold the device
-  grant; `authorization_code` needs at least one redirect URI. `client_name` is required, at most
-  100 characters; at most 10 redirect URIs of at most 2048 characters. A secret-based auth method
-  gets 400 `invalid_client_metadata`; a bad redirect URI gets 400 `invalid_redirect_uri`.
-- **Client ID Metadata Document**: the `client_id` is an `https://` URL with a path. The server
-  fetches it (5-second timeout, at most 5 KB, no redirects to another host), and the JSON must have
-  `client_id` equal to that URL, `client_name`, `redirect_uris`, and no secret-based auth method.
-  The document is cached for its `Cache-Control` max-age, between 5 minutes and 24 hours. The fetch
-  refuses hosts that resolve to loopback, private, link-local or unspecified addresses; outside
-  `APP_ENV=production` it also accepts `http://` on loopback so tests can serve a document.
-
-Redirect URIs: `https://` URIs match exactly. `http://localhost`, `http://127.0.0.1` and
-`http://[::1]` match with any port (RFC 8252). A private-use scheme (for example `cursor://…`)
-matches exactly; `javascript`, `data`, `file`, `vbscript`, `blob` and `about` are refused. Any other
-`http://` URI is refused.
-
-The consent page names the client by `client_name` and the host of its metadata URL, or for a
-registered client the host of its first redirect URI, with "Not verified by ChipIn" under it.
+The consent page displays the client name and the host of its metadata URL, or the host
+of the first redirect URI for a registered client, above "Not verified by ChipIn".
 
 ### Authorization code flow
 
-1. `GET /oauth2/authorize?response_type=code&client_id&redirect_uri&code_challenge
-   &code_challenge_method=S256&state?&scope?&resource?`. An unknown client or a redirect URI that
-   does not match is never redirected to: the browser goes to `<web>/authorize?error=<code>`, which
-   explains it. Every other problem (missing PKCE, bad scope, bad resource, unsupported
-   response type) redirects to the redirect URI with `error` and `state`. A valid request is stored
-   for 10 minutes and the browser goes to `<web>/authorize?request=<id>`.
-2. The web consent page needs a signed-in browser session; a signed-out visitor signs in and comes
-   back. It loads `GET /v1/oauth/authorization-requests/{id}` → `{ client: OAuthClient, scopes,
-   expires_at }` (404 `authorization_request_not_found` once used or expired) and posts
-   `POST /v1/oauth/authorization-requests/{id}/decision { approve: boolean }` → `{ redirect_to }`:
-   with `code` and `state` on approve, with `error=access_denied` and `state` on deny. The page then
-   navigates to `redirect_to`.
-3. `POST /oauth2/token` (form) `grant_type=authorization_code&code&redirect_uri&client_id
-   &code_verifier` → `{ access_token, token_type: "Bearer", expires_in, refresh_token, scope }`.
-   A code used twice fails with `invalid_grant` and revokes the grant it produced.
+An unknown client or mismatched redirect URI sends the browser to ChipIn's consent page
+with an error, without redirecting it to the supplied URI. Other authorization errors
+redirect to the validated URI with the error and state.
+
+The consent page resumes after browser sign-in. A used or expired authorization request
+returns 404 `authorization_request_not_found`. After the decision, the page navigates to
+the returned redirect.
 
 ### Device flow (RFC 8628)
 
-1. `POST /oauth2/device_authorization` (form) `client_id&scope?&resource?` → `{ device_code,
-   user_code, verification_uri: "<web>/device", verification_uri_complete:
-   "<web>/device?user_code=…", expires_in: 600, interval: 5 }`. The client must be allowed the
-   device grant (a metadata document client always is).
-2. The person enters the code in the web app (`/device`) or the mobile app (Settings → Agents →
-   **Approve a device**). Both use `GET /v1/oauth/device-requests/{user_code}` → `{ user_code,
-   client: OAuthClient, scopes, expires_at }` and `POST /v1/oauth/device-requests/{user_code}/decision
-   { approve: boolean }` → 204. The code is matched case-insensitively with spaces and dashes
-   ignored; an unknown, used or expired code gets 404 `device_request_not_found`.
-3. The client polls `POST /oauth2/token` `grant_type=urn:ietf:params:oauth:grant-type:device_code
-   &device_code&client_id` and gets `authorization_pending`, `slow_down` (polling faster than the
-   interval; the interval grows by 5 seconds), `access_denied`, `expired_token`, or the tokens.
+Metadata document clients can always use the device grant. In the mobile app, device
+approval is under Settings → Agents → **Approve a device**. An unknown, used or expired
+user code returns 404 `device_request_not_found`. A `slow_down` response increases the
+poll interval by 5 seconds. An expired device code returns `expired_token`.
 
 ### Refresh and revocation
 
-- `grant_type=refresh_token&refresh_token&client_id&scope?` rotates: the old refresh token stops
-  working and a new pair is returned. `scope` may narrow, never widen. Presenting a refresh token
-  that was already rotated revokes the whole grant (`invalid_grant`).
-- `POST /oauth2/revoke` (RFC 7009, form `token&token_type_hint?&client_id`) revokes the grant the
-  token belongs to and always answers 200.
+Refresh tokens expire 90 days from issue by default (`OAUTH_REFRESH_TOKEN_TTL`).
+Rotation starts that lifetime again.
 
 ### Connections
 
-`OAuthClient`: `{ id, name, uri (nullable), logo_uri (nullable), kind: "registered" |
-"metadata_document", verified_host (nullable) }`.
+Connections appear newest first, and `last_used_at` updates at most once a minute.
+All connection and consent routes require a browser or mobile session.
 
-- `GET /v1/oauth/connections` → `[{ id, client: OAuthClient, scopes, created_at, last_used_at }]`,
-  one per active grant, newest first. `last_used_at` is updated at most once a minute.
-- `DELETE /v1/oauth/connections/{id}` → 204: revokes the grant; its tokens get 401 at once.
+OAuth protocol errors use the RFC 6749 JSON format. Account deletion deletes grants and
+tokens, and App Review reset deletes the review person's grants.
 
-Every `/v1/oauth/*` route needs a browser or mobile session: an OAuth access token gets 403
-`session_required`, so an agent can never approve another agent or list connections. Errors on
-`/oauth2/*` use the RFC 6749 JSON shape `{ error, error_description }`; `/v1/oauth/*` uses the
-API's normal error shape.
-
-A request authenticated with an OAuth access token is an agent request: its activities have
-`via_agent: true`. Deleting an account deletes its grants and tokens; the App Review reset deletes
-the review person's grants.
+Tests: `api/internal/domain/oauth`, `api/internal/gateway/clientdocument`,
+`api/internal/service/oauth/impl_test.go`, `api/internal/transport/httpapi/oauth`.
 
 ## MCP (`/mcp`)
 
-Served by the API with the official Go SDK (`github.com/modelcontextprotocol/go-sdk`),
-Streamable HTTP, authenticated with an OAuth access token (`Authorization: Bearer cia_…`, see
-"Agent authorization (OAuth 2.1)"). A request without a valid token gets 401 with
-`WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource/mcp"`,
-so a standard MCP client discovers the server, registers and signs the person in by itself.
+MCP uses Streamable HTTP. A known co-member remains resolvable by ID after the friendship
+ends. If an explicit participant list omits a split method, the expense splits equally.
+When a group expense specifies a method and omits participants, `exact`, `percent` and
+`adjustment` still require a value for every live participant.
 
-Tools call the same services as REST. Amounts are decimal strings. People, groups and categories
-accept an id or a name; a name resolves only on a unique case-insensitive match, an ambiguous name
-fails listing the candidates, and a missing name fails listing the closest matches. `me` means the
-caller. A person name resolves against the same set as `GET /v1/people` (no 20-row cap), and
-an id also resolves to a deleted friend, so a payment still reaches them and a co-member
-stays resolvable after the friendship is removed. `create_group` with `default_currency`
-omitted uses the caller's own default currency (REST `POST /v1/groups` still requires the
-field). `get_group_balances`' sentence writes each debt as "<from> owes <to>
-<amount> <currency>". An unexpected service or database failure answers the tool with the
-generic text `internal error` and is logged server-side with the underlying cause; a bad
-argument or a domain rule keeps its own message, except exchange rates being unavailable,
-which answers "Exchange rates are unavailable right now. Try again later." (the cause is
-logged, never shown).
+Only group expenses can leave lines unclaimed. For a non-repeating group receipt, leave lines
+unclaimed when you cannot tell who ordered them. An update with `leave_unclaimed` applies it
+to the replacement lines. Each resolved line claim is its own change and records its own
+activity. Tool results include a human-readable sentence and structured JSON.
 
-`whoami`, `list_groups`, `get_group`, `create_group`, `add_group_member`, `list_friends`,
-`add_friend`, `get_balances`, `explain_balance` (friend), `get_group_balances`,
-`list_expenses` (filters as REST), `get_expense`, `add_expense`, `update_expense`,
-`delete_expense`, `restore_expense`, `claim_items`, `unclaim_items`, `record_payment`, `settle_up_suggestions`,
-`convert_balances` (group or person, target currency), `add_comment`, `list_activity`,
-`list_categories`.
+Read tools require `api.read`. This includes `explain_balance` and
+`settle_up_suggestions`. Write tools require `api.write`, including `add_expense` in
+dry-run mode and `convert_balances`.
 
-`add_expense` defaults: payer `me` paying the full amount. For a group expense naming neither
-participants nor method, the group's default split over its live members (method and weights:
-`equal`, or `shares` with each live member's default weight when any live member has one, a live
-member with no weight taking the smallest live weight). For a group expense naming `shares` but
-no participants, the live members with the group weights (weight 1 each when the group has none).
-For a group expense naming another method but no participants, the live members with that method;
-`exact`, `percent` and `adjustment` need a value for every participant. An explicit participants
-list without a method splits equally. For a direct expense, me + the named friends with method
-`equal`. Currency = group default (else my default), date today, category guessed. A line that
-names nobody is shared by every participant, unless `leave_unclaimed: true`, which leaves such
-lines unclaimed so the group's members claim them (group expenses only; a receipt-reading agent
-uses it when it does not know who ordered what).
-`get_expense` lists each line with its people or "unclaimed". `claim_items` and `unclaim_items`
-take an expense id, `items` (line ids or exact line names; a name must match one line of that
-expense) and `person` (default `me`), and apply the claim rules above. Every reference is resolved
-first, so one bad reference changes nothing; then each line is its own claim change with its own
-activity. `update_expense` takes `leave_unclaimed` too, for the replacement lines it sends. Changing its currency keeps every written amount (total, extras, payers, items and exact/adjustment participant values) in the new currency, and refuses an amount that does not fit the new currency's decimals unless that amount is passed explicitly. With one payer, that payer follows a new amount or currency. `dry_run: true` returns the computed shares without saving. Every tool result is a short human-readable sentence plus structured JSON content.
-
-Read tools (need `api.read`): `whoami`, `list_*`, `get_*`, `explain_balance`,
-`settle_up_suggestions`. Every other tool writes and needs `api.write`, including `add_expense` with
-`dry_run` and `convert_balances`.
-
-Write tools mark their activities `via_agent`.
+Tests: `api/internal/transport/mcp`.
