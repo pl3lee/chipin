@@ -552,10 +552,10 @@ provider: `auth_providers` never names it.
   second call: the first completion's timestamp is kept, so the flag cannot flip back. A session
   or an OAuth access token may call it, like `PATCH /v1/me`; a deleted or unknown person gets 401
   `invalid_session`.
-- Account deletion behaves as described under Deleted persons. It requires a browser session; an OAuth access token gets 403
-  `session_required`, and any body without `confirm: "DELETE"` gets 422 `invalid_confirm`. The web
-  app clears its session cookie and the mobile app clears its stored token after the 204. There is
-  no rate limit.
+- Account deletion behaves as described under Deleted persons. It requires a signed-in user
+  session on web or mobile. An OAuth access token gets 403 `session_required`. Any body without
+  `confirm: "DELETE"` gets 422 `invalid_confirm`. The web app clears its session cookie and
+  the mobile app clears its stored token after the 204. There is no rate limit.
 
 ### Sign-in methods
 
@@ -997,9 +997,10 @@ when omitted, all are marked read.
 
 ### Push notifications
 
-Only mobile registers for pushes. It removes its token before signing out or deleting the
-account. See "Platform differences" in `mobile/README.md`. Every push and notification
-preferences endpoint requires a session.
+Only mobile registers for pushes. On sign-out, it removes the device push token before logout.
+On account deletion, the API deletes push registrations in the deletion transaction, and the
+app then forgets its local record. See "Platform differences" in `mobile/README.md`. Every
+push and notification preferences endpoint requires a session.
 
 The dispatcher evaluates the recipient's preferences and the expense as they are at dispatch
 time. It runs every 5 seconds and decides each person's batch in a separate transaction under
@@ -1099,9 +1100,10 @@ ends. If an explicit participant list omits a split method, the expense splits e
 When a group expense specifies a method and omits participants, `exact`, `percent` and
 `adjustment` still require a value for every live participant.
 
-Only group expenses can leave lines unclaimed. An update with `leave_unclaimed` applies
-it to the replacement lines. Each resolved line claim is its own change and records its
-own activity. Tool results include a human-readable sentence and structured JSON.
+Only group expenses can leave lines unclaimed. For a non-repeating group receipt, leave lines
+unclaimed when you cannot tell who ordered them. An update with `leave_unclaimed` applies it
+to the replacement lines. Each resolved line claim is its own change and records its own
+activity. Tool results include a human-readable sentence and structured JSON.
 
 Read tools require `api.read`. This includes `explain_balance` and
 `settle_up_suggestions`. Write tools require `api.write`, including `add_expense` in
