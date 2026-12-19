@@ -12,3 +12,7 @@
 - Prefer table-driven tests where they fit.
 - Keep database-backed integration tests beside the packages they test.
 - Call `t.Parallel()` in integration tests that own their dependencies.
+- Wrap with %w only the error a caller should match; format adapter causes with %v.
+- Service and port methods take and return domain types.
+- In API tests, decode the body and compare the whole body with cmp.Diff; use the mockery mocks for dependencies.
+- Add each new package with interfaces to .mockery.yaml and run make mocks.

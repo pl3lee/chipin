@@ -35,7 +35,7 @@ func Parse(r io.Reader) (File, error) {
 	if err != nil {
 		var parseErr *csv.ParseError
 		if errors.As(err, &parseErr) {
-			return File{}, fmt.Errorf("Row %d: %w: %w", parseErr.StartLine, parseErr.Err, ErrInvalidHeader)
+			return File{}, fmt.Errorf("Row %d: %s: %w", parseErr.StartLine, parseErr.Err, ErrInvalidHeader)
 		}
 		return File{}, fmt.Errorf("Row 1: missing header: %w", ErrInvalidHeader)
 	}
@@ -56,7 +56,7 @@ func Parse(r io.Reader) (File, error) {
 			if !errors.As(err, &parseErr) {
 				return File{}, fmt.Errorf("read export: %w", err)
 			}
-			return File{}, fmt.Errorf("Row %d: %w: %w", parseErr.StartLine, parseErr.Err, ErrInvalidRow)
+			return File{}, fmt.Errorf("Row %d: %s: %w", parseErr.StartLine, parseErr.Err, ErrInvalidRow)
 		}
 		if isBlankRecord(record) {
 			continue

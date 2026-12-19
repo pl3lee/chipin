@@ -8,6 +8,8 @@ linters:
     - tagliatelle
     - forbidigo
   settings:
+    errorlint:
+      errorf: false
     depguard:
       rules:
         domain:
@@ -22,8 +24,6 @@ linters:
               desc: domain must not depend on gateway
             - pkg: github.com/pl3lee/chipin/api/internal/transport
               desc: domain must not depend on transport
-            - pkg: github.com/pl3lee/chipin/api/internal/repository/db/sqlc
-              desc: domain must not depend on sqlc
         service:
           files:
             - "**/internal/service/**/*.go"
@@ -32,14 +32,30 @@ linters:
               desc: service must not depend on transport
             - pkg: github.com/pl3lee/chipin/api/internal/repository/db/sqlc
               desc: service must not depend on sqlc
+        service-production:
+          files:
+            - "**/internal/service/**/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/pl3lee/chipin/api/internal/repository
+              desc: service must not depend on repository
+        repository:
+          files:
+            - "**/internal/repository/**/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/pl3lee/chipin/api/internal/service
+              desc: repository must not depend on service
+            - pkg: github.com/pl3lee/chipin/api/internal/transport
+              desc: repository must not depend on transport
+            - pkg: github.com/pl3lee/chipin/api/internal/gateway
+              desc: repository must not depend on gateway
         transport:
           files:
             - "**/internal/transport/**/*.go"
           deny:
             - pkg: github.com/pl3lee/chipin/api/internal/repository
               desc: transport must not depend on repository
-            - pkg: github.com/pl3lee/chipin/api/internal/repository/db/sqlc
-              desc: transport must not depend on sqlc
         gateway:
           files:
             - "**/internal/gateway/**/*.go"
@@ -56,10 +72,14 @@ linters:
       forbid:
         - pattern: reflect\.DeepEqual
           msg: use go-cmp instead
-        - pattern: github\.com/stretchr/testify
-          msg: use go-cmp instead
+        - pattern: ^uuid\.(New|NewString|NewRandom)$
+          msg: row IDs use uuid.NewV7
   exclusions:
     rules:
+      - path: _test\.go$
+        text: row IDs use uuid\.NewV7
+        linters:
+          - forbidigo
       - path: internal/(domain|gateway|repository|service)/.*\.go$
         linters:
           - tagliatelle

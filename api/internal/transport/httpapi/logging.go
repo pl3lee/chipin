@@ -20,7 +20,7 @@ func requestIDMiddleware(next http.Handler) http.Handler {
 			} else {
 				generated, err := uuid.NewV7()
 				if err != nil {
-					id = uuid.NewString()
+					id = uuid.NewString() //nolint:forbidigo // not a row ID
 				} else {
 					id = generated.String()
 				}

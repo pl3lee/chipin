@@ -41,7 +41,7 @@ func (l *SendLimitRepositoryImpl) Allow(ctx context.Context, normalizedAddress s
 	digest := sha256.Sum256([]byte(normalizedAddress))
 	addressKey := "email-send-limit:address:" + hex.EncodeToString(digest[:])
 	now := l.now().UnixMilli()
-	member := uuid.NewString()
+	member := uuid.NewString() //nolint:forbidigo // not a row ID
 	result, err := limitScript.Run(ctx, l.redis, []string{addressKey, "email-send-limit:global"}, now, member).Int()
 	if err != nil {
 		return signincode.LimitRefused, fmt.Errorf("reserve email send limit: %w", err)

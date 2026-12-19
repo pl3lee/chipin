@@ -336,7 +336,7 @@ func (s *ExchangeServiceImpl) mappedPerson(
 	case placeholderName != "":
 		name, err := domainperson.NormalizeName(placeholderName)
 		if err != nil {
-			return domainuser.User{}, fmt.Errorf("%w: placeholder in column %q: %w", ErrInvalidMapping, entry.Column, err)
+			return domainuser.User{}, fmt.Errorf("%w: placeholder in column %q: %v", ErrInvalidMapping, entry.Column, err)
 		}
 		id, err := s.newID()
 		if err != nil {

@@ -53,7 +53,7 @@ func (s *ReceiptStoreImpl) Save(ctx context.Context, input SaveInput) (Saved, er
 	if err := os.MkdirAll(s.dir, 0o750); err != nil {
 		return Saved{}, fmt.Errorf("create upload dir: %w", err)
 	}
-	name := input.ExpenseID.String() + "-" + uuid.NewString() + extension
+	name := input.ExpenseID.String() + "-" + uuid.NewString() + extension //nolint:forbidigo // not a row ID
 	if err := os.WriteFile(s.path(name), input.Data, 0o640); err != nil {
 		return Saved{}, fmt.Errorf("write receipt: %w", err)
 	}

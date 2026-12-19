@@ -178,7 +178,7 @@ func (g *FXGatewayImpl) storeRates(ctx context.Context, key string, rates domain
 func (g *FXGatewayImpl) fetchPrimary(ctx context.Context, base money.Currency) (sourceRates, error) {
 	response, err := g.get(ctx, g.baseURL+"/v1/latest?base="+url.QueryEscape(base.String()))
 	if err != nil {
-		return sourceRates{}, fmt.Errorf("fetch fx rates: %w: %w", domainfx.ErrRatesUnavailable, err)
+		return sourceRates{}, fmt.Errorf("fetch fx rates: %w: %v", domainfx.ErrRatesUnavailable, err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode == http.StatusNotFound {
@@ -191,7 +191,7 @@ func (g *FXGatewayImpl) fetchPrimary(ctx context.Context, base money.Currency) (
 	var body latestResponse
 	decoder := json.NewDecoder(io.LimitReader(response.Body, maxResponseBytes))
 	if err := decoder.Decode(&body); err != nil {
-		return sourceRates{}, fmt.Errorf("decode fx rates: %w: %w", domainfx.ErrRatesUnavailable, err)
+		return sourceRates{}, fmt.Errorf("decode fx rates: %w: %v", domainfx.ErrRatesUnavailable, err)
 	}
 	quotes := make(map[money.Currency]string, len(body.Rates))
 	for code, quote := range body.Rates {
@@ -199,7 +199,7 @@ func (g *FXGatewayImpl) fetchPrimary(ctx context.Context, base money.Currency) (
 	}
 	rates, err := domainfx.NewRates(base, body.Date, quotes)
 	if err != nil {
-		return sourceRates{}, fmt.Errorf("validate fx rates: %w: %w", domainfx.ErrRatesUnavailable, err)
+		return sourceRates{}, fmt.Errorf("validate fx rates: %w: %v", domainfx.ErrRatesUnavailable, err)
 	}
 
 	return sourceRates{rates: rates, found: true}, nil
@@ -219,7 +219,7 @@ func (g *FXGatewayImpl) fetchFallback(ctx context.Context, base money.Currency) 
 		return published, nil
 	}
 
-	return sourceRates{}, fmt.Errorf("fetch fallback fx rates: %w: %w", domainfx.ErrRatesUnavailable, failure)
+	return sourceRates{}, fmt.Errorf("fetch fallback fx rates: %w: %v", domainfx.ErrRatesUnavailable, failure)
 }
 
 func (g *FXGatewayImpl) fetchFallbackURL(ctx context.Context, baseURL string, base money.Currency) (sourceRates, error) {
