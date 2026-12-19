@@ -44,7 +44,7 @@ func TestErrorModelShape(t *testing.T) {
 func TestHumaErrorFactoryUsesKeyedErrorModel(t *testing.T) {
 	t.Parallel()
 
-	err := huma.Error500InternalServerError("database exploded", errors.New("connection refused"))
+	err := huma.Error500InternalServerError("Internal Server Error")
 	body, marshalErr := json.Marshal(err)
 	require.NoError(t, marshalErr)
 

@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	domaingroup "github.com/pl3lee/chipin/api/internal/domain/group"
@@ -168,4 +169,10 @@ type CompleteOnboardingInput struct {
 
 type CompleteOnboardingOutput struct {
 	User domainuser.User
+}
+
+// ReviewAttemptLimiter reserves failed review sign-in attempts.
+type ReviewAttemptLimiter interface {
+	Reserve(ctx context.Context, key string, limit int64, window time.Duration) (bool, error)
+	Release(ctx context.Context, key string) error
 }
