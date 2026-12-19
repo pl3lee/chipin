@@ -1,14 +1,14 @@
 appId: app.chipin.mobile
 ---
 - waitForAnimationToEnd
-- tapOn: "([\\uE000-\\uF8FF], ${TAB}(, .*)?|${TAB}, tab.*)"
+- tapOn: "([\\uE000-\\uF8FF], ${TAB}(, .*)?|${TAB}, tab.*|(.*, )?${TAB}(, .*)?)"
 - waitForAnimationToEnd
 - runFlow:
     when:
       platform: Android
       notVisible: "${MARKER}"
     commands:
-      - tapOn: "([\\uE000-\\uF8FF], ${TAB}(, .*)?|${TAB}, tab.*)"
+      - tapOn: "([\\uE000-\\uF8FF], ${TAB}(, .*)?|${TAB}, tab.*|(.*, )?${TAB}(, .*)?)"
 - extendedWaitUntil:
     visible: "${MARKER}"
     timeout: 45000
