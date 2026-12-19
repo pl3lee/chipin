@@ -699,8 +699,7 @@ A report tells the server's operator about content or a person that breaks the t
 stored for the operator, who handles them by hand (`deploy/README.md`, "Reports"); nobody else
 sees them, and the reported person is never told.
 
-- `POST /v1/reports` `{ kind, target_id, reason, details? }` → 201 `{ id, created_at }`.
-  - `kind`: `comment` (a live comment on an expense the caller can see), `expense` (an expense or
+- Report kinds: `comment` (a live comment on an expense the caller can see), `expense` (an expense or
     payment the caller can see, deleted ones included: its description, notes, item names and
     receipt), `person` (a person the caller knows: a friend or a current co-member, whatever
     blocks there are; not a deleted person), `group` (a group the caller is a current member of).
@@ -733,12 +732,11 @@ sees them, and the reported person is never told.
 A block is one person hiding another person's comments and stopping new contact with them
 (see "Access rules"). Only the blocker sees it; the blocked person is never told.
 
-- `GET /v1/blocks` → `{ blocked: [Person] }`, the people the caller blocked, sorted by name.
-- `POST /v1/blocks` `{ person_id }` → 204, also when already blocked. The person must be one the
+- The blocked-people list is sorted by name. Adding a block succeeds even when already blocked. The person must be one the
   caller knows (a friend or a current co-member, whatever blocks there are); anyone else answers
   404, checked first. A known placeholder (who cannot write anything), a deleted person and the
   caller answer 422 `cannot_block`.
-- `DELETE /v1/blocks/{person_id}` → 204, also when not blocked.
+- Removing a block succeeds even when not blocked.
 - For the blocker, at read time: the comments list, `comment_count`, expense history and the
   activity feed (and its unread count) leave out comments and `comment_added` activities whose
   author or actor the caller blocked. Unblocking shows them again.
@@ -750,28 +748,6 @@ A block is one person hiding another person's comments and stopping new contact 
 
 ### Expenses and payments
 
-`ExpenseInput`:
-
-```json
-{
-  "group_id": "uuid or null",
-  "description": "Dinner at Lupa",
-  "category": "dining",
-  "currency": "USD",
-  "total_minor": 8420,
-  "date": "2026-11-20",
-  "notes": "",
-  "payers": [{ "person_id": "…", "paid_minor": 8420 }],
-  "split": {
-    "method": "equal | exact | percent | shares | adjustment | itemized",
-    "participants": [{ "person_id": "…", "value": "33.3333" }],
-    "items": [{ "id": "uuid, optional", "name": "Pasta", "amount_minor": 2400, "person_ids": ["…"] }],
-    "extras_minor": 620
-  },
-  "repeat": "none | weekly | biweekly | monthly | yearly"
-}
-```
-
 `value` is a string: minor units for `exact`/`adjustment`, decimal for `percent`/`shares`,
 omitted for `equal`/`itemized`. An item's `person_ids` may be empty on a group expense: the line
 is unclaimed (see "Item claims"). An item's `id` matters only on `PUT`: an id that names a line
@@ -782,11 +758,6 @@ every payer and participant must be a current member. For a direct expense the c
 payer or participant. All people on an expense or payment, including people who claim one of
 its lines, become friends of each other.
 
-`Expense`: `{ id, kind, group_id, group_name, description, category, currency, total_minor,
-date, notes, split_method, extras_minor, payers: [{ person: Person, paid_minor }],
-shares: [{ person: Person, owed_minor, value }], items: [{ id, name, amount_minor, person_ids }],
-repeat, recurring_schedule_id, receipt_url, comment_count, my_effect_minor, conversion_id,
-rates_date, converted, created_by: Person, updated_by: Person, created_at, updated_at, deleted_at }`.
 `recurring_schedule_id` is the expense's own schedule while `repeat` is not `none`; otherwise the
 schedule that generated it, if any. Stop a schedule only when `repeat` is not `none`.
 `created_at` and `updated_at` are RFC3339 timestamps that keep the microseconds they were stored
@@ -810,12 +781,10 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
 `GET /v1/expenses` matches ledger rows, so `expense` and `payment` never return a conversion and
 `conversion` returns the one collapsed item.
 
-- `GET /v1/expenses?group_id&person_id&q&category&kind&date_from&date_to&include_deleted&cursor&limit`
-  → `{ expenses: [Expense], next_cursor }`. `person_id` = entries involving both me and them; a
+- Expense lists use cursors. `person_id` means entries involving both me and them; a
   conversion matches when the person is in any of its legs, not only the target leg the list
   collapses to. `q` matches description and notes (ILIKE).
-- `POST /v1/expenses` `ExpenseInput` → `Expense` (201).
-- `GET /v1/expenses/{id}`, `PUT /v1/expenses/{id}` `ExpenseInput` (an update may carry
+- Creating and reading expenses use the documented schemas. An update may carry
   `expected_updated_at`, an RFC3339 timestamp: when set and different from the expense's current
   `updated_at`, the update answers 409 "this expense changed after you saved it" and writes
   nothing; only the editor's Undo sends it. `updated_at` and `updated_by` version the whole
@@ -833,16 +802,13 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   be restored: 422 naming that person).
   Restoring a recurring expense resumes its schedule from the first occurrence on or after
   the restore day, without the missed ones.
-- `POST /v1/expenses/preview?expense_id=<uuid>` `ExpenseInput` → `{ shares: [{ person_id, owed_minor }] }` or the
-  validation error. A preview runs the same checks as saving (including that every person exists,
+- Previewing an expense returns computed shares or the validation error. A preview runs the same checks as saving (including that every person exists,
   is not a deleted person being newly added, and is a current member for a group expense), and
   writes nothing. Without `expense_id` it previews a create; with `expense_id` the preview runs
   the update rules for that expense, so an expense being edited may keep a deleted person who is
   already on it and a payment or conversion leg is refused, exactly as `PUT` refuses them. The
   web and mobile editors (with `expense_id` when editing) and the MCP dry-run use it.
-- `GET /v1/expenses/{id}/history` → `{ activities: [Activity] }`.
-- `GET|POST /v1/expenses/{id}/comments` `{ body }`, `DELETE /v1/expenses/{id}/comments/{comment_id}`
-  (author only). Deleting a comment removes its text from the activity feed, expense history,
+- Deleting a comment is author-only and removes its text from the activity feed, expense history,
   agent views and pending notifications.
 - `PUT /v1/expenses/{id}/receipt` multipart field `file` (image/jpeg, png, webp, heic, pdf;
   max 10 MB) → the complete `Expense`, `repeat` and `let_people_claim_items` included;
@@ -853,8 +819,7 @@ row named by the conversion's primary ledger row, with `kind: "conversion"`, `co
   version, an opaque SHA256 digest of the stored file reference (a fresh reference per write), so
   a replaced receipt gets a new URL while an unchanged one keeps it; clients use it as given and
   the stored path is never exposed. Stored under `UPLOAD_DIR`.
-- `POST /v1/payments` `{ group_id?, from_person_id, to_person_id, currency, amount_minor, date,
-  notes? }` → `Expense` (kind `payment`). `PUT /v1/payments/{id}` same body.
+- Payments use the documented expense schema with kind `payment`.
 - Item claims (below).
 - `GET /v1/recurring` → `{ schedules: [{ id, frequency, next_date, template: Expense }] }`.
   `DELETE /v1/recurring/{id}` stops it and moves the template expense's `updated_at` and
