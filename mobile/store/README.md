@@ -2,7 +2,7 @@
 
 Everything the App Store Connect and Google Play listings take, in the form the consoles want it.
 The text is in [listing.md](listing.md), the age rating and copyright facts in
-[questionnaire.md](questionnaire.md), the iPhone screenshots that need a real device in
+[questionnaire.md](questionnaire.md), the iPhone screenshot instructions in
 [screenshots-ios.md](screenshots-ios.md), and the data answers in
 [../docs/store-privacy.md](../../docs/store-privacy.md). Whoever fills in the consoles is the one who
 clicks upload; nothing here talks to Apple, Google or Expo.
@@ -78,10 +78,8 @@ shape, and the iPhone panel shows the whole picture.
   Review ledger (`e2e/reset.sh -review`) and takes the five raw pictures. It lives outside
   `e2e/flows`, and the `store-screenshots` job in `.github/workflows/e2e-mobile.yml` starts only
   from a `workflow_dispatch` with `store_screenshots=true`, which also skips the flow shards.
-- **iPhone screenshots are not taken in CI.** iOS has no green CI run, and a picture from Android
-  must never stand in for an iPhone one: [screenshots-ios.md](screenshots-ios.md) lists the sizes
-  Apple accepts and the five screens to capture from a TestFlight build. One phone is enough:
-  `store:compose` draws the medium and the large set from the same five pictures.
+- **iPhone screenshots come from CI.** The iOS job captures them on a simulator. A physical iPhone
+  is optional for manual capture. See [screenshots-ios.md](screenshots-ios.md).
 
 ## Taking the Android screenshots
 
