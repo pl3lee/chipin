@@ -5,24 +5,23 @@ It is self-hostable, and agents operate it through MCP as well as people through
 
 ## Language
 
+The user-visible copy check lives in `packages/core/src/copy-terms.test.ts`.
+
 **Person**:
 Anyone who can take part in an expense. A person is a **Member** (signed in at least once) or a
 **Placeholder** (added by name or email, has not signed in yet).
-_Avoid_: user (in UI copy), contact
 
 **First Run**:
 The introduction a person meets once, until they finish or skip it: how ChipIn splits costs, the
 name and default currency on their expenses, and a first group, friend or look around. It is
 local to each client (the web app's landing page is its introduction), it never blocks an API
 call, and a person who leaves it early meets it again on the next launch.
-_Avoid_: onboarding wizard, tutorial, welcome tour
 
 **Sign-in Provider**:
 The account a person proves who they are with: Google, Apple, or an email address proved with a
 **Sign-in Code**.
 A server offers the providers it has credentials for, and an identity is keyed by the provider's
 own subject.
-_Avoid_: login method, OAuth flow (in UI copy)
 
 **Sign-in Method**:
 One provider a person signs in with, and the address that provider proved: what Settings lists as
@@ -35,7 +34,6 @@ _Avoid_: linked account, OAuth connection, login method
 The six-digit code the server mails to an address so a person can prove they read that mailbox.
 Typing it back signs them in, or adds Email as a sign-in method from Settings. A code lives ten
 minutes and works once. A server offers email sign-in only when it has SMTP settings.
-_Avoid_: OTP, magic code, one-time password, verification code (in UI copy)
 
 **Review Account**:
 The one person an App Review reviewer signs in to, so they can open the app without Google, Apple
@@ -43,19 +41,16 @@ or a mailbox. They use email sign-in with the server's review address and its fi
 no mail is sent. Its identity is `(review, app-review)`: the code signs in that one person and never
 claims a placeholder by email. The email sign-in routes reserve the review address for it, and a
 Google or Apple sign-in with the same address finds its own person. It is not a sign-in provider and never appears in `auth_providers`.
-_Avoid_: test user, demo account, admin account
 
 **Placeholder**:
 A person added by someone else before they signed in. Signing in under the placeholder's email
 claims it. A name-only placeholder in a group can be claimed through the
 group's invite link ("I am Grandma"). Claiming keeps every expense and balance.
-_Avoid_: ghost, guest, dummy user
 
 **Invite-Only Server**:
 A self-hosted ChipIn server that only lets in people it already knows: an existing account, a
 placeholder someone added by that email, someone who followed a group invite link, or an email on
 the server's allow list. The alternative is an open server, where anyone who signs in gets an account.
-_Avoid_: private instance, closed beta
 
 **Deleted Person**:
 A person who deleted their account. The person row and every record that names them stay, so other
@@ -63,7 +58,6 @@ people's balances and history stay correct, but the row keeps no identity: the n
 user", and the email, avatar and sign-in identity are gone. A deleted person cannot be added to a new
 expense or group, invited or befriended, and cannot sign in; the same account that signs up again
 becomes a new person.
-_Avoid_: removed user, anonymized account, tombstone
 
 **Friend**:
 A person you share a group or an expense with, or added directly. Friendship is symmetric and
@@ -82,7 +76,6 @@ comments and recurrence. An expense outside any group is a **Direct Expense** be
 **Payment**:
 Money one person sent another to settle up. Stored as a ledger entry of kind `payment`. It moves
 both balances toward zero.
-_Avoid_: settlement transaction, transfer record
 
 **Converted Amount**:
 A balance or expense figure restated in one currency with the latest cached FX rates. It is
