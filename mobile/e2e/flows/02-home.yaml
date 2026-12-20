@@ -100,9 +100,10 @@ tags: [home]
       ROW: "suggestion-row"
       NAME: "You owe Sam Rivera [$]386[.]21"
 - runFlow: ../subflows/back.yaml
-- extendedWaitUntil:
-    visible: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
 
 # A row opens the person behind it.
 - runFlow:
@@ -117,9 +118,10 @@ tags: [home]
 - assertVisible: "You owe [$]780[.]31"
 - assertVisible: "Estimated net in USD.*January 15, 2026.*"
 - runFlow: ../subflows/back.yaml
-- extendedWaitUntil:
-    visible: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
 
 # Settled friends stay behind a link.
 - assertNotVisible: "(Grandma|Grandma, .*)"
