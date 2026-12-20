@@ -21,7 +21,7 @@ tags: [currency]
 - tapOn: "More actions"
 - tapOn: "([\\uE000-\\uF8FF], )?Convert direct balances"
 - extendedWaitUntil:
-    visible: "After converting, your balance with Alex Chen is in USD"
+    visible: "After converting, your direct balance with Alex Chen is in USD"
     timeout: 20000
 
 # Neither rates provider publishes the pound.
@@ -47,7 +47,7 @@ tags: [currency]
     timeout: 20000
 - assertVisible: "Choose another currency or go back to keep the current balances[.]"
 - assertVisible: "Convert to: GBP British Pound"
-- assertNotVisible: "After converting, your balance with Alex Chen is in GBP"
+- assertNotVisible: "After converting, your direct balance with Alex Chen is in GBP"
 - assertNotVisible: "After converting"
 
 # The sheet closes to the friend, and nothing was converted.
@@ -61,7 +61,7 @@ tags: [currency]
 - tapOn: "More actions"
 - tapOn: "([\\uE000-\\uF8FF], )?Convert direct balances"
 - extendedWaitUntil:
-    visible: "After converting, your balance with Alex Chen is in USD"
+    visible: "After converting, your direct balance with Alex Chen is in USD"
     timeout: 20000
 - tapOn: "Convert to USD"
 - extendedWaitUntil:
@@ -79,7 +79,7 @@ tags: [currency]
 - tapOn: "More actions"
 - tapOn: "([\\uE000-\\uF8FF], )?Convert direct balances"
 - extendedWaitUntil:
-    visible: "After converting, your balance with Alex Chen is in USD"
+    visible: "After converting, your direct balance with Alex Chen is in USD"
     timeout: 20000
 - tapOn: "Convert to USD"
 - extendedWaitUntil:

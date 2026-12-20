@@ -328,7 +328,7 @@ describe("conversion copy", () => {
       "After converting, this group holds USD"
     )
     expect(conversionHeading(directWithZoe, "USD")).toBe(
-      "After converting, your balance with Zoe is in USD"
+      "After converting, your direct balance with Zoe is in USD"
     )
     expect(conversionActivityLine(group)).toBe(
       "The conversion is listed in the group's activity, and it can be undone there."
@@ -359,7 +359,7 @@ describe("visibleConversionLegs", () => {
   it("falls back to the unnamed copy when the friend is not named", () => {
     const unnamed: ConversionLegScope = { friendName: "", kind: "direct" }
     expect(conversionHeading(unnamed, "USD")).toBe(
-      "After converting, your balance is in USD"
+      "After converting, your direct balance is in USD"
     )
     expect(conversionActivityLine(unnamed)).toBe(
       "The conversion is listed in your activity, and it can be undone there."

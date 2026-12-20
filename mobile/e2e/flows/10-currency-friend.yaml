@@ -27,7 +27,7 @@ tags: [currency]
 - tapOn: "More actions"
 - tapOn: "([\\uE000-\\uF8FF], )?Convert direct balances"
 - extendedWaitUntil:
-    visible: "After converting, your balance with Alex Chen is in USD"
+    visible: "After converting, your direct balance with Alex Chen is in USD"
     timeout: 20000
 - runFlow:
     file: ../subflows/line.yaml

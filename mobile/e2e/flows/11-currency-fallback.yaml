@@ -25,7 +25,7 @@ tags: [currency]
 - tapOn: "More actions"
 - tapOn: "([\\uE000-\\uF8FF], )?Convert direct balances"
 - extendedWaitUntil:
-    visible: "After converting, your balance with Priya Nair is in USD"
+    visible: "After converting, your direct balance with Priya Nair is in USD"
     timeout: 20000
 
 # ¥2,400 plus NT$480.00 is $30.00 at the stub's rates.

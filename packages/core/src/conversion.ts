@@ -138,8 +138,8 @@ export const conversionHeading = (
 ): string => {
   if (scope.kind === "direct") {
     return scope.friendName.trim() === ""
-      ? `After converting, your balance is in ${currency}`
-      : `After converting, your balance with ${scope.friendName} is in ${currency}`
+      ? `After converting, your direct balance is in ${currency}`
+      : `After converting, your direct balance with ${scope.friendName} is in ${currency}`
   }
   return `After converting, this group holds ${currency}`
 }
