@@ -409,6 +409,8 @@ export function ExpenseEditorForm({
       return result
     },
     queryKey: ["expense-preview", editingExpenseId, previewKey],
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
     retry: false,
     staleTime: Number.POSITIVE_INFINITY,
   })

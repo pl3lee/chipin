@@ -53,6 +53,7 @@ import {
   updateCachedComments,
 } from "@/components/expense-detail/comments-cache"
 import {
+  CommentsHeading,
   CommentsSection,
   CommentsSectionSkeleton,
 } from "@/components/expense-detail/comments-section"
@@ -215,37 +216,41 @@ export default function ExpenseDetailScreen() {
     [activityId, navigation]
   )
 
-  const jumpToComment = useCallback(() => {
-    const scroll = scrollRef.current
-    const content = scrollContentRef.current
-    const heading = commentsHeadingRef.current
-    const target = jumpCommentRef.current ?? heading
-    if (!scroll || !content || !target) {
-      return
-    }
-    const reveal = (node: ComponentRef<typeof View>, onFailure: () => void) =>
-      node.measureLayout(
-        content,
-        (_x, y) => {
-          scroll.scrollTo({ animated: false, y: Math.max(0, y - 12) })
-          requestAnimationFrame(() => {
-            if (
-              node === commentsHeadingRef.current ||
-              node === jumpCommentRef.current
-            ) {
-              AccessibilityInfo.sendAccessibilityEvent(node, "focus")
-            }
-          })
-        },
-        onFailure
-      )
-
-    reveal(target, () => {
-      if (heading && heading !== target) {
-        reveal(heading, () => undefined)
+  const jumpToComment = useCallback(
+    (onRevealed?: () => void) => {
+      const scroll = scrollRef.current
+      const content = scrollContentRef.current
+      const heading = commentsHeadingRef.current
+      const target = jumpCommentRef.current ?? heading
+      if (!scroll || !content || !target) {
+        return
       }
-    })
-  }, [scrollRef])
+      const reveal = (node: ComponentRef<typeof View>, onFailure: () => void) =>
+        node.measureLayout(
+          content,
+          (_x, y) => {
+            scroll.scrollTo({ animated: false, y: Math.max(0, y - 12) })
+            onRevealed?.()
+            requestAnimationFrame(() => {
+              if (
+                node === commentsHeadingRef.current ||
+                node === jumpCommentRef.current
+              ) {
+                AccessibilityInfo.sendAccessibilityEvent(node, "focus")
+              }
+            })
+          },
+          onFailure
+        )
+
+      reveal(target, () => {
+        if (heading && heading !== target) {
+          reveal(heading, () => undefined)
+        }
+      })
+    },
+    [scrollRef]
+  )
   const removeExpense = useDeleteV1ExpensesByExpenseId({
     mutation: { mutationKey: deleteExpenseMutationKey(expenseId) },
   })
@@ -316,8 +321,12 @@ export default function ExpenseDetailScreen() {
       return
     }
     const frame = requestAnimationFrame(() => {
-      jumpedTo.current = jumpTarget
-      jumpToComment()
+      if (jumpedTo.current === jumpTarget) {
+        return
+      }
+      jumpToComment(() => {
+        jumpedTo.current = jumpTarget
+      })
     })
     return () => cancelAnimationFrame(frame)
   }, [jumpTarget, jumpToComment, subscribed, transitionComplete])
@@ -719,7 +728,7 @@ export default function ExpenseDetailScreen() {
                     }
                     disabled={commentsQuery.isLoading}
                     name="chatbubble-outline"
-                    onPress={jumpToComment}
+                    onPress={() => jumpToComment()}
                   />
                 ) : null}
                 <HeaderAction
@@ -844,14 +853,17 @@ export default function ExpenseDetailScreen() {
             {commentsQuery.isLoading ? (
               <CommentsSectionSkeleton />
             ) : !commentsReady ? (
-              <ErrorNotice
-                message={
-                  commentsQuery.error
-                    ? describeError(commentsQuery.error)
-                    : "Comments could not load."
-                }
-                onRetry={() => void commentsQuery.refetch()}
-              />
+              <View style={{ gap: 10 }}>
+                <CommentsHeading headingRef={commentsHeadingRef} />
+                <ErrorNotice
+                  message={
+                    commentsQuery.error
+                      ? describeError(commentsQuery.error)
+                      : "Comments could not load."
+                  }
+                  onRetry={() => void commentsQuery.refetch()}
+                />
+              </View>
             ) : (
               <View onLayout={remember("comments")}>
                 {!authorReady && meQuery.error ? (

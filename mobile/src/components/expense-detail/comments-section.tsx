@@ -72,6 +72,27 @@ function CommentAvatar({
   )
 }
 
+export function CommentsHeading({
+  headingRef,
+  title = "Comments",
+}: {
+  headingRef: Ref<ComponentRef<typeof View>>
+  title?: string
+}) {
+  return (
+    <View
+      accessibilityRole="header"
+      accessible
+      collapsable={false}
+      ref={headingRef}
+    >
+      <AppText tone="muted" variant="small">
+        {title}
+      </AppText>
+    </View>
+  )
+}
+
 export function CommentsSection({
   canSend,
   comments,
@@ -133,16 +154,7 @@ export function CommentsSection({
 
   return (
     <View style={{ gap: 10 }}>
-      <View
-        accessibilityRole="header"
-        accessible
-        collapsable={false}
-        ref={headingRef}
-      >
-        <AppText tone="muted" variant="small">
-          {title}
-        </AppText>
-      </View>
+      <CommentsHeading headingRef={headingRef} title={title} />
       {comments.length > 0 ? (
         <View style={{ gap: 14 }}>
           {comments.map((comment) => {
