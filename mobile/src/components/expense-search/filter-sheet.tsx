@@ -8,8 +8,8 @@ import {
 import { Ionicons } from "@expo/vector-icons"
 import type { DateTimePickerEvent } from "@react-native-community/datetimepicker"
 import DateTimePicker from "@react-native-community/datetimepicker"
-import type { ComponentRef, Ref } from "react"
-import { useEffect, useRef, useState } from "react"
+import type { ComponentProps, ComponentRef, Ref } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import {
   AccessibilityInfo,
   Platform,
@@ -21,7 +21,10 @@ import {
 } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
-import { BottomSheetModal } from "@/components/bottom-sheet-modal"
+import {
+  BottomSheetModal,
+  useSheetModalShown,
+} from "@/components/bottom-sheet-modal"
 import { Button } from "@/components/button"
 import { Divider } from "@/components/divider"
 import { AppText } from "@/components/text"
@@ -144,6 +147,38 @@ function FilterRow({
   )
 }
 
+function SheetDatePicker(props: ComponentProps<typeof DateTimePicker>) {
+  const shown = useSheetModalShown()
+  const request = useMemo(() => (shown ? { active: false } : null), [shown])
+
+  useLayoutEffect(() => {
+    if (!request) {
+      return
+    }
+    request.active = true
+    return () => {
+      request.active = false
+    }
+  }, [request])
+
+  if (Platform.OS !== "android") {
+    return <DateTimePicker {...props} />
+  }
+  if (!request) {
+    return null
+  }
+  return (
+    <DateTimePicker
+      {...props}
+      onChange={(event, date) => {
+        if (request.active) {
+          props.onChange?.(event, date)
+        }
+      }}
+    />
+  )
+}
+
 export function ExpenseFilterSheet({
   choices,
   filters,
@@ -178,19 +213,33 @@ export function ExpenseFilterSheet({
   const filterRowsRef = useRef<ComponentRef<typeof View>>(null)
   const toDateRef = useRef<ComponentRef<typeof Pressable>>(null)
 
+  const [entry, setEntry] = useState<{
+    visible: boolean
+    initialDateField: typeof initialDateField
+    initialPicker: typeof initialPicker
+  }>({ visible: false, initialDateField: undefined, initialPicker: undefined })
+  if (
+    entry.visible !== visible ||
+    entry.initialPicker !== initialPicker ||
+    entry.initialDateField !== initialDateField
+  ) {
+    setEntry({ visible, initialDateField, initialPicker })
+    if (visible) {
+      setPicker(initialPicker ?? null)
+      setDateField(initialDateField?.field ?? null)
+      setPendingDate(
+        initialDateField
+          ? (parseISODate(initialDateField.value) ?? new Date())
+          : null
+      )
+    }
+  }
+
   useEffect(() => {
     if (!visible) {
       focusInvalidDate.current = false
-      return
     }
-    setPicker(initialPicker ?? null)
-    setDateField(initialDateField?.field ?? null)
-    setPendingDate(
-      initialDateField
-        ? (parseISODate(initialDateField.value) ?? new Date())
-        : null
-    )
-  }, [visible, initialPicker, initialDateField])
+  }, [visible])
 
   const dateError = expenseSearchDateError({
     ...filters,
@@ -433,7 +482,8 @@ export function ExpenseFilterSheet({
             })
           ) : dateField !== null ? (
             <View style={{ gap: 14, paddingTop: 10 }}>
-              <DateTimePicker
+              <SheetDatePicker
+                key={dateField}
                 display={Platform.OS === "ios" ? "spinner" : "default"}
                 mode="date"
                 onChange={onDateChange}
