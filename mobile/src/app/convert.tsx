@@ -547,7 +547,7 @@ export default function ConvertScreen() {
           },
         ],
         message: conversionToastMessage(created.currency, legScope),
-        persistent: true,
+        persistent: "conversion",
       })
     })
   }

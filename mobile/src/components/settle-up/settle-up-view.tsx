@@ -692,21 +692,22 @@ function SettleUpForm({
       const line = payment
         ? null
         : recordedForPayment({ ...projectionInput, savedPayment })
+      const canViewPayment =
+        payment === null && !meInvolved && Boolean(savedPayment.id)
       showToast({
-        actions:
-          payment === null && !meInvolved && savedPayment.id
-            ? [
-                {
-                  label: "View payment",
-                  onPress: () => router.push(`/expense/${savedPayment.id}`),
-                },
-              ]
-            : undefined,
+        actions: canViewPayment
+          ? [
+              {
+                label: "View payment",
+                onPress: () => router.push(`/expense/${savedPayment.id}`),
+              },
+            ]
+          : undefined,
         amount: line?.amount ?? undefined,
         amountSuffix: line?.suffix,
         check: true,
         message: line ? line.prefix : "Payment updated",
-        stackActions: payment === null && !meInvolved,
+        persistent: canViewPayment ? "payment" : undefined,
       })
       if (navigation.isFocused()) {
         disablePrevention()

@@ -39,8 +39,7 @@ export type ToastOptions = {
   amountSuffix?: string
   check?: boolean
   message: string
-  persistent?: boolean
-  stackActions?: boolean
+  persistent?: "payment" | "conversion"
 }
 
 export type ToastApi = {
@@ -93,7 +92,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     ? persistentToast
     : null
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const dismissingId = useRef<number | null>(null)
+  const activePersistentId = useRef<number | null>(null)
   const [moderationNotice, setModerationNotice] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const nextId = useRef(1)
@@ -113,6 +112,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const id = nextId.current
     nextId.current += 1
     if (options.persistent) {
+      activePersistentId.current = id
       setPersistent({ ...options, id, owner })
     } else {
       if (timer.current !== null) {
@@ -130,10 +130,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const dismissPersistent = (toast: VisibleToast) => {
-    if (!canUseToast(toast.owner) || dismissingId.current === toast.id) {
+    if (!canUseToast(toast.owner) || activePersistentId.current !== toast.id) {
       return false
     }
-    dismissingId.current = toast.id
+    activePersistentId.current = null
     if (dismissTimer.current !== null) {
       clearTimeout(dismissTimer.current)
     }
@@ -255,10 +255,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                         alignItems: "center",
                         backgroundColor: colors.ink,
                         borderRadius: radii.card,
-                        flexDirection:
-                          notice.persistent || notice.stackActions
-                            ? "column"
-                            : "row",
+                        flexDirection: notice.persistent ? "column" : "row",
                         gap: 12,
                         opacity: notice.dismissing ? 0 : 1,
                         paddingHorizontal: 14,
@@ -275,10 +272,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                       <AppText
                         style={{
                           flexShrink: 1,
-                          flex:
-                            notice.persistent || notice.stackActions
-                              ? undefined
-                              : 1,
+                          flex: notice.persistent ? undefined : 1,
                           lineHeight: 20,
                           paddingVertical: 8,
                         }}
@@ -296,7 +290,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                       {notice.persistent || notice.actions?.length ? (
                         <View
                           style={
-                            notice.persistent || notice.stackActions
+                            notice.persistent
                               ? {
                                   flexDirection: "row",
                                   flexWrap: "wrap",
@@ -341,7 +335,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                           ))}
                           {notice.persistent ? (
                             <Pressable
-                              accessibilityLabel="Dismiss conversion notice"
+                              accessibilityLabel={`Dismiss ${notice.persistent} notice`}
                               accessibilityRole="button"
                               onPress={() => dismissPersistent(notice)}
                               style={({ pressed }) => ({
