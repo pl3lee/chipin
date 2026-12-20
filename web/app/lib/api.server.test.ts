@@ -340,6 +340,18 @@ describe("proxyApiRequest avatar upload cap", () => {
     return new Request(`${API_ORIGIN}/v1/me/avatar`, init)
   }
 
+  const expectAvatarTooLargeProblem = async (response: Response) => {
+    expect(response.headers.get("content-type")).toBe(
+      "application/problem+json"
+    )
+    await expect(response.json()).resolves.toEqual({
+      detail: "avatar request must be 6 MiB or smaller",
+      key: "invalid_request",
+      status: 413,
+      title: "Request Entity Too Large",
+    })
+  }
+
   const chunkedStream = (
     chunkCount: number,
     state: { canceled: boolean; pulls: number }
@@ -371,6 +383,7 @@ describe("proxyApiRequest avatar upload cap", () => {
     )
 
     expect(response.status).toBe(413)
+    await expectAvatarTooLargeProblem(response)
     expect(fetchMock).not.toHaveBeenCalled()
     expect(state.pulls).toBeLessThan(16)
   })
@@ -400,6 +413,7 @@ describe("proxyApiRequest avatar upload cap", () => {
     )
 
     expect(rejected.status).toBe(413)
+    await expectAvatarTooLargeProblem(rejected)
     expect(fetchMock).not.toHaveBeenCalled()
     expect(oversized.pulls).toBe(7)
     expect(oversized.canceled).toBe(true)

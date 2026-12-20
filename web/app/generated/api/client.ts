@@ -7309,6 +7309,11 @@ export type putV1MeAvatarResponse204 = {
   status: 204
 }
 
+export type putV1MeAvatarResponse408 = {
+  data: ErrorModel
+  status: 408
+}
+
 export type putV1MeAvatarResponse413 = {
   data: ErrorModel
   status: 413
@@ -7327,7 +7332,7 @@ export type putV1MeAvatarResponse500 = {
 export type putV1MeAvatarResponseSuccess = (putV1MeAvatarResponse204) & {
   headers: Headers;
 };
-export type putV1MeAvatarResponseError = (putV1MeAvatarResponse413 | putV1MeAvatarResponse422 | putV1MeAvatarResponse500) & {
+export type putV1MeAvatarResponseError = (putV1MeAvatarResponse408 | putV1MeAvatarResponse413 | putV1MeAvatarResponse422 | putV1MeAvatarResponse500) & {
   headers: Headers;
 };
 

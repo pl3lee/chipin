@@ -7,8 +7,10 @@ import (
 	"io"
 	"mime"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -22,6 +24,7 @@ import (
 const (
 	avatarCacheControl          = "private, max-age=60"
 	avatarMaxRequestBytes int64 = 6 << 20
+	avatarBodyReadTimeout       = 5 * time.Second
 )
 
 var (
@@ -64,12 +67,13 @@ type avatarPutRequest struct {
 
 func registerAvatarRoutes(api huma.API, h Handler) {
 	putOperation := huma.Operation{
-		Method:        http.MethodPut,
-		Path:          "/v1/me/avatar",
-		DefaultStatus: http.StatusNoContent,
-		Errors:        []int{http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity},
-		Middlewares:   huma.Middlewares{authenticateAvatarPut(h.authService)},
-		RequestBody:   avatarUploadRequestBody(),
+		Method:          http.MethodPut,
+		Path:            "/v1/me/avatar",
+		DefaultStatus:   http.StatusNoContent,
+		Errors:          []int{http.StatusRequestEntityTooLarge, http.StatusRequestTimeout, http.StatusUnprocessableEntity},
+		Middlewares:     huma.Middlewares{authenticateAvatarPut(h.authService)},
+		RequestBody:     avatarUploadRequestBody(),
+		BodyReadTimeout: avatarBodyReadTimeout,
 	}
 	huma.Register(api, putOperation, h.putAvatar)
 
@@ -126,6 +130,11 @@ func authenticateAvatarPut(authService sharedapi.AuthService) func(huma.Context,
 			next(huma.WithValue(ctx, avatarPutRequestKey{}, avatarPutRequest{err: err}))
 			return
 		}
+		if timeout := ctx.Operation().BodyReadTimeout; timeout > 0 {
+			_ = ctx.SetReadDeadline(time.Now().Add(timeout))
+		} else if timeout < 0 {
+			_ = ctx.SetReadDeadline(time.Time{})
+		}
 		body, readErr := readAvatarRequestBody(ctx.BodyReader())
 		if readErr != nil {
 			next(huma.WithValue(ctx, avatarPutRequestKey{}, avatarPutRequest{err: readErr}))
@@ -145,6 +154,14 @@ func readAvatarRequestBody(reader io.Reader) ([]byte, error) {
 	}
 	body, err := io.ReadAll(io.LimitReader(reader, avatarMaxRequestBytes+1))
 	if err != nil {
+		timeout := errors.Is(err, context.DeadlineExceeded)
+		var netErr net.Error
+		if errors.As(err, &netErr) && netErr.Timeout() {
+			timeout = true
+		}
+		if timeout {
+			return nil, sharedapi.RequestTimeout(sharedapi.ErrorKeyInvalidRequest, "request body read timeout")
+		}
 		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "avatar file could not be read")
 	}
 	if int64(len(body)) > avatarMaxRequestBytes {

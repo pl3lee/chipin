@@ -107,7 +107,18 @@ const readLimitedRequestBody = async (
 }
 
 const avatarUploadTooLargeResponse = () =>
-  Response.json({ detail: "Request body is too large." }, { status: 413 })
+  new Response(
+    JSON.stringify({
+      detail: "avatar request must be 6 MiB or smaller",
+      key: "invalid_request",
+      status: 413,
+      title: "Request Entity Too Large",
+    }),
+    {
+      headers: { "Content-Type": "application/problem+json" },
+      status: 413,
+    }
+  )
 
 const extractBearerToken = (value: string | null) => {
   if (!value?.startsWith("Bearer ")) {

@@ -5353,6 +5353,12 @@ paths:
       responses:
         "204":
           description: No Content
+        "408":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Request Timeout
         "413":
           content:
             application/problem+json:

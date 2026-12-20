@@ -3,11 +3,12 @@ import type { MeResponseBody } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
 import { Image } from "expo-image"
 import { useState } from "react"
-import { ActivityIndicator, View } from "react-native"
+import { ActivityIndicator, View, type ViewStyle } from "react-native"
 
 import { Avatar } from "@/components/avatar"
-import { Button } from "@/components/button"
+import { Button, ButtonSkeleton } from "@/components/button"
 import { Notice } from "@/components/notice"
+import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { useToast } from "@/components/toast"
 import { useDeleteV1MeAvatar } from "@/generated/api/client"
@@ -28,7 +29,16 @@ import { uploadProfilePhoto } from "@/lib/profile-photo-upload"
 import { useTheme } from "@/theme/use-theme"
 
 const PHOTO_SIZE = 96
+const PHOTO_CAPTION_WIDTH = 160
 const MAX_AVATAR_MB = Math.round(MAX_AVATAR_BYTES / (1024 * 1024))
+const PHOTO_CAPTION = `JPEG or PNG, up to ${MAX_AVATAR_MB} MB.`
+const EDITOR_LAYOUT: ViewStyle = { alignItems: "center", gap: 10 }
+const ACTIONS_LAYOUT: ViewStyle = {
+  flexDirection: "row",
+  gap: 8,
+  width: "100%",
+}
+const ACTION_LAYOUT: ViewStyle = { flex: 1, paddingHorizontal: 12 }
 
 type Busy = "pick" | "refresh" | "remove" | "upload" | null
 
@@ -96,7 +106,6 @@ export function ProfilePhotoEditor({ me }: { me: MeResponseBody }) {
       return
     }
     setError(null)
-    setRefreshFailure(null)
     setBusy("pick")
     const picked = await pickProfilePhoto()
     if (picked.status === "canceled") {
@@ -120,6 +129,7 @@ export function ProfilePhotoEditor({ me }: { me: MeResponseBody }) {
 
     try {
       await refreshProfileAfterPhoto(queryClient)
+      setRefreshFailure(null)
       toast.show({ check: true, message: profilePhotoSavedMessage("updated") })
     } catch (caught) {
       setRefreshFailure({
@@ -136,7 +146,6 @@ export function ProfilePhotoEditor({ me }: { me: MeResponseBody }) {
       return
     }
     setError(null)
-    setRefreshFailure(null)
     setBusy("remove")
     try {
       await deleteAvatar.mutateAsync()
@@ -148,6 +157,7 @@ export function ProfilePhotoEditor({ me }: { me: MeResponseBody }) {
 
     try {
       await refreshProfileAfterPhoto(queryClient)
+      setRefreshFailure(null)
       toast.show({ check: true, message: profilePhotoSavedMessage("removed") })
     } catch (caught) {
       setRefreshFailure({
@@ -184,7 +194,7 @@ export function ProfilePhotoEditor({ me }: { me: MeResponseBody }) {
   const showBusy = uploading || removing || refreshing
 
   return (
-    <View style={{ alignItems: "center", gap: 10 }}>
+    <View style={EDITOR_LAYOUT}>
       <View
         style={{
           height: PHOTO_SIZE,
@@ -219,7 +229,7 @@ export function ProfilePhotoEditor({ me }: { me: MeResponseBody }) {
         ) : null}
       </View>
 
-      <View style={{ flexDirection: "row", gap: 8, width: "100%" }}>
+      <View style={ACTIONS_LAYOUT}>
         <Button
           disabled={busy !== null}
           label={
@@ -230,7 +240,7 @@ export function ProfilePhotoEditor({ me }: { me: MeResponseBody }) {
                 : "Choose photo"
           }
           onPress={() => void choosePhoto()}
-          style={{ flex: 1, paddingHorizontal: 12 }}
+          style={ACTION_LAYOUT}
           variant="secondary"
         />
         {hasPhoto ? (
@@ -238,14 +248,14 @@ export function ProfilePhotoEditor({ me }: { me: MeResponseBody }) {
             disabled={busy !== null}
             label={removing ? "Removing…" : "Remove photo"}
             onPress={() => void removePhoto()}
-            style={{ flex: 1, paddingHorizontal: 12 }}
+            style={ACTION_LAYOUT}
             variant="destructive"
           />
         ) : null}
       </View>
 
       <AppText tone="muted" variant="caption">
-        JPEG or PNG, up to {MAX_AVATAR_MB} MB.
+        {PHOTO_CAPTION}
       </AppText>
 
       {error ? (
@@ -264,6 +274,23 @@ export function ProfilePhotoEditor({ me }: { me: MeResponseBody }) {
           />
         </View>
       ) : null}
+    </View>
+  )
+}
+
+export function ProfilePhotoEditorSkeleton() {
+  return (
+    <View style={EDITOR_LAYOUT}>
+      <SkeletonCircle size={PHOTO_SIZE} />
+      <View style={ACTIONS_LAYOUT}>
+        <View style={{ flex: 1 }}>
+          <ButtonSkeleton />
+        </View>
+        <View style={{ flex: 1 }}>
+          <ButtonSkeleton />
+        </View>
+      </View>
+      <SkeletonText variant="caption" width={PHOTO_CAPTION_WIDTH} />
     </View>
   )
 }

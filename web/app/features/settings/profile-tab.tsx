@@ -135,7 +135,6 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
 
   const savePhoto = async (file: File) => {
     setPhotoError(null)
-    setPhotoRefreshError(null)
     const error = validateAvatarFile(file.type, file.size)
     if (error) {
       setPhotoError(error)
@@ -163,7 +162,6 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
 
   const removePhoto = async () => {
     setPhotoError(null)
-    setPhotoRefreshError(null)
     setIsPhotoSaving(true)
     try {
       const result = await removeProfilePhoto({
@@ -184,7 +182,7 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
   }
 
   const retryPhotoRefresh = async () => {
-    setPhotoRefreshError(null)
+    setPhotoError(null)
     setIsPhotoRefreshing(true)
     try {
       const result = await refreshProfilePhoto({

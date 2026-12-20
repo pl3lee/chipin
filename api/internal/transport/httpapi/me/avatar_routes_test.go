@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/go-cmp/cmp"
@@ -127,6 +128,60 @@ func TestMeRoutes_PutAvatarAuthenticatesBeforeReadingBody(t *testing.T) {
 		Detail: "missing credentials",
 		Key:    sharedapi.ErrorKeyMissingCredentials,
 	}, problem))
+}
+
+type avatarTimeoutError struct{}
+
+func (avatarTimeoutError) Error() string   { return "i/o timeout" }
+func (avatarTimeoutError) Timeout() bool   { return true }
+func (avatarTimeoutError) Temporary() bool { return true }
+
+type avatarTimeoutBody struct{}
+
+func (avatarTimeoutBody) Read([]byte) (int, error) {
+	return 0, avatarTimeoutError{}
+}
+
+type avatarDeadlineRecorder struct {
+	*httptest.ResponseRecorder
+	deadlineSet bool
+	deadline    time.Time
+}
+
+func (r *avatarDeadlineRecorder) SetReadDeadline(deadline time.Time) error {
+	r.deadlineSet = true
+	r.deadline = deadline
+
+	return nil
+}
+
+func TestMeRoutes_PutAvatarReadTimeoutReturnsRequestTimeout(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.MustParse("0195df03-b401-7000-8000-00000000700e")
+	authSvc := sharedapi.NewAuthServiceMock(t)
+	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).
+		Return(authservice.AuthenticateOutput{User: domainuser.User{ID: userID}}, nil).Once()
+	handler := newMeAvatarHandler(t, authSvc, meapi.NewAvatarServiceMock(t))
+	req := httptest.NewRequest(http.MethodPut, "/v1/me/avatar", avatarTimeoutBody{})
+	req.Header.Set("Authorization", "Bearer unit-token")
+	req.Header.Set("Content-Type", "multipart/form-data; boundary=avatar")
+	rec := &avatarDeadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
+	started := time.Now()
+
+	handler.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusRequestTimeout, rec.Code)
+	var problem sharedapi.ErrorModel
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &problem))
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusRequestTimeout,
+		Title:  "Request Timeout",
+		Detail: "request body read timeout",
+		Key:    sharedapi.ErrorKeyInvalidRequest,
+	}, problem))
+	require.True(t, rec.deadlineSet, "authenticated PUT sets a body read deadline")
+	require.WithinDuration(t, started.Add(5*time.Second), rec.deadline, time.Second)
 }
 
 func TestMeRoutes_PutAvatarRejectsMultipartEnvelopeOverSixMiB(t *testing.T) {

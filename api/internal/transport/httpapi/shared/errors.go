@@ -130,6 +130,10 @@ func RequestEntityTooLarge(key ErrorKey, detail string) huma.StatusError {
 	return newError(http.StatusRequestEntityTooLarge, key, detail)
 }
 
+func RequestTimeout(key ErrorKey, detail string) huma.StatusError {
+	return newError(http.StatusRequestTimeout, key, detail)
+}
+
 func UnprocessableEntity(key ErrorKey, detail string) huma.StatusError {
 	return newError(http.StatusUnprocessableEntity, key, detail)
 }

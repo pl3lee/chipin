@@ -59,10 +59,7 @@ export function IosNativeTabsLayout() {
           </NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={IOS_TAB_SYMBOLS.friends} />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger
-          disableAutomaticContentInsets
-          name={TAB_ROUTES.activity}
-        >
+        <NativeTabs.Trigger name={TAB_ROUTES.activity}>
           <NativeTabs.Trigger.Label>
             {TAB_LABELS.activity}
           </NativeTabs.Trigger.Label>
