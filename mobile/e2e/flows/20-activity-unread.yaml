@@ -51,8 +51,8 @@ tags: [activity]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "Paid by"
-- assertVisible: "Moving van"
+      TARGET: "Moving van"
+- assertVisible: "Paid by"
 - assertVisible: "[$]40[.]00"
 - runFlow:
     file: ../subflows/line.yaml
