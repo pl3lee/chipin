@@ -64,22 +64,6 @@ tags: [settings]
     env:
       TARGET: "Open group"
 - assertVisible: "Open group"
-- runFlow:
-    file: ../subflows/top.yaml
-    env:
-      TARGET: "Into group: Sunday suppers"
-- tapOn: "Into group: Sunday suppers"
-- tapOn: "Maple Street"
-- assertVisible: "Into group: Maple Street"
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Imported 2 expenses into Sunday suppers[.]"
-- assertVisible: "Imported 2 expenses into Sunday suppers[.]"
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Open group"
 - tapOn: "Open group"
 - extendedWaitUntil:
     visible: "More actions"
@@ -87,6 +71,18 @@ tags: [settings]
 - assertVisible: "Sunday suppers"
 - runFlow: ../subflows/back.yaml
 - assertVisible: "Imported 2 expenses into Sunday suppers[.]"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Into group: Sunday suppers"
+- tapOn: "Into group: Sunday suppers"
+- tapOn: "Sunday suppers"
+- assertVisible: "Imported 2 expenses into Sunday suppers[.]"
+- tapOn: "Into group: Sunday suppers"
+- tapOn: "Maple Street"
+- assertVisible: "Into group: Maple Street"
+- assertNotVisible: "Imported 2 expenses into Sunday suppers[.]"
+- assertNotVisible: "Open group"
 
 # Farm shop: $60 paid by you, $12 each. Cinema: $25 paid by Sam, $5 each.
 # $386.21 owed, less $48 lent, plus $5 borrowed.

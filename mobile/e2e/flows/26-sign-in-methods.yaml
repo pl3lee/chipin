@@ -4,10 +4,35 @@ tags: [settings]
 ---
 - runFlow: ../subflows/boot.yaml
 - runFlow:
-    file: ../subflows/open-tab.yaml
-    env:
-      TAB: "Account"
-      MARKER: "(Dev User|Dev User, .*)"
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "^account-tab$"
+          timeout: 45000
+      - tapOn:
+          id: "^account-tab$"
+      - extendedWaitUntil:
+          visible:
+            id: "^account-tab$"
+            selected: true
+          timeout: 45000
+      - extendedWaitUntil:
+          visible:
+            text: "^Account$"
+            above:
+              id: "^account-tab$"
+          timeout: 45000
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - runFlow:
+          file: ../subflows/open-tab.yaml
+          env:
+            TAB: "Account"
+            MARKER: "(Dev User|Dev User, .*)"
 - extendedWaitUntil:
     visible: "(Dev User|Dev User, .*)"
     timeout: 45000

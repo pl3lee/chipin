@@ -2,6 +2,7 @@ import { commentForActivity } from "@chipin/core/activity"
 import type { ClaimChange } from "@chipin/core/claim-changes"
 import { deleteExpenseMutationKey } from "@chipin/core/delete-expense"
 import type { CommentBody, Expense, Item } from "@chipin/core/generated/model"
+import { formatMoney } from "@chipin/core/money"
 import { paymentDetails } from "@chipin/core/payment"
 import { displayName } from "@chipin/core/person"
 import {
@@ -103,6 +104,7 @@ import {
   showsClaimLines,
   withItemClaim,
 } from "@/lib/expense-detail"
+import { stopScheduleMessage } from "@/lib/settings-recurring"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useTheme } from "@/theme/use-theme"
@@ -383,10 +385,19 @@ export default function ExpenseDetailScreen() {
     }
   }
 
-  const confirmStop = (scheduleId: string) => {
+  const confirmStop = () => {
+    const scheduleId = expense?.recurring_schedule_id
+    if (!expense || !scheduleId) {
+      return
+    }
+    const template = schedule?.template ?? expense
     Alert.alert(
       "Stop repeating?",
-      "This expense stays. It just stops repeating.",
+      stopScheduleMessage(
+        template.description,
+        formatMoney(template.total_minor, template.currency),
+        schedule?.next_date ?? null
+      ),
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -760,11 +771,7 @@ export default function ExpenseDetailScreen() {
                 <RecurrenceSection
                   expense={expense}
                   nextDate={schedule?.next_date ?? null}
-                  onStop={() => {
-                    if (expense.recurring_schedule_id) {
-                      confirmStop(expense.recurring_schedule_id)
-                    }
-                  }}
+                  onStop={confirmStop}
                   stopping={stopRecurring.isPending}
                 />
               ) : null}

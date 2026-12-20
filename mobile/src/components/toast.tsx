@@ -15,6 +15,10 @@ import {
 import { AccessibilityInfo, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { isTabRoute, TAB_BAR_HEIGHT } from "@/components/screen"
+import {
+  getConversionSession,
+  useConversionSession,
+} from "@/lib/conversion-session"
 import { subscribeToModeration } from "@/lib/moderation-notice"
 import { palettes, radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -41,10 +45,14 @@ export type ToastOptions = {
 
 export type ToastApi = {
   dismiss: () => void
-  show: (options: ToastOptions) => void
+  show: (options: ToastOptions, owner?: number) => void
 }
 
-type VisibleToast = ToastOptions & { id: number; dismissing?: boolean }
+type VisibleToast = ToastOptions & {
+  id: number
+  dismissing?: boolean
+  owner?: number
+}
 
 const ToastContext = createContext<ToastApi | null>(null)
 
@@ -59,6 +67,15 @@ export function useToast(): ToastApi {
   return toast
 }
 
+export function useConversionToast() {
+  const toast = useToast()
+  const owner = useConversionSession()
+  return (options: ToastOptions) => toast.show(options, owner)
+}
+
+const canUseToast = (owner?: number) =>
+  owner === undefined || owner === getConversionSession()
+
 // The toast sits on `ink`, so the check needs the green of the other palette.
 const checkOnInk = (scheme: "dark" | "light"): string =>
   scheme === "dark" ? palettes.light.owed : palettes.dark.owed
@@ -68,8 +85,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets()
   const pathname = usePathname()
   const onTabs = isTabRoute(pathname)
-  const [visible, setVisible] = useState<VisibleToast | null>(null)
-  const [persistent, setPersistent] = useState<VisibleToast | null>(null)
+  const owner = useConversionSession()
+  const [ordinaryToast, setVisible] = useState<VisibleToast | null>(null)
+  const [persistentToast, setPersistent] = useState<VisibleToast | null>(null)
+  const visible = canUseToast(ordinaryToast?.owner) ? ordinaryToast : null
+  const persistent = canUseToast(persistentToast?.owner)
+    ? persistentToast
+    : null
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const dismissingId = useRef<number | null>(null)
   const [moderationNotice, setModerationNotice] = useState<string | null>(null)
@@ -84,16 +106,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setVisible(null)
   }, [])
 
-  const show = useCallback((options: ToastOptions) => {
+  const show = useCallback((options: ToastOptions, owner?: number) => {
+    if (!canUseToast(owner)) {
+      return
+    }
     const id = nextId.current
     nextId.current += 1
     if (options.persistent) {
-      setPersistent({ ...options, id })
+      setPersistent({ ...options, id, owner })
     } else {
       if (timer.current !== null) {
         clearTimeout(timer.current)
       }
-      setVisible({ ...options, id })
+      setVisible({ ...options, id, owner })
       timer.current = setTimeout(() => {
         timer.current = null
         setVisible((current) => (current?.id === id ? null : current))
@@ -105,7 +130,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const dismissPersistent = (toast: VisibleToast) => {
-    if (dismissingId.current === toast.id) {
+    if (!canUseToast(toast.owner) || dismissingId.current === toast.id) {
       return false
     }
     dismissingId.current = toast.id
@@ -121,6 +146,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }
 
   const runAction = (toast: VisibleToast, action: ToastAction) => {
+    if (!canUseToast(toast.owner)) {
+      return
+    }
     if (toast.persistent) {
       if (!dismissPersistent(toast)) {
         return
@@ -130,6 +158,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }
     action.onPress()
   }
+
+  useEffect(() => {
+    setVisible((toast) =>
+      toast?.owner === undefined || toast.owner === owner ? toast : null
+    )
+    setPersistent((toast) =>
+      toast?.owner === undefined || toast.owner === owner ? toast : null
+    )
+  }, [owner])
 
   useEffect(
     () => () => {

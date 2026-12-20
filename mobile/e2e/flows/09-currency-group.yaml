@@ -86,7 +86,7 @@ tags: [currency]
 
 # The confirmation offers an undo, which puts the balances back.
 - extendedWaitUntil:
-    visible: "Group balances converted to USD[.]"
+    visible: "Balances in Maple Street converted to USD[.]"
     timeout: 20000
 - assertVisible: "View conversion"
 - assertVisible: "Dismiss conversion notice"
@@ -116,7 +116,7 @@ tags: [currency]
       TARGET: "Convert to USD"
 - tapOn: "Convert to USD"
 - extendedWaitUntil:
-    visible: "Group balances converted to USD[.]"
+    visible: "Balances in Maple Street converted to USD[.]"
     timeout: 20000
 - extendedWaitUntil:
     visible: "Debts"
@@ -124,7 +124,7 @@ tags: [currency]
 - assertVisible: "Undo"
 - tapOn: "Dismiss conversion notice"
 - extendedWaitUntil:
-    notVisible: "Group balances converted to USD[.]"
+    notVisible: "Balances in Maple Street converted to USD[.]"
     timeout: 5000
 - runFlow:
     file: ../subflows/line.yaml
@@ -179,7 +179,7 @@ tags: [currency]
 - assertVisible: "Undo this group conversion[?]"
 - tapOn:
     text: "Undo"
-    below: "This removes the conversion from the balances in this group[.] The conversion stays in your history as undone[.]"
+    below: "This removes the conversion from the balances in Maple Street[.] The conversion stays in your history as undone[.]"
 - extendedWaitUntil:
     visible: "This conversion was undone[.]"
     timeout: 20000

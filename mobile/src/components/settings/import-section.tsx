@@ -139,6 +139,7 @@ export function ImportSection({
   const chooseGroup = (nextId: string) => {
     if (nextId !== groupId) {
       setGroupId(nextId)
+      setReceipt(null)
       reset()
     }
   }

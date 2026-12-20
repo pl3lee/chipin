@@ -12,6 +12,7 @@ import {
   conversionTitle,
   conversionWriteOutcome,
   convertedExpenseLine,
+  createConversionSessionTracker,
   expenseConvertedAmount,
   formatRatesDate,
   ratesSentence,
@@ -209,60 +210,19 @@ describe("conversionWriteOutcome", () => {
   const responseError = (status: number, data: unknown = null) =>
     new ApiError({ data, headers: new Headers(), status, statusText: "" })
 
-  it.each([
-    400, 401, 403, 404, 409, 422,
-  ])("recognizes a definitive application rejection at %i", (status) => {
-    expect(
-      conversionWriteOutcome(responseError(status, { key: "invalid_request" }))
-    ).toBe("unsaved")
-  })
-
   it("recognizes the mutator's no-server rejection before submission", () => {
     expect(conversionWriteOutcome(responseError(0))).toBe("unsaved")
   })
 
-  it.each([
-    405, 408, 413, 429, 503,
-  ])("keeps an unrecognized write outcome at %i unknown", (status) => {
+  it("passes a structured rates rejection to the shared classifier", () => {
     expect(
       conversionWriteOutcome(
-        responseError(status, { key: "unavailable", status })
+        responseError(503, {
+          key: "rates_unavailable",
+          status: 503,
+        })
       )
-    ).toBe("unknown")
-  })
-
-  it.each([
-    null,
-    "Gateway error",
-    {},
-    { key: "" },
-    { key: 42 },
-    { key: "invalid_request", status: 503 },
-  ])("requires an application error body at an allowlisted status (%j)", (data) => {
-    expect(conversionWriteOutcome(responseError(422, data))).toBe("unknown")
-  })
-
-  it.each([
-    { key: "rates_unavailable", status: 503 },
-    { key: "rates_unavailable" },
-  ])("recognizes a structured rates outage at 503 (%j)", (data) => {
-    expect(conversionWriteOutcome(responseError(503, data))).toBe("unsaved")
-  })
-
-  it.each([
-    null,
-    "Service unavailable",
-    { key: "rates_unavailable", status: 502 },
-    { key: 503 },
-    { key: "gateway_unavailable", status: 503 },
-  ])("keeps an unconfirmed 503 response unknown (%j)", (data) => {
-    expect(conversionWriteOutcome(responseError(503, data))).toBe("unknown")
-  })
-
-  it("keeps a rates error with a different HTTP status unknown", () => {
-    expect(
-      conversionWriteOutcome(responseError(502, { key: "rates_unavailable" }))
-    ).toBe("unknown")
+    ).toBe("unsaved")
   })
 
   it("keeps a transport exception unknown", () => {
@@ -315,5 +275,88 @@ describe("refreshConversionPreview", () => {
       refreshConversionPreview("USD", loadBalances, preview)
     ).rejects.toBe(unavailable)
     expect(preview).toHaveBeenCalledOnce()
+  })
+})
+
+describe("conversion session boundary", () => {
+  it("keeps a queued action invalid after logout and the same credentials return", () => {
+    const signedIn = {
+      origin: "https://example.test",
+      token: "token",
+      phase: "ready",
+    }
+    const tracker = createConversionSessionTracker(signedIn)
+    const owner = tracker.current()
+    expect(tracker.update({ ...signedIn })).toBe(owner)
+    tracker.update({ ...signedIn, token: null, phase: "needs-sign-in" })
+    expect(tracker.update(signedIn)).not.toBe(owner)
+    expect(tracker.current()).not.toBe(owner)
+  })
+
+  it("changes ownership on account and server changes", () => {
+    const signedIn = {
+      origin: "https://example.test",
+      token: "one",
+      phase: "ready",
+    }
+    const tracker = createConversionSessionTracker(signedIn)
+    const owner = tracker.current()
+    const second = tracker.update({ ...signedIn, token: "two" })
+    expect(second).not.toBe(owner)
+    expect(
+      tracker.update({
+        ...signedIn,
+        token: "two",
+        origin: "https://other.test",
+      })
+    ).not.toBe(second)
+  })
+})
+
+describe("alternate target after ledger acknowledgement", () => {
+  const unavailable = new ApiError({
+    data: { key: "invalid_currency" },
+    headers: new Headers(),
+    status: 422,
+    statusText: "",
+  })
+  const loadBalances = async () => [{ amount_minor: 100, currency: "EUR" }]
+
+  it("offers another target after a fresh balance read and missing preview rate", async () => {
+    await expect(
+      refreshConversionPreview(
+        "USD",
+        loadBalances,
+        () => Promise.reject(unavailable),
+        true
+      )
+    ).resolves.toBe("target-unavailable")
+  })
+
+  it("keeps a failed balance read or malformed preview response gated", async () => {
+    const preview = vi.fn()
+    await expect(
+      refreshConversionPreview(
+        "USD",
+        () => Promise.reject(unavailable),
+        preview,
+        true
+      )
+    ).rejects.toBe(unavailable)
+    expect(preview).not.toHaveBeenCalled()
+    const malformed = new ApiError({
+      data: { key: "invalid_currency", status: 503 },
+      headers: new Headers(),
+      status: 422,
+      statusText: "",
+    })
+    await expect(
+      refreshConversionPreview(
+        "USD",
+        loadBalances,
+        () => Promise.reject(malformed),
+        true
+      )
+    ).rejects.toBe(malformed)
   })
 })

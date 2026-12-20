@@ -3,7 +3,7 @@ import {
   conversionUndoDescription,
 } from "@chipin/core/conversion"
 import { displayName } from "@chipin/core/person"
-import { useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import { View } from "react-native"
@@ -20,20 +20,26 @@ import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { useToast } from "@/components/toast"
+import { useConversionToast } from "@/components/toast"
 import {
-  useDeleteV1ConversionsByConversionId,
+  deleteV1ConversionsByConversionId,
+  postV1ConversionsByConversionIdRestore,
   useGetV1ConversionsByConversionId,
   useGetV1GroupsByGroupId,
   useGetV1Me,
-  usePostV1ConversionsByConversionIdRestore,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { conversionTitle, ratesLabel } from "@/lib/conversion"
+import {
+  getConversionSession,
+  useConversionSession,
+} from "@/lib/conversion-session"
 import { formatShortDate, formatTime } from "@/lib/date"
 import { describeError } from "@/lib/errors"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+
+type ConversionAction = { id: string; owner: number }
 
 function ConversionDetailSkeleton() {
   return (
@@ -60,7 +66,8 @@ export function ConversionDetailLoading({ onBack }: { onBack: () => void }) {
 export function ConversionDetail({ conversionId }: { conversionId: string }) {
   const router = useRouter()
   const queryClient = useQueryClient()
-  const toast = useToast()
+  const sessionOwner = useConversionSession()
+  const showToast = useConversionToast()
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const conversionQuery = useGetV1ConversionsByConversionId(conversionId, {
@@ -71,8 +78,20 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
     query: { subscribed },
   })
   const group = successData(groupQuery.data?.data)
-  const remove = useDeleteV1ConversionsByConversionId()
-  const restore = usePostV1ConversionsByConversionIdRestore()
+  const remove = useMutation({
+    mutationFn: async ({ id, owner }: ConversionAction) => {
+      if (getConversionSession() === owner) {
+        await deleteV1ConversionsByConversionId(id)
+      }
+    },
+  })
+  const restore = useMutation({
+    mutationFn: async ({ id, owner }: ConversionAction) => {
+      if (getConversionSession() === owner) {
+        await postV1ConversionsByConversionIdRestore(id)
+      }
+    },
+  })
   const [undoOpen, setUndoOpen] = useState(false)
 
   const me = successData(meQuery.data?.data)
@@ -85,7 +104,7 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
   const legScope: ConversionLegScope =
     conversion?.scope === "direct"
       ? { kind: "direct", friendName: other ? displayName(other, meId) : "" }
-      : { kind: "group" }
+      : { kind: "group", groupName: group?.name }
   const scope =
     legScope.kind === "direct"
       ? legScope.friendName
@@ -104,11 +123,16 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
   const refresh = usePullToRefresh([conversionQuery.refetch, meQuery.refetch])
 
   const undo = async () => {
+    if (getConversionSession() !== sessionOwner) {
+      return
+    }
     try {
-      await remove.mutateAsync({ conversionId })
-      await queryClient.invalidateQueries()
+      await remove.mutateAsync({ id: conversionId, owner: sessionOwner })
+      if (getConversionSession() === sessionOwner) {
+        await queryClient.invalidateQueries()
+      }
     } catch (caught) {
-      toast.show({
+      showToast({
         message: `Could not undo the conversion. ${describeError(caught)}`,
       })
     }
@@ -119,11 +143,16 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
   }
 
   const bringBack = async () => {
+    if (getConversionSession() !== sessionOwner) {
+      return
+    }
     try {
-      await restore.mutateAsync({ conversionId })
-      await queryClient.invalidateQueries()
+      await restore.mutateAsync({ id: conversionId, owner: sessionOwner })
+      if (getConversionSession() === sessionOwner) {
+        await queryClient.invalidateQueries()
+      }
     } catch (caught) {
-      toast.show({
+      showToast({
         message: `Could not restore the conversion. ${describeError(caught)}`,
       })
     }

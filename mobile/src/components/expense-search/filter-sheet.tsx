@@ -8,7 +8,8 @@ import {
 import { Ionicons } from "@expo/vector-icons"
 import type { DateTimePickerEvent } from "@react-native-community/datetimepicker"
 import DateTimePicker from "@react-native-community/datetimepicker"
-import { useEffect, useState } from "react"
+import type { ComponentRef, Ref } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   AccessibilityInfo,
   Platform,
@@ -98,11 +99,13 @@ function FilterRow({
   error,
   label,
   onPress,
+  rowRef,
   value,
 }: {
   error?: string
   label: string
   onPress: () => void
+  rowRef?: Ref<ComponentRef<typeof Pressable>>
   value: string
 }) {
   const { colors } = useTheme()
@@ -114,6 +117,7 @@ function FilterRow({
       accessibilityLabel={`${label}: ${value}`}
       accessibilityRole="button"
       onPress={onPress}
+      ref={rowRef}
       style={({ pressed }) => ({
         alignItems: "center",
         borderBottomColor: colors.border,
@@ -169,9 +173,14 @@ export function ExpenseFilterSheet({
     null
   )
   const [pendingDate, setPendingDate] = useState<Date | null>(null)
+  const focusInvalidDate = useRef(false)
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null)
+  const filterRowsRef = useRef<ComponentRef<typeof View>>(null)
+  const toDateRef = useRef<ComponentRef<typeof Pressable>>(null)
 
   useEffect(() => {
     if (!visible) {
+      focusInvalidDate.current = false
       return
     }
     setPicker(initialPicker ?? null)
@@ -190,17 +199,62 @@ export function ExpenseFilterSheet({
       : {}),
   })
 
-  const commitDate = (field: ExpenseSearchDateField, value: string) => {
-    const error = expenseSearchDateError({ ...filters, [field]: value })
-    if (error) {
-      AccessibilityInfo.announceForAccessibility(error)
+  useEffect(() => {
+    if (!visible || picker !== null || dateField !== null || !dateError) {
+      return
     }
+    const scroll = scrollRef.current
+    const rows = filterRowsRef.current
+    const row = toDateRef.current
+    if (!focusInvalidDate.current || !scroll || !rows || !row) {
+      return
+    }
+    focusInvalidDate.current = false
+    let active = true
+    let frame: number | undefined
+    row.measureLayout(
+      rows,
+      (_x, y) => {
+        if (!active) {
+          return
+        }
+        scroll.scrollTo({ animated: false, y: Math.max(0, y - 12) })
+        frame = requestAnimationFrame(() => {
+          if (toDateRef.current === row) {
+            AccessibilityInfo.sendAccessibilityEvent(row, "focus")
+          }
+        })
+      },
+      () => {
+        if (active) {
+          AccessibilityInfo.announceForAccessibility(dateError)
+        }
+      }
+    )
+    return () => {
+      active = false
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame)
+      }
+    }
+  }, [dateError, dateField, picker, visible])
+
+  const finishDate = (field: ExpenseSearchDateField, value: string) => {
+    focusInvalidDate.current =
+      expenseSearchDateError({ ...filters, [field]: value }) !== null
     onDateCommit(field, value)
+    setDateField(null)
+    setPendingDate(null)
   }
 
   const close = () => {
     if (dateField !== null && pendingDate !== null) {
-      commitDate(dateField, dateToISO(pendingDate))
+      const value = dateToISO(pendingDate)
+      const error = expenseSearchDateError({ ...filters, [dateField]: value })
+      if (error) {
+        AccessibilityInfo.announceForAccessibility(error)
+      }
+      onDateCommit(dateField, value)
     }
     onClose()
   }
@@ -245,10 +299,11 @@ export function ExpenseFilterSheet({
     }
     if (Platform.OS === "android") {
       if (event.type === "set" && selected) {
-        commitDate(dateField, dateToISO(selected))
+        finishDate(dateField, dateToISO(selected))
+      } else {
+        setDateField(null)
+        setPendingDate(null)
       }
-      setDateField(null)
-      setPendingDate(null)
       return
     }
     if (selected) {
@@ -339,6 +394,7 @@ export function ExpenseFilterSheet({
             paddingTop: 4,
           }}
           keyboardShouldPersistTaps="handled"
+          ref={scrollRef}
           style={{ flexShrink: 1 }}
         >
           {picker !== null ? (
@@ -393,25 +449,19 @@ export function ExpenseFilterSheet({
                   label="Done"
                   onPress={() => {
                     if (pendingDate !== null) {
-                      commitDate(dateField, dateToISO(pendingDate))
+                      finishDate(dateField, dateToISO(pendingDate))
                     }
-                    setDateField(null)
-                    setPendingDate(null)
                   }}
                 />
               ) : null}
               <Button
                 label="Clear date"
-                onPress={() => {
-                  commitDate(dateField, "")
-                  setDateField(null)
-                  setPendingDate(null)
-                }}
+                onPress={() => finishDate(dateField, "")}
                 variant="ghost"
               />
             </View>
           ) : (
-            <View>
+            <View collapsable={false} ref={filterRowsRef}>
               <FilterRow
                 label="Group"
                 onPress={() => setPicker("group")}
@@ -452,6 +502,7 @@ export function ExpenseFilterSheet({
                 error={dateError ?? undefined}
                 label="To"
                 onPress={() => openDate("dateTo")}
+                rowRef={toDateRef}
                 value={
                   filters.dateTo === ""
                     ? "Any date"

@@ -67,16 +67,60 @@ export const conversionWriteOutcome = (error: unknown) =>
     ? "unsaved"
     : "unknown"
 
+type ConversionSessionIdentity = {
+  origin: string | null
+  token: string | null
+  phase: string
+}
+
+export function createConversionSessionTracker(
+  initial: ConversionSessionIdentity
+) {
+  let session = initial
+  let owner = 0
+  return {
+    current: () => owner,
+    update(next: ConversionSessionIdentity) {
+      if (
+        next.origin !== session.origin ||
+        next.token !== session.token ||
+        next.phase !== session.phase
+      ) {
+        session = next
+        owner += 1
+      }
+      return owner
+    },
+  }
+}
+
 export async function refreshConversionPreview(
   currency: string,
   loadBalances: () => Promise<readonly MoneyBody[]>,
-  loadPreview: () => Promise<void>
+  loadPreview: () => Promise<void>,
+  allowAlternateTarget = false
 ) {
   const balances = await loadBalances()
   if (
     canConvertBalances(balances) &&
     !balancesAlreadyInCurrency(balances, currency)
   ) {
-    await loadPreview()
+    try {
+      await loadPreview()
+    } catch (error) {
+      if (
+        allowAlternateTarget &&
+        error instanceof ApiError &&
+        error.status === 422 &&
+        isDefiniteConversionRejection(error.status, error.data) &&
+        typeof error.data === "object" &&
+        error.data !== null &&
+        "key" in error.data &&
+        error.data.key === "invalid_currency"
+      ) {
+        return "target-unavailable"
+      }
+      throw error
+    }
   }
 }

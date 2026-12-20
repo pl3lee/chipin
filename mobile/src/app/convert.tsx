@@ -42,12 +42,12 @@ import { Notice } from "@/components/notice"
 import { Screen } from "@/components/screen"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { useToast } from "@/components/toast"
+import { useConversionToast } from "@/components/toast"
 import {
+  deleteV1ConversionsByConversionId,
   getGetV1ConversionsPreviewQueryKey,
   getGetV1MeQueryKey,
   postV1Conversions,
-  useDeleteV1ConversionsByConversionId,
   useGetV1ConversionsPreview,
   useGetV1FriendsByPersonIdBalance,
   useGetV1GroupsByGroupId,
@@ -66,6 +66,10 @@ import {
   readConversionRecovery,
   withConversionRecovery,
 } from "@/lib/conversion-recovery"
+import {
+  getConversionSession,
+  useConversionSession,
+} from "@/lib/conversion-session"
 import { describeError } from "@/lib/errors"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { getSession } from "@/session/store"
@@ -91,7 +95,13 @@ const missingRate = (error: unknown) =>
 
 type ConversionRecovery = {
   currency: string
-  kind: "pending" | "offline" | "unsaved" | "unknown" | "storage"
+  kind:
+    | "pending"
+    | "offline"
+    | "unsaved"
+    | "unknown"
+    | "storage"
+    | "choose-target"
   message: string
 }
 
@@ -124,6 +134,7 @@ export default function ConvertScreen() {
   const navigation = useNavigation()
   const queryClient = useQueryClient()
   const session = useSession()
+  const sessionOwner = useConversionSession()
   const params = useLocalSearchParams<{ groupId?: string; personId?: string }>()
   const groupId = typeof params.groupId === "string" ? params.groupId : ""
   const personId = typeof params.personId === "string" ? params.personId : ""
@@ -148,8 +159,10 @@ export default function ConvertScreen() {
           groupId || personId,
         ]
       : null
-  const recoveryKey = recoveryScope ?? ["conversion-recovery", "unavailable"]
-  const scopeId = recoveryScope ? JSON.stringify(recoveryScope) : null
+  const recoveryKey = recoveryScope
+    ? [...recoveryScope, sessionOwner]
+    : ["conversion-recovery", "unavailable"]
+  const scopeId = recoveryScope ? JSON.stringify(recoveryKey) : null
   const activeScope = useRef<string | null>(null)
   useLayoutEffect(() => {
     activeScope.current = scopeId
@@ -159,6 +172,7 @@ export default function ConvertScreen() {
   }, [scopeId])
 
   const isCurrentAccount = () =>
+    getConversionSession() === sessionOwner &&
     getSession().origin === session.origin &&
     successData(queryClient.getQueryData(getGetV1MeQueryKey())?.data)?.id ===
       me?.id
@@ -187,8 +201,11 @@ export default function ConvertScreen() {
     recoveryScope !== null &&
     recoveryQuery.isSuccess &&
     !recoveryQuery.isFetching
-  const setRecovery = (value: ConversionRecovery | null) =>
-    queryClient.setQueryData(recoveryKey, value)
+  const setRecovery = (value: ConversionRecovery | null) => {
+    if (getConversionSession() === sessionOwner) {
+      queryClient.setQueryData(recoveryKey, value)
+    }
+  }
   const balanceOptions = {
     subscribed,
     ...(recovery ? { retry: false } : {}),
@@ -210,7 +227,6 @@ export default function ConvertScreen() {
     }
   )
   const balanceQuery = personId !== "" ? friendBalanceQuery : groupBalancesQuery
-  const remove = useDeleteV1ConversionsByConversionId()
 
   const [choice, setChoice] = useState<{
     scopeId: string | null
@@ -284,7 +300,7 @@ export default function ConvertScreen() {
   const legScope: ConversionLegScope =
     personId !== ""
       ? { friendName: friendName ?? "", kind: "direct" }
-      : { kind: "group" }
+      : { kind: "group", groupName: group?.name }
 
   const close = () => {
     if (router.canGoBack()) {
@@ -294,15 +310,21 @@ export default function ConvertScreen() {
     router.replace("/(tabs)")
   }
 
-  const toast = useToast()
+  const showToast = useConversionToast()
 
   const undo = async (conversionId: string) => {
+    if (!isCurrentAccount()) {
+      return
+    }
     try {
-      await remove.mutateAsync({ conversionId })
+      await deleteV1ConversionsByConversionId(conversionId)
+      if (!isCurrentAccount()) {
+        return
+      }
       void queryClient.invalidateQueries()
-      toast.show({ message: "Conversion undone." })
+      showToast({ message: "Conversion undone." })
     } catch (caught) {
-      toast.show({
+      showToast({
         message: `Could not undo the conversion. ${describeError(caught)}`,
       })
     }
@@ -333,7 +355,7 @@ export default function ConvertScreen() {
       }
       setRefresh({ scopeId, pending: true })
       try {
-        await refreshConversionPreview(
+        const result = await refreshConversionPreview(
           currency,
           async () => {
             await queryClient.cancelQueries({
@@ -370,10 +392,21 @@ export default function ConvertScreen() {
             if (!successData(result.data?.data)) {
               throw new Error("ChipIn couldn't refresh the conversion preview.")
             }
-          }
+          },
+          recovery.kind === "unknown" || recovery.kind === "choose-target"
         )
         assertCurrentRequest()
-        if (recovery.kind === "unknown") {
+        if (result === "target-unavailable") {
+          setRecovery({
+            currency,
+            kind: "choose-target",
+            message:
+              "The selected currency has no exchange rate. Choose another currency and refresh the preview.",
+          })
+          setRefresh(undefined)
+          return
+        }
+        if (recovery.kind === "unknown" || recovery.kind === "choose-target") {
           try {
             await clearConversionRecovery(recoveryScope)
           } catch {
@@ -382,7 +415,7 @@ export default function ConvertScreen() {
             )
           }
         }
-        if (activeScope.current === scopeId) {
+        if (activeScope.current === scopeId && isCurrentAccount()) {
           setChoice({ scopeId, currency })
           setRefresh(undefined)
         }
@@ -392,7 +425,7 @@ export default function ConvertScreen() {
           caught,
           "ChipIn couldn't refresh the conversion preview."
         )
-        if (activeScope.current === scopeId) {
+        if (activeScope.current === scopeId && isCurrentAccount()) {
           setRefresh({
             scopeId,
             pending: false,
@@ -505,12 +538,16 @@ export default function ConvertScreen() {
       if (cleared) {
         close()
       }
-      toast.show({
+      showToast({
         actions: [
           { label: "Undo", onPress: () => void undo(created.id) },
           {
             label: "View conversion",
-            onPress: () => router.push(`/conversion/${created.id}`),
+            onPress: () => {
+              if (isCurrentAccount()) {
+                router.push(`/conversion/${created.id}`)
+              }
+            },
           },
         ],
         message: conversionToastMessage(created.currency, legScope),
@@ -542,7 +579,8 @@ export default function ConvertScreen() {
                 loading={refreshing || recoveryQuery.isFetching}
                 onPress={() => void recover()}
               />
-              {recovery.kind === "unknown" ? (
+              {recovery.kind === "unknown" ||
+              recovery.kind === "choose-target" ? (
                 <Button label="Close" onPress={close} variant="ghost" />
               ) : null}
             </>
@@ -584,13 +622,23 @@ export default function ConvertScreen() {
           }
           label="Convert to"
           onChange={(code) => {
-            if (!isCurrentRequest()) {
+            if (
+              !isCurrentRequest() ||
+              queryClient.getQueryData(recoveryKey) !== recovery
+            ) {
               return
             }
             setChoice({ scopeId, currency: code })
             setRefresh(undefined)
             if (recovery) {
-              setRecovery({ ...recovery, currency: code })
+              setRecovery({
+                ...recovery,
+                currency: code,
+                message:
+                  recovery.kind === "choose-target"
+                    ? "Refresh the preview for the selected currency to confirm again."
+                    : recovery.message,
+              })
             }
           }}
           value={currency}
