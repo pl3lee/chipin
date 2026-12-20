@@ -136,9 +136,8 @@ export function GroupTotals({
   const activeMonths = monthData.filter(
     (entry) => entry.myShareMinor !== 0 || entry.paidMinor !== 0
   )
-  const quietMonths = monthData.filter(
-    (entry) => entry.myShareMinor === 0 && entry.paidMinor === 0
-  )
+  const hasQuietMonths = activeMonths.length < monthData.length
+  const visibleMonths = showQuietMonths ? monthData : activeMonths
   const leftOutNote = leftOutCurrenciesNote(insights?.left_out_currencies)
 
   const isEmpty = spent.length === 0 && categoryData.length === 0
@@ -267,7 +266,7 @@ export function GroupTotals({
         <View>
           <SectionLabel>{`Your share by month · ${insights.currency}`}</SectionLabel>
           <View style={{ gap: LIST_GAP }}>
-            {quietMonths.length > 0 ? (
+            {hasQuietMonths ? (
               <TextLink
                 disclosure
                 expanded={showQuietMonths}
@@ -279,36 +278,34 @@ export function GroupTotals({
                   : "Show months with no activity"}
               </TextLink>
             ) : null}
-            {[...activeMonths, ...(showQuietMonths ? quietMonths : [])].map(
-              (entry) => (
-                <View
-                  collapsable={false}
-                  key={entry.month}
-                  style={{ gap: 2 }}
-                  testID={
-                    entry.myShareMinor === 0 && entry.paidMinor === 0
-                      ? "quiet-month"
-                      : "active-month"
-                  }
-                >
-                  <AppText variant="small">{entry.label}</AppText>
-                  <AppText tone="muted" variant="caption">
-                    {TOTALS_LEGEND_MY_SHARE}{" "}
-                    <Money
-                      amountMinor={entry.myShareMinor}
-                      currency={insights.currency}
-                      variant="caption"
-                    />
-                    {` · ${TOTALS_LEGEND_I_PAID} `}
-                    <Money
-                      amountMinor={entry.paidMinor}
-                      currency={insights.currency}
-                      variant="caption"
-                    />
-                  </AppText>
-                </View>
-              )
-            )}
+            {visibleMonths.map((entry) => (
+              <View
+                collapsable={false}
+                key={entry.month}
+                style={{ gap: 2 }}
+                testID={
+                  entry.myShareMinor === 0 && entry.paidMinor === 0
+                    ? "quiet-month"
+                    : "active-month"
+                }
+              >
+                <AppText variant="small">{entry.label}</AppText>
+                <AppText tone="muted" variant="caption">
+                  {TOTALS_LEGEND_MY_SHARE}{" "}
+                  <Money
+                    amountMinor={entry.myShareMinor}
+                    currency={insights.currency}
+                    variant="caption"
+                  />
+                  {` · ${TOTALS_LEGEND_I_PAID} `}
+                  <Money
+                    amountMinor={entry.paidMinor}
+                    currency={insights.currency}
+                    variant="caption"
+                  />
+                </AppText>
+              </View>
+            ))}
           </View>
         </View>
       ) : null}

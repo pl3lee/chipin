@@ -258,7 +258,7 @@ export default function ExpenseDetailScreen() {
     ? commentForActivity(commentEvent, expenseId, serverComments)
     : null
   const jumpTarget =
-    expense && activityId && !commentsQuery.isLoading
+    expense && activityId && !commentsQuery.isFetching
       ? `${expense.id}:${activityId}`
       : null
 

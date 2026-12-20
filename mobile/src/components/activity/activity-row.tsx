@@ -51,11 +51,13 @@ export function ActivityRow({
   const segments = describeActivity(activity, meId)
   const label = activityAmountLabel(activity, defaultCurrency)
   const target = activityTarget(activity, meId)
-  const kindLabel = activity.kind.startsWith("payment_")
-    ? "Payment"
-    : activity.kind === "expense_created" || activity.kind === "expense_updated"
-      ? "Expense"
-      : null
+  const kindLabel =
+    activity.kind.startsWith("payment_") ||
+    activity.subject_expense?.kind === "payment"
+      ? "Payment"
+      : activity.kind.startsWith("expense_")
+        ? "Expense"
+        : null
   const spoken = [
     activity.read ? null : "Unread.",
     segments.map((segment) => segment.text).join(""),
