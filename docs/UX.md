@@ -22,7 +22,7 @@ Use a warm, calm, precise paper-ledger style.
 These rules win over anything below when they conflict.
 
 1. Say each fact once per screen.
-2. Use sentences for status and reserve small uppercase labels for month headers.
+2. Use sentences for status and reserve small uppercase labels for month and balance section headers.
 3. Use one level of containers and separate sections with whitespace and hairlines.
 4. Keep one primary action visible and put secondary actions behind a menu or More.
 5. Show the common case first and keep advanced options collapsed.
@@ -40,7 +40,7 @@ On tablets, center the phone layout in a 640dp column and cluster the tabs benea
 Mobile conventions, applied on every screen:
 
 - **Dates.** Use Today and Yesterday in place of dates, and use calendar dates for earlier days.
-- **List rows.** Keep group and friend names whole, with the balance label, amount and approximation stacked beside them. On narrow screens or with larger text, place the balance in a sentence below the name.
+- **List rows.** Keep group and friend names whole. Move the balance below the name when the two cannot fit side by side.
 - **Footers.** Give the primary button the remaining width beside an optional ghost action, and truncate labels on one line.
 - **Keyboard.** On edge-to-edge Android, position the footer above the reported keyboard inset and scroll the focused field clear of both.
 - **Feedback.** Use the same notice card for success and failure, alerts for decisions, and a shared toast for feedback that must survive navigation. Announce it to screen readers and show it above the safe area for five seconds with up to two actions.
@@ -86,12 +86,20 @@ Keep completion idempotent and person-scoped, and retry a failed completion at t
 
 On mobile, preserve the invite through About you and restore it after an app restart before opening the join screen.
 
+### Balance lists on Home, Groups and Friends
+
+- Use the original nonzero amounts to decide direction, even when the estimated net rounds to zero. Keep money aligned to the trailing edge. Let names, labels and amounts move to their own lines as space shrinks or text grows.
+- For a single direction show one amount prominently. Prefix a converted estimate with ≈ and put the original amounts below it, joined with +. Without a quote, show only the original amounts. Keep a single exact amount unqualified.
+- For mixed balances show **You are owed** and **You owe** on separate lines with the original amounts. Put **Estimated net** and its direction below them when available. A zero estimate is neutral and does not mean settled.
+- Share the quote date across rows with the same date. Show exceptions beside their estimates. Keep directions, currencies and estimate status accessible without relying on color. Use server amounts and existing rate details.
+- In Groups, give the group name and member count room above multi-currency balances. Keep simple balances beside the name when space allows. Retain the archived state.
+
 ### Home `/app`
 
 - Render the net position in the headline. Label a converted headline as an estimate visually and for screen readers, show the quote date, and keep the original currency amounts available. Leave a single unconverted currency unqualified. On mobile, expose rate details through a 44dp action.
-- Both clients render distinct rows for same-name people, including accessible placeholder identification, and sort nonzero balances largest first.
+- Show the headline once. Group people by direction, including a separate Mixed balances section. Keep each section sorted largest first, preserve distinct rows and accessible placeholder identification for same-name people, and keep Settle up separate. Leave the source breakdown on friend detail.
 - In narrow browsers, reserve space for Add expense in the bottom navigation so ledger amounts stay readable as text grows.
-- On mobile, keep Add expense floating at standard text sizes and reserve a footer for it at larger system text sizes so balance rows stay clear.
+- On mobile, reserve room for Add expense above the tabs so balance rows stay clear.
 - Let people reveal settled friends and offer group creation, expense entry and Splitwise import in the empty state.
 
 ### Group `/app/groups/:id`
@@ -112,6 +120,8 @@ On mobile, preserve the invite through About you and restore it after an app res
 
 ### Friends `/app/friends`
 
+Group compact rows under They owe you, You owe, Mixed balances and Settled as applicable. Offer a separate email disclosure when an address exists. Keep the friend detail route directly accessible and preserve identifying information for duplicate names.
+
 Use the same grouping of original nonzero currency balances for the Friends sections and directional balance rows. A friend with both directions appears once under **Mixed balances**. Show both directions in their original currencies and label the dated estimated net separately when available.
 
 Ask before discarding a changed Add friend form. Close an unchanged form immediately. The save notice reads “<name> is on your list. Add an expense with them, or share an invite so they can sign in.”
@@ -127,6 +137,8 @@ Each chip removes only its own filter. Keep a reversed date draft editable, reta
 On narrow web layouts, put **Add expense** beside **Filters** and use that entry point in place of the floating action. Mobile uses a native filter sheet, offers **Add expense** in the empty ledger, and exports CSV from the header share action.
 
 ### Expense detail (sheet, URL `?expense=<id>` on any app page)
+
+Show the group or Direct and a short expense date. Use the full width for a converted expense card with **Estimated in** and the currency, **Your share** first and **Expense total** second, followed by one rate date. Stack the amounts when needed.
 
 Web opens expense detail as a URL-addressable sheet without leaving the current page. Mobile opens full-screen detail and puts edit, duplicate and confirmed deletion in the action sheet. Lock that menu during deletion and close only the detail that initiated it. On web, retain loaded expense or conversion content through close and edit transitions, and show a new selection immediately.
 
