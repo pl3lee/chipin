@@ -1118,7 +1118,9 @@ Signed-in members can replace their own photo with `PUT /v1/me/avatar`
 or clear it with `DELETE /v1/me/avatar`. Both return 204. Invalid images
 return 422 and leave the old photo intact. Clients reload the profile.
 
-The API decodes and re-encodes uploads to strip metadata and stores them
+The web proxy and API cap the multipart request at 6 MiB (413 above
+that limit). The API applies JPEG orientation, scales the longest side
+to at most 512 pixels, re-encodes to strip metadata and stores photos
 under `UPLOAD_DIR/avatars`. The existing `avatar_url` holds a relative
 `/v1/avatars/{id}` URL with a fresh random UUID per upload. A signed-in
 GET serves only a current photo by that opaque ID with private caching.

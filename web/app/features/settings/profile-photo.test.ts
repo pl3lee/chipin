@@ -8,7 +8,11 @@ import {
 import { successData } from "~/lib/api-response"
 import type { CurrentPerson } from "~/lib/current-person"
 
-import { removeProfilePhoto, uploadProfilePhoto } from "./profile-photo"
+import {
+  refreshProfilePhoto,
+  removeProfilePhoto,
+  uploadProfilePhoto,
+} from "./profile-photo"
 
 const OLD_AVATAR = "/v1/avatars/0195df03-b401-7000-8000-00000000a001"
 const NEW_AVATAR = "/v1/avatars/0195df03-b401-7000-8000-00000000a002"
@@ -63,7 +67,7 @@ describe("uploadProfilePhoto", () => {
     expect(body).toBeInstanceOf(FormData)
     expect((body as FormData).get("file")).toBe(file)
     expect(fetchMock.mock.calls[1]?.[0]).toBe("/v1/me")
-    expect(result.avatar_url).toBe(NEW_AVATAR)
+    expect(result).toEqual({ person: person(NEW_AVATAR), refreshed: true })
     expect(cachedMe(queryClient)?.avatar_url).toBe(NEW_AVATAR)
     expect(revalidate).toHaveBeenCalledTimes(1)
   })
@@ -89,6 +93,28 @@ describe("uploadProfilePhoto", () => {
     expect(cachedMe(queryClient)?.avatar_url).toBe(OLD_AVATAR)
     expect(revalidate).not.toHaveBeenCalled()
   })
+
+  it("reports a refresh failure separately after a saved upload", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        Response.json({ detail: "profile unavailable" }, { status: 503 })
+      )
+    vi.stubGlobal("fetch", fetchMock)
+    const { queryClient, revalidate } = setup()
+    const file = new File(["png"], "photo.png", { type: "image/png" })
+
+    const result = await uploadProfilePhoto(file, { queryClient, revalidate })
+
+    expect(result.refreshed).toBe(false)
+    if (!result.refreshed) {
+      expect(result.error).toMatchObject({ message: "profile unavailable" })
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(cachedMe(queryClient)?.avatar_url).toBe(OLD_AVATAR)
+    expect(revalidate).not.toHaveBeenCalled()
+  })
 })
 
 describe("removeProfilePhoto", () => {
@@ -100,11 +126,12 @@ describe("removeProfilePhoto", () => {
     vi.stubGlobal("fetch", fetchMock)
     const { queryClient, revalidate } = setup()
 
-    await removeProfilePhoto({ queryClient, revalidate })
+    const result = await removeProfilePhoto({ queryClient, revalidate })
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/v1/me/avatar")
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: "DELETE" })
     expect(fetchMock.mock.calls[1]?.[0]).toBe("/v1/me")
+    expect(result).toEqual({ person: person(""), refreshed: true })
     expect(cachedMe(queryClient)?.avatar_url).toBe("")
     expect(revalidate).toHaveBeenCalledTimes(1)
   })
@@ -122,6 +149,68 @@ describe("removeProfilePhoto", () => {
       removeProfilePhoto({ queryClient, revalidate })
     ).rejects.toThrow("Something failed")
 
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(cachedMe(queryClient)?.avatar_url).toBe(OLD_AVATAR)
+    expect(revalidate).not.toHaveBeenCalled()
+  })
+
+  it("reports a refresh failure separately after a saved removal", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        Response.json({ detail: "profile unavailable" }, { status: 503 })
+      )
+    vi.stubGlobal("fetch", fetchMock)
+    const { queryClient, revalidate } = setup()
+
+    const result = await removeProfilePhoto({ queryClient, revalidate })
+
+    expect(result.refreshed).toBe(false)
+    if (!result.refreshed) {
+      expect(result.error).toMatchObject({ message: "profile unavailable" })
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(cachedMe(queryClient)?.avatar_url).toBe(OLD_AVATAR)
+    expect(revalidate).not.toHaveBeenCalled()
+  })
+})
+
+describe("refreshProfilePhoto", () => {
+  it("retries only the profile GET and updates both readers", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json(person(NEW_AVATAR)))
+    vi.stubGlobal("fetch", fetchMock)
+    const { queryClient, revalidate } = setup()
+
+    const result = await refreshProfilePhoto({ queryClient, revalidate })
+
+    expect(result).toEqual({ person: person(NEW_AVATAR), refreshed: true })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/v1/me",
+      expect.objectContaining({ method: "GET" })
+    )
+    expect(cachedMe(queryClient)?.avatar_url).toBe(NEW_AVATAR)
+    expect(revalidate).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps the cached photo when the retry GET also fails", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json({ detail: "still unavailable" }, { status: 503 })
+      )
+    vi.stubGlobal("fetch", fetchMock)
+    const { queryClient, revalidate } = setup()
+
+    const result = await refreshProfilePhoto({ queryClient, revalidate })
+
+    expect(result.refreshed).toBe(false)
+    if (!result.refreshed) {
+      expect(result.error).toMatchObject({ message: "still unavailable" })
+    }
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(cachedMe(queryClient)?.avatar_url).toBe(OLD_AVATAR)
     expect(revalidate).not.toHaveBeenCalled()

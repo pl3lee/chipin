@@ -1506,8 +1506,13 @@ export function useGetV1AuthSignup<TData = Awaited<ReturnType<typeof getV1AuthSi
 
 
 
-export type getV1AvatarsByIdResponse200 = {
-  data: void
+export type getV1AvatarsByIdResponse200ImageJpeg = {
+  data: Blob
+  status: 200
+}
+
+export type getV1AvatarsByIdResponse200ImagePng = {
+  data: Blob
   status: 200
 }
 
@@ -1516,7 +1521,7 @@ export type getV1AvatarsByIdResponseDefault = {
   status: Exclude<HTTPStatusCodes, 200>
 }
 
-export type getV1AvatarsByIdResponseSuccess = (getV1AvatarsByIdResponse200) & {
+export type getV1AvatarsByIdResponseSuccess = (getV1AvatarsByIdResponse200ImageJpeg | getV1AvatarsByIdResponse200ImagePng) & {
   headers: Headers;
 };
 export type getV1AvatarsByIdResponseError = (getV1AvatarsByIdResponseDefault) & {
@@ -7304,15 +7309,25 @@ export type putV1MeAvatarResponse204 = {
   status: 204
 }
 
-export type putV1MeAvatarResponseDefault = {
+export type putV1MeAvatarResponse413 = {
   data: ErrorModel
-  status: Exclude<HTTPStatusCodes, 204>
+  status: 413
+}
+
+export type putV1MeAvatarResponse422 = {
+  data: ErrorModel
+  status: 422
+}
+
+export type putV1MeAvatarResponse500 = {
+  data: ErrorModel
+  status: 500
 }
 
 export type putV1MeAvatarResponseSuccess = (putV1MeAvatarResponse204) & {
   headers: Headers;
 };
-export type putV1MeAvatarResponseError = (putV1MeAvatarResponseDefault) & {
+export type putV1MeAvatarResponseError = (putV1MeAvatarResponse413 | putV1MeAvatarResponse422 | putV1MeAvatarResponse500) & {
   headers: Headers;
 };
 
@@ -7326,28 +7341,17 @@ export const getPutV1MeAvatarUrl = () => {
   return `/v1/me/avatar`
 }
 
-export const putV1MeAvatar = async (putV1MeAvatarBody?: PutV1MeAvatarBody, options?: Parameters<typeof customFetch>[1]): Promise<putV1MeAvatarResponse> => {
-    const formData = putV1MeAvatarBody === undefined ? undefined : (() => {
-const formData = new FormData();
-if(putV1MeAvatarBody?.file !== undefined) {
- formData.append(`file`, putV1MeAvatarBody.file);
- }
-return formData;
-})();
+export const putV1MeAvatar = async (putV1MeAvatarBody: PutV1MeAvatarBody, options?: Parameters<typeof customFetch>[1]): Promise<putV1MeAvatarResponse> => {
+    const formData = new FormData();
+formData.append(`file`, putV1MeAvatarBody.file);
 
-  const requestInit: { body?: unknown } & NonNullable<Parameters<typeof customFetch>[1]> = {
+  return customFetch<putV1MeAvatarResponse>(getPutV1MeAvatarUrl(),
+  {
     ...options,
     method: 'PUT'
-
-
-  };
-  if (formData === undefined) {
-    delete requestInit.body;
-  } else {
-    requestInit.body = formData;
+    ,
+    body: formData
   }
-  return customFetch<putV1MeAvatarResponse>(getPutV1MeAvatarUrl(),
-  requestInit
 );}
 
 
@@ -7384,9 +7388,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type PutV1MeAvatarMutationResult = NonNullable<Awaited<ReturnType<typeof putV1MeAvatar>>>
-    export type PutV1MeAvatarMutationBody = BodyType<PutV1MeAvatarBody> | undefined
+    export type PutV1MeAvatarMutationBody = BodyType<PutV1MeAvatarBody>
     export type PutV1MeAvatarMutationError = ErrorType<ErrorModel>
-    export type PutV1MeAvatarMutationVariables = {data?: BodyType<PutV1MeAvatarBody>}
+    export type PutV1MeAvatarMutationVariables = {data: BodyType<PutV1MeAvatarBody>}
 
     export const usePutV1MeAvatar = <TError = ErrorType<ErrorModel>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putV1MeAvatar>>, TError,PutV1MeAvatarMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}

@@ -14,10 +14,22 @@ import (
 	"github.com/google/uuid"
 	domainavatar "github.com/pl3lee/chipin/api/internal/domain/avatar"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
-	"github.com/pl3lee/chipin/api/internal/gateway/avatarstore"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
+
+func TestNewAvatarServiceGeneratesRandomV4IDs(t *testing.T) {
+	t.Parallel()
+
+	service := NewAvatarService(NewAvatarRepositoryMock(t), NewAvatarStoreMock(t))
+	first, err := service.newID()
+	require.NoError(t, err)
+	second, err := service.newID()
+	require.NoError(t, err)
+	require.Equal(t, uuid.Version(4), first.Version())
+	require.Equal(t, uuid.Version(4), second.Version())
+	require.NotEqual(t, first, second)
+}
 
 func TestSetAvatarSavesReencodesAndReplacesLocalPhoto(t *testing.T) {
 	t.Parallel()
@@ -169,7 +181,7 @@ func TestOpenAvatarReturnsNotFoundForRetiredOrMissingPhotos(t *testing.T) {
 		store := NewAvatarStoreMock(t)
 		service := NewAvatarService(repository, store)
 		repository.EXPECT().IsAvatarCurrent(mock.Anything, domainavatar.LocalURL(avatarID)).Return(true, nil).Once()
-		store.EXPECT().Open(mock.Anything, avatarID).Return(domainavatar.File{}, avatarstore.ErrNotFound).Once()
+		store.EXPECT().Open(mock.Anything, avatarID).Return(domainavatar.File{}, domainavatar.ErrNotFound).Once()
 
 		_, err := service.OpenAvatar(t.Context(), OpenAvatarInput{AvatarID: avatarID})
 		require.ErrorIs(t, err, domainavatar.ErrNotFound)

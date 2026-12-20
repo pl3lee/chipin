@@ -89,6 +89,61 @@ func TestNormalizeReencodesAndStripsMetadata(t *testing.T) {
 	}
 }
 
+func TestNormalizeAppliesOrientationAndDownscalesLongestEdge(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		data       []byte
+		wantFormat Format
+		wantWidth  int
+		wantHeight int
+	}{
+		{
+			name:       "landscape downscaled",
+			data:       avatarTestPNGSize(t, 1024, 256),
+			wantFormat: FormatPNG,
+			wantWidth:  512,
+			wantHeight: 128,
+		},
+		{
+			name:       "portrait downscaled",
+			data:       avatarTestPNGSize(t, 256, 1024),
+			wantFormat: FormatPNG,
+			wantWidth:  128,
+			wantHeight: 512,
+		},
+		{
+			name:       "small image kept",
+			data:       avatarTestPNGSize(t, 4, 3),
+			wantFormat: FormatPNG,
+			wantWidth:  4,
+			wantHeight: 3,
+		},
+		{
+			name:       "jpeg exif orientation applied before downscale",
+			data:       avatarTestJPEGWithOrientation(t, 800, 400, 6),
+			wantFormat: FormatJPEG,
+			wantWidth:  256,
+			wantHeight: 512,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			normalized, err := Normalize(tt.data)
+			require.NoError(t, err)
+			require.Equal(t, tt.wantFormat, normalized.Format)
+			config, _, err := image.DecodeConfig(bytes.NewReader(normalized.Data))
+			require.NoError(t, err)
+			require.Equal(t, tt.wantWidth, config.Width)
+			require.Equal(t, tt.wantHeight, config.Height)
+		})
+	}
+}
+
 func TestNormalizeRejectsInvalidImages(t *testing.T) {
 	t.Parallel()
 
@@ -120,6 +175,17 @@ func avatarTestPNG(t *testing.T) []byte {
 	t.Helper()
 
 	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	draw.Draw(img, img.Bounds(), &image.Uniform{C: color.RGBA{R: 200, G: 40, B: 20, A: 255}}, image.Point{}, draw.Src)
+	var out bytes.Buffer
+	require.NoError(t, png.Encode(&out, img))
+
+	return out.Bytes()
+}
+
+func avatarTestPNGSize(t *testing.T, width, height int) []byte {
+	t.Helper()
+
+	img := image.NewRGBA(image.Rect(0, 0, width, height))
 	draw.Draw(img, img.Bounds(), &image.Uniform{C: color.RGBA{R: 200, G: 40, B: 20, A: 255}}, image.Point{}, draw.Src)
 	var out bytes.Buffer
 	require.NoError(t, png.Encode(&out, img))
@@ -163,6 +229,33 @@ func avatarTestJPEGWithMetadata(t *testing.T, marker string) []byte {
 	payload := append([]byte("Exif\x00\x00"), []byte(marker)...)
 	segment := []byte{0xFF, 0xE1, byte((len(payload) + 2) >> 8), byte(len(payload) + 2)}
 	segment = append(segment, payload...)
+	withMetadata := make([]byte, 0, len(data)+len(segment))
+	withMetadata = append(withMetadata, data[:2]...)
+	withMetadata = append(withMetadata, segment...)
+	withMetadata = append(withMetadata, data[2:]...)
+
+	return withMetadata
+}
+
+func avatarTestJPEGWithOrientation(t *testing.T, width, height int, orientation uint16) []byte {
+	t.Helper()
+
+	img := image.NewRGBA(image.Rect(0, 0, width, height))
+	draw.Draw(img, img.Bounds(), &image.Uniform{C: color.RGBA{R: 20, G: 150, B: 220, A: 255}}, image.Point{}, draw.Src)
+	var out bytes.Buffer
+	require.NoError(t, jpeg.Encode(&out, img, &jpeg.Options{Quality: 90}))
+	data := out.Bytes()
+
+	exif := []byte{
+		'E', 'x', 'i', 'f', 0, 0,
+		'M', 'M', 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08,
+		0x00, 0x01,
+		0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01,
+		byte(orientation >> 8), byte(orientation), 0, 0,
+		0, 0, 0, 0,
+	}
+	segment := []byte{0xFF, 0xE1, byte((len(exif) + 2) >> 8), byte(len(exif) + 2)}
+	segment = append(segment, exif...)
 	withMetadata := make([]byte, 0, len(data)+len(segment))
 	withMetadata = append(withMetadata, data[:2]...)
 	withMetadata = append(withMetadata, segment...)

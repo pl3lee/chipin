@@ -28,6 +28,7 @@ import { Field, FieldError, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
 import {
+  refreshProfilePhoto,
   removeProfilePhoto,
   uploadProfilePhoto,
 } from "~/features/settings/profile-photo"
@@ -66,7 +67,11 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
   const [formError, setFormError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [photoError, setPhotoError] = useState<string | null>(null)
+  const [photoRefreshError, setPhotoRefreshError] = useState<string | null>(
+    null
+  )
   const [isPhotoSaving, setIsPhotoSaving] = useState(false)
+  const [isPhotoRefreshing, setIsPhotoRefreshing] = useState(false)
   const [discardOpen, setDiscardOpen] = useState(false)
 
   useEffect(() => {
@@ -138,11 +143,16 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
     setPhotoError(null)
     setIsPhotoSaving(true)
     try {
-      await uploadProfilePhoto(file, {
+      const result = await uploadProfilePhoto(file, {
         queryClient,
         revalidate: () => revalidator.revalidate(),
       })
-      toast.success("Photo updated.")
+      if (result.refreshed) {
+        setPhotoRefreshError(null)
+        toast.success("Photo updated.")
+      } else {
+        setPhotoRefreshError(errorMessage(result.error))
+      }
     } catch (saveError) {
       setPhotoError(errorMessage(saveError))
     } finally {
@@ -154,15 +164,38 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
     setPhotoError(null)
     setIsPhotoSaving(true)
     try {
-      await removeProfilePhoto({
+      const result = await removeProfilePhoto({
         queryClient,
         revalidate: () => revalidator.revalidate(),
       })
-      toast.success("Photo removed.")
+      if (result.refreshed) {
+        setPhotoRefreshError(null)
+        toast.success("Photo removed.")
+      } else {
+        setPhotoRefreshError(errorMessage(result.error))
+      }
     } catch (saveError) {
       setPhotoError(errorMessage(saveError))
     } finally {
       setIsPhotoSaving(false)
+    }
+  }
+
+  const retryPhotoRefresh = async () => {
+    setIsPhotoRefreshing(true)
+    try {
+      const result = await refreshProfilePhoto({
+        queryClient,
+        revalidate: () => revalidator.revalidate(),
+      })
+      if (result.refreshed) {
+        setPhotoRefreshError(null)
+        toast.success("Profile refreshed.")
+      } else {
+        setPhotoRefreshError(errorMessage(result.error))
+      }
+    } finally {
+      setIsPhotoRefreshing(false)
     }
   }
 
@@ -197,7 +230,7 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
                   type="file"
                 />
                 <Button
-                  disabled={isPhotoSaving}
+                  disabled={isPhotoSaving || isPhotoRefreshing}
                   onClick={() => photoInputRef.current?.click()}
                   size="sm"
                   type="button"
@@ -207,7 +240,7 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
                 </Button>
                 {hasPhoto ? (
                   <Button
-                    disabled={isPhotoSaving}
+                    disabled={isPhotoSaving || isPhotoRefreshing}
                     onClick={() => void removePhoto()}
                     size="sm"
                     type="button"
@@ -227,10 +260,32 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
               Updating photo...
             </p>
           ) : null}
+          {isPhotoRefreshing ? (
+            <p className="text-muted-foreground text-sm" role="status">
+              Refreshing profile...
+            </p>
+          ) : null}
           {photoError ? (
             <p className="text-destructive text-sm" role="alert">
               {photoError}
             </p>
+          ) : null}
+          {photoRefreshError ? (
+            <div className="flex flex-col items-start gap-2" role="alert">
+              <p className="text-destructive text-sm">
+                Photo saved, but your profile could not refresh.{" "}
+                {photoRefreshError}
+              </p>
+              <Button
+                disabled={isPhotoSaving || isPhotoRefreshing}
+                onClick={() => void retryPhotoRefresh()}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                Try again
+              </Button>
+            </div>
           ) : null}
         </div>
         <form

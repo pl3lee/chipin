@@ -168,7 +168,9 @@ On iPhone, use native tabs with the system appearance and an unread
 Activity badge. Keep the five destinations and the settings route.
 Label the last tab Account on mobile and show the member's circular
 photo when available, with a person icon as fallback. Android keeps
-its existing tab navigator. The web keeps its existing navigation.
+its existing tab navigator. The web shows the photo in the account menu.
+If a photo saves but the profile cannot refresh, offer to retry the
+refresh without repeating the upload or removal.
 
 On mobile, guard unsaved Profile changes on Back, keep picked currency pending until Save changes, and use a pushed Sign-in methods screen with last-method protection and row-local provider errors.
 

@@ -29,10 +29,12 @@ import { ApiError } from "@/api/api-error"
 import { uploadProfilePhoto } from "./profile-photo-upload"
 
 const photo = {
+  height: 512,
   mimeType: "image/png",
   name: "me.png",
   sizeBytes: 2048,
   uri: "file:///pick/me.png",
+  width: 512,
 }
 
 describe("uploadProfilePhoto", () => {

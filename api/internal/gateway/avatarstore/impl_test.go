@@ -56,7 +56,7 @@ func TestAvatarStoreOpenMissingIsNotFound(t *testing.T) {
 
 	store := avatarstore.NewAvatarStore(t.TempDir())
 	_, err := store.Open(context.Background(), uuid.MustParse("0195df03-b401-7000-8000-00000000b003"))
-	require.ErrorIs(t, err, avatarstore.ErrNotFound)
+	require.ErrorIs(t, err, domainavatar.ErrNotFound)
 }
 
 func TestAvatarStoreDeleteRemovesLocalFilesAndIgnoresMissing(t *testing.T) {
@@ -71,6 +71,6 @@ func TestAvatarStoreDeleteRemovesLocalFilesAndIgnoresMissing(t *testing.T) {
 
 	require.NoError(t, store.Delete(context.Background(), id))
 	_, err := store.Open(context.Background(), id)
-	require.ErrorIs(t, err, avatarstore.ErrNotFound)
+	require.ErrorIs(t, err, domainavatar.ErrNotFound)
 	require.NoError(t, store.Delete(context.Background(), id))
 }

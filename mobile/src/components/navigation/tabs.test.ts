@@ -17,11 +17,11 @@ describe("tab configuration", () => {
       home: "index",
     })
     expect(TAB_LABELS).toEqual({
-      index: "Home",
+      home: "Home",
       groups: "Groups",
       friends: "Friends",
       activity: "Activity",
-      settings: "Account",
+      account: "Account",
     })
   })
 

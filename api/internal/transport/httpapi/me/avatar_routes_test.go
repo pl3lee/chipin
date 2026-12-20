@@ -2,9 +2,12 @@ package me_test
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
 	"image/color"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -90,6 +93,61 @@ func TestMeRoutes_PutAvatarRejectsOversizedFile(t *testing.T) {
 		Status: http.StatusUnprocessableEntity,
 		Title:  "Unprocessable Entity",
 		Detail: "avatar must be 5 MiB or smaller",
+		Key:    sharedapi.ErrorKeyInvalidRequest,
+	}, body))
+}
+
+type avatarFailOnReadBody struct {
+	read bool
+}
+
+func (b *avatarFailOnReadBody) Read([]byte) (int, error) {
+	b.read = true
+	return 0, errors.New("request body must not be read before authentication")
+}
+
+func TestMeRoutes_PutAvatarAuthenticatesBeforeReadingBody(t *testing.T) {
+	t.Parallel()
+
+	handler := newMeAvatarHandler(t, sharedapi.NewAuthServiceMock(t), meapi.NewAvatarServiceMock(t))
+	body := &avatarFailOnReadBody{}
+	req := httptest.NewRequest(http.MethodPut, "/v1/me/avatar", body)
+	req.Header.Set("Content-Type", "multipart/form-data; boundary=avatar")
+	rec := httptest.NewRecorder()
+
+	handler.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+	require.False(t, body.read, "unauthorized PUT must stop before reading the body")
+	var problem sharedapi.ErrorModel
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &problem))
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusUnauthorized,
+		Title:  "Unauthorized",
+		Detail: "missing credentials",
+		Key:    sharedapi.ErrorKeyMissingCredentials,
+	}, problem))
+}
+
+func TestMeRoutes_PutAvatarRejectsMultipartEnvelopeOverSixMiB(t *testing.T) {
+	t.Parallel()
+
+	userID := uuid.MustParse("0195df03-b401-7000-8000-00000000700d")
+	authSvc := sharedapi.NewAuthServiceMock(t)
+	authSvc.EXPECT().Authenticate(mock.Anything, authservice.AuthenticateInput{SessionToken: "unit-token"}).
+		Return(authservice.AuthenticateOutput{User: domainuser.User{ID: userID}}, nil).Once()
+	handler := newMeAvatarHandler(t, authSvc, meapi.NewAvatarServiceMock(t))
+	payload, contentType := avatarTestMultipartWithExactSize(t, (6<<20)+1, "file", "photo.png", []byte("image"))
+
+	resp := apitest.DoRaw(t, handler, http.MethodPut, "/v1/me/avatar", payload,
+		apitest.WithHeader("Authorization", "Bearer unit-token"),
+		apitest.WithHeader("Content-Type", contentType))
+	require.Equal(t, http.StatusRequestEntityTooLarge, resp.StatusCode)
+	body := apitest.DecodeJSON[sharedapi.ErrorModel](t, resp)
+	require.Empty(t, cmp.Diff(sharedapi.ErrorModel{
+		Status: http.StatusRequestEntityTooLarge,
+		Title:  "Request Entity Too Large",
+		Detail: "avatar request must be 6 MiB or smaller",
 		Key:    sharedapi.ErrorKeyInvalidRequest,
 	}, body))
 }

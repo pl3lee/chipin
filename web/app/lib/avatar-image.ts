@@ -1,4 +1,4 @@
-import { isLocalAvatarUrl } from "@chipin/core/avatar"
+import { externalAvatarUrl, isLocalAvatarUrl } from "@chipin/core/avatar"
 
 /**
  * Local photos stay on this origin so the web proxy adds the session; external
@@ -14,17 +14,5 @@ export const avatarImageSrc = (
     return avatarUrl
   }
 
-  try {
-    const url = new URL(avatarUrl)
-    if (
-      url.protocol !== "https:" ||
-      url.username !== "" ||
-      url.password !== ""
-    ) {
-      return null
-    }
-    return url.toString()
-  } catch {
-    return null
-  }
+  return externalAvatarUrl(avatarUrl)
 }

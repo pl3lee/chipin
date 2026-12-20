@@ -2,7 +2,6 @@ package avatar
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -10,7 +9,6 @@ import (
 	"github.com/google/uuid"
 	domainavatar "github.com/pl3lee/chipin/api/internal/domain/avatar"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
-	"github.com/pl3lee/chipin/api/internal/gateway/avatarstore"
 )
 
 type AvatarServiceImpl struct {
@@ -25,7 +23,7 @@ func NewAvatarService(repository AvatarRepository, store AvatarStore) *AvatarSer
 		repository: repository,
 		store:      store,
 		now:        func() time.Time { return time.Now().UTC() },
-		newID:      func() (uuid.UUID, error) { return uuid.NewV7() },
+		newID:      uuid.NewRandom, //nolint:forbidigo // avatar file tokens are opaque UUIDv4
 	}
 }
 
@@ -81,9 +79,6 @@ func (s *AvatarServiceImpl) OpenAvatar(ctx context.Context, input OpenAvatarInpu
 	}
 	file, err := s.store.Open(ctx, input.AvatarID)
 	if err != nil {
-		if errors.Is(err, avatarstore.ErrNotFound) {
-			return domainavatar.File{}, domainavatar.ErrNotFound
-		}
 		return domainavatar.File{}, fmt.Errorf("open avatar: %w", err)
 	}
 

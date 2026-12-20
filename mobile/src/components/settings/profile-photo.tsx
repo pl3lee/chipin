@@ -10,18 +10,27 @@ import { Button } from "@/components/button"
 import { Notice } from "@/components/notice"
 import { AppText } from "@/components/text"
 import { useToast } from "@/components/toast"
-import { getGetV1MeQueryKey, useDeleteV1MeAvatar } from "@/generated/api/client"
+import { useDeleteV1MeAvatar } from "@/generated/api/client"
 import { useAvatarSource } from "@/lib/avatar-source"
 import { describeError } from "@/lib/errors"
-import { showProfilePhoto } from "@/lib/profile-photo"
+import {
+  type ProfilePhotoChange,
+  profilePhotoRefreshMessage,
+  profilePhotoSavedMessage,
+  showProfilePhoto,
+} from "@/lib/profile-photo"
 import { pickProfilePhoto } from "@/lib/profile-photo-picker"
+import {
+  refreshProfileAfterPhoto,
+  retryProfilePhotoRefresh,
+} from "@/lib/profile-photo-refresh"
 import { uploadProfilePhoto } from "@/lib/profile-photo-upload"
 import { useTheme } from "@/theme/use-theme"
 
 const PHOTO_SIZE = 96
 const MAX_AVATAR_MB = Math.round(MAX_AVATAR_BYTES / (1024 * 1024))
 
-type Busy = "pick" | "remove" | "upload" | null
+type Busy = "pick" | "refresh" | "remove" | "upload" | null
 
 export function ProfilePhotoImage({
   avatarUrl,
@@ -76,6 +85,10 @@ export function ProfilePhotoEditor({ me }: { me: MeResponseBody }) {
   const { colors } = useTheme()
   const [busy, setBusy] = useState<Busy>(null)
   const [error, setError] = useState<string | null>(null)
+  const [refreshFailure, setRefreshFailure] = useState<{
+    change: ProfilePhotoChange
+    detail: string
+  } | null>(null)
   const hasPhoto = Boolean(me.avatar_url)
 
   const choosePhoto = async () => {
@@ -83,6 +96,7 @@ export function ProfilePhotoEditor({ me }: { me: MeResponseBody }) {
       return
     }
     setError(null)
+    setRefreshFailure(null)
     setBusy("pick")
     const picked = await pickProfilePhoto()
     if (picked.status === "canceled") {
@@ -98,12 +112,20 @@ export function ProfilePhotoEditor({ me }: { me: MeResponseBody }) {
     setBusy("upload")
     try {
       await uploadProfilePhoto(picked.photo)
-      await queryClient.invalidateQueries({
-        queryKey: getGetV1MeQueryKey(),
-      })
-      toast.show({ check: true, message: "Photo updated." })
     } catch (caught) {
       setError(describeError(caught, "Could not update your photo. Try again."))
+      setBusy(null)
+      return
+    }
+
+    try {
+      await refreshProfileAfterPhoto(queryClient)
+      toast.show({ check: true, message: profilePhotoSavedMessage("updated") })
+    } catch (caught) {
+      setRefreshFailure({
+        change: "updated",
+        detail: describeError(caught, "Could not refresh your profile."),
+      })
     } finally {
       setBusy(null)
     }
@@ -114,15 +136,43 @@ export function ProfilePhotoEditor({ me }: { me: MeResponseBody }) {
       return
     }
     setError(null)
+    setRefreshFailure(null)
     setBusy("remove")
     try {
       await deleteAvatar.mutateAsync()
-      await queryClient.invalidateQueries({
-        queryKey: getGetV1MeQueryKey(),
-      })
-      toast.show({ check: true, message: "Photo removed." })
     } catch (caught) {
       setError(describeError(caught, "Could not remove your photo. Try again."))
+      setBusy(null)
+      return
+    }
+
+    try {
+      await refreshProfileAfterPhoto(queryClient)
+      toast.show({ check: true, message: profilePhotoSavedMessage("removed") })
+    } catch (caught) {
+      setRefreshFailure({
+        change: "removed",
+        detail: describeError(caught, "Could not refresh your profile."),
+      })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const retryRefresh = async () => {
+    if (busy !== null || refreshFailure === null) {
+      return
+    }
+    setBusy("refresh")
+    try {
+      await retryProfilePhotoRefresh(queryClient)
+      setRefreshFailure(null)
+      toast.show({ check: true, message: "Profile refreshed." })
+    } catch (caught) {
+      setRefreshFailure({
+        change: refreshFailure.change,
+        detail: describeError(caught, "Could not refresh your profile."),
+      })
     } finally {
       setBusy(null)
     }
@@ -130,7 +180,8 @@ export function ProfilePhotoEditor({ me }: { me: MeResponseBody }) {
 
   const uploading = busy === "upload"
   const removing = busy === "remove"
-  const showBusy = uploading || removing
+  const refreshing = busy === "refresh"
+  const showBusy = uploading || removing || refreshing
 
   return (
     <View style={{ alignItems: "center", gap: 10 }}>
@@ -200,6 +251,17 @@ export function ProfilePhotoEditor({ me }: { me: MeResponseBody }) {
       {error ? (
         <View style={{ alignSelf: "stretch" }}>
           <Notice message={error} tone="error" />
+        </View>
+      ) : null}
+
+      {refreshFailure ? (
+        <View style={{ alignSelf: "stretch" }}>
+          <Notice
+            message={`${profilePhotoRefreshMessage(refreshFailure.change)} ${refreshFailure.detail}`}
+            onRetry={() => void retryRefresh()}
+            retryLabel="Retry refresh"
+            tone="error"
+          />
         </View>
       ) : null}
     </View>

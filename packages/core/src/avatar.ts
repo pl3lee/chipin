@@ -1,6 +1,7 @@
 export const AVATAR_COLOR_COUNT = 8
 
 export const MAX_AVATAR_BYTES = 5 * 1024 * 1024
+export const MAX_AVATAR_PIXELS = 16_000_000
 
 const LOCAL_AVATAR_URL =
   /^\/v1\/avatars\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -52,6 +53,22 @@ export const avatarPalette = (
   return {
     background: palette[avatarColorIndex(id)] ?? (palette[0] as string),
     ink: scheme === "dark" ? "#F3EDE2D9" : "#2B2620D9",
+  }
+}
+
+export const externalAvatarUrl = (value: string): string | null => {
+  try {
+    const url = new URL(value)
+    if (
+      url.protocol !== "https:" ||
+      url.username !== "" ||
+      url.password !== ""
+    ) {
+      return null
+    }
+    return url.toString()
+  } catch {
+    return null
   }
 }
 

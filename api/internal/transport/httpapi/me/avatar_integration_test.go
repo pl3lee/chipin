@@ -45,7 +45,7 @@ func TestAvatarRoutes_Integration_UploadReadReplaceRemove(t *testing.T) {
 	require.True(t, strings.HasPrefix(me.AvatarURL, "/v1/avatars/"), me.AvatarURL)
 	firstID, err := uuid.Parse(strings.TrimPrefix(me.AvatarURL, "/v1/avatars/"))
 	require.NoError(t, err)
-	require.Equal(t, uuid.Version(7), firstID.Version(), "each upload gets a fresh time-ordered UUID")
+	require.Equal(t, uuid.Version(4), firstID.Version(), "each upload gets a fresh random UUID")
 
 	status, headers, downloaded := avatarTestReadAvatar(t, client, me.AvatarURL)
 	require.Equal(t, http.StatusOK, status)
@@ -327,6 +327,25 @@ func TestAvatarRoutes_Integration_ConcurrentReplacementsKeepOneCurrentPhoto(t *t
 	require.Equal(t, http.StatusOK, status)
 	_, _, err = image.DecodeConfig(bytes.NewReader(downloaded))
 	require.NoError(t, err)
+}
+
+func TestAvatarRoutes_Integration_NormalizesDimensions(t *testing.T) {
+	t.Parallel()
+
+	server := apitest.NewServer(t)
+	client := server.NewAuthenticatedClient(t, "dimensions-photo@example.com", "Dimensions User")
+	png := avatarTestPNG(t, 1024, 256, color.RGBA{R: 30, G: 160, B: 220, A: 255})
+	status, body := avatarTestUploadStatus(t, client, "wide.png", png)
+	require.Equal(t, http.StatusNoContent, status, string(body))
+
+	avatarURL := avatarTestMe(t, client).AvatarURL
+	status, _, downloaded := avatarTestReadAvatar(t, client, avatarURL)
+	require.Equal(t, http.StatusOK, status)
+	config, format, err := image.DecodeConfig(bytes.NewReader(downloaded))
+	require.NoError(t, err)
+	require.Equal(t, "png", format)
+	require.Equal(t, 512, config.Width)
+	require.Equal(t, 128, config.Height)
 }
 
 func avatarTestJPEG(t *testing.T, width, height int, fill color.Color) []byte {

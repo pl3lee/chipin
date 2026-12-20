@@ -5,6 +5,7 @@ import {
   avatarColorIndex,
   avatarInitials,
   avatarPalette,
+  externalAvatarUrl,
   isLocalAvatarUrl,
   MAX_AVATAR_BYTES,
   validateAvatarFile,
@@ -56,6 +57,33 @@ describe("avatarPalette", () => {
 })
 
 const AVATAR_ID = "0195df03-b401-7000-8000-00000000a001"
+
+describe("externalAvatarUrl", () => {
+  it("accepts an HTTPS provider photo URL without credentials", () => {
+    expect(
+      externalAvatarUrl("https://images.example.test/sam.png?size=large")
+    ).toBe("https://images.example.test/sam.png?size=large")
+    expect(externalAvatarUrl("https://images.example.test")).toBe(
+      "https://images.example.test/"
+    )
+  })
+
+  it("rejects insecure, credentialed and malformed external URLs", () => {
+    for (const value of [
+      "",
+      "http://images.example.test/sam.png",
+      "data:image/png;base64,AAAA",
+      "javascript:alert(1)",
+      "https://user:secret@images.example.test/sam.png",
+      "https://user@images.example.test/sam.png",
+      "https://:secret@images.example.test/sam.png",
+      "not a url",
+      "/v1/avatars/0195df03-b401-7000-8000-00000000a001",
+    ]) {
+      expect(externalAvatarUrl(value)).toBeNull()
+    }
+  })
+})
 
 describe("isLocalAvatarUrl", () => {
   it("accepts only a canonical local avatar UUID path", () => {

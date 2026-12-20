@@ -1,4 +1,3 @@
-import { File, Paths } from "expo-file-system"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { ImageURISource } from "react-native"
 import { View } from "react-native"
@@ -10,6 +9,14 @@ import Svg, {
   Image as SvgImage,
 } from "react-native-svg"
 
+import {
+  type ThumbnailState,
+  thumbnailFailed,
+  thumbnailForSource,
+  thumbnailReady,
+  thumbnailReadyUri,
+} from "./avatar-thumbnail-state"
+
 export const AVATAR_ICON_SIZE = 28
 export const AVATAR_ICON_SCALE = 3
 const THUMBNAIL_PIXELS = AVATAR_ICON_SIZE * AVATAR_ICON_SCALE
@@ -17,90 +24,37 @@ const CAPTURE_RETRIES = 3
 const CAPTURE_RETRY_DELAY_MS = 120
 const LOAD_TIMEOUT_MS = 10_000
 
-type ThumbnailStatus = "failed" | "idle" | "ready" | "rendering"
-
-type ThumbnailState = {
-  key: string
-  status: ThumbnailStatus
-  uri?: string
-}
-
-const cacheKey = (url: string): string => {
-  let hash = 0x811c9dc5
-  for (let index = 0; index < url.length; index += 1) {
-    hash ^= url.charCodeAt(index)
-    hash = Math.imul(hash, 0x01000193)
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0")
-}
-
-const thumbnailFile = (url: string) =>
-  new File(Paths.cache, `chipin-avatar-${cacheKey(url)}.png`)
-
 export const useCircularAvatarThumbnail = (
   source: ImageURISource | undefined
 ) => {
-  const url = source?.uri
-  const [state, setState] = useState<ThumbnailState>({
-    key: "",
-    status: "idle",
-  })
+  const sourceKey = source?.uri
+  const [state, setState] = useState<ThumbnailState>(() =>
+    thumbnailForSource(sourceKey)
+  )
 
   useEffect(() => {
-    if (!url) {
-      setState({ key: "", status: "idle" })
-      return
-    }
-    const file = thumbnailFile(url)
-    if (file.exists) {
-      setState({ key: url, status: "ready", uri: file.uri })
-      return
-    }
-    setState({ key: url, status: "rendering" })
-  }, [url])
+    setState(thumbnailForSource(sourceKey))
+  }, [sourceKey])
 
   const onRendered = useCallback(
     (base64: string) => {
-      if (!url) {
-        return
-      }
-      const file = thumbnailFile(url)
-      void (async () => {
-        try {
-          file.create({ overwrite: true })
-          await file.write(base64, { encoding: "base64" })
-          setState((current) =>
-            current.key === url
-              ? { key: url, status: "ready", uri: file.uri }
-              : current
-          )
-        } catch {
-          setState((current) =>
-            current.key === url ? { key: url, status: "failed" } : current
-          )
-        }
-      })()
+      setState((current) => thumbnailReady(current, sourceKey, base64))
     },
-    [url]
+    [sourceKey]
   )
 
   const onFailed = useCallback(() => {
-    if (!url) {
-      return
-    }
-    setState((current) =>
-      current.key === url ? { key: url, status: "failed" } : current
-    )
-  }, [url])
+    setState((current) => thumbnailFailed(current, sourceKey))
+  }, [sourceKey])
 
-  const current: ThumbnailState =
-    state.key === url ? state : { key: url ?? "", status: "idle" }
+  const current =
+    state.key === sourceKey ? state : thumbnailForSource(sourceKey)
 
   return {
-    iconUri: current.status === "ready" ? current.uri : undefined,
+    iconUri: thumbnailReadyUri(current),
     onFailed,
     onRendered,
-    renderSource: url && current.status === "rendering" ? source : undefined,
+    renderSource: source && current.status === "rendering" ? source : undefined,
   }
 }
 

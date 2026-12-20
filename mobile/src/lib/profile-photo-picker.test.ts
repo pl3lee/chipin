@@ -36,8 +36,10 @@ describe("pickProfilePhoto", () => {
       assets: [
         {
           fileName: "me.png",
+          height: 1024,
           mimeType: "image/png",
           uri: "file:///pick/me.png",
+          width: 1024,
         },
       ],
       canceled: false,
@@ -45,10 +47,12 @@ describe("pickProfilePhoto", () => {
 
     await expect(pickProfilePhoto()).resolves.toEqual({
       photo: {
+        height: 1024,
         mimeType: "image/png",
         name: "me.png",
         sizeBytes: 2048,
         uri: "file:///pick/me.png",
+        width: 1024,
       },
       status: "picked",
     })
@@ -84,8 +88,10 @@ describe("pickProfilePhoto", () => {
         {
           fileName: "me.gif",
           fileSize: 2048,
+          height: 100,
           mimeType: "image/gif",
           uri: "file:///pick/me.gif",
+          width: 100,
         },
       ],
       canceled: false,
@@ -93,6 +99,28 @@ describe("pickProfilePhoto", () => {
 
     await expect(pickProfilePhoto()).resolves.toEqual({
       message: "Choose a JPEG or PNG photo.",
+      status: "error",
+    })
+  })
+
+  it("reports a cropped photo above 16 megapixels", async () => {
+    mocks.requestPermission.mockResolvedValue({ granted: true })
+    mocks.launch.mockResolvedValue({
+      assets: [
+        {
+          fileName: "huge.jpg",
+          fileSize: 2048,
+          height: 5000,
+          mimeType: "image/jpeg",
+          uri: "file:///pick/huge.jpg",
+          width: 5000,
+        },
+      ],
+      canceled: false,
+    })
+
+    await expect(pickProfilePhoto()).resolves.toEqual({
+      message: "Choose a photo 16 megapixels or smaller.",
       status: "error",
     })
   })

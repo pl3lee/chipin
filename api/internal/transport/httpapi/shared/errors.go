@@ -126,6 +126,10 @@ func Gone(key ErrorKey, detail string) huma.StatusError {
 	return newError(http.StatusGone, key, detail)
 }
 
+func RequestEntityTooLarge(key ErrorKey, detail string) huma.StatusError {
+	return newError(http.StatusRequestEntityTooLarge, key, detail)
+}
+
 func UnprocessableEntity(key ErrorKey, detail string) huma.StatusError {
 	return newError(http.StatusUnprocessableEntity, key, detail)
 }

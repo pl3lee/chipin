@@ -1,4 +1,4 @@
-import { isLocalAvatarUrl } from "@chipin/core/avatar"
+import { externalAvatarUrl, isLocalAvatarUrl } from "@chipin/core/avatar"
 import { useMemo } from "react"
 import type { ImageURISource } from "react-native"
 
@@ -31,19 +31,8 @@ export const avatarSource = (
     }
   }
 
-  try {
-    const url = new URL(avatarUrl)
-    if (
-      url.protocol !== "https:" ||
-      url.username !== "" ||
-      url.password !== ""
-    ) {
-      return undefined
-    }
-    return { uri: url.toString() }
-  } catch {
-    return undefined
-  }
+  const uri = externalAvatarUrl(avatarUrl)
+  return uri ? { uri } : undefined
 }
 
 export const useAvatarSource = (

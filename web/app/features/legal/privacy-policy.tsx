@@ -313,11 +313,13 @@ export function PrivacyPolicy() {
         </p>
         <p>
           Removing or replacing a receipt deletes its file. Replacing or
-          removing your profile photo deletes the previous photo file. A receipt
-          file you did not remove first can stay on the server after the expense
-          or the group is deleted. When you delete your account, the groups that
-          no other signed-in person shares go with it, and so do the receipt
-          files of the expenses in them, including expenses you had deleted.
+          removing your profile photo deletes the previous photo file. Uploaded
+          profile photos are scaled to at most 512 pixels on the longest side
+          and re-encoded to strip metadata. A receipt file you did not remove
+          first can stay on the server after the expense or the group is
+          deleted. When you delete your account, the groups that no other
+          signed-in person shares go with it, and so do the receipt files of the
+          expenses in them, including expenses you had deleted.
         </p>
         <p>
           Analytics, error and structured log reports are kept by the

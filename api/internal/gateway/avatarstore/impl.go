@@ -53,7 +53,7 @@ func (s *AvatarStoreImpl) Open(ctx context.Context, id uuid.UUID) (domainavatar.
 		}
 	}
 
-	return domainavatar.File{}, fmt.Errorf("open avatar: %w", ErrNotFound)
+	return domainavatar.File{}, fmt.Errorf("open avatar: %w", domainavatar.ErrNotFound)
 }
 
 func (s *AvatarStoreImpl) Delete(ctx context.Context, id uuid.UUID) error {

@@ -1,9 +1,12 @@
 package me
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"strings"
 
@@ -16,7 +19,16 @@ import (
 	sharedapi "github.com/pl3lee/chipin/api/internal/transport/httpapi/shared"
 )
 
-const avatarCacheControl = "private, max-age=60"
+const (
+	avatarCacheControl          = "private, max-age=60"
+	avatarMaxRequestBytes int64 = 6 << 20
+)
+
+var (
+	errAvatarMultipartInvalid = errors.New("multipart form is invalid")
+	errAvatarMultipleFiles    = errors.New("only one file is allowed")
+	errAvatarFileUnreadable   = errors.New("avatar file could not be read")
+)
 
 type AvatarService interface {
 	SetAvatar(ctx context.Context, input avatarservice.SetAvatarInput) error
@@ -24,13 +36,8 @@ type AvatarService interface {
 	OpenAvatar(ctx context.Context, input avatarservice.OpenAvatarInput) (domainavatar.File, error)
 }
 
-type AvatarForm struct {
-	File huma.FormFile `form:"file"`
-}
-
 type PutAvatarInput struct {
 	Authorization string `header:"Authorization"`
-	RawBody       huma.MultipartFormFiles[AvatarForm]
 }
 
 type PutAvatarOutput struct{}
@@ -46,11 +53,23 @@ type GetAvatarInput struct {
 	ID            string `path:"id"`
 }
 
+type avatarPutRequestKey struct{}
+
+type avatarPutRequest struct {
+	principal   sharedapi.Principal
+	body        []byte
+	contentType string
+	err         error
+}
+
 func registerAvatarRoutes(api huma.API, h Handler) {
 	putOperation := huma.Operation{
 		Method:        http.MethodPut,
 		Path:          "/v1/me/avatar",
 		DefaultStatus: http.StatusNoContent,
+		Errors:        []int{http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity},
+		Middlewares:   huma.Middlewares{authenticateAvatarPut(h.authService)},
+		RequestBody:   avatarUploadRequestBody(),
 	}
 	huma.Register(api, putOperation, h.putAvatar)
 
@@ -61,33 +80,149 @@ func registerAvatarRoutes(api huma.API, h Handler) {
 	}
 	huma.Register(api, deleteOperation, h.deleteAvatar)
 
-	huma.Get(api, "/v1/avatars/{id}", h.getAvatar)
+	huma.Get(api, "/v1/avatars/{id}", h.getAvatar, documentAvatarGetResponse)
+}
+
+func avatarUploadRequestBody() *huma.RequestBody {
+	return &huma.RequestBody{
+		Required: true,
+		Content: map[string]*huma.MediaType{
+			"multipart/form-data": {
+				Schema: &huma.Schema{
+					Type: "object",
+					Properties: map[string]*huma.Schema{
+						"file": {
+							Type:            "string",
+							Format:          "binary",
+							ContentEncoding: "binary",
+						},
+					},
+					Required: []string{"file"},
+				},
+				Encoding: map[string]*huma.Encoding{
+					"file": {ContentType: "application/octet-stream"},
+				},
+			},
+		},
+	}
+}
+
+func documentAvatarGetResponse(operation *huma.Operation) {
+	operation.Responses = map[string]*huma.Response{
+		"200": {
+			Description: "OK",
+			Content: map[string]*huma.MediaType{
+				"image/jpeg": {Schema: &huma.Schema{Type: "string", Format: "binary"}},
+				"image/png":  {Schema: &huma.Schema{Type: "string", Format: "binary"}},
+			},
+		},
+	}
+}
+
+func authenticateAvatarPut(authService sharedapi.AuthService) func(huma.Context, func(huma.Context)) {
+	return func(ctx huma.Context, next func(huma.Context)) {
+		principal, err := sharedapi.AuthenticateMixed(ctx.Context(), authService, ctx.Header("Authorization"))
+		if err != nil {
+			next(huma.WithValue(ctx, avatarPutRequestKey{}, avatarPutRequest{err: err}))
+			return
+		}
+		body, readErr := readAvatarRequestBody(ctx.BodyReader())
+		if readErr != nil {
+			next(huma.WithValue(ctx, avatarPutRequestKey{}, avatarPutRequest{err: readErr}))
+			return
+		}
+		next(huma.WithValue(ctx, avatarPutRequestKey{}, avatarPutRequest{
+			principal:   principal,
+			body:        body,
+			contentType: ctx.Header("Content-Type"),
+		}))
+	}
+}
+
+func readAvatarRequestBody(reader io.Reader) ([]byte, error) {
+	if reader == nil {
+		return nil, nil
+	}
+	body, err := io.ReadAll(io.LimitReader(reader, avatarMaxRequestBytes+1))
+	if err != nil {
+		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "avatar file could not be read")
+	}
+	if int64(len(body)) > avatarMaxRequestBytes {
+		return nil, sharedapi.RequestEntityTooLarge(sharedapi.ErrorKeyInvalidRequest, "avatar request must be 6 MiB or smaller")
+	}
+
+	return body, nil
 }
 
 func (h Handler) putAvatar(ctx context.Context, input *PutAvatarInput) (*PutAvatarOutput, error) {
-	authenticated, authErr := sharedapi.AuthenticateMixed(ctx, h.authService, input.Authorization)
-	if authErr != nil {
-		return nil, authErr
+	request, ok := ctx.Value(avatarPutRequestKey{}).(avatarPutRequest)
+	if !ok {
+		return nil, sharedapi.InternalError(ctx, errors.New("avatar request context is missing"))
 	}
-	form := input.RawBody.Data()
-	if form == nil || !form.File.IsSet {
+	if request.err != nil {
+		return nil, request.err
+	}
+	data, present, parseErr := avatarUploadData(request.contentType, request.body)
+	if parseErr != nil {
+		if errors.Is(parseErr, domainavatar.ErrTooLarge) {
+			return nil, avatarError(ctx, parseErr)
+		}
+		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, parseErr.Error())
+	}
+	if !present {
 		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "file is required")
 	}
-	if form.File.Size > domainavatar.MaxBytes {
-		return nil, avatarError(ctx, domainavatar.ErrTooLarge)
-	}
-	data, readErr := io.ReadAll(io.LimitReader(form.File, domainavatar.MaxBytes+1))
-	if readErr != nil {
-		return nil, sharedapi.UnprocessableEntity(sharedapi.ErrorKeyInvalidRequest, "avatar file could not be read")
-	}
-	if int64(len(data)) > domainavatar.MaxBytes {
-		return nil, avatarError(ctx, domainavatar.ErrTooLarge)
-	}
-	if setErr := h.avatarService.SetAvatar(ctx, avatarservice.SetAvatarInput{UserID: authenticated.User.ID, Data: data}); setErr != nil {
+	if setErr := h.avatarService.SetAvatar(ctx, avatarservice.SetAvatarInput{UserID: request.principal.User.ID, Data: data}); setErr != nil {
 		return nil, avatarError(ctx, setErr)
 	}
 
 	return &PutAvatarOutput{}, nil
+}
+
+func avatarUploadData(contentType string, body []byte) ([]byte, bool, error) {
+	mediaType, params, err := mime.ParseMediaType(contentType)
+	if err != nil || mediaType != "multipart/form-data" || params["boundary"] == "" {
+		return nil, false, errAvatarMultipartInvalid
+	}
+	reader := multipart.NewReader(bytes.NewReader(body), params["boundary"])
+	var (
+		data  []byte
+		found bool
+	)
+	for {
+		part, nextErr := reader.NextPart()
+		if errors.Is(nextErr, io.EOF) {
+			break
+		}
+		if nextErr != nil {
+			return nil, false, errAvatarMultipartInvalid
+		}
+		if part.FormName() != "file" || part.FileName() == "" {
+			if closeErr := part.Close(); closeErr != nil {
+				return nil, false, errAvatarFileUnreadable
+			}
+			continue
+		}
+		if found {
+			_ = part.Close()
+			return nil, false, errAvatarMultipleFiles
+		}
+		fileData, readErr := io.ReadAll(io.LimitReader(part, domainavatar.MaxBytes+1))
+		closeErr := part.Close()
+		if readErr != nil || closeErr != nil {
+			return nil, false, errAvatarFileUnreadable
+		}
+		if int64(len(fileData)) > domainavatar.MaxBytes {
+			return nil, false, domainavatar.ErrTooLarge
+		}
+		found = true
+		data = fileData
+	}
+	if !found {
+		return nil, false, nil
+	}
+
+	return data, true, nil
 }
 
 func (h Handler) deleteAvatar(ctx context.Context, input *DeleteAvatarInput) (*DeleteAvatarOutput, error) {

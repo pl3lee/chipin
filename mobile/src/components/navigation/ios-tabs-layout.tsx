@@ -1,9 +1,6 @@
 import { NativeTabs } from "expo-router/native-tabs"
-import { useMemo } from "react"
 import { View } from "react-native"
-import { useSafeAreaInsets } from "react-native-safe-area-context"
 
-import { TAB_BAR_HEIGHT } from "@/components/screen"
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { useAvatarSource } from "@/lib/avatar-source"
@@ -20,17 +17,11 @@ import { useTabsBadge } from "./use-tabs-badge"
 
 export function IosNativeTabsLayout() {
   const { colors } = useTheme()
-  const insets = useSafeAreaInsets()
   const { badgeValue } = useTabsBadge()
   const meQuery = useGetV1Me()
   const me = successData(meQuery.data?.data)
   const avatarSource = useAvatarSource(me?.avatar_url)
   const avatar = useCircularAvatarThumbnail(avatarSource)
-
-  const contentStyle = useMemo(
-    () => ({ paddingBottom: TAB_BAR_HEIGHT + insets.bottom }),
-    [insets.bottom]
-  )
 
   return (
     <View style={{ flex: 1 }}>
@@ -43,34 +34,23 @@ export function IosNativeTabsLayout() {
         }}
         tintColor={colors.accent}
       >
-        <NativeTabs.Trigger contentStyle={contentStyle} name={TAB_ROUTES.home}>
-          <NativeTabs.Trigger.Label>
-            {TAB_LABELS.index}
-          </NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger name={TAB_ROUTES.home}>
+          <NativeTabs.Trigger.Label>{TAB_LABELS.home}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={IOS_TAB_SYMBOLS.home} />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger
-          contentStyle={contentStyle}
-          name={TAB_ROUTES.groups}
-        >
+        <NativeTabs.Trigger name={TAB_ROUTES.groups}>
           <NativeTabs.Trigger.Label>
             {TAB_LABELS.groups}
           </NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={IOS_TAB_SYMBOLS.groups} />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger
-          contentStyle={contentStyle}
-          name={TAB_ROUTES.friends}
-        >
+        <NativeTabs.Trigger name={TAB_ROUTES.friends}>
           <NativeTabs.Trigger.Label>
             {TAB_LABELS.friends}
           </NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={IOS_TAB_SYMBOLS.friends} />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger
-          contentStyle={contentStyle}
-          name={TAB_ROUTES.activity}
-        >
+        <NativeTabs.Trigger name={TAB_ROUTES.activity}>
           <NativeTabs.Trigger.Label>
             {TAB_LABELS.activity}
           </NativeTabs.Trigger.Label>
@@ -79,12 +59,9 @@ export function IosNativeTabsLayout() {
             <NativeTabs.Trigger.Badge>{badgeValue}</NativeTabs.Trigger.Badge>
           ) : null}
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger
-          contentStyle={contentStyle}
-          name={TAB_ROUTES.account}
-        >
+        <NativeTabs.Trigger name={TAB_ROUTES.account}>
           <NativeTabs.Trigger.Label>
-            {TAB_LABELS.settings}
+            {TAB_LABELS.account}
           </NativeTabs.Trigger.Label>
           {avatar.iconUri ? (
             <NativeTabs.Trigger.Icon

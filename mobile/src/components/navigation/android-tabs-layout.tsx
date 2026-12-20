@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons"
 import { Tabs } from "expo-router/js-tabs"
-import { Platform, useWindowDimensions } from "react-native"
+import { useWindowDimensions } from "react-native"
 
 import { AppText } from "@/components/text"
 import { useTheme } from "@/theme/use-theme"
@@ -29,7 +29,7 @@ export function AndroidJsTabsLayout() {
             numberOfLines={1}
             style={{
               fontFamily: fonts.bodyMedium,
-              fontSize: Platform.OS === "ios" ? 11 : 12,
+              fontSize: 12,
             }}
             tone={focused ? "accent" : "muted"}
           >
@@ -55,7 +55,7 @@ export function AndroidJsTabsLayout() {
               size={size}
             />
           ),
-          title: TAB_LABELS.index,
+          title: TAB_LABELS.home,
         }}
       />
       <Tabs.Screen
@@ -113,7 +113,7 @@ export function AndroidJsTabsLayout() {
               size={size}
             />
           ),
-          title: TAB_LABELS.settings,
+          title: TAB_LABELS.account,
         }}
       />
     </Tabs>

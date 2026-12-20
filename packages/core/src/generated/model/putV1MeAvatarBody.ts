@@ -6,5 +6,5 @@
  */
 
 export type PutV1MeAvatarBody = {
-  file?: Blob | File;
+  file: Blob | File;
 };

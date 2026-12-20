@@ -10,12 +10,14 @@ import (
 	"io"
 	"strings"
 
+	"github.com/disintegration/imaging"
 	"github.com/google/uuid"
 )
 
 const (
 	MaxBytes       int64 = 5 << 20
 	MaxPixels      int64 = 16_000_000
+	maxDimension   int   = 512
 	localURLPrefix       = "/v1/avatars/"
 )
 
@@ -86,13 +88,19 @@ func Normalize(data []byte) (Image, error) {
 	if err != nil || config.Width <= 0 || config.Height <= 0 {
 		return Image{}, ErrUnsupported
 	}
+	switch format {
+	case "jpeg", "png":
+	default:
+		return Image{}, ErrUnsupported
+	}
 	if int64(config.Width)*int64(config.Height) > MaxPixels {
 		return Image{}, ErrTooManyPixels
 	}
-	decoded, _, err := image.Decode(bytes.NewReader(data))
+	decoded, err := imaging.Decode(bytes.NewReader(data), imaging.AutoOrientation(true))
 	if err != nil {
 		return Image{}, ErrUnsupported
 	}
+	decoded = imaging.Fit(decoded, maxDimension, maxDimension, imaging.Lanczos)
 	var encoded bytes.Buffer
 	switch format {
 	case "jpeg":

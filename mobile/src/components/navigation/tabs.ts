@@ -7,11 +7,11 @@ export const TAB_ROUTES = {
 } as const
 
 export const TAB_LABELS = {
-  index: "Home",
+  home: "Home",
   groups: "Groups",
   friends: "Friends",
   activity: "Activity",
-  settings: "Account",
+  account: "Account",
 } as const
 
 export const IOS_TAB_SYMBOLS = {
