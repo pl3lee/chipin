@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, type Page, test } from "@playwright/test"
 
 import { expectToast, openApp } from "./support/app"
 import { todayIso } from "./support/dates"
@@ -8,11 +8,16 @@ test.beforeAll(async () => {
   await resetSeed()
 })
 
-const friendRow = (page: import("@playwright/test").Page, name: string) =>
+const friendRow = (page: Page, name: string) =>
   page
     .getByRole("listitem")
     .filter({ hasText: name })
     .filter({ has: page.getByRole("link") })
+
+const section = (page: Page, name: string) =>
+  page.locator("section").filter({
+    has: page.getByRole("heading", { level: 2, name }),
+  })
 
 test.describe("friends", () => {
   test("lists every friend with their balances and explains one of them", async ({
@@ -23,16 +28,27 @@ test.describe("friends", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Friends" })
     ).toBeVisible()
+    await expect(
+      page.getByText("Estimated in USD · Rates dated 15 Jan 2026")
+    ).toBeVisible()
     const alex = friendRow(page, "Alex Chen")
     await expect(alex).toContainText("You are owed")
     await expect(alex).toContainText("CA$200.00")
     await expect(alex).toContainText("€127.73")
     await expect(alex).toContainText("You owe")
     await expect(alex).toContainText("$780.31")
+    await expect(alex).toContainText("Estimated net")
+    await expect(alex).toContainText("$460.65")
     await expect(friendRow(page, "Grandma")).toContainText("Settled up")
-    const mixedSection = page.locator("section").filter({
-      has: page.getByRole("heading", { level: 2, name: "Mixed balances" }),
-    })
+    const theyOweSection = section(page, "They owe you")
+    await expect(theyOweSection).toBeVisible()
+    await expect(
+      theyOweSection.getByRole("link", { name: /Priya Nair/ })
+    ).toBeVisible()
+    await expect(
+      theyOweSection.getByRole("link", { name: /Alex Chen/ })
+    ).toHaveCount(0)
+    const mixedSection = section(page, "Mixed balances")
     await expect(mixedSection).toBeVisible()
     await expect(
       mixedSection.getByRole("link", { name: /Alex Chen/ })
@@ -41,9 +57,7 @@ test.describe("friends", () => {
       page.getByRole("heading", { level: 2, name: "You owe" })
     ).toHaveCount(0)
     await expect(friendRow(page, "Alex Chen")).toHaveCount(1)
-    const settledSection = page
-      .locator("section")
-      .filter({ has: page.getByRole("heading", { level: 2, name: "Settled" }) })
+    const settledSection = section(page, "Settled")
     await expect(settledSection).toBeVisible()
     await expect(
       settledSection.getByRole("link", { name: /Grandma/ })
@@ -79,8 +93,26 @@ test.describe("friends", () => {
       page,
       `${name} is on your list. Add an expense with them, or share an invite so they can sign in.`
     )
-    await expect(friendRow(page, email)).toContainText(email)
-    await expect(friendRow(page, email)).toContainText("Settled up")
+    const row = friendRow(page, name)
+    await expect(row).toContainText("Settled up")
+    const emailText = row.getByText(email)
+    await expect(emailText).toBeHidden()
+    const showEmail = row.getByRole("button", {
+      name: `Show email for ${name}`,
+    })
+    await expect(showEmail).toBeVisible()
+    await expect(showEmail).toHaveAttribute("aria-expanded", "false")
+    await showEmail.click()
+    await expect(emailText).toBeVisible()
+    const hideEmail = row.getByRole("button", {
+      name: `Hide email for ${name}`,
+    })
+    await expect(hideEmail).toHaveAttribute("aria-expanded", "true")
+    await hideEmail.click()
+    await expect(emailText).toBeHidden()
+    await expect(
+      row.getByRole("button", { name: `Show email for ${name}` })
+    ).toHaveAttribute("aria-expanded", "false")
     const friends = await devApi.friends()
     expect(friends.some((friend) => friend.email === email)).toBe(true)
   })

@@ -146,7 +146,7 @@ write_index() {
 04-onboarding-intro-3|mobile/src/app/onboarding/index.tsx|The introduction, page 3 of 3, "Every currency"
 05-onboarding-about|mobile/src/app/onboarding/about.tsx|The name and default currency the phone already knows, with the notification switch
 06-onboarding-start|mobile/src/app/onboarding/start.tsx|The three first-run choices
-07-home|mobile/src/app/(tabs)/index.tsx|Home: net position, per-currency rows, settle-up
+07-home|mobile/src/app/(tabs)/index.tsx|Home: net position and per-currency rows
 08-groups|mobile/src/app/(tabs)/groups.tsx|The groups list
 09-friends|mobile/src/app/(tabs)/friends.tsx|The friends list
 10-activity|mobile/src/app/(tabs)/activity.tsx|The activity feed by day

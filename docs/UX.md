@@ -97,7 +97,7 @@ On mobile, preserve the invite through About you and restore it after an app res
 ### Home `/app`
 
 - Render the net position in the headline. Label a converted headline as an estimate visually and for screen readers, show the quote date, and keep the original currency amounts available. Leave a single unconverted currency unqualified. On mobile, expose rate details through a 44dp action.
-- Show the headline once. Group people by direction, including a separate Mixed balances section. Keep each section sorted largest first, preserve distinct rows and accessible placeholder identification for same-name people, and keep Settle up separate. Leave the source breakdown on friend detail.
+- Show the headline once. Group people by direction, including a separate Mixed balances section. Keep each section sorted largest first and preserve distinct rows and accessible placeholder identification for same-name people. Each row opens friend detail, where the source breakdown and Settle up action belong. Omit payment shortcuts from Home rows.
 - In narrow browsers, reserve space for Add expense in the bottom navigation so ledger amounts stay readable as text grows.
 - On mobile, reserve room for Add expense above the tabs so balance rows stay clear.
 - Let people reveal settled friends and offer group creation, expense entry and Splitwise import in the empty state.

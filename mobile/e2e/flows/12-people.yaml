@@ -9,11 +9,11 @@ tags: [people]
       TAB: "Friends"
       MARKER: "Add friend"
 - extendedWaitUntil:
-    visible: "Owes you"
+    visible: "They owe you"
     timeout: 45000
 - assertVisible:
     text: "Jordan Blake"
-    below: "Owes you"
+    below: "They owe you"
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -37,19 +37,19 @@ tags: [people]
     env:
       ROW: "friend-row"
       NAME: "Jordan Blake"
-      VALUE: ".*[$]60[.]00.*"
+      VALUE: ".*You are owed [$]60[.]00.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "friend-row"
       NAME: "Priya Nair"
-      VALUE: ".*¥2,400.*"
+      VALUE: ".*Original amounts ¥2,400 [+] NT[$]480[.]00[.]"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "friend-row"
       NAME: "Alex Chen"
-      VALUE: ".*€127[.]73.*"
+      VALUE: ".*You are owed CA[$]200[.]00 [+] €127[.]73.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -61,7 +61,13 @@ tags: [people]
     env:
       ROW: "friend-row"
       NAME: "Sam Rivera"
-      VALUE: ".*[$]386[.]21.*"
+      VALUE: ".*You are owed (฿|THB.)600[.]00.*"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Sam Rivera"
+      VALUE: ".*You owe [$]386[.]21.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -119,7 +125,11 @@ tags: [people]
     env:
       ROW: "friend-row"
       NAME: "Quinn Park"
-      VALUE: ".*quinn@example[.]com.*"
+      VALUE: ".*Settled up.*"
+- assertNotVisible: "quinn@example[.]com"
+- tapOn: "Show email for Quinn Park"
+- assertVisible: "Email quinn@example[.]com"
+- assertVisible: "Hide email for Quinn Park"
 
 # A friend added by name only is a placeholder who can claim their account later.
 - runFlow:
@@ -155,7 +165,7 @@ tags: [people]
 - waitForAnimationToEnd
 - runFlow:
     when:
-      visible: "Owes you"
+      visible: "They owe you"
     commands:
       - tapOn: "Quinn Park"
       - waitForAnimationToEnd
@@ -246,8 +256,10 @@ tags: [people]
     timeout: 20000
 - tapOn: "Record [$]15[.]00 payment"
 - extendedWaitUntil:
-    visible: "Sam owes you (฿|THB.)600[.]00 and [$]15[.]00"
+    visible: "Original balances"
     timeout: 20000
+- assertVisible: "You are owed (฿|THB.)600[.]00"
+- assertVisible: "You owe [$]15[.]00"
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -275,7 +287,7 @@ tags: [people]
 - waitForAnimationToEnd
 - runFlow:
     when:
-      visible: "Owes you"
+      visible: "They owe you"
     commands:
       - tapOn: "Nana"
       - waitForAnimationToEnd

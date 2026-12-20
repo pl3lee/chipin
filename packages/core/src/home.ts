@@ -378,9 +378,6 @@ export const homePersonSourcesLine = (entry: HomePerson): string =>
     )
     .join("")
 
-export const homePersonCanSettle = (entry: HomePerson): boolean =>
-  entry.balances.some((balance) => balance.amountMinor < 0)
-
 export type HomeConversionPart = HomeMoney & {
   direction: "owe" | "owed"
 }

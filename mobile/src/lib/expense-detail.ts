@@ -1,4 +1,4 @@
-import { localDateISO } from "@chipin/core/date"
+import { localDateISO, shortDateLabel } from "@chipin/core/date"
 import {
   isSplitMethod,
   SPLIT_METHOD_SENTENCE,
@@ -33,7 +33,7 @@ export const formatDetailTime = (value: string): string =>
   formatShortDateTime(value) ?? value
 
 export const expenseSubtitle = (expense: Expense): string =>
-  `${formatDetailDate(expense.date)} · ${expense.group_name || "Direct"}`
+  `${expense.group_name || "Direct"} · ${shortDateLabel(expense.date)}`
 
 const itemPeople = (item: Item): readonly string[] => item.person_ids ?? []
 

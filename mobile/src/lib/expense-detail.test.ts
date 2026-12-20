@@ -1,3 +1,4 @@
+import { shortDateLabel } from "@chipin/core/date"
 import type {
   ActivityBody,
   Expense,
@@ -109,10 +110,13 @@ describe("formatDetailTime", () => {
 })
 
 describe("expenseSubtitle", () => {
-  it("says Direct outside a group", () => {
-    expect(expenseSubtitle(expense())).toBe("November 20, 2024 · Maple Street")
+  it("shows the group before a short expense date", () => {
+    const date = expense().date
+    expect(expenseSubtitle(expense())).toBe(
+      `Maple Street · ${shortDateLabel(date)}`
+    )
     expect(expenseSubtitle(expense({ group_name: "" }))).toBe(
-      "November 20, 2024 · Direct"
+      `Direct · ${shortDateLabel(date)}`
     )
   })
 })
