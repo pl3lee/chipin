@@ -5,6 +5,7 @@ import {
   conversionAlreadyInCurrencyNotice,
   conversionHeading,
   conversionPreviewNote,
+  conversionPreviewRateFailure,
   conversionRateLine,
   conversionToastMessage,
   debtBalances,
@@ -17,7 +18,7 @@ import type { MoneyBody } from "@chipin/core/generated/model"
 import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { Info, Loader2 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { useLocation, useNavigate, useRouteLoaderData } from "react-router"
+import { useLocation, useNavigate } from "react-router"
 import { toast } from "sonner"
 import { Button } from "~/components/ui/button"
 import {
@@ -30,6 +31,10 @@ import {
 } from "~/components/ui/dialog"
 import { Skeleton } from "~/components/ui/skeleton"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
+import {
+  AccountToastContent,
+  accountToastAction,
+} from "~/features/shell/account-toast"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   deleteV1ConversionsByConversionId,
@@ -38,11 +43,10 @@ import {
   getGetV1GroupsByGroupIdBalancesQueryKey,
   getV1FriendsByPersonIdBalance,
   getV1GroupsByGroupIdBalances,
-  getV1Me,
   useGetV1ConversionsPreview,
   usePostV1Conversions,
 } from "~/generated/api/client"
-import { isErrorModel, successData } from "~/lib/api-response"
+import { successData } from "~/lib/api-response"
 import { stopHotkeyPropagation } from "~/lib/hotkey-guard"
 import { ApiError } from "~/lib/orval-fetch"
 
@@ -82,32 +86,10 @@ const storageMessage =
 const unresolvedConversions = new Map<string, string>()
 const pendingConversions = new Set<string>()
 
-const isMissingRate = (error: unknown) =>
-  error instanceof ApiError &&
-  error.status === 422 &&
-  isErrorModel(error.data) &&
-  error.data.key === "invalid_currency" &&
-  isDefiniteConversionRejection(error.status, error.data)
-
-function ConversionToastMessage({
-  id,
-  meId,
-  text,
-}: {
-  id: string
-  meId: string
-  text: string
-}) {
-  const account = useRouteLoaderData<{ me: { id: string } }>(
-    "routes/app-layout"
-  )?.me.id
-  useEffect(() => {
-    if (account !== meId) {
-      toast.dismiss(id)
-    }
-  }, [account, id, meId])
-  return account === meId ? text : null
-}
+const previewRateFailure = (error: unknown) =>
+  error instanceof ApiError
+    ? conversionPreviewRateFailure(error.status, error.data)
+    : null
 
 const forgetConsumedPreview = (
   queryClient: QueryClient,
@@ -133,6 +115,7 @@ export function ConvertDialog({
   const [failure, setFailure] = useState<Failure | null>(null)
   const submitting = useRef(false)
   const [recovering, setRecovering] = useState(false)
+  const [alternateScope, setAlternateScope] = useState<string | null>(null)
   const [recoveryError, setRecoveryError] = useState<string | null>(null)
   const scopeId = conversionRecoveryKey(meId, scope)
   const [recovery, setRecovery] = useState<{
@@ -143,11 +126,13 @@ export function ConvertDialog({
   const recoveryReady = recovery?.scopeId === scopeId
   const recoveryBlocked = recoveryReady && recovery.blocked
   const marker = recoveryReady ? recovery.target : null
-  const activeFailure = marker
-    ? { message: unknownMessage, outcome: "unknown", scopeId, target: marker }
-    : failure?.scopeId === scopeId
-      ? failure
-      : null
+  const choosingAlternate = marker !== null && alternateScope === scopeId
+  const activeFailure =
+    marker && !choosingAlternate
+      ? { message: unknownMessage, outcome: "unknown", scopeId, target: marker }
+      : failure?.scopeId === scopeId
+        ? failure
+        : null
   const unknown = activeFailure?.outcome === "unknown"
   const currency = activeFailure?.target ?? target
   const convert = usePostV1Conversions({
@@ -163,6 +148,7 @@ export function ConvertDialog({
   }, [defaultCurrency, open])
 
   useEffect(() => {
+    setAlternateScope(null)
     if (!open) {
       setRecovery(null)
       return
@@ -210,7 +196,7 @@ export function ConvertDialog({
   })
   const previewBody = successData(preview.data?.data)
   const previewError = preview.isError ? errorMessage(preview.error) : null
-  const missingRate = isMissingRate(preview.error)
+  const rateFailure = previewRateFailure(preview.error)
   const legScope: ConversionLegScope =
     "personId" in scope
       ? { friendName: scope.name, kind: "direct" }
@@ -232,6 +218,7 @@ export function ConvertDialog({
   const canConfirm =
     recoveryReady &&
     !recoveryBlocked &&
+    !marker &&
     !activeFailure &&
     canPreview &&
     !convert.isPending &&
@@ -247,6 +234,28 @@ export function ConvertDialog({
     setTarget(currency)
     await preview.refetch()
     setFailure(null)
+  }
+
+  const previewAlternate = async () => {
+    if (submitting.current) {
+      return
+    }
+    submitting.current = true
+    setRecovering(true)
+    setRecoveryError(null)
+    setStep("recovered")
+    try {
+      const result = await preview.refetch({ throwOnError: false })
+      if (result.isSuccess && successData(result.data?.data)) {
+        clearRecovery()
+        setAlternateScope(null)
+      }
+    } catch {
+      setRecoveryError(storageMessage)
+    } finally {
+      submitting.current = false
+      setRecovering(false)
+    }
   }
 
   const refreshBalances = async () => {
@@ -296,14 +305,20 @@ export function ConvertDialog({
             queryKey: getGetV1ConversionsPreviewQueryKey(previewParams),
           })
           const result = await preview.refetch()
-          if (isMissingRate(result.error)) {
-            return "missing-rate"
-          }
-          return result.isSuccess && !!successData(result.data?.data)
+          return (
+            previewRateFailure(result.error) ??
+            (result.isSuccess && !!successData(result.data?.data))
+          )
         }
       )
       if (outcome === "failed") {
         setRecoveryError("Couldn’t refresh the conversion. Try again.")
+        return
+      }
+      if (outcome === "missing-rate" || outcome === "rates-unavailable") {
+        setTarget(currency)
+        setAlternateScope(scopeId)
+        setStep("recovered")
         return
       }
       try {
@@ -380,27 +395,11 @@ export function ConvertDialog({
       )[0]
       forgetConsumedPreview(queryClient, previewPrefix)
       const toastId = `conversion:${created.id}`
-      let used = false
-      const runToastAction = async (action: () => void) => {
-        if (used) {
-          return
-        }
-        used = true
-        try {
-          const response = await getV1Me({ cache: "no-store" })
-          if (successData(response.data)?.id === meId) {
-            action()
-          }
-        } catch {
-          toast.dismiss(toastId)
-        }
-      }
+      const runToastAction = accountToastAction(meId)
       toast.success(
-        <ConversionToastMessage
-          id={toastId}
-          meId={meId}
-          text={conversionToastMessage(created.currency, legScope)}
-        />,
+        <AccountToastContent account={meId} id={toastId}>
+          {conversionToastMessage(created.currency, legScope)}
+        </AccountToastContent>,
         {
           className:
             "data-[removed=true]:data-[swipe-out=false]:[transform:var(--y)]! data-[removed=true]:data-[swipe-out=false]:pointer-events-auto!",
@@ -483,6 +482,11 @@ export function ConvertDialog({
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          {choosingAlternate && recoveryError ? (
+            <p className="text-destructive text-sm" role="alert">
+              {recoveryError}
+            </p>
+          ) : null}
           {activeFailure ? (
             <div className="space-y-2">
               <p className="text-destructive text-sm" role="alert">
@@ -529,7 +533,7 @@ export function ConvertDialog({
                 </div>
               ) : null}
             </div>
-          ) : preview.isLoading ? (
+          ) : preview.isLoading || (choosingAlternate && recovering) ? (
             <div className="space-y-2">
               <Skeleton className="h-12 w-full rounded-md" />
               <Skeleton className="h-12 w-full rounded-md" />
@@ -539,11 +543,21 @@ export function ConvertDialog({
             <div className="space-y-3">
               <p className="text-destructive text-sm" role="alert">
                 {previewError}
-                {missingRate ? " Choose another currency to continue." : null}
+                {rateFailure === "missing-rate"
+                  ? " Choose another currency to continue."
+                  : null}
+                {rateFailure === "rates-unavailable"
+                  ? " Try again or choose another currency."
+                  : null}
               </p>
               {isRetryableError(preview.error) ? (
                 <Button
-                  onClick={() => void preview.refetch()}
+                  disabled={preview.isFetching}
+                  onClick={() =>
+                    void (choosingAlternate
+                      ? previewAlternate()
+                      : preview.refetch())
+                  }
                   size="sm"
                   type="button"
                   variant="outline"
@@ -628,7 +642,13 @@ export function ConvertDialog({
                 </Button>
                 <Button
                   disabled={!recoveryReady || recoveryBlocked || !canPreview}
-                  onClick={() => setStep("preview")}
+                  onClick={() => {
+                    if (choosingAlternate) {
+                      void previewAlternate()
+                    } else {
+                      setStep("preview")
+                    }
+                  }}
                   type="button"
                   variant="default"
                 >
@@ -638,7 +658,7 @@ export function ConvertDialog({
             ) : (
               <>
                 <Button
-                  disabled={convert.isPending}
+                  disabled={convert.isPending || recovering}
                   onClick={() => setStep("currency")}
                   type="button"
                   variant="outline"

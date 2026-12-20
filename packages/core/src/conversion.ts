@@ -173,6 +173,22 @@ export const isDefiniteConversionRejection = (
   )
 }
 
+export const conversionPreviewRateFailure = (status: number, data: unknown) => {
+  if (!isDefiniteConversionRejection(status, data)) {
+    return null
+  }
+  if (status === 503) {
+    return "rates-unavailable"
+  }
+  return status === 422 &&
+    typeof data === "object" &&
+    data !== null &&
+    "key" in data &&
+    data.key === "invalid_currency"
+    ? "missing-rate"
+    : null
+}
+
 export const conversionToastMessage = (
   currency: string,
   scope?: ConversionLegScope

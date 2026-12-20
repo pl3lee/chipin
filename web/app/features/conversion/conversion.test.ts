@@ -118,3 +118,20 @@ describe("conversion recovery after checking the ledger", () => {
     ).resolves.toBe("failed")
   })
 })
+
+describe("conversion preview rate rejection", () => {
+  it("allows the temporary rate outcome only after balances have been refreshed", async () => {
+    const preview = vi.fn(async () => "rates-unavailable" as const)
+    await expect(
+      refreshConversionRecovery("USD", async () => null, preview)
+    ).resolves.toBe("failed")
+    expect(preview).not.toHaveBeenCalled()
+    await expect(
+      refreshConversionRecovery(
+        "USD",
+        async () => [{ amount_minor: 100, currency: "CAD" }],
+        preview
+      )
+    ).resolves.toBe("rates-unavailable")
+  })
+})

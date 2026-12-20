@@ -10,6 +10,7 @@ import {
   conversionDirectionLabels,
   conversionHeading,
   conversionLegText,
+  conversionPreviewRateFailure,
   conversionRateLine,
   conversionRateText,
   conversionToastMessage,
@@ -497,6 +498,26 @@ describe("conversion write rejection", () => {
     expect(
       isDefiniteConversionRejection(502, { key: "rates_unavailable" })
     ).toBe(false)
+  })
+
+  it("recognizes a structured temporary outage and keeps ambiguous errors blocked", () => {
+    expect(
+      conversionPreviewRateFailure(503, {
+        key: "rates_unavailable",
+        status: 503,
+      })
+    ).toBe("rates-unavailable")
+    expect(conversionPreviewRateFailure(422, { key: "invalid_currency" })).toBe(
+      "missing-rate"
+    )
+    expect(conversionPreviewRateFailure(503, "Service unavailable")).toBeNull()
+    expect(
+      conversionPreviewRateFailure(503, {
+        key: "rates_unavailable",
+        status: 502,
+      })
+    ).toBeNull()
+    expect(conversionPreviewRateFailure(503, { key: "unavailable" })).toBeNull()
   })
 })
 

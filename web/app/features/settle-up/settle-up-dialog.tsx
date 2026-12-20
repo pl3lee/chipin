@@ -71,6 +71,10 @@ import { nativeControlClassName } from "~/components/ui/native-field"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
 import {
+  isCurrentToastAccount,
+  useToastAccount,
+} from "~/features/shell/account-toast"
+import {
   DISCARD_PAYMENT_DESCRIPTION,
   DISCARD_PAYMENT_TITLE,
   useDraftNavigationGuard,
@@ -287,6 +291,14 @@ export function SettleUpDialog({
   const queryClient = useQueryClient()
   const location = useLocation()
   const navigate = useNavigate()
+  const account = useToastAccount()
+  const receiptOwner = useRef<{ account: string } | null>(null)
+  useLayoutEffect(() => {
+    receiptOwner.current = account ? { account } : null
+    return () => {
+      receiptOwner.current = null
+    }
+  }, [account])
   const meQuery = useGetV1Me({ query: { enabled: open } })
   const friendsQuery = useGetV1Friends({ query: { enabled: open } })
   const groupsQuery = useGetV1Groups(
@@ -629,6 +641,7 @@ export function SettleUpDialog({
     setSaving(true)
     setError(null)
     const body = check.body
+    const owner = receiptOwner.current
 
     try {
       const response = editing
@@ -641,9 +654,23 @@ export function SettleUpDialog({
       if (!savedPayment) {
         throw new Error("ChipIn couldn't record that payment.")
       }
+      if (!owner || receiptOwner.current !== owner) {
+        return
+      }
 
+      const current =
+        owner.account === meId && (await isCurrentToastAccount(owner.account))
+      if (receiptOwner.current !== owner) {
+        return
+      }
       void queryClient.invalidateQueries()
+      if (!current) {
+        onClose()
+        return
+      }
       showRecordedToast(
+        owner.account,
+        savedPayment.id,
         editing
           ? null
           : recordedForPayment({
