@@ -33,8 +33,9 @@
 - For a failed pasted invite, let the person edit it. Send tapped dead links back to Groups.
 - Offer app handoff on phone browsers, with continuing in the browser as the primary action.
   Mobile handles incoming invites in the app, including a confirmation before changing servers.
-- Use the native camera, photo and file pickers for receipts. Open selected PDFs through the
-  system chooser so the person can use an installed viewer. Offer Share receipt on expense
+- Use the native camera, photo and file pickers for receipts. View PDF uses Expo's `File.preview`
+  to open the selected file in Quick Look on iOS or an installed PDF viewer on Android, with
+  a prompt to try a different file if the preview is unavailable. Offer Share receipt on expense
   detail and in the full-screen image viewer so the person can inspect and share in place.
   Use the share sheet for group invites and pass the group name where the chooser supports it.
   Copy remains available.

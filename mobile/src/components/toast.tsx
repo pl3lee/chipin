@@ -67,7 +67,7 @@ export function useToast(): ToastApi {
   return toast
 }
 
-export function useConversionToast() {
+export function useSessionToast() {
   const toast = useToast()
   const owner = useConversionSession()
   return (options: ToastOptions) => toast.show(options, owner)

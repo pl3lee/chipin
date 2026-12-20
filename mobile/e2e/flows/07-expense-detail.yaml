@@ -108,7 +108,6 @@ tags: [expenses]
     file: ../subflows/top.yaml
     env:
       TARGET: "Comments 3"
-- assertVisible: "Comments 3"
 - runFlow:
     file: ../subflows/top.yaml
     env:

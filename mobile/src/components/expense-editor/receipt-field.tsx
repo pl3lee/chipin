@@ -1,12 +1,11 @@
 import { Ionicons } from "@expo/vector-icons"
 import * as DocumentPicker from "expo-document-picker"
+import { File } from "expo-file-system"
 import { Image } from "expo-image"
 import * as ImagePicker from "expo-image-picker"
-import * as Sharing from "expo-sharing"
-import { useState } from "react"
-import { Pressable, View } from "react-native"
+import { useEffect, useState } from "react"
+import { AccessibilityInfo, Platform, Pressable, View } from "react-native"
 import { AppText } from "@/components/text"
-import { describeError } from "@/lib/errors"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 import { EditorSheet } from "./sheet"
@@ -47,6 +46,23 @@ export function ReceiptField({
   const [failedImage, setFailedImage] = useState<EditorReceipt | null>(null)
   const [viewedImage, setViewedImage] = useState<EditorReceipt | null>(null)
   const [opening, setOpening] = useState(false)
+  const [previewFailed, setPreviewFailed] = useState<EditorReceipt | null>(null)
+  const previewError =
+    receipt && previewFailed === receipt
+      ? "No preview is available for this receipt. Try a different file."
+      : null
+  const message = error ?? previewError
+
+  useEffect(() => {
+    if (Platform.OS === "ios" && previewError) {
+      AccessibilityInfo.announceForAccessibility(previewError)
+    }
+  }, [previewError])
+
+  const clearError = () => {
+    setError(null)
+    setPreviewFailed(null)
+  }
   const isImage = receipt?.mimeType.startsWith("image/") ?? false
   const isPdf = receipt?.mimeType === "application/pdf"
   const showImage = isImage && failedImage !== receipt
@@ -55,30 +71,26 @@ export function ReceiptField({
     if (!receipt || opening) {
       return
     }
-    setError(null)
+    clearError()
     if (showImage) {
       setViewedImage(receipt)
       return
     }
     setOpening(true)
     try {
-      if (!(await Sharing.isAvailableAsync())) {
-        setError("This device has no app picker for opening the receipt.")
-        return
-      }
-      await Sharing.shareAsync(receipt.uri, {
-        dialogTitle: "Open receipt",
+      await new File(receipt.uri).preview({
         mimeType: receipt.mimeType,
+        title: receipt.name,
       })
-    } catch (caught) {
-      setError(describeError(caught, "Could not open the receipt."))
+    } catch {
+      setPreviewFailed(receipt)
     } finally {
       setOpening(false)
     }
   }
 
   const takePhoto = async () => {
-    setError(null)
+    clearError()
     const permission = await ImagePicker.requestCameraPermissionsAsync()
     if (!permission.granted) {
       setError("ChipIn needs camera access to photograph a receipt.")
@@ -95,7 +107,7 @@ export function ReceiptField({
   }
 
   const pickPhoto = async () => {
-    setError(null)
+    clearError()
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync()
     if (!permission.granted) {
       setError("ChipIn needs access to your photos to attach a receipt.")
@@ -112,7 +124,7 @@ export function ReceiptField({
   }
 
   const pickFile = async () => {
-    setError(null)
+    clearError()
     const result = await DocumentPicker.getDocumentAsync({
       copyToCacheDirectory: true,
       multiple: false,
@@ -198,7 +210,10 @@ export function ReceiptField({
           <Pressable
             accessibilityLabel="Remove receipt"
             accessibilityRole="button"
-            onPress={onRemove}
+            onPress={() => {
+              clearError()
+              onRemove()
+            }}
             style={({ pressed }) => ({
               alignItems: "center",
               justifyContent: "center",
@@ -240,9 +255,9 @@ export function ReceiptField({
         />
       </View>
 
-      {error ? (
+      {message ? (
         <AppText accessibilityLiveRegion="polite" tone="owe" variant="caption">
-          {error}
+          {message}
         </AppText>
       ) : null}
       {viewedImage && viewedImage === receipt ? (

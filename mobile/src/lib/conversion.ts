@@ -111,14 +111,17 @@ export async function refreshConversionPreview(
       if (
         allowAlternateTarget &&
         error instanceof ApiError &&
-        error.status === 422 &&
         isDefiniteConversionRejection(error.status, error.data) &&
         typeof error.data === "object" &&
         error.data !== null &&
-        "key" in error.data &&
-        error.data.key === "invalid_currency"
+        "key" in error.data
       ) {
-        return "target-unavailable"
+        if (error.status === 422 && error.data.key === "invalid_currency") {
+          return "target-unavailable"
+        }
+        if (error.status === 503 && error.data.key === "rates_unavailable") {
+          return "rates-unavailable"
+        }
       }
       throw error
     }

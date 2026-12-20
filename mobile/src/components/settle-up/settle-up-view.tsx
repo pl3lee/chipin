@@ -29,7 +29,7 @@ import {
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
-import { usePreventRemove, useRouter } from "expo-router"
+import { useNavigation, usePreventRemove, useRouter } from "expo-router"
 import type { ReactNode } from "react"
 import { useMemo, useRef, useState } from "react"
 import type { ViewStyle } from "react-native"
@@ -64,7 +64,7 @@ import {
 import { AppText } from "@/components/text"
 import { TextField, TextFieldSkeleton } from "@/components/text-field"
 import { TextLink } from "@/components/text-link"
-import { useToast } from "@/components/toast"
+import { useSessionToast } from "@/components/toast"
 import {
   useGetV1ExpensesByExpenseId,
   useGetV1Friends,
@@ -75,6 +75,10 @@ import {
   usePutV1PaymentsByExpenseId,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
+import {
+  getConversionSession,
+  useConversionSession,
+} from "@/lib/conversion-session"
 import { describeError } from "@/lib/errors"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
@@ -284,6 +288,8 @@ function SettleUpForm({
   personId: string | null
 }) {
   const router = useRouter()
+  const navigation = useNavigation()
+  const sessionOwner = useConversionSession()
   const queryClient = useQueryClient()
   const { colors, fonts } = useTheme()
   const insets = useSafeAreaInsets()
@@ -324,7 +330,7 @@ function SettleUpForm({
   )
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const toast = useToast()
+  const showToast = useSessionToast()
   const [footerHeight, setFooterHeight] = useState(0)
   const formRevealed = useRef(false)
   const settleUpStartReported = useRef(false)
@@ -649,7 +655,11 @@ function SettleUpForm({
   }
 
   const save = async () => {
-    if (savingRef.current) {
+    if (
+      savingRef.current ||
+      getConversionSession() !== sessionOwner ||
+      !navigation.isFocused()
+    ) {
       return
     }
     if (!check.ok) {
@@ -671,6 +681,9 @@ function SettleUpForm({
             expenseId: payment.id,
           })
         : await createPayment.mutateAsync({ data: check.body })
+      if (getConversionSession() !== sessionOwner) {
+        return
+      }
       const savedPayment = successData(response.data)
       if (!savedPayment) {
         throw new Error("ChipIn couldn't record that payment.")
@@ -679,7 +692,7 @@ function SettleUpForm({
       const line = payment
         ? null
         : recordedForPayment({ ...projectionInput, savedPayment })
-      toast.show({
+      showToast({
         actions:
           payment === null && !meInvolved && savedPayment.id
             ? [
@@ -695,10 +708,14 @@ function SettleUpForm({
         message: line ? line.prefix : "Payment updated",
         stackActions: payment === null && !meInvolved,
       })
-      disablePrevention()
-      onClose()
+      if (navigation.isFocused()) {
+        disablePrevention()
+        onClose()
+      }
     } catch (caught) {
-      setError(describeError(caught, "ChipIn couldn't record that payment."))
+      if (getConversionSession() === sessionOwner) {
+        setError(describeError(caught, "ChipIn couldn't record that payment."))
+      }
     } finally {
       savingRef.current = false
       setSaving(false)

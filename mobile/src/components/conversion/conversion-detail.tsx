@@ -20,7 +20,7 @@ import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { useConversionToast } from "@/components/toast"
+import { useSessionToast } from "@/components/toast"
 import {
   deleteV1ConversionsByConversionId,
   postV1ConversionsByConversionIdRestore,
@@ -67,7 +67,7 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const sessionOwner = useConversionSession()
-  const showToast = useConversionToast()
+  const showToast = useSessionToast()
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const conversionQuery = useGetV1ConversionsByConversionId(conversionId, {

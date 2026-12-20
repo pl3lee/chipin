@@ -1,6 +1,6 @@
 import { emailSignInMessage } from "@chipin/core/email-sign-in"
-import { useLocalSearchParams, useRouter } from "expo-router"
-import { type ComponentRef, useRef, useState } from "react"
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router"
+import { type ComponentRef, useCallback, useRef, useState } from "react"
 import type { TextInput } from "react-native"
 import { Button } from "@/components/button"
 import { EmailCodeStep } from "@/components/email-code-step"
@@ -18,33 +18,55 @@ export default function EmailSignInCodeScreen() {
   const email = Array.isArray(param) ? (param[0] ?? "") : (param ?? "")
   const actions = useSessionActions()
   const [code, setCode] = useState("")
-  const currentCode = useRef(code)
+  const draft = useRef({ code })
+  const activeVisit = useRef<symbol | null>(null)
   const codeInput = useRef<ComponentRef<typeof TextInput>>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const requestActive = useRef(false)
   const [busy, setBusy] = useState(false)
   const { seconds, reset } = useCountdown(60)
+  useFocusEffect(
+    useCallback(() => {
+      activeVisit.current = Symbol()
+      return () => {
+        activeVisit.current = null
+      }
+    }, [])
+  )
+
   const changeCode = (value: string) => {
-    currentCode.current = value
+    if (draft.current.code === value) return
+    draft.current = { code: value }
     setCode(value)
     setError((message) => (message === INVALID_CODE_MESSAGE ? null : message))
   }
   const submit = async (value = code) => {
-    if (requestActive.current || value.length !== 6) return
+    const visit = activeVisit.current
+    const submittedDraft = draft.current
+    if (
+      visit === null ||
+      requestActive.current ||
+      value.length !== 6 ||
+      value !== submittedDraft.code
+    ) {
+      return
+    }
     requestActive.current = true
     setBusy(true)
     setError(null)
     try {
       await actions.signInWithEmailCode(email, value)
     } catch (caught) {
+      if (activeVisit.current !== visit || draft.current !== submittedDraft) {
+        return
+      }
       const message =
         caught instanceof Error ? caught.message : "Sign-in failed. Try again."
-      const invalidCode = message === INVALID_CODE_MESSAGE
-      if (invalidCode && currentCode.current !== value) return
       setError(message)
       const input = codeInput.current
-      if (invalidCode && input?.isFocused()) {
+      if (message === INVALID_CODE_MESSAGE && input) {
+        if (!input.isFocused()) input.focus()
         input.setSelection(0, value.length)
       }
     } finally {

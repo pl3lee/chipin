@@ -360,3 +360,46 @@ describe("alternate target after ledger acknowledgement", () => {
     ).rejects.toBe(malformed)
   })
 })
+
+describe("temporary conversion preview outage after acknowledgement", () => {
+  const outage = new ApiError({
+    data: { key: "rates_unavailable", status: 503 },
+    headers: new Headers(),
+    status: 503,
+    statusText: "",
+  })
+  const freshBalances = async () => [{ amount_minor: 100, currency: "EUR" }]
+  const failedPreview = () => Promise.reject(outage)
+
+  it("offers a different target only after fresh balances and a structured 503 preview", async () => {
+    await expect(
+      refreshConversionPreview("TWD", freshBalances, failedPreview, true)
+    ).resolves.toBe("rates-unavailable")
+    await expect(
+      refreshConversionPreview("TWD", freshBalances, failedPreview)
+    ).rejects.toBe(outage)
+  })
+
+  it("keeps recovery gated on a failed balance read or mismatched preview error", async () => {
+    const preview = vi.fn()
+    await expect(
+      refreshConversionPreview("TWD", failedPreview, preview, true)
+    ).rejects.toBe(outage)
+    expect(preview).not.toHaveBeenCalled()
+
+    const gatewayError = new ApiError({
+      data: { key: "rates_unavailable", status: 502 },
+      headers: new Headers(),
+      status: 503,
+      statusText: "",
+    })
+    await expect(
+      refreshConversionPreview(
+        "TWD",
+        freshBalances,
+        () => Promise.reject(gatewayError),
+        true
+      )
+    ).rejects.toBe(gatewayError)
+  })
+})

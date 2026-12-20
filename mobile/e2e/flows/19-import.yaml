@@ -63,7 +63,6 @@ tags: [settings]
     file: ../subflows/down.yaml
     env:
       TARGET: "Open group"
-- assertVisible: "Open group"
 - tapOn: "Open group"
 - extendedWaitUntil:
     visible: "More actions"

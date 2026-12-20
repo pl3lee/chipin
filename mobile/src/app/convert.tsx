@@ -42,7 +42,7 @@ import { Notice } from "@/components/notice"
 import { Screen } from "@/components/screen"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { useConversionToast } from "@/components/toast"
+import { useSessionToast } from "@/components/toast"
 import {
   deleteV1ConversionsByConversionId,
   getGetV1ConversionsPreviewQueryKey,
@@ -310,7 +310,7 @@ export default function ConvertScreen() {
     router.replace("/(tabs)")
   }
 
-  const showToast = useConversionToast()
+  const showToast = useSessionToast()
 
   const undo = async (conversionId: string) => {
     if (!isCurrentAccount()) {
@@ -396,12 +396,14 @@ export default function ConvertScreen() {
           recovery.kind === "unknown" || recovery.kind === "choose-target"
         )
         assertCurrentRequest()
-        if (result === "target-unavailable") {
+        if (result === "target-unavailable" || result === "rates-unavailable") {
           setRecovery({
             currency,
             kind: "choose-target",
             message:
-              "The selected currency has no exchange rate. Choose another currency and refresh the preview.",
+              result === "rates-unavailable"
+                ? "Exchange rates for the selected currency are temporarily unavailable. Choose another currency and refresh the preview."
+                : "The selected currency has no exchange rate. Choose another currency and refresh the preview.",
           })
           setRefresh(undefined)
           return
