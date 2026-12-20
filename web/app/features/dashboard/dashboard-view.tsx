@@ -138,7 +138,7 @@ function ConversionLine({
       </div>
       <PopoverContent
         align="start"
-        className="max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain"
+        className="max-h-(--available-height) max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain"
       >
         <p className="min-w-0 font-medium [overflow-wrap:anywhere]">
           Converted to {converted.currency}
