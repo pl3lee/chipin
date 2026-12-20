@@ -16,6 +16,7 @@ import {
   friendSections,
   friendShortName,
   outstandingBalances,
+  partitionOriginalBalances,
 } from "./friend"
 import type {
   FriendBalanceBody,
@@ -50,6 +51,30 @@ describe("outstandingBalances", () => {
       ])
     ).toEqual([{ amount_minor: 1200, currency: "EUR" }])
     expect(outstandingBalances(null)).toEqual([])
+  })
+})
+
+describe("partitionOriginalBalances", () => {
+  it("keeps original signed amounts and metadata in direction and input order", () => {
+    const debt = { amount_minor: -500, currency: "USD", source: "Direct" }
+    const credit = { amount_minor: 500, currency: "EUR", source: "Paris" }
+    const otherCredit = { amount_minor: 100, currency: "CAD", source: "Home" }
+    const groups = partitionOriginalBalances([
+      debt,
+      { amount_minor: 0, currency: "JPY", source: "Tokyo" },
+      credit,
+      otherCredit,
+    ])
+
+    expect(groups).toEqual([
+      { direction: "owed", balances: [credit, otherCredit] },
+      { direction: "owe", balances: [debt] },
+    ])
+    expect(groups[0]?.balances[0]?.source).toBe("Paris")
+    expect(partitionOriginalBalances([debt])).toEqual([
+      { direction: "owe", balances: [debt] },
+    ])
+    expect(partitionOriginalBalances(null)).toEqual([])
   })
 })
 

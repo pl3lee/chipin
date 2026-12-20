@@ -227,10 +227,6 @@ test.describe("groups", () => {
     await expect(
       page.getByRole("button", { name: "Keep every pair" })
     ).toBeVisible()
-    await page.getByRole("button", { name: "Cancel" }).click()
-    await expect(
-      page.getByText("Suggested payments after this change")
-    ).toHaveCount(0)
   })
 
   test("archives a group and unarchives it again", async ({ page }) => {

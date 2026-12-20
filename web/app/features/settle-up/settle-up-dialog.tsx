@@ -38,12 +38,13 @@ import {
 } from "lucide-react"
 import {
   type ReactNode,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react"
-import { useLocation, useNavigate } from "react-router"
+import { useBlocker, useLocation, useNavigate } from "react-router"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import {
@@ -170,6 +171,74 @@ function PersonSelect({
   )
 }
 
+function PaymentDraftGuard({
+  onClose,
+  onDismiss,
+  pending,
+  saving,
+}: {
+  onClose: () => void
+  onDismiss: () => void
+  pending: (() => void) | null
+  saving: boolean
+}) {
+  const blocker = useBlocker(true)
+
+  useEffect(() => {
+    if (saving && blocker.state === "blocked") {
+      blocker.reset()
+    }
+  }, [blocker, saving])
+
+  useEffect(() => {
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+    }
+    window.addEventListener("beforeunload", warnBeforeUnload)
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload)
+  }, [])
+
+  return (
+    <AlertDialog
+      onOpenChange={(next) => {
+        if (!next) {
+          onDismiss()
+          if (blocker.state === "blocked") {
+            blocker.reset()
+          }
+        }
+      }}
+      open={!saving && (pending !== null || blocker.state === "blocked")}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Discard this payment?</AlertDialogTitle>
+          <AlertDialogDescription>
+            The amount and note you entered will not be saved.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep editing</AlertDialogCancel>
+          <AlertDialogAction
+            className="bg-destructive text-white hover:bg-destructive/90"
+            onClick={() => {
+              onDismiss()
+              if (blocker.state === "blocked") {
+                blocker.proceed()
+                onClose()
+              } else {
+                pending?.()
+              }
+            }}
+          >
+            Discard
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
 export function SettleUpDialog({
   onClose,
   open,
@@ -257,7 +326,6 @@ export function SettleUpDialog({
   )
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [discardOpen, setDiscardOpen] = useState(false)
   const [pending, setPending] = useState<(() => void) | null>(null)
   const { draft, groupId: paymentGroupId } = state
   const setDraft = (patch: Partial<PaymentDraft>) =>
@@ -417,29 +485,18 @@ export function SettleUpDialog({
 
   const dirty = isDraftDirty(state.baseline, draft, paymentGroupId)
 
-  const attemptClose = () => {
-    if (saving) {
-      return
-    }
-    if (dirty) {
-      setPending(() => onClose)
-      setDiscardOpen(true)
-      return
-    }
-    onClose()
-  }
-
   const runOrAsk = (action: () => void) => {
     if (saving) {
       return
     }
     if (dirty) {
       setPending(() => action)
-      setDiscardOpen(true)
       return
     }
     action()
   }
+
+  const attemptClose = () => runOrAsk(onClose)
 
   const isSelected = (suggestion: SuggestionBody) =>
     selected !== null &&
@@ -1123,32 +1180,14 @@ export function SettleUpDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <AlertDialog onOpenChange={setDiscardOpen} open={discardOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard this payment?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The amount and note you entered will not be saved.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setPending(null)}>
-              Keep editing
-            </AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
-              onClick={() => {
-                const action = pending
-                setDiscardOpen(false)
-                setPending(null)
-                action?.()
-              }}
-            >
-              Discard
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {open && (dirty || saving) ? (
+        <PaymentDraftGuard
+          onClose={onClose}
+          onDismiss={() => setPending(null)}
+          pending={pending}
+          saving={saving}
+        />
+      ) : null}
     </>
   )
 }

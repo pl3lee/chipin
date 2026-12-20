@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
 import {
-  conversionFailureOutcome,
   conversionScopeParams,
   conversionTitle,
   convertedAtRates,
@@ -63,15 +62,6 @@ describe("expenseConvertedAmount", () => {
       })
     ).toEqual({ amountMinor: 4210, currency: "CAD", ratesDate: "2026-11-27" })
     expect(expenseConvertedAmount(undefined)).toBeNull()
-  })
-})
-
-describe("conversion write failure", () => {
-  it("only permits a fresh confirmation following a definitive rejection", () => {
-    expect(conversionFailureOutcome(422)).toBe("unsent")
-    expect(conversionFailureOutcome(503)).toBe("unknown")
-    expect(conversionFailureOutcome(408)).toBe("unknown")
-    expect(conversionFailureOutcome(undefined)).toBe("unknown")
   })
 })
 

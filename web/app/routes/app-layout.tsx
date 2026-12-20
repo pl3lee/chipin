@@ -27,6 +27,7 @@ import {
   Outlet,
   useLoaderData,
   useLocation,
+  useMatches,
 } from "react-router"
 
 import {
@@ -440,17 +441,12 @@ function ShellFrame({
     /^\/app\/settings(?:\/|$)/.test(location.pathname) ||
     /^\/app\/friends\/[^/]+(?:\/|$)/.test(location.pathname) ||
     /^\/app\/groups\/[^/]+(?:\/|$)/.test(location.pathname)
-  const pageContext = (() => {
-    const group = /^\/app\/groups\/([^/]+)/.exec(location.pathname)
-    if (group?.[1]) {
-      return { groupId: group[1] }
-    }
-    const friend = /^\/app\/friends\/([^/]+)/.exec(location.pathname)
-    if (friend?.[1]) {
-      return { personIds: [friend[1]] }
-    }
-    return {}
-  })()
+  const { groupId, personId } = useMatches().at(-1)?.params ?? {}
+  const pageContext = groupId
+    ? { groupId }
+    : personId
+      ? { personIds: [personId] }
+      : {}
 
   useGotoHotkeys(() =>
     openSettleUp({

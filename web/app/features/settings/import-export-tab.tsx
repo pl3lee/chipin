@@ -1,13 +1,13 @@
 import {
   type ImportErrorParts,
   type ImportMappingPerson,
+  importApiError,
   importButtonLabel,
   importChooseGroupHint,
-  importCorrection,
-  importErrorParts,
   importedLabel,
   importMappingBody,
   importMappingIssue,
+  importMappingSummary,
   importPayerLabel,
   importPreviewRows,
   initialImportMapping,
@@ -133,12 +133,14 @@ export function ImportExportTab() {
         return
       }
       const apiError = previewError instanceof ApiError ? previewError : null
-      const parts = importErrorParts(
+      const { correction, display } = importApiError(
+        apiError?.status,
         apiError?.data,
-        errorMessage(previewError, "Could not read that file.")
+        errorMessage(previewError, "Could not read that file."),
+        "preview"
       )
-      setError(parts)
-      if (importCorrection(apiError?.status, parts.recovery) === "file") {
+      setError(display)
+      if (correction !== null) {
         setRejected("file")
       }
     } finally {
@@ -184,11 +186,16 @@ export function ImportExportTab() {
       void queryClient.invalidateQueries()
     } catch (importError) {
       const apiError = importError instanceof ApiError ? importError : null
-      const parts = importErrorParts(apiError?.data, errorMessage(importError))
-      const correction = importCorrection(apiError?.status, parts.recovery)
-      setError(parts)
+      const { correction, display } = importApiError(
+        apiError?.status,
+        apiError?.data,
+        errorMessage(importError)
+      )
+      setError(display)
       setRejected(
-        correction === "mapping" ? { mapping: mappingKey } : correction
+        correction === "file-or-mapping" || correction === "mapping"
+          ? { mapping: mappingKey }
+          : correction
       )
       void queryClient.invalidateQueries()
     } finally {
@@ -481,6 +488,11 @@ export function ImportExportTab() {
               </ul>
             </div>
             <div className="mt-4 flex flex-col gap-2 border-border border-t pt-4">
+              {!needsCorrectedFile ? (
+                <p className="text-muted-foreground text-xs" role="status">
+                  {importMappingSummary(drafts)}
+                </p>
+              ) : null}
               {issue ? (
                 <p className="text-destructive text-xs">{issue}</p>
               ) : null}

@@ -30,13 +30,11 @@ import type { getV1ActivityResponse } from "~/generated/api/client"
 import {
   getGetV1ActivityQueryKey,
   useGetV1ActivityUnreadCount,
-  useGetV1ExpensesByExpenseId,
 } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
 import { cn } from "~/lib/utils"
 import type { AppShellContext } from "~/routes/app-layout"
 import {
-  activityPaymentParties,
   activityTimeLabel,
   groupActivitiesByDay,
   targetPath,
@@ -87,26 +85,14 @@ function ActivityRow({
     activity.kind === "payment_recorded" ||
     activity.kind === "payment_updated" ||
     activity.subject_expense?.kind === "payment"
-  const canReadParties =
-    activity.subject_expense?.kind === "payment" &&
-    (activity.kind === "payment_recorded" ||
-      activity.kind === "payment_updated" ||
-      activity.kind === "expense_restored")
   const expenseEvent = activity.kind.startsWith("expense_")
   const EventIcon = paymentEvent ? HandCoins : expenseEvent ? ReceiptText : null
-  const paymentQuery = useGetV1ExpensesByExpenseId(
-    canReadParties ? (activity.expense_id ?? "") : "",
-    { query: { enabled: false } }
-  )
-  const payment = canReadParties ? successData(paymentQuery.data?.data) : null
-  const parties = payment
-    ? activityPaymentParties(payment, meId, activity)
-    : null
   const segments = describeActivity(activity, meId)
   const label = activityAmountLabel(activity, defaultCurrency)
-  const paid = label?.word === "You paid"
   const personalHeading =
-    paid || label?.word === "You received" ? label.word : null
+    label?.word === "You paid" || label?.word === "You received"
+      ? label.word
+      : null
   const target = activityTarget(activity, meId)
 
   const content = (
@@ -134,11 +120,6 @@ function ActivityRow({
         <p className="text-sm leading-snug">
           {personalHeading ? (
             <strong className="font-medium">{personalHeading}</strong>
-          ) : parties ? (
-            <>
-              <strong className="font-medium">{parties.payer}</strong> paid{" "}
-              <strong className="font-medium">{parties.recipient}</strong>
-            </>
           ) : (
             segments.map((segment) =>
               segment.emphasis ? (
@@ -157,12 +138,7 @@ function ActivityRow({
           ) : expenseEvent ? (
             <span>Expense</span>
           ) : null}
-          {personalHeading && parties ? (
-            <span>
-              {paid ? `To ${parties.recipient}` : `From ${parties.payer}`}
-            </span>
-          ) : null}
-          {personalHeading || parties ? (
+          {personalHeading ? (
             <span>
               {activity.kind === "payment_updated"
                 ? "Updated"

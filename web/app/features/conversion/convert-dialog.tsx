@@ -8,6 +8,7 @@ import {
   conversionRateLine,
   conversionToastMessage,
   debtBalances,
+  isDefiniteConversionRejection,
   visibleConversionLegs,
 } from "@chipin/core/conversion"
 import { todayISO } from "@chipin/core/date"
@@ -46,9 +47,10 @@ import { ApiError } from "~/lib/orval-fetch"
 
 import {
   type ConversionScope,
-  conversionFailureOutcome,
+  conversionRecoveryKey,
   conversionScopeParams,
   conversionScopeTitle,
+  readConversionRecovery,
   refreshConversionRecovery,
 } from "./conversion"
 import { ConversionLegCard } from "./conversion-leg-card"
@@ -70,7 +72,14 @@ type Failure = {
   target: string
 }
 
-const unresolvedConversions = new WeakMap<QueryClient, Map<string, Failure>>()
+const unknownMessage =
+  "ChipIn couldn’t confirm whether the conversion was saved. Check the ledger for a conversion before continuing."
+
+const storageMessage =
+  "ChipIn couldn’t access conversion recovery in this tab. Allow session storage before converting."
+
+const unresolvedConversions = new Map<string, string>()
+const pendingConversions = new Set<string>()
 
 const forgetConsumedPreview = (
   queryClient: QueryClient,
@@ -97,13 +106,20 @@ export function ConvertDialog({
   const submitting = useRef(false)
   const [recovering, setRecovering] = useState(false)
   const [recoveryError, setRecoveryError] = useState<string | null>(null)
-  const scopeId =
-    "personId" in scope
-      ? `${meId}:person:${scope.personId}`
-      : `${meId}:group:${scope.groupId}`
-  const activeFailure =
-    unresolvedConversions.get(queryClient)?.get(scopeId) ??
-    (failure?.scopeId === scopeId ? failure : null)
+  const scopeId = conversionRecoveryKey(meId, scope)
+  const [recovery, setRecovery] = useState<{
+    scopeId: string
+    target: string | null
+    blocked: boolean
+  } | null>(null)
+  const recoveryReady = recovery?.scopeId === scopeId
+  const recoveryBlocked = recoveryReady && recovery.blocked
+  const marker = recoveryReady ? recovery.target : null
+  const activeFailure = marker
+    ? { message: unknownMessage, outcome: "unknown", scopeId, target: marker }
+    : failure?.scopeId === scopeId
+      ? failure
+      : null
   const unknown = activeFailure?.outcome === "unknown"
   const currency = activeFailure?.target ?? target
   const convert = usePostV1Conversions({
@@ -118,6 +134,29 @@ export function ConvertDialog({
     }
   }, [defaultCurrency, open])
 
+  useEffect(() => {
+    if (!open) {
+      setRecovery(null)
+      return
+    }
+    try {
+      const target = readConversionRecovery(window.sessionStorage, scopeId)
+      setRecovery({ scopeId, target, blocked: false })
+    } catch {
+      setRecovery({
+        scopeId,
+        target: unresolvedConversions.get(scopeId) ?? null,
+        blocked: true,
+      })
+    }
+  }, [open, scopeId])
+
+  const clearRecovery = () => {
+    window.sessionStorage.removeItem(scopeId)
+    unresolvedConversions.delete(scopeId)
+    setRecovery({ scopeId, target: null, blocked: false })
+  }
+
   const alreadyInCurrency = balancesAlreadyInCurrency(balances, currency)
   const noBalances = !canConvertBalances(balances)
   const canPreview = !alreadyInCurrency && !noBalances
@@ -129,7 +168,13 @@ export function ConvertDialog({
       : step
   const preview = useGetV1ConversionsPreview(previewParams, {
     query: {
-      enabled: open && step === "preview" && canPreview && !activeFailure,
+      enabled:
+        open &&
+        recoveryReady &&
+        !recoveryBlocked &&
+        step === "preview" &&
+        canPreview &&
+        !activeFailure,
       networkMode: "always",
       retry: false,
       staleTime: 0,
@@ -161,6 +206,8 @@ export function ConvertDialog({
       : visibleConversionLegs(allPreviewLegs, meId, legScope)
 
   const canConfirm =
+    recoveryReady &&
+    !recoveryBlocked &&
     !activeFailure &&
     canPreview &&
     !convert.isPending &&
@@ -172,7 +219,7 @@ export function ConvertDialog({
     if (!navigator.onLine) {
       return
     }
-    setStep("preview")
+    setStep("recovered")
     setTarget(currency)
     await preview.refetch()
     setFailure(null)
@@ -206,6 +253,12 @@ export function ConvertDialog({
     if (submitting.current || !unknown) {
       return
     }
+    if (pendingConversions.has(scopeId)) {
+      setRecoveryError(
+        "Wait for the current request to finish, then try again."
+      )
+      return
+    }
     submitting.current = true
     setRecovering(true)
     setRecoveryError(null)
@@ -226,7 +279,12 @@ export function ConvertDialog({
         setRecoveryError("Couldn’t refresh the conversion. Try again.")
         return
       }
-      unresolvedConversions.get(queryClient)?.delete(scopeId)
+      try {
+        clearRecovery()
+      } catch {
+        setRecoveryError(storageMessage)
+        return
+      }
       setTarget(currency)
       setStep(outcome === "refreshed" ? "recovered" : "currency")
       setFailure(null)
@@ -251,7 +309,25 @@ export function ConvertDialog({
       })
       return
     }
+    try {
+      const storage = window.sessionStorage
+      const pending = readConversionRecovery(storage, scopeId)
+      if (pending !== null) {
+        setRecovery({ scopeId, target: pending, blocked: false })
+        return
+      }
+      storage.setItem(scopeId, target)
+      unresolvedConversions.set(scopeId, target)
+    } catch {
+      setRecovery({
+        scopeId,
+        target: unresolvedConversions.get(scopeId) ?? null,
+        blocked: true,
+      })
+      return
+    }
     submitting.current = true
+    pendingConversions.add(scopeId)
     try {
       const date = todayISO()
       const response = await convert.mutateAsync({
@@ -266,12 +342,17 @@ export function ConvertDialog({
           "Conversion response did not identify the saved record."
         )
       }
+      try {
+        clearRecovery()
+      } catch {
+        setRecovery({ scopeId, target, blocked: true })
+      }
       onClose()
       const previewPrefix = getGetV1ConversionsPreviewQueryKey(
         conversionScopeParams(scope, target)
       )[0]
       forgetConsumedPreview(queryClient, previewPrefix)
-      toast.success(conversionToastMessage(created.currency), {
+      toast.success(conversionToastMessage(created.currency, legScope), {
         className:
           "data-[removed=true]:data-[swipe-out=false]:[transform:var(--y)]! data-[removed=true]:data-[swipe-out=false]:pointer-events-auto!",
         closeButton: true,
@@ -288,29 +369,27 @@ export function ConvertDialog({
         },
       })
     } catch (caught) {
-      const status =
-        caught instanceof ApiError && isErrorModel(caught.data)
-          ? caught.status
-          : undefined
-      const outcome = conversionFailureOutcome(status)
-      const result: Failure = {
-        message:
-          outcome === "unsent"
-            ? `Conversion wasn’t saved. ${errorMessage(caught)}`
-            : "ChipIn couldn’t confirm whether the conversion was saved. Check the ledger for a conversion before continuing.",
-        outcome,
-        scopeId,
-        target,
+      if (
+        caught instanceof ApiError &&
+        isDefiniteConversionRejection(caught.status, caught.data)
+      ) {
+        try {
+          clearRecovery()
+          setFailure({
+            message: `Conversion wasn’t saved. ${errorMessage(caught)}`,
+            outcome: "unsent",
+            scopeId,
+            target,
+          })
+        } catch {
+          setRecovery({ scopeId, target, blocked: true })
+        }
+      } else {
+        setRecovery({ scopeId, target, blocked: false })
+        void queryClient.invalidateQueries()
       }
-      if (outcome === "unknown") {
-        const unresolved =
-          unresolvedConversions.get(queryClient) ?? new Map<string, Failure>()
-        unresolved.set(scopeId, result)
-        unresolvedConversions.set(queryClient, unresolved)
-      }
-      setFailure(result)
-      void queryClient.invalidateQueries()
     } finally {
+      pendingConversions.delete(scopeId)
       submitting.current = false
     }
   }
@@ -358,9 +437,9 @@ export function ConvertDialog({
               <p className="text-destructive text-sm" role="alert">
                 {activeFailure.message}
               </p>
-              {recoveryError ? (
+              {recoveryError || recoveryBlocked ? (
                 <p className="text-destructive text-sm" role="status">
-                  {recoveryError}
+                  {recoveryError ?? storageMessage}
                 </p>
               ) : null}
               {!unknown ? (
@@ -369,6 +448,10 @@ export function ConvertDialog({
                 </p>
               ) : null}
             </div>
+          ) : recoveryBlocked ? (
+            <p className="text-destructive text-sm" role="alert">
+              {storageMessage}
+            </p>
           ) : visibleStep === "currency" ? (
             <div className="space-y-3">
               <div className="space-y-1">
@@ -493,7 +576,7 @@ export function ConvertDialog({
                   Cancel
                 </Button>
                 <Button
-                  disabled={!canPreview}
+                  disabled={!recoveryReady || recoveryBlocked || !canPreview}
                   onClick={() => setStep("preview")}
                   type="button"
                   variant="default"

@@ -6,9 +6,7 @@ import {
   START_ADD_FRIEND_LABEL,
   START_CREATE_GROUP_BODY,
   START_CREATE_GROUP_LABEL,
-  START_LOOK_AROUND_BODY,
   START_LOOK_AROUND_LABEL,
-  START_WITH_SOMETHING_BODY,
   START_WITH_SOMETHING_TITLE,
 } from "@chipin/core/first-run"
 import { moderationMessage } from "@chipin/core/moderation"
@@ -353,15 +351,18 @@ function StartChoice({
 }) {
   return (
     <button
-      className="flex w-full items-center gap-3 rounded-[10px] border border-border bg-card px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      className="flex w-full items-center gap-3 rounded-[10px] border border-border bg-card px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 max-sm:gap-[8px] max-sm:px-[12px]"
       name="intent"
       type="submit"
       value={value}
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-[9px] bg-primary/10 text-primary">
-        <Icon className="size-4" />
+      <span
+        className="flex size-9 shrink-0 items-center justify-center rounded-[9px] bg-primary/10 text-primary max-sm:size-[32px]"
+        aria-hidden="true"
+      >
+        <Icon className="size-4 max-sm:size-[16px]" />
       </span>
-      <span className="min-w-0">
+      <span className="wrap-break-word min-w-0">
         <span className="block font-medium">{label}</span>
         <span className="block text-muted-foreground text-sm">{body}</span>
       </span>
@@ -396,33 +397,37 @@ function StartStep({ meId, returnTo }: { meId: string; returnTo: string }) {
 
   return (
     <div className="mt-8">
-      <h1 className="font-heading font-semibold text-3xl tracking-tight">
+      <h1 className="wrap-break-word font-heading font-semibold text-3xl tracking-tight max-sm:text-2xl">
         {START_WITH_SOMETHING_TITLE}
       </h1>
-      <p className="mt-2 text-muted-foreground text-sm">
-        {START_WITH_SOMETHING_BODY}
-      </p>
-
-      <Form className="mt-6 flex max-w-md flex-col gap-3" method="post">
+      <Form className="mt-6 flex max-w-md flex-col gap-5" method="post">
         <input name="return_to" type="hidden" value={returnTo} />
         <StartChoice
-          body={START_CREATE_GROUP_BODY}
-          icon={UsersRound}
-          label={START_CREATE_GROUP_LABEL}
-          value="group"
-        />
-        <StartChoice
-          body={START_ADD_FRIEND_BODY}
-          icon={UserPlus}
-          label={START_ADD_FRIEND_LABEL}
-          value="friend"
-        />
-        <StartChoice
-          body={START_LOOK_AROUND_BODY}
+          body={
+            returnTo === "/app" ? "Open Home." : "Continue to your destination."
+          }
           icon={DoorOpen}
           label={START_LOOK_AROUND_LABEL}
           value="complete"
         />
+        <fieldset className="flex min-w-0 flex-col gap-3 border-border border-t pt-4">
+          <legend className="sr-only">Create a group or add a friend</legend>
+          <p className="text-muted-foreground text-sm">
+            Creating a group or adding a friend takes about a minute.
+          </p>
+          <StartChoice
+            body={START_CREATE_GROUP_BODY}
+            icon={UsersRound}
+            label={START_CREATE_GROUP_LABEL}
+            value="group"
+          />
+          <StartChoice
+            body={START_ADD_FRIEND_BODY}
+            icon={UserPlus}
+            label={START_ADD_FRIEND_LABEL}
+            value="friend"
+          />
+        </fieldset>
         {pending ? (
           <p className="text-muted-foreground text-sm" role="status">
             Opening ChipIn...

@@ -200,6 +200,7 @@ export function SignInMethodsSection() {
       ) : (
         <ul className="divide-y divide-border border-border border-t">
           {methods.map((method) => {
+            const providerLabel = signInProviderLabel(method.provider)
             const soleConnected = method.connected && connectedCount === 1
             const rowError = method.connected
               ? undefined
@@ -211,10 +212,8 @@ export function SignInMethodsSection() {
                 key={method.provider}
               >
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-sm">
-                    {signInProviderLabel(method.provider)}
-                  </p>
-                  <p className="text-muted-foreground text-sm">
+                  <p className="font-medium text-sm">{providerLabel}</p>
+                  <p className="wrap-anywhere text-muted-foreground text-sm">
                     {methodAddress(method)}
                   </p>
                   {rowError ? (
@@ -236,7 +235,7 @@ export function SignInMethodsSection() {
                 {method.connected ? (
                   soleConnected ? null : (
                     <Button
-                      className="min-h-11"
+                      className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
                       disabled={pendingProvider === method.provider}
                       onClick={() => {
                         setConfirming({ method, connectedCount })
@@ -245,12 +244,12 @@ export function SignInMethodsSection() {
                       type="button"
                       variant="outline"
                     >
-                      Disconnect
+                      Disconnect {providerLabel}
                     </Button>
                   )
                 ) : (
                   <Button
-                    className="min-h-11"
+                    className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
                     disabled={pendingProvider === method.provider}
                     onClick={() =>
                       method.provider === "email"
@@ -260,7 +259,7 @@ export function SignInMethodsSection() {
                     type="button"
                     variant="outline"
                   >
-                    Connect
+                    Connect {providerLabel}
                   </Button>
                 )}
               </li>
@@ -294,9 +293,9 @@ export function SignInMethodsSection() {
         }}
         open={confirmOpen}
       >
-        <DialogContent className="wrap-anywhere overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
+        <DialogContent className="overflow-y-auto max-sm:w-[calc(100%-24px)] max-sm:[&>[data-slot=dialog-close]]:top-[8px] max-sm:[&>[data-slot=dialog-close]]:right-[8px] max-sm:[&>[data-slot=dialog-close]]:size-[44px] max-sm:[&>[data-slot=dialog-close]]:min-h-0 max-sm:[&>[data-slot=dialog-close]]:min-w-0">
+          <DialogHeader className="max-sm:p-[12px] max-sm:pr-[12px]">
+            <DialogTitle className="max-sm:min-h-[44px] max-sm:pr-[52px]">
               {confirming
                 ? disconnectSignInMethodTitle(confirming.method.provider)
                 : "Disconnect?"}
@@ -307,7 +306,7 @@ export function SignInMethodsSection() {
               )}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
+          <DialogFooter className="max-sm:p-[12px]">
             <Button
               onClick={() => setConfirmOpen(false)}
               type="button"
@@ -316,7 +315,7 @@ export function SignInMethodsSection() {
               Cancel
             </Button>
             <Button
-              className="h-auto min-h-11 whitespace-normal"
+              className="h-auto min-h-11 whitespace-normal py-2 max-sm:px-[12px]"
               onClick={() => {
                 if (confirming) {
                   void disconnect(confirming.method)

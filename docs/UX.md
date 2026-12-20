@@ -61,7 +61,7 @@ Mobile conventions, applied on every screen:
 Use Apple's branded button on both clients. Open Apple's native sheet on iOS and the browser sheet on Android.
 
 Keep email errors beside the current field without clearing input, delay resend for 60 seconds, submit on the sixth pasted digit, reset to the address step on reload, and carry the invite with the code.
-Lead with **Check your email**, show the address and ten-minute expiry, and keep address correction and resend with its m:ss countdown near the code. Return to the retained address when correcting it.
+Lead with **Check your email**, show the address and ten-minute expiry, and keep address correction and resend with its m:ss countdown near the code. Return to the retained address when correcting it. On web, show the cooldown as a timer without per-second announcements and make Resend actionable when the wait ends. After a code error, focus and select the retained code so it can be replaced directly.
 
 On mobile, use pushed, autofocus-enabled screens with address and one-time-code autofill, the appropriate keyboards, and Back to the retained address.
 
@@ -73,6 +73,8 @@ from App Review Information; nothing on the screen points to it.
 ### First run (web and mobile)
 
 Keep every screen and API call available while First Run is unfinished. Use a clear placeholder for an empty name field and explain what happens if it stays empty.
+
+On web, separate **Look around** from the creation choices and their time estimate. Label its destination as Home or the page the person was returning to.
 
 On mobile, use an introduction pager of at most three pages with accessible page indicators and only the visible page exposed to screen readers. Back moves one page at a time and exits from page one. Disable the iOS swipe and let Settings replay the introduction without restarting setup.
 
@@ -88,6 +90,7 @@ On mobile, preserve the invite through About you and restore it after an app res
 
 - Render the net position in the headline. Label a converted headline as an estimate visually and for screen readers, show the quote date, and keep the original currency amounts available. Leave a single unconverted currency unqualified. On mobile, expose rate details through a 44dp action.
 - Both clients render distinct rows for same-name people, including accessible placeholder identification, and sort nonzero balances largest first.
+- In narrow browsers, reserve space for Add expense in the bottom navigation so ledger amounts stay readable as text grows.
 - Let people reveal settled friends and offer group creation, expense entry and Splitwise import in the empty state.
 
 ### Group `/app/groups/:id`
@@ -108,13 +111,13 @@ On mobile, preserve the invite through About you and restore it after an app res
 
 ### Friends `/app/friends`
 
-Classify friends from their original nonzero balances per currency. A friend with both directions appears once under **Mixed balances**. Show both directions in their original currencies and label the dated estimated net separately when available.
+Use the same grouping of original nonzero currency balances for the Friends sections and directional balance rows. A friend with both directions appears once under **Mixed balances**. Show both directions in their original currencies and label the dated estimated net separately when available.
 
 Ask before discarding a changed Add friend form. Close an unchanged form immediately. The save notice reads “<name> is on your list. Add an expense with them, or share an invite so they can sign in.”
 
 ### Activity `/app/activity`
 
-Label money rows by their personal effect or event type. Use signed lent, borrowed, sent and received amounts. Show neutral unsigned totals for removed and zero-effect rows, and a line amount for claims. Use live subject amounts while accessible and recorded amounts for deletions, claims and inaccessible subjects. Give payment and expense activity distinct cues alongside written directions. On a failed read, keep the active filter and same-filter cached rows, and provide Retry. Reserve empty states for successful reads.
+Label money rows by their personal effect or event type. Use signed lent, borrowed, sent and received amounts. Show neutral unsigned totals for removed and zero-effect rows, and a line amount for claims. Use live subject amounts while accessible and recorded amounts for deletions, claims and inaccessible subjects. Give payment and expense activity distinct cues alongside written directions. In the browser feed, use the event and its personal effect for direction, amount and attribution. Show the sender and recipient together with the amount in payment detail. On a failed read, keep the active filter and same-filter cached rows, and provide Retry. Reserve empty states for successful reads.
 
 ### Search `/app/expenses`
 
@@ -149,7 +152,7 @@ Show suggestions in group, friend or overall context and offer **Other payment**
 
 Prefill the selected suggestion and allow a partial payment. Keep the direction switch explicit and space the **Use** action from the balance amount. Keep amount, sender, recipient and group or direct scope visible at confirmation, including after scrolling. For a new manual personal payment, preview the resulting balance when calculable in that currency and scope. An edit omits the starting balance, Use shortcut and overpayment warning because the ledger already includes that payment.
 
-Show the shared validation reason beside the disabled action and associate it for assistive technology. Name the amount in the Record payment action when valid and use Save payment when editing. Keep future-date and overpayment warnings advisory. Ask before closing a changed draft, including browser close, Back and native swipe.
+Show the shared validation reason beside the disabled action and associate it for assistive technology. Name the amount in the Record payment action when valid and use Save payment when editing. Keep future-date and overpayment warnings advisory. Ask before closing a changed draft, including a native swipe. On web, guard dialog dismissal and in-app navigation, including Back, and use the browser prompt for page exit or reload. Keep editing preserves the draft and Discard resumes the blocked navigation. While saving, keep the draft open and block in-app navigation.
 
 After recording, announce the remaining balance for the payment’s own currency and scope when available. Direct and unsimplified group receipts describe the pair, and simplified groups show the viewer’s resulting group net. A third-party receipt names both parties and the recorded amount, with **View payment** when the record is available. Fall back to a simple recorded notice when the required details are unavailable. Use shared rules for projections and receipts.
 
@@ -157,9 +160,11 @@ After recording, announce the remaining balance for the payment’s own currency
 
 Name **Convert direct balances** in friend actions and offer **Convert balances** from group balances. Preview original balances, the target result and quote dates before confirming. Explain that the group’s outstanding balances move into the target currency. Explain when another currency can help or when rates may be available later.
 
-Keep the selected target after failure. In the browser, distinguish an unsent write from an uncertain outcome. If the write was never sent, say the conversion was unsaved. If the outcome is uncertain, ask the person to check the ledger and explicitly acknowledge the check before requesting a fresh preview. Require a separate confirmation for any further write. Keep **Undo** in conversion detail after the success notice is dismissed.
+On web, keep the selected target after failure. For an unsent write or a definite rejection such as unavailable rates, explain that it was unsaved and offer a fresh preview. For an uncertain outcome, keep the target and the ledger-check requirement for that account and scope across reloads in the same browser session. After the person acknowledges the check, refresh the ledger and preview before offering a separate confirmation. Block new writes if browser session storage cannot preserve the recovery state.
 
-Web uses a dialog and retains the toast’s hit area through exit. Mobile confirms in the native preview and offers Undo and View on success.
+Name the affected group or direct friend balance in the browser success notice and Undo confirmation. Keep **Undo** reachable from conversion detail after the notice is dismissed and offer Restore for an undone conversion. Mark it **Undone** beside the heading. Detail shows historical **Original amounts** and **Converted amount**, including after Restore. The preview describes the proposed change. Keep the browser toast’s hit area through exit.
+
+Mobile confirms in the native preview and offers Undo and View on success.
 
 ### Settings `/app/settings`
 
@@ -177,9 +182,11 @@ photo when available, with a person icon as fallback. Android keeps
 its existing tab navigator. The web shows the photo in the account menu.
 Use one stable photo status area on web. If a photo saves but the profile cannot refresh, keep that status visible and offer to retry the refresh without repeating the upload or removal.
 
+On web, name the provider in Connect and Disconnect actions, allow labels and addresses to wrap, and protect the last connected method.
+
 On mobile, guard unsaved Profile changes on Back, keep picked currency pending until Save changes, and use a pushed Sign-in methods screen with last-method protection and row-local provider errors.
 
-Keep the import preview’s current mapping visible alongside editable placeholder names and resolve “paid by” using that mapping. On web, promote **Choose corrected CSV** after a file rejection, suppress unchanged invalid submissions, and allow corrected mappings and transient retries. Keep the imported count and **Open group** inline after success. On mobile, pin the import action and errors to the sheet footer.
+Keep the import preview’s current mapping visible alongside editable placeholder names and resolve “paid by” using that mapping. On web, summarize completed matches and new placeholders before confirming. Promote **Choose corrected CSV** after a file rejection, suppress unchanged invalid submissions, and allow corrected mappings and transient retries. When a rejection gives no correction, suggest choosing a corrected CSV for preview and also offer changing the people mapping for import. Keep the imported count and **Open group** inline after success. On mobile, pin the import action and errors to the sheet footer.
 
 Confirm before stopping a recurring expense. Name the schedule, explain that past expenses stay, and offer Cancel and one destructive action. On web, include the amount and next date when available. Keep the selected provider, agent or schedule visible through browser confirmation exit.
 
@@ -221,6 +228,8 @@ claim, receipt or editor screens.
 ### Report and block (web and mobile)
 
 Keep report and block actions in existing menus. Confirm blocking, offer Undo, hide blocked comments and exclude them from counts, and place refusals beside the action that failed. Use “You can't add this person.” for a blocked write.
+
+On web, give the report dialog a visible Cancel action. Confirm before dismissing a selected reason or typed details. Keep the draft on failure and show the error inline. Keep the form open during submission and prevent duplicate sends.
 
 Show **Blocked people** in Settings for every account, including the App Review account.
 
@@ -286,6 +295,8 @@ The Claude Code copy template is `claude mcp add --transport http chipin https:/
 ### Approve a device `/device` (web) and sheet (mobile)
 
 Place unverified-client and approval guidance alongside permissions and keep Deny and Approve distinct.
+
+On web, keep autocorrect and spell-check off for the device code.
 
 On mobile, present device approval in a native sheet with a capitalizing keyboard and a camera action that fills the code from an approval QR link.
 

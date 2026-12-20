@@ -71,10 +71,16 @@ export const conversionScopeParams = (
     ? { currency, person_id: scope.personId }
     : { currency, group_id: scope.groupId }
 
-export const conversionFailureOutcome = (status: number | undefined) =>
-  status !== undefined && [400, 401, 403, 404, 409, 422].includes(status)
-    ? "unsent"
-    : "unknown"
+export const conversionRecoveryKey = (meId: string, scope: ConversionScope) =>
+  `chipin:conversion:${JSON.stringify(["personId" in scope ? "direct" : "group", meId, "personId" in scope ? scope.personId : scope.groupId])}`
+
+export const readConversionRecovery = (storage: Storage, key: string) => {
+  const currency = storage.getItem(key)
+  if (currency !== null && !/^[A-Z]{3}$/.test(currency)) {
+    throw new Error("Invalid conversion recovery marker.")
+  }
+  return currency
+}
 
 export const refreshConversionRecovery = async (
   currency: string,

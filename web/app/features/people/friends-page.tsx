@@ -3,7 +3,7 @@ import { ADD_FRIEND_PARAM, addFriendRequested } from "@chipin/core/first-run"
 import {
   friendBalanceRowParts,
   friendSections,
-  outstandingBalances,
+  partitionOriginalBalances,
 } from "@chipin/core/friend"
 import { RefreshCw, UserPlus, UsersRound } from "lucide-react"
 import { useState } from "react"
@@ -150,15 +150,12 @@ export function FriendsPage() {
               </h2>
               <ul className="divide-y divide-border/70 overflow-hidden rounded-[10px] border border-border bg-card">
                 {group.rows.map(({ balanceLine: line, friend }) => {
-                  const active = outstandingBalances(line?.balances)
+                  const originals = partitionOriginalBalances(line?.balances)
                   const converted = toConvertedAmount(line?.converted)
                   const groups =
-                    group.direction === "mixed"
-                      ? [
-                          active.filter((balance) => balance.amount_minor > 0),
-                          active.filter((balance) => balance.amount_minor < 0),
-                        ]
-                      : [active]
+                    originals.length > 0
+                      ? originals
+                      : [{ balances: [], direction: "settled" }]
 
                   return (
                     <li className="py-0" key={friend.id}>
@@ -184,10 +181,10 @@ export function FriendsPage() {
                           </span>
                         </span>
                         <span className="flex flex-col items-start gap-0.5 pl-11 text-left">
-                          {groups.map((balances) => (
+                          {groups.map(({ balances, direction }) => (
                             <FriendBalances
                               balances={balances}
-                              key={balances[0]?.currency ?? "settled"}
+                              key={direction}
                             />
                           ))}
                           <ApproxAmount

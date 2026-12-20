@@ -37,24 +37,36 @@ export const outstandingBalances = (
 ): MoneyBody[] =>
   (balances ?? []).filter((balance) => balance.amount_minor !== 0)
 
+export const partitionOriginalBalances = <
+  Balance extends { amount_minor: number },
+>(
+  balances: readonly Balance[] | null | undefined
+) => {
+  const owed: Balance[] = []
+  const owe: Balance[] = []
+  for (const balance of balances ?? []) {
+    if (balance.amount_minor > 0) {
+      owed.push(balance)
+    } else if (balance.amount_minor < 0) {
+      owe.push(balance)
+    }
+  }
+  return [
+    { direction: "owed" as const, balances: owed },
+    { direction: "owe" as const, balances: owe },
+  ].filter((group) => group.balances.length > 0)
+}
+
 export const friendBalanceClaims = (
   balances: readonly MoneyBody[] | null | undefined
 ): FriendBalanceClaim[] =>
-  outstandingBalances(balances)
-    .map(
-      (balance): FriendBalanceClaim => ({
-        amountMinor: balance.amount_minor,
-        currency: balance.currency,
-        direction: balance.amount_minor > 0 ? "owed" : "owe",
-      })
-    )
-    .sort((left, right) =>
-      left.direction === right.direction
-        ? 0
-        : left.direction === "owed"
-          ? -1
-          : 1
-    )
+  partitionOriginalBalances(balances).flatMap(({ balances, direction }) =>
+    balances.map((balance) => ({
+      amountMinor: balance.amount_minor,
+      currency: balance.currency,
+      direction,
+    }))
+  )
 
 export type BalanceSentencePart =
   | { kind: "text"; text: string }
@@ -236,12 +248,8 @@ export type FriendBalanceDirection = "owed" | "owe" | "settled"
 // Returns "owed" when they owe me in any currency, even if I owe them in another.
 export const friendBalanceDirection = (
   balances: readonly MoneyBody[] | null | undefined
-): FriendBalanceDirection => {
-  const active = outstandingBalances(balances)
-  if (active.some((balance) => balance.amount_minor > 0)) return "owed"
-  if (active.some((balance) => balance.amount_minor < 0)) return "owe"
-  return "settled"
-}
+): FriendBalanceDirection =>
+  partitionOriginalBalances(balances)[0]?.direction ?? "settled"
 
 export type FriendRemindAmount = {
   amountMinor: number
@@ -344,12 +352,10 @@ export const friendSections = <Friend extends { id: string }>(
   }
   for (const friend of friends) {
     const balanceLine = balancesByPerson.get(friend.id)
-    const balances = balanceLine?.balances
-    const direction = friendBalanceDirection(balances)
-    const mixed =
-      direction === "owed" &&
-      balances?.some((balance) => balance.amount_minor < 0)
-    rows[mixed ? "mixed" : direction].push({ balanceLine, friend })
+    const groups = partitionOriginalBalances(balanceLine?.balances)
+    const direction =
+      groups.length === 2 ? "mixed" : (groups[0]?.direction ?? "settled")
+    rows[direction].push({ balanceLine, friend })
   }
   return sections
     .map((section) => ({ ...section, rows: rows[section.direction] }))

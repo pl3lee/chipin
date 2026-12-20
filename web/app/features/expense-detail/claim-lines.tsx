@@ -168,8 +168,8 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
               className="text-muted-foreground text-xs"
               id="item-claim-confirmation-help"
             >
-              Item choices save as you make them. Done claiming removes this
-              expense from your items to confirm.
+              Item choices save as you make them. Done claiming confirms only
+              your choices and removes the expense from your items to confirm.
             </p>
             <Button
               aria-describedby={

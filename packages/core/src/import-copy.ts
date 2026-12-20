@@ -46,20 +46,44 @@ export const importErrorParts = (
   return { headline, recovery }
 }
 
-export const importCorrection = (
+export type ImportApiError = {
+  correction: "file" | "mapping" | "file-or-mapping" | null
+  display: ImportErrorParts
+}
+
+export const importApiError = (
   status: number | undefined,
-  recovery: string
-) => {
+  data: unknown,
+  fallbackHeadline: string,
+  stage: "preview" | "import" = "import"
+): ImportApiError => {
+  const display = importErrorParts(data, fallbackHeadline)
   if (status !== 422) {
-    return null
+    return { correction: null, display }
   }
+
+  const recovery =
+    typeof data === "object" && data !== null && "recovery" in data
+      ? data.recovery
+      : null
   switch (recovery) {
     case "Fix the file and choose it again. Nothing was imported.":
-      return "file"
+      return { correction: "file", display }
     case "Review the mapping and try again. Nothing was imported.":
-      return "mapping"
+      return { correction: "mapping", display }
     default:
-      return null
+      return {
+        correction: "file-or-mapping",
+        display: {
+          ...display,
+          recovery:
+            display.recovery.trim() !== ""
+              ? display.recovery
+              : stage === "preview"
+                ? "Choose a corrected CSV."
+                : "Choose a corrected CSV or change the people mapping.",
+        },
+      }
   }
 }
 
@@ -147,6 +171,19 @@ export const initialImportMapping = (
           placeholderName: suggestion.column,
         }
   )
+
+export const importMappingSummary = (
+  drafts: readonly ImportMappingPerson[]
+): string => {
+  const matches = drafts.filter(
+    (draft) => draft.mode === "person" && draft.personId.trim() !== ""
+  ).length
+  const placeholders = drafts.filter(
+    (draft) =>
+      draft.mode === "placeholder" && draft.placeholderName.trim() !== ""
+  ).length
+  return `${counted(matches, "existing match", "existing matches")} · ${counted(placeholders, "new placeholder", "new placeholders")}`
+}
 
 export const importMappingIssue = (
   drafts: readonly ImportMappingPerson[]

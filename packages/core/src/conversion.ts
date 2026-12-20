@@ -153,8 +153,53 @@ export const conversionActivityLine = (scope: ConversionLegScope): string => {
   return "The conversion is listed in the group's activity, and it can be undone there."
 }
 
-export const conversionToastMessage = (currency: string): string =>
-  `Balances are in ${currency}.`
+export const isDefiniteConversionRejection = (
+  status: number,
+  data: unknown
+): boolean => {
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    !("key" in data) ||
+    typeof data.key !== "string" ||
+    !data.key.trim() ||
+    ("status" in data && data.status !== status)
+  ) {
+    return false
+  }
+  return (
+    [400, 401, 403, 404, 409, 422].includes(status) ||
+    (status === 503 && data.key === "rates_unavailable")
+  )
+}
+
+export const conversionToastMessage = (
+  currency: string,
+  scope?: ConversionLegScope
+): string => {
+  if (!scope) {
+    return `Balances are in ${currency}.`
+  }
+  if (scope.kind === "group") {
+    return `Group balances converted to ${currency}.`
+  }
+  const friend = scope.friendName.trim()
+  return `Direct balance${friend ? ` with ${friend}` : ""} converted to ${currency}.`
+}
+
+export const conversionUndoDescription = (
+  scope: ConversionLegScope
+): string => {
+  const friend = scope.kind === "direct" ? scope.friendName.trim() : ""
+  const balance =
+    scope.kind === "group"
+      ? "the balances in this group"
+      : friend
+        ? `your direct balance with ${friend}`
+        : "this direct balance"
+
+  return `This removes the conversion from ${balance}. The conversion stays in your history as undone.`
+}
 
 export type ConversionLegDirection = "owe" | "owed" | "settled"
 
@@ -211,7 +256,8 @@ type LegPhrase = {
 export const conversionLegText = (
   leg: LegBody,
   meId: string,
-  scope: ConversionLegScope
+  scope: ConversionLegScope,
+  undone = false
 ): ConversionLegText => {
   const mine = leg.person.id === meId
   const name =
@@ -222,6 +268,14 @@ export const conversionLegText = (
       : null
   const now = (leg.from ?? []).map(legAmount)
   const after = legAmount(leg.to)
+  if (undone) {
+    return {
+      after,
+      explanation: "Amounts recorded for this conversion.",
+      now,
+      title: mine ? "Your balance" : `${name}’s balance`,
+    }
+  }
 
   const phraseFor = (direction: ConversionLegDirection): LegPhrase => {
     if (direction === "settled") {

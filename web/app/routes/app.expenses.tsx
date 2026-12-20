@@ -624,13 +624,13 @@ export default function AllExpensesRoute() {
         <div className="flex flex-wrap items-center gap-1.5">
           {chips.map((chip) => (
             <span
-              className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-full bg-secondary py-0 pr-1 pl-2.5 text-secondary-foreground text-xs sm:min-h-7"
+              className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-full bg-secondary py-0 pr-1 pl-2.5 text-secondary-foreground text-xs"
               key={chip.key}
             >
               <span className="wrap-anywhere min-w-0">{chip.label}</span>
               <button
                 aria-label={`Remove ${chip.label} filter`}
-                className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-background/60 sm:size-5"
+                className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-background/60"
                 onClick={() => removeFilter(chip.key)}
                 type="button"
               >

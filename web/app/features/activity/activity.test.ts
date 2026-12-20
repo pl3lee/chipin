@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest"
 import {
   activityDayKey,
   activityDayLabel,
-  activityPaymentParties,
   activityTimeLabel,
   groupActivitiesByDay,
   targetPath,
@@ -124,44 +123,5 @@ describe("unreadActivityIds", () => {
         activity("expense_created", { id: "a3", read: false }),
       ])
     ).toEqual(["a1", "a3"])
-  })
-})
-
-describe("payment parties in the feed", () => {
-  it("uses the payment's parties independently of who recorded it", () => {
-    const payer = person("payer", "Alex Chen")
-    const recipient = person("recipient", "Priya Nair")
-    const event = activity("payment_recorded", {
-      expense_id: "payment",
-      subject_expense: { currency: "USD", kind: "payment", total_minor: 100 },
-    })
-    const payment = {
-      deleted_at: null,
-      id: "payment",
-      kind: "payment",
-      payers: [{ person: payer }],
-      shares: [{ person: recipient }],
-    }
-    expect(activityPaymentParties(payment, "payer", event)).toEqual({
-      payer: "You",
-      recipient: "Priya Nair",
-    })
-    expect(activityPaymentParties(payment, "recipient", event)).toEqual({
-      payer: "Alex Chen",
-      recipient: "you",
-    })
-    expect(
-      activityPaymentParties({ ...payment, shares: [] }, "payer", event)
-    ).toBeNull()
-    expect(
-      activityPaymentParties({ ...payment, id: "different" }, "payer", event)
-    ).toBeNull()
-    expect(
-      activityPaymentParties(
-        { ...payment, deleted_at: "2026-11-26T15:31:00.000Z" },
-        "payer",
-        event
-      )
-    ).toBeNull()
   })
 })

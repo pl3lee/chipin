@@ -1,14 +1,13 @@
 import { canConvertBalances, toConvertedAmount } from "@chipin/core/conversion"
 import {
   type FriendBalanceLine,
-  friendBalanceClaims,
   friendBalanceLines,
   friendBalanceSentenceParts,
   friendRemindLabel,
   friendRemindLabelParts,
   friendSeeAllExpensesLabel,
   friendShortName,
-  outstandingBalances,
+  partitionOriginalBalances,
 } from "@chipin/core/friend"
 import { canRemind } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
@@ -223,21 +222,15 @@ export function FriendView() {
   }
 
   const person = body.person
-  const claims = friendBalanceClaims(body.balances)
+  const originals = partitionOriginalBalances(body.balances)
+  const hasBalances = originals.length > 0
   const lines = friendBalanceLines(body)
   const converted = toConvertedAmount(body.converted)
   const firstName = friendShortName(person)
-  const mixed =
-    claims.some((claim) => claim.direction === "owe") &&
-    claims.some((claim) => claim.direction === "owed")
-  const original = outstandingBalances(body.balances)
-  const balanceGroups = mixed
-    ? [
-        original.filter((balance) => balance.amount_minor > 0),
-        original.filter((balance) => balance.amount_minor < 0),
-      ]
-    : [original]
-  const reminderScope = mixed ? " they owe you" : ""
+  const balanceGroups = hasBalances
+    ? originals
+    : [{ balances: [], direction: "settled" }]
+  const reminderScope = originals.length === 2 ? " they owe you" : ""
   const remindParts = canRemind(person)
     ? friendRemindLabelParts(firstName, body.balances)
     : []
@@ -293,13 +286,13 @@ export function FriendView() {
                 balance stay, and you can still record a payment to settle up.
               </p>
             ) : null}
-            {balanceGroups.map((balances) => (
+            {balanceGroups.map(({ balances, direction }) => (
               <BalanceSentence
                 balances={balances}
                 fullName={person.name}
-                key={balances[0]?.currency ?? "settled"}
+                key={direction}
                 name={firstName}
-                settled={claims.length === 0}
+                settled={!hasBalances}
               />
             ))}
             <ApproxAmount
@@ -319,7 +312,7 @@ export function FriendView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {claims.length > 0 ? (
+          {hasBalances ? (
             <Button
               className="min-h-11"
               onClick={() => openSettleUp({ personId: person.id })}
@@ -332,7 +325,7 @@ export function FriendView() {
             <Button
               className="min-h-11"
               onClick={() => openExpenseEditor({ personIds: [person.id] })}
-              variant={claims.length > 0 ? "outline" : "default"}
+              variant={hasBalances ? "outline" : "default"}
             >
               <CalendarPlus />
               Add expense
@@ -434,7 +427,7 @@ export function FriendView() {
 
       <div className="mt-6">
         <ExpenseList
-          canAdd={!person.is_deleted && claims.length > 0}
+          canAdd={!person.is_deleted && hasBalances}
           filters={{ person_id: person.id }}
           footer={(hasMore) =>
             hasMore ? (

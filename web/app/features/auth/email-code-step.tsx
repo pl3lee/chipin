@@ -1,5 +1,5 @@
 import { formatSignInCodeCountdown } from "@chipin/core/email-sign-in"
-import { useEffect, useId, useRef } from "react"
+import { useEffect, useRef } from "react"
 import { Button } from "~/components/ui/button"
 import { FieldSet } from "~/components/ui/field"
 import { cn } from "~/lib/utils"
@@ -37,7 +37,6 @@ export function EmailCodeStep({
   primary = false,
 }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
-  const errorId = useId()
   useEffect(() => {
     if (primary) heading.current?.focus()
   }, [primary])
@@ -68,7 +67,7 @@ export function EmailCodeStep({
         Change address
       </button>
       <EmailCodeInput
-        errorId={error ? errorId : undefined}
+        error={error}
         readOnly={busy}
         onChange={onCodeChange}
         onComplete={onSubmitCode}
@@ -79,11 +78,6 @@ export function EmailCodeStep({
           We sent a new code.
         </p>
       )}
-      {error && (
-        <p className="text-destructive text-sm" id={errorId} role="alert">
-          {error}
-        </p>
-      )}
       <Button
         className="w-full"
         disabled={busy || code.length !== 6}
@@ -92,16 +86,23 @@ export function EmailCodeStep({
       >
         {submitLabel}
       </Button>
-      <button
-        className="min-h-11 self-start text-sm underline underline-offset-4 disabled:opacity-50"
-        disabled={busy || secondsLeft > 0}
-        onClick={onResend}
-        type="button"
-      >
-        {secondsLeft
-          ? `Resend in ${formatSignInCodeCountdown(secondsLeft)}`
-          : "Resend code"}
-      </button>
+      {secondsLeft > 0 ? (
+        <p
+          className="flex min-h-11 items-center text-muted-foreground text-sm"
+          role="timer"
+        >
+          Resend available in {formatSignInCodeCountdown(secondsLeft)}
+        </p>
+      ) : (
+        <button
+          className="min-h-11 self-start text-sm underline underline-offset-4 disabled:opacity-50"
+          disabled={busy}
+          onClick={onResend}
+          type="button"
+        >
+          Resend code
+        </button>
+      )}
     </FieldSet>
   )
 }

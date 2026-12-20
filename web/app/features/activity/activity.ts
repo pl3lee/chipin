@@ -1,6 +1,5 @@
 import type { ActivityTarget } from "@chipin/core/activity"
-import type { ActivityBody, Person } from "@chipin/core/generated/model"
-import { displayName, midSentenceName } from "@chipin/core/person"
+import type { ActivityBody } from "@chipin/core/generated/model"
 
 export type ActivityDay = {
   activities: ActivityBody[]
@@ -112,32 +111,4 @@ export const targetPath = (
     params.set("activity", activity.id)
   }
   return `?${params}`
-}
-
-export const activityPaymentParties = (
-  payment: {
-    deleted_at: string | null
-    id: string
-    kind: string
-    payers: readonly { person: Person }[] | null
-    shares: readonly { person: Person }[] | null
-  },
-  meId: string,
-  activity: ActivityBody
-) => {
-  const payer = payment.payers?.[0]?.person
-  const recipient = payment.shares?.[0]?.person
-  if (
-    payment.kind !== "payment" ||
-    payment.id !== activity.expense_id ||
-    payment.deleted_at ||
-    !payer ||
-    !recipient
-  ) {
-    return null
-  }
-  return {
-    payer: displayName(payer, meId),
-    recipient: midSentenceName(recipient, meId),
-  }
 }
