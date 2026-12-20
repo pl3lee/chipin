@@ -142,6 +142,6 @@ tags: [onboarding]
     timeout: 30000
 - tapOn: "Skip"
 - extendedWaitUntil:
-    visible: "Settings"
+    visible: "Show introduction(, .*)?"
     timeout: 30000
 - assertNotVisible: "About you"
