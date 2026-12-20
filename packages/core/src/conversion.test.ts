@@ -527,7 +527,7 @@ describe("scoped conversion history", () => {
     )
   })
 
-  it("labels an undone leg as a record of original and converted amounts", () => {
+  it("labels a historical leg with its recorded amounts", () => {
     const text = conversionLegText(
       leg(me, [money("CAD", 100)], money("USD", 80)),
       meId,

@@ -259,7 +259,7 @@ export const conversionLegText = (
   leg: LegBody,
   meId: string,
   scope: ConversionLegScope,
-  undone = false
+  historical = false
 ): ConversionLegText => {
   const mine = leg.person.id === meId
   const name =
@@ -270,7 +270,7 @@ export const conversionLegText = (
       : null
   const now = (leg.from ?? []).map(legAmount)
   const after = legAmount(leg.to)
-  if (undone) {
+  if (historical) {
     return {
       after,
       explanation: "Amounts recorded for this conversion.",

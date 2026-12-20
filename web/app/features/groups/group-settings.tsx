@@ -248,6 +248,8 @@ function SimplifyDebtsCard({
   })
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [targetMode, setTargetMode] = useState<boolean | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const previewOpenRef = useRef(false)
   const applying = useRef(false)
   const currentQuery = useGetV1GroupsByGroupIdBalances(group.id)
   const alternateQuery = useGetV1GroupsByGroupIdBalances(group.id, {
@@ -274,7 +276,6 @@ function SimplifyDebtsCard({
     savedMode: group.simplify_debts,
   })
   const ready = preview.state === "ready" && preview.targetMode === targetMode
-  const previewDebts = ready ? toDebtLines(preview.debts) : []
   const changeLine =
     preview.state === "ready"
       ? preview.count === 0
@@ -284,17 +285,48 @@ function SimplifyDebtsCard({
           : `${preview.count} suggested payments change.`
       : null
 
+  const liveContent = {
+    beforeCount: currentBalances?.debts?.length ?? 0,
+    changeLine,
+    error: previewError,
+    preview,
+    ready,
+  }
+  const [retainedContent, setRetainedContent] = useState<
+    typeof liveContent | null
+  >(null)
+  const content = retainedContent ?? liveContent
+  const previewDebts =
+    content.ready && content.preview.state === "ready"
+      ? toDebtLines(content.preview.debts)
+      : []
+  const canApply =
+    previewOpen &&
+    ready &&
+    !update.isPending &&
+    !currentQuery.isFetching &&
+    !alternateQuery.isFetching
+
   const closePreview = () => {
-    setTargetMode(null)
-    setPreviewError(null)
+    if (!previewOpenRef.current) return
+
+    previewOpenRef.current = false
+    setRetainedContent((retained) => retained ?? liveContent)
+    setPreviewOpen(false)
   }
 
   const apply = async () => {
-    if (!ready || targetMode === null || applying.current) {
+    if (
+      !previewOpenRef.current ||
+      !canApply ||
+      targetMode === null ||
+      applying.current
+    ) {
       return
     }
 
     applying.current = true
+    setRetainedContent({ ...liveContent, error: null })
     setPreviewError(null)
     try {
       await update.mutateAsync({
@@ -308,6 +340,7 @@ function SimplifyDebtsCard({
           : "Debts now follow each expense."
       )
     } catch (error) {
+      setRetainedContent(null)
       setPreviewError(errorMessage(error))
     } finally {
       applying.current = false
@@ -315,7 +348,13 @@ function SimplifyDebtsCard({
   }
 
   const openPreview = () => {
+    if (previewOpenRef.current || applying.current) return
+
+    previewOpenRef.current = true
+    setRetainedContent(null)
+    setPreviewError(null)
     setTargetMode(!group.simplify_debts)
+    setPreviewOpen(true)
   }
 
   return (
@@ -365,7 +404,14 @@ function SimplifyDebtsCard({
             }
           }
         }}
-        open={targetMode !== null}
+        onOpenChangeComplete={(open) => {
+          if (!open && !previewOpenRef.current) {
+            setRetainedContent(null)
+            setTargetMode(null)
+            setPreviewError(null)
+          }
+        }}
+        open={previewOpen}
       >
         <DialogContent>
           <DialogHeader>
@@ -374,26 +420,23 @@ function SimplifyDebtsCard({
               Each person’s net balance stays the same.
             </DialogDescription>
           </DialogHeader>
-          <DialogBody className="grid gap-3 px-6 pb-6">
-            {update.isPending ? (
-              <p role="status">Saving changes…</p>
-            ) : preview.state === "failed" ? (
+          <DialogBody className="grid gap-3 px-6 pb-6" inert={!previewOpen}>
+            {content.preview.state === "failed" ? (
               <SectionError
-                onRetry={preview.retry}
-                retrying={preview.retrying}
+                onRetry={content.preview.retry}
+                retrying={content.preview.retrying}
                 section="preview"
               />
-            ) : preview.state === "loading" ? (
+            ) : content.preview.state === "loading" ? (
               <p role="status">Loading preview…</p>
-            ) : !ready ? (
+            ) : !content.ready ? (
               <p role="status">This debt setting has already changed.</p>
             ) : (
               <>
                 <div className="text-muted-foreground">
-                  <p>{changeLine}</p>
+                  <p>{content.changeLine}</p>
                   <p>
-                    Suggested payments before:{" "}
-                    {currentBalances?.debts?.length ?? 0}. After:{" "}
+                    Suggested payments before: {content.beforeCount}. After:{" "}
                     {previewDebts.length}.
                   </p>
                 </div>
@@ -436,15 +479,18 @@ function SimplifyDebtsCard({
                 )}
               </>
             )}
-            {previewError ? (
+            {content.error ? (
               <Alert variant="destructive">
-                <AlertDescription>{previewError}</AlertDescription>
+                <AlertDescription>{content.error}</AlertDescription>
               </Alert>
             ) : null}
           </DialogBody>
           <DialogFooter>
+            <span className="sr-only" role="status">
+              {update.isPending ? "Saving changes…" : ""}
+            </span>
             <Button
-              disabled={update.isPending}
+              disabled={!previewOpen || update.isPending}
               onClick={() => {
                 if (!applying.current) {
                   closePreview()
@@ -454,18 +500,8 @@ function SimplifyDebtsCard({
             >
               Cancel
             </Button>
-            <Button
-              disabled={
-                !ready ||
-                update.isPending ||
-                currentQuery.isFetching ||
-                alternateQuery.isFetching
-              }
-              onClick={() => void apply()}
-            >
-              {update.isPending
-                ? "Saving..."
-                : simplifyToggleLabel(targetMode === false)}
+            <Button disabled={!canApply} onClick={() => void apply()}>
+              {simplifyToggleLabel(targetMode === false)}
             </Button>
           </DialogFooter>
         </DialogContent>
