@@ -50,12 +50,12 @@ const GroupRow = ({
   balance,
   group,
   onPress,
-  showRatesDate,
+  sharedRatesDate,
 }: {
   balance: ReturnType<typeof compactBalanceFor>
   group: GroupBody
   onPress: () => void
-  showRatesDate: boolean
+  sharedRatesDate: string | null
 }) => {
   const { colors } = useTheme()
   const memberCount = group.members?.length ?? 0
@@ -72,8 +72,8 @@ const GroupRow = ({
     <CompactBalance
       align={beside ? "end" : "start"}
       balance={balance}
+      sharedRatesDate={sharedRatesDate}
       showDirectionWords
-      showRatesDate={beside ? false : showRatesDate}
     />
   )
 
@@ -208,7 +208,7 @@ export default function GroupsScreen() {
             />
           ) : null}
 
-          {!error && groups.length > 0 && sharedRatesDate !== null ? (
+          {groups.length > 0 && sharedRatesDate !== null ? (
             <CompactRatesNote estimates={estimates} />
           ) : null}
 
@@ -220,7 +220,7 @@ export default function GroupsScreen() {
                   group={group}
                   key={group.id}
                   onPress={() => router.push(`/group/${group.id}`)}
-                  showRatesDate={sharedRatesDate === null}
+                  sharedRatesDate={sharedRatesDate}
                 />
               ))}
             </ListCard>
@@ -245,7 +245,7 @@ export default function GroupsScreen() {
                       group={group}
                       key={group.id}
                       onPress={() => router.push(`/group/${group.id}`)}
-                      showRatesDate={sharedRatesDate === null}
+                      sharedRatesDate={sharedRatesDate}
                     />
                   ))}
                 </ListCard>

@@ -40,7 +40,27 @@ const lineFrame: ViewStyle = {
   justifyContent: "space-between",
 }
 
-const rightText: TextStyle = { flexShrink: 1, textAlign: "right" }
+const rightText: TextStyle = {
+  flexShrink: 1,
+  maxWidth: "100%",
+  textAlign: "right",
+}
+
+const lineTrailingText: TextStyle = {
+  ...rightText,
+  flexGrow: 1,
+}
+
+const showsRatesDate = (
+  ratesDate: string,
+  sharedRatesDate: string | null
+): boolean => {
+  const trimmed = ratesDate.trim()
+  return (
+    trimmed !== "" &&
+    (sharedRatesDate === null || trimmed !== sharedRatesDate.trim())
+  )
+}
 
 export const compactBalanceFor = (
   balances: readonly MoneyBody[] | null | undefined,
@@ -146,7 +166,7 @@ function LabeledAmountLine({
       </AppText>
       <AppText
         accessibilityLabel={accessibilityLabel}
-        style={rightText}
+        style={lineTrailingText}
         variant="small"
       >
         {children}
@@ -201,7 +221,7 @@ function EstimatedNetLine({
         </AppText>
         <AppText
           accessibilityLabel={accessibilityLabel}
-          style={rightText}
+          style={lineTrailingText}
           variant="caption"
         >
           {status === null ? null : (
@@ -222,12 +242,12 @@ function EstimatedNetLine({
       </View>
       {showRatesDate ? (
         <AppText
-          accessibilityLabel={ratesLabel(estimate.ratesDate)}
+          accessibilityLabel={ratesLabel(estimate.ratesDate.trim())}
           style={rightText}
           tone="muted"
           variant="caption"
         >
-          {ratesLabel(estimate.ratesDate)}
+          {ratesLabel(estimate.ratesDate.trim())}
         </AppText>
       ) : null}
     </View>
@@ -237,16 +257,16 @@ function EstimatedNetLine({
 export function CompactBalance({
   align = "start",
   balance,
+  sharedRatesDate = null,
   showDirectionWords = false,
-  showRatesDate = false,
   stacked = false,
   title,
   titleAccessibilityLabel,
 }: {
   align?: "end" | "start"
   balance: CompactBalanceValue
+  sharedRatesDate?: string | null
   showDirectionWords?: boolean
-  showRatesDate?: boolean
   stacked?: boolean
   title?: string
   titleAccessibilityLabel?: string
@@ -303,7 +323,10 @@ export function CompactBalance({
         {balance.estimate === null ? null : (
           <EstimatedNetLine
             estimate={balance.estimate}
-            showRatesDate={showRatesDate}
+            showRatesDate={showsRatesDate(
+              balance.estimate.ratesDate,
+              sharedRatesDate
+            )}
           />
         )}
       </View>
@@ -336,7 +359,11 @@ export function CompactBalance({
     estimate === null ? null : (
       <AppText
         accessibilityLabel={`Original amounts ${originals}.`}
-        style={{ textAlign: title === undefined ? "right" : "left" }}
+        style={{
+          flexShrink: 1,
+          maxWidth: "100%",
+          textAlign: title === undefined || stacked ? "right" : "left",
+        }}
         tone="muted"
         variant="caption"
       >
@@ -344,14 +371,14 @@ export function CompactBalance({
       </AppText>
     )
   const dateNode =
-    estimate !== null && showRatesDate ? (
+    estimate !== null && showsRatesDate(estimate.ratesDate, sharedRatesDate) ? (
       <AppText
-        accessibilityLabel={ratesLabel(estimate.ratesDate)}
-        style={{ textAlign: title === undefined ? "right" : "left" }}
+        accessibilityLabel={ratesLabel(estimate.ratesDate.trim())}
+        style={rightText}
         tone="muted"
         variant="caption"
       >
-        {ratesLabel(estimate.ratesDate)}
+        {ratesLabel(estimate.ratesDate.trim())}
       </AppText>
     ) : null
 
@@ -360,8 +387,12 @@ export function CompactBalance({
       return (
         <View style={{ gap: 3 }}>
           {titleNode}
-          <View style={{ alignItems: "flex-start", gap: 2 }}>
-            <AppText accessibilityLabel={principalLabel} variant="small">
+          <View style={{ alignItems: "flex-end", gap: 2 }}>
+            <AppText
+              accessibilityLabel={principalLabel}
+              style={rightText}
+              variant="small"
+            >
               {principalContent}
             </AppText>
             {secondary}
@@ -376,7 +407,7 @@ export function CompactBalance({
           {titleNode}
           <AppText
             accessibilityLabel={principalLabel}
-            style={rightText}
+            style={lineTrailingText}
             variant="small"
           >
             {principalContent}
@@ -399,7 +430,7 @@ export function CompactBalance({
       <View style={{ alignItems: "flex-end", gap: 2 }}>
         <AppText
           accessibilityLabel={principalLabel}
-          style={{ textAlign: "right" }}
+          style={rightText}
           variant="small"
         >
           {directionPrefix}
@@ -418,7 +449,11 @@ export function CompactBalance({
           {principalContent}
         </LabeledAmountLine>
       ) : (
-        <AppText accessibilityLabel={principalLabel} variant="small">
+        <AppText
+          accessibilityLabel={principalLabel}
+          style={rightText}
+          variant="small"
+        >
           {principalContent}
         </AppText>
       )}
@@ -455,7 +490,11 @@ export function CompactRatesNote({
   const currencies = [
     ...new Set(
       estimates.flatMap((estimate) =>
-        estimate === null || estimate === undefined ? [] : [estimate.currency]
+        estimate &&
+        estimate.ratesDate.trim() === date &&
+        estimate.currency.trim() !== ""
+          ? [estimate.currency.trim()]
+          : []
       )
     ),
   ]

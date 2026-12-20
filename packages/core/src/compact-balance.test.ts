@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   commonRatesDate,
   compactBalance,
+  compactSectionTitle,
   homeBalanceSections,
 } from "./compact-balance"
 import type { ConvertedAmount } from "./conversion"
@@ -29,7 +30,6 @@ const homePerson = (
     is_placeholder: false,
     name: id,
   },
-  sources: [],
 })
 
 describe("compactBalance", () => {
@@ -74,7 +74,7 @@ describe("compactBalance", () => {
 })
 
 describe("commonRatesDate", () => {
-  it("returns a shared date and rejects disagreement", () => {
+  it("returns the sole or unique most frequent valid date", () => {
     expect(
       commonRatesDate([
         converted("CAD", 26500),
@@ -85,11 +85,44 @@ describe("commonRatesDate", () => {
     ).toBe("2026-12-20")
     expect(
       commonRatesDate([
-        converted("CAD", 26500),
+        converted("CAD", 26500, "2026-12-20"),
+        converted("EUR", 100, "2026-12-19"),
+        converted("USD", 200, "2026-12-20"),
+      ])
+    ).toBe("2026-12-20")
+    expect(
+      commonRatesDate([
+        converted("CAD", 26500, " "),
+        converted("USD", 200, "2026-12-19"),
+      ])
+    ).toBe("2026-12-19")
+    expect(commonRatesDate([null])).toBeNull()
+  })
+
+  it("returns null when the most frequent valid dates tie", () => {
+    expect(
+      commonRatesDate([
+        converted("CAD", 26500, "2026-12-20"),
         converted("USD", 200, "2026-12-19"),
       ])
     ).toBeNull()
-    expect(commonRatesDate([null])).toBeNull()
+    expect(
+      commonRatesDate([
+        converted("CAD", 26500, "2026-12-20"),
+        converted("USD", 200, "2026-12-19"),
+        converted("EUR", 100, "2026-12-20"),
+        converted("GBP", 100, "2026-12-19"),
+      ])
+    ).toBeNull()
+  })
+})
+
+describe("compactSectionTitle", () => {
+  it("maps every direction to the shared web labels", () => {
+    expect(compactSectionTitle("owed")).toBe("They owe you")
+    expect(compactSectionTitle("owe")).toBe("You owe")
+    expect(compactSectionTitle("mixed")).toBe("Mixed balances")
+    expect(compactSectionTitle("settled")).toBe("Settled")
   })
 })
 

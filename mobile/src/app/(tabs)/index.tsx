@@ -2,7 +2,7 @@ import {
   type CompactBalance as CompactBalanceValue,
   commonRatesDate,
   compactBalance,
-  type HomeBalanceDirection,
+  compactSectionTitle,
   homeBalanceSections,
 } from "@chipin/core/compact-balance"
 import {
@@ -11,7 +11,6 @@ import {
   FINISH_SETUP_DISMISS_LABEL,
   FINISH_SETUP_TITLE,
 } from "@chipin/core/first-run"
-import { BALANCE_MIXED, BALANCE_YOU_OWE } from "@chipin/core/friend"
 import {
   HOME_CONVERSION_SEPARATOR,
   HOME_SUMMARY_LABELS,
@@ -63,7 +62,7 @@ import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { clearSetupSkippedFor } from "@/session/store"
 import { useSession } from "@/session/use-session"
-import { useLargeText, useStackedRows } from "@/theme/layout"
+import { useStackedRows } from "@/theme/layout"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -71,13 +70,6 @@ const SKELETON_ROWS = [0, 1, 2, 3] as const
 const AVATAR_SIZE = 40
 const AVATAR_GAP = 12
 const TEXT_GAP = 3
-const THEY_OWE_YOU = "They owe you"
-
-const HOME_SECTION_TITLES: Record<HomeBalanceDirection, string> = {
-  mixed: BALANCE_MIXED,
-  owe: BALANCE_YOU_OWE,
-  owed: THEY_OWE_YOU,
-}
 
 const personRowFrame: ViewStyle = { paddingVertical: 10 }
 
@@ -256,12 +248,12 @@ function PersonRow({
   balance,
   entry,
   onOpen,
-  showRatesDate,
+  sharedRatesDate,
 }: {
   balance: CompactBalanceValue
   entry: HomePerson
   onOpen: () => void
-  showRatesDate: boolean
+  sharedRatesDate: string | null
 }) {
   const stacked = useStackedRows()
   const name = entry.person.name.trim() || "Someone"
@@ -288,7 +280,7 @@ function PersonRow({
         <View style={{ flex: 1, gap: TEXT_GAP, minWidth: 0 }}>
           <CompactBalance
             balance={balance}
-            showRatesDate={showRatesDate}
+            sharedRatesDate={sharedRatesDate}
             stacked={stacked}
             title={name}
             titleAccessibilityLabel={personAccessibleName(entry.person)}
@@ -333,7 +325,6 @@ function HomeSkeleton() {
 
 export default function HomeScreen() {
   const { colors } = useTheme()
-  const largeText = useLargeText()
   const insets = useSafeAreaInsets()
   const session = useSession()
   const router = useRouter()
@@ -372,21 +363,27 @@ export default function HomeScreen() {
       compactBalance(entry.balances, entry.converted),
     ])
   )
-  const estimates = [
-    ...[...activeBalances.values()].map((balance) => balance.estimate),
-    ...(headlineEstimate === null ? [] : [headlineEstimate]),
-  ]
-  const sharedRatesDate = commonRatesDate(estimates)
+  const rowEstimates = [...activeBalances.values()].map(
+    (balance) => balance.estimate
+  )
+  const rowSharedRatesDate = commonRatesDate(rowEstimates)
+  const headlineRatesDate = headlineEstimate?.ratesDate.trim() || null
+  const sharedHeadlineRatesDate =
+    headlineRatesDate !== null &&
+    rowSharedRatesDate !== null &&
+    headlineRatesDate === rowSharedRatesDate
+  const headlineRateNoteEstimates =
+    headlineEstimate === null
+      ? []
+      : sharedHeadlineRatesDate
+        ? [...rowEstimates, headlineEstimate]
+        : [headlineEstimate]
+  const showRowRatesNote =
+    rowSharedRatesDate !== null && !sharedHeadlineRatesDate
   const sections = homeBalanceSections(people.active)
   const balanceFor = (entry: HomePerson) =>
     activeBalances.get(entry.person.id) ??
     compactBalance(entry.balances, entry.converted)
-  const rateNoteEstimates =
-    sharedRatesDate === null
-      ? headlineEstimate === null
-        ? []
-        : [headlineEstimate]
-      : estimates
   const loading =
     balancesQuery.isLoading || groupsQuery.isLoading || meQuery.isLoading
   const isEmpty = groups.length === 0 && friends.length === 0
@@ -408,9 +405,10 @@ export default function HomeScreen() {
       pointerEvents="box-none"
       style={[
         contentColumn,
-        { alignItems: "flex-end", paddingHorizontal: 20 },
-        largeText && {
+        {
+          alignItems: "flex-end",
           paddingBottom: 12 + (Platform.OS === "ios" ? insets.bottom : 0),
+          paddingHorizontal: 20,
           paddingTop: 12,
         },
       ]}
@@ -446,11 +444,7 @@ export default function HomeScreen() {
   )
 
   return (
-    <Screen
-      floatingFooter={largeText ? undefined : addExpense}
-      footer={largeText ? addExpense : undefined}
-      refresh={refresh}
-    >
+    <Screen footer={addExpense} refresh={refresh}>
       <ScreenHeader
         right={
           <HeaderAction
@@ -506,11 +500,14 @@ export default function HomeScreen() {
           <Headline estimate={estimate} figures={figures} standing={standing} />
           <Summary figures={figures} />
           <CompactRatesNote
-            estimates={rateNoteEstimates}
+            estimates={headlineRateNoteEstimates}
             onPress={
               figures.converted && estimate ? () => setFxOpen(true) : undefined
             }
           />
+          {showRowRatesNote ? (
+            <CompactRatesNote estimates={rowEstimates} />
+          ) : null}
         </View>
       ) : null}
 
@@ -519,7 +516,7 @@ export default function HomeScreen() {
           {sections.map((section) => (
             <View key={section.direction}>
               <SectionLabel>
-                {HOME_SECTION_TITLES[section.direction]}
+                {compactSectionTitle(section.direction)}
               </SectionLabel>
               <View>
                 {section.people.map((entry, index) => (
@@ -529,7 +526,7 @@ export default function HomeScreen() {
                       balance={balanceFor(entry)}
                       entry={entry}
                       onOpen={() => router.push(`/friend/${entry.person.id}`)}
-                      showRatesDate={sharedRatesDate === null}
+                      sharedRatesDate={rowSharedRatesDate}
                     />
                   </View>
                 ))}

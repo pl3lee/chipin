@@ -104,11 +104,10 @@ test.describe("home", () => {
     await expect(jordan).not.toContainText("≈")
     await expect(jordan).not.toContainText("Estimated net")
 
-    for (const row of [alexRow, samRow, priyaRow, jordanRow]) {
-      await expect(row.getByRole("button", { name: "Settle up" })).toHaveCount(
-        0
-      )
-    }
+    const owedRows = owed.getByRole("listitem")
+    await expect(owedRows).toHaveCount(2)
+    await expect(owedRows.nth(0)).toContainText("Jordan Blake")
+    await expect(owedRows.nth(1)).toContainText("Priya Nair")
     await expect(page.getByRole("button", { name: "Settle up" })).toHaveCount(0)
   })
 

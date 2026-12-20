@@ -1,5 +1,6 @@
 import {
   compactBalance,
+  compactSectionTitle,
   homeBalanceSections,
 } from "@chipin/core/compact-balance"
 import {
@@ -54,7 +55,6 @@ import {
   CompactRatesNote,
   type CompactRatesSummary,
   compactRatesSummary,
-  compactSectionTitle,
 } from "~/features/people/compact-balance"
 import type { ShellData } from "~/features/shell/shell-data"
 import { useGetV1Balances } from "~/generated/api/client"
@@ -544,13 +544,19 @@ export function Home({ shell }: { shell: ShellData }) {
           ratesDate: figures.converted.ratesDate,
         }
       : null
-  const rates = compactRatesSummary([
-    headlineEstimate,
-    ...people.active.map(
-      (entry) => compactBalance(entry.balances, entry.converted).estimate
-    ),
-  ])
-  const sharedRatesDate = rates?.date ?? null
+  const activeEstimates = people.active.map(
+    (entry) => compactBalance(entry.balances, entry.converted).estimate
+  )
+  const headlineRates = compactRatesSummary(
+    headlineEstimate ? [headlineEstimate] : []
+  )
+  const rowRates = compactRatesSummary(activeEstimates)
+  const distinctRowRates =
+    rowRates !== null &&
+    (estimate === null || rowRates.date !== headlineRates?.date)
+      ? rowRates
+      : null
+  const sharedRatesDate = rowRates?.date ?? null
 
   return (
     <div className="py-5 lg:py-8">
@@ -562,10 +568,10 @@ export function Home({ shell }: { shell: ShellData }) {
         >
           {estimate &&
           figures.converted &&
-          (rates === null || standing === "even") ? (
+          (headlineRates === null || standing === "even") ? (
             <span className="mb-1 block font-medium font-sans text-muted-foreground text-sm">
               Estimated total in {figures.converted.currency}
-              {rates === null
+              {headlineRates === null
                 ? ` · rates dated ${ratesDateLabel(figures.converted.ratesDate)}`
                 : null}
             </span>
@@ -577,9 +583,9 @@ export function Home({ shell }: { shell: ShellData }) {
           />
         </h1>
         <Summary figures={figures} />
-        <ConversionLine figures={figures} rates={rates} />
-        {rates && estimate === null ? (
-          <CompactRatesNote className="mt-2" summary={rates} />
+        <ConversionLine figures={figures} rates={headlineRates} />
+        {distinctRowRates ? (
+          <CompactRatesNote className="mt-2" summary={distinctRowRates} />
         ) : null}
       </header>
 

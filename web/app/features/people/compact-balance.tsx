@@ -1,13 +1,10 @@
 import {
   type CompactBalanceAmount,
-  type CompactBalanceDirection,
   commonRatesDate,
   compactBalance,
 } from "@chipin/core/compact-balance"
 import type { ConvertedAmount } from "@chipin/core/conversion"
 import {
-  BALANCE_MIXED,
-  BALANCE_SETTLED,
   BALANCE_STATUS_SETTLED_UP,
   BALANCE_STATUS_YOU_ARE_OWED,
   BALANCE_STATUS_YOU_OWE,
@@ -35,7 +32,9 @@ export const compactRatesSummary = (
   const targets = [
     ...new Set(
       estimates.flatMap((estimate) =>
-        estimate && estimate.currency.trim() !== ""
+        estimate &&
+        estimate.ratesDate.trim() === date &&
+        estimate.currency.trim() !== ""
           ? [estimate.currency.trim()]
           : []
       )
@@ -49,21 +48,6 @@ export const compactRatesSummary = (
     date,
     label: `Estimated in ${target} · Rates dated ${quoteDateLabel(date)}`,
   }
-}
-
-export const compactSectionTitle = (
-  direction: CompactBalanceDirection
-): string => {
-  if (direction === "owed") {
-    return "They owe you"
-  }
-  if (direction === "owe") {
-    return BALANCE_STATUS_YOU_OWE
-  }
-  if (direction === "mixed") {
-    return BALANCE_MIXED
-  }
-  return BALANCE_SETTLED
 }
 
 const directionLabel = (direction: "owe" | "owed") =>
@@ -144,11 +128,11 @@ function EstimateDate({
   ratesDate: string
   sharedRatesDate: string | null
 }) {
-  if (sharedRatesDate !== null) {
-    return null
-  }
   const label = quoteDateLabel(ratesDate)
   if (label === "") {
+    return null
+  }
+  if (sharedRatesDate !== null && ratesDate.trim() === sharedRatesDate.trim()) {
     return null
   }
   return <span>· rates dated {label}</span>

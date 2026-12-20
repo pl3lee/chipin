@@ -88,10 +88,10 @@ On mobile, preserve the invite through About you and restore it after an app res
 
 ### Balance lists on Home, Groups and Friends
 
-- Use the original nonzero amounts to decide direction, even when the estimated net rounds to zero. Keep money aligned to the trailing edge. Let names, labels and amounts move to their own lines as space shrinks or text grows.
+- Use the original nonzero amounts to decide direction, even when the estimated net rounds to zero. Align balances to the trailing edge, including stacked amounts. On Home and Friends, keep the smaller original-currency breakdown under the name when the name and estimate share a line. Let names, labels and amounts move to their own lines as space shrinks or text grows.
 - For a single direction show one amount prominently. Prefix a converted estimate with ≈ and put the original amounts below it, joined with +. Without a quote, show only the original amounts. Keep a single exact amount unqualified.
 - For mixed balances show **You are owed** and **You owe** on separate lines with the original amounts. Put **Estimated net** and its direction below them when available. A zero estimate is neutral and does not mean settled.
-- Share the quote date across rows with the same date. Show exceptions beside their estimates. Keep directions, currencies and estimate status accessible without relying on color. Use server amounts and existing rate details.
+- Share the most frequent quote date and show exceptions beside their estimates. When dates tie, label each estimate individually. Keep directions, currencies and estimate status accessible without relying on color. Use server amounts and existing rate details.
 - In Groups, give the group name and member count room above multi-currency balances. Keep simple balances beside the name when space allows. Retain the archived state.
 
 ### Home `/app`

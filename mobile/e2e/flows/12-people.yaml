@@ -256,10 +256,8 @@ tags: [people]
     timeout: 20000
 - tapOn: "Record [$]15[.]00 payment"
 - extendedWaitUntil:
-    visible: "Original balances"
+    visible: "Sam owes you (฿|THB.)600[.]00 and [$]15[.]00"
     timeout: 20000
-- assertVisible: "You are owed (฿|THB.)600[.]00"
-- assertVisible: "You owe [$]15[.]00"
 - runFlow:
     file: ../subflows/down.yaml
     env:

@@ -1,5 +1,8 @@
 import type { ConvertedAmount } from "./conversion"
 import {
+  BALANCE_MIXED,
+  BALANCE_SETTLED,
+  BALANCE_STATUS_YOU_OWE,
   type FriendSectionDirection,
   partitionOriginalBalances,
 } from "./friend"
@@ -77,17 +80,41 @@ export const compactBalance = (
 export const commonRatesDate = (
   estimates: readonly (ConvertedAmount | null | undefined)[]
 ): string | null => {
-  const dates = new Set<string>()
+  const counts = new Map<string, number>()
   for (const estimate of estimates) {
     const date = estimate?.ratesDate.trim()
     if (date) {
-      dates.add(date)
+      counts.set(date, (counts.get(date) ?? 0) + 1)
     }
   }
-  if (dates.size !== 1) {
-    return null
+  let shared: string | null = null
+  let highest = 0
+  let tied = false
+  for (const [date, count] of counts) {
+    if (count > highest) {
+      shared = date
+      highest = count
+      tied = false
+    } else if (count === highest) {
+      tied = true
+    }
   }
-  return [...dates][0] ?? null
+  return tied ? null : shared
+}
+
+export const compactSectionTitle = (
+  direction: CompactBalanceDirection
+): string => {
+  if (direction === "owed") {
+    return "They owe you"
+  }
+  if (direction === "owe") {
+    return BALANCE_STATUS_YOU_OWE
+  }
+  if (direction === "mixed") {
+    return BALANCE_MIXED
+  }
+  return BALANCE_SETTLED
 }
 
 export const homeBalanceSections = <

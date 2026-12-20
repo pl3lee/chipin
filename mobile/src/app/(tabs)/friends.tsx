@@ -1,4 +1,7 @@
-import { commonRatesDate } from "@chipin/core/compact-balance"
+import {
+  commonRatesDate,
+  compactSectionTitle,
+} from "@chipin/core/compact-balance"
 import { ADD_FRIEND_PARAM, addFriendRequested } from "@chipin/core/first-run"
 import { friendSections } from "@chipin/core/friend"
 import type { FriendBalanceBody } from "@chipin/core/generated/model"
@@ -25,7 +28,6 @@ import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
 const SKELETON_ROWS = [0, 1, 2] as const
-const THEY_OWE_YOU = "They owe you"
 
 export default function FriendsScreen() {
   const router = useRouter()
@@ -54,8 +56,6 @@ export default function FriendsScreen() {
   }
   const duplicateName = (name: string) =>
     (nameCounts.get(name.trim().toLowerCase()) ?? 0) > 1
-  const sectionTitle = (section: (typeof sections)[number]) =>
-    section.direction === "owed" ? THEY_OWE_YOU : section.title
 
   const refresh = usePullToRefresh([
     friendsQuery.refetch,
@@ -101,12 +101,12 @@ export default function FriendsScreen() {
 
           {!error && friends.length > 0 ? (
             <View style={{ gap: 18 }}>
-              {sharedRatesDate === null ? null : (
-                <CompactRatesNote estimates={estimates} />
-              )}
+              <CompactRatesNote estimates={estimates} />
               {sections.map((section) => (
-                <View key={section.title}>
-                  <SectionLabel>{sectionTitle(section)}</SectionLabel>
+                <View key={section.direction}>
+                  <SectionLabel>
+                    {compactSectionTitle(section.direction)}
+                  </SectionLabel>
                   <ListCard>
                     {section.rows.map(({ balanceLine, friend }) => (
                       <PersonRow
@@ -116,8 +116,8 @@ export default function FriendsScreen() {
                         key={friend.id}
                         onPress={() => router.push(`/friend/${friend.id}`)}
                         person={friend}
+                        sharedRatesDate={sharedRatesDate}
                         showEmail={duplicateName(friend.name)}
-                        showRatesDate={sharedRatesDate === null}
                       />
                     ))}
                   </ListCard>

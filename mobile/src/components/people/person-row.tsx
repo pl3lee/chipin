@@ -46,16 +46,16 @@ export function PersonRow({
   email,
   onPress,
   person,
+  sharedRatesDate = null,
   showEmail = false,
-  showRatesDate = false,
 }: {
   balances: readonly MoneyBody[]
   converted?: ConvertedBalancesBody | null
   email: string | null
   onPress: () => void
   person: Person
+  sharedRatesDate?: string | null
   showEmail?: boolean
-  showRatesDate?: boolean
 }) {
   const { colors } = useTheme()
   const stacked = useStackedRows()
@@ -111,7 +111,7 @@ export function PersonRow({
         <View style={{ flex: 1, gap: TEXT_GAP, minWidth: 0 }}>
           <CompactBalance
             balance={balance}
-            showRatesDate={showRatesDate}
+            sharedRatesDate={sharedRatesDate}
             stacked={stacked}
             title={name}
             titleAccessibilityLabel={personAccessibleName(person)}

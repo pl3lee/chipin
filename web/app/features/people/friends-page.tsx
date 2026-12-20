@@ -1,4 +1,7 @@
-import { compactBalance } from "@chipin/core/compact-balance"
+import {
+  compactBalance,
+  compactSectionTitle,
+} from "@chipin/core/compact-balance"
 import {
   type ConvertedAmount,
   toConvertedAmount,
@@ -20,7 +23,6 @@ import {
   CompactBalance,
   CompactRatesNote,
   compactRatesSummary,
-  compactSectionTitle,
 } from "~/features/people/compact-balance"
 import { useGetV1Balances, useGetV1Friends } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"

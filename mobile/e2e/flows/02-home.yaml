@@ -60,8 +60,14 @@ tags: [home]
     env:
       TARGET: "They owe you"
 - assertVisible:
-    text: "Priya Nair"
+    text: "Jordan Blake"
     below: "They owe you"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Jordan Blake"
+      VALUE: ".*You are owed [$]60[.]00.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -74,12 +80,6 @@ tags: [home]
       ROW: "balance-row"
       NAME: "Priya Nair"
       VALUE: ".*Original amounts ¥2,400 [+] NT[$]480[.]00[.]"
-- runFlow:
-    file: ../subflows/row.yaml
-    env:
-      ROW: "balance-row"
-      NAME: "Jordan Blake"
-      VALUE: ".*You are owed [$]60[.]00.*"
 
 # A row opens the person behind it, where the source breakdown and Settle up stay.
 - runFlow:
