@@ -177,9 +177,17 @@ tags: [groups]
     env:
       TARGET: "Archive group"
 - assertVisible: "Archive this group before you delete it[.]"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Delete group"
 - assertVisible:
     text: "Delete group"
     enabled: false
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Archive group"
 - tapOn: "Archive group"
 - extendedWaitUntil:
     visible: "Archived Beach house[.]"
