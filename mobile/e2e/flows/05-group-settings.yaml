@@ -257,6 +257,10 @@ tags: [groups]
     timeout: 20000
 
 # The list hides the archived group until it is asked for.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Back"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
     visible: "More actions"

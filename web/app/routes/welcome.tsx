@@ -11,7 +11,7 @@ import {
 } from "@chipin/core/first-run"
 import { moderationMessage } from "@chipin/core/moderation"
 import { ArrowRight, DoorOpen, UserPlus, UsersRound } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router"
 import {
   data,
@@ -375,11 +375,17 @@ function StartStep({ meId, returnTo }: { meId: string; returnTo: string }) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const pending = navigation.state !== "idle"
-
-  useEffect(() => {
+  const handledSaved = useRef<string | null>(null)
+  useLayoutEffect(() => {
     if (searchParams.get(ABOUT_SAVED_PARAM) !== "1") {
+      handledSaved.current = null
       return
     }
+    const signature = `${meId}\u0000${searchParams.toString()}`
+    if (handledSaved.current === signature) {
+      return
+    }
+    handledSaved.current = signature
     try {
       window.localStorage.setItem(aboutSavedStorageKey(meId), "1")
       window.localStorage.removeItem(setupSkippedStorageKey(meId))

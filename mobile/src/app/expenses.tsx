@@ -23,7 +23,7 @@ import {
 import { File, Paths } from "expo-file-system"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import * as Sharing from "expo-sharing"
-import { useEffect, useState } from "react"
+import { type ComponentRef, useCallback, useRef, useState } from "react"
 import { Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { ExpenseSearchList } from "@/components/expense-search/expense-search-list"
@@ -82,18 +82,40 @@ export default function ExpensesSearchScreen() {
     value: string
   }>()
   const dateError = invalidDates && expenseSearchDateError(invalidDates)
+  const queryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setSearch((current) =>
-        current.applied.q === draftQuery
-          ? current
-          : { ...current, applied: { ...current.applied, q: draftQuery } }
-      )
-    }, QUERY_DEBOUNCE_MS)
-
-    return () => clearTimeout(timer)
-  }, [draftQuery])
+  const clearQueryTimer = useCallback(() => {
+    if (queryTimer.current !== null) {
+      clearTimeout(queryTimer.current)
+      queryTimer.current = null
+    }
+  }, [])
+  const scheduleQuery = useCallback(
+    (value: string) => {
+      clearQueryTimer()
+      queryTimer.current = setTimeout(() => {
+        queryTimer.current = null
+        setSearch((current) =>
+          current.applied.q === value
+            ? current
+            : { ...current, applied: { ...current.applied, q: value } }
+        )
+      }, QUERY_DEBOUNCE_MS)
+    },
+    [clearQueryTimer]
+  )
+  const changeQuery = (value: string) => {
+    setDraftQuery(value)
+    scheduleQuery(value)
+  }
+  const attachRoot = useCallback(
+    (node: ComponentRef<typeof SafeAreaView> | null) => {
+      if (node === null) {
+        clearQueryTimer()
+      }
+    },
+    [clearQueryTimer]
+  )
 
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
@@ -159,23 +181,24 @@ export default function ExpensesSearchScreen() {
     nextCursor,
     queryKey: expenseQueryKey,
   })
-
-  useEffect(() => {
-    const errorUpdatedAt = expensesQuery.errorUpdatedAt
-    if (
-      expensesQuery.isFetchNextPageError &&
-      latchKey &&
-      nextCursor &&
-      errorUpdatedAt > 0
-    ) {
-      setFailedCursor((prev) => (prev === latchKey ? prev : latchKey))
+  const failureCursor =
+    expensesQuery.isFetchNextPageError &&
+    latchKey !== null &&
+    nextCursor !== null &&
+    expensesQuery.errorUpdatedAt > 0
+      ? latchKey
+      : null
+  const failureToken =
+    failureCursor === null
+      ? null
+      : `${failureCursor}\u0000${expensesQuery.errorUpdatedAt}`
+  const [seenFailureToken, setSeenFailureToken] = useState<string | null>(null)
+  if (failureToken !== seenFailureToken) {
+    setSeenFailureToken(failureToken)
+    if (failureCursor !== null) {
+      setFailedCursor(failureCursor)
     }
-  }, [
-    expensesQuery.isFetchNextPageError,
-    expensesQuery.errorUpdatedAt,
-    latchKey,
-    nextCursor,
-  ])
+  }
 
   const peopleNames = new Map<string, string>()
   for (const friend of friends) {
@@ -204,7 +227,7 @@ export default function ExpensesSearchScreen() {
     : mergedFilters
   const emptyActions = expenseSearchEmptyActions(mergedFilters)
   const clearSearch = () => {
-    setDraftQuery("")
+    changeQuery("")
     setSearch((current) => ({
       ...current,
       applied: clearExpenseSearchText(current.applied),
@@ -264,6 +287,7 @@ export default function ExpensesSearchScreen() {
   return (
     <SafeAreaView
       edges={["top", "left", "right", "bottom"]}
+      ref={attachRoot}
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
       <ContentColumn style={{ flex: 1 }}>
@@ -282,10 +306,7 @@ export default function ExpensesSearchScreen() {
           />
 
           <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
-            <ExpenseSearchField
-              onChangeText={setDraftQuery}
-              value={draftQuery}
-            />
+            <ExpenseSearchField onChangeText={changeQuery} value={draftQuery} />
             <FiltersButton
               count={chips.length}
               onPress={() => setFiltersOpen(true)}

@@ -24,7 +24,7 @@ import {
   homeSummary,
 } from "@chipin/core/home"
 import { ChevronDown, ChevronUp, Info, Plus, UsersRound, X } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Link, useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { EmptyState } from "~/components/empty-state"
@@ -398,6 +398,13 @@ function SettledPeople({ people }: { people: HomePerson["person"][] }) {
   )
 }
 
+const subscribeStorage = (onChange: () => void) => {
+  window.addEventListener("storage", onChange)
+  return () => window.removeEventListener("storage", onChange)
+}
+
+const getServerFinishSetup = () => "0"
+
 function HomeSkeleton() {
   return (
     <div className="py-5 lg:py-8">
@@ -462,41 +469,62 @@ export function Home({ shell }: { shell: ShellData }) {
   const balancesQuery = useGetV1Balances()
   const balances = successData(balancesQuery.data?.data)
   const [searchParams, setSearchParams] = useSearchParams()
-  const [showFinishSetup, setShowFinishSetup] = useState(false)
   const skippedKey = setupSkippedStorageKey(shell.me.id)
   const savedKey = aboutSavedStorageKey(shell.me.id)
-
-  useEffect(() => {
-    if (searchParams.get(SETUP_FINISHED_PARAM) === "1") {
+  const [dismissedFor, setDismissedFor] = useState<string | null>(null)
+  const handledFinishSetup = useRef<string | null>(null)
+  const finishSetupPending = searchParams.get(SETUP_FINISHED_PARAM) === "1"
+  const storedFinishSetup = useSyncExternalStore(
+    subscribeStorage,
+    () => {
+      if (finishSetupPending) {
+        return "0"
+      }
+      let stored: string | null = null
+      let aboutSaved: string | null = null
       try {
-        window.localStorage.setItem(savedKey, "1")
-        window.localStorage.removeItem(skippedKey)
+        stored = window.localStorage.getItem(skippedKey)
+        aboutSaved = window.localStorage.getItem(savedKey)
       } catch {
-        // The card stays hidden below either way.
+        stored = null
+        aboutSaved = null
       }
-      setShowFinishSetup(false)
-      const next = new URLSearchParams(searchParams)
-      next.delete(SETUP_FINISHED_PARAM)
-      if (next.get(MASKED_NAME_PARAM) === "1") {
-        toast.info(MASKED_NAME_NOTICE, { id: MASKED_NAME_PARAM })
-        next.delete(MASKED_NAME_PARAM)
-      }
-      setSearchParams(next, { preventScrollReset: true, replace: true })
+      return shouldShowFinishSetupCard({
+        aboutSaved,
+        stored,
+        userId: shell.me.id,
+      })
+        ? "1"
+        : "0"
+    },
+    getServerFinishSetup
+  )
+  const showFinishSetup =
+    storedFinishSetup === "1" && dismissedFor !== shell.me.id
+  useLayoutEffect(() => {
+    if (searchParams.get(SETUP_FINISHED_PARAM) !== "1") {
+      handledFinishSetup.current = null
       return
     }
-    let stored: string | null = null
-    let aboutSaved: string | null = null
-    try {
-      stored = window.localStorage.getItem(skippedKey)
-      aboutSaved = window.localStorage.getItem(savedKey)
-    } catch {
-      stored = null
-      aboutSaved = null
+    const signature = `${savedKey}\u0000${skippedKey}\u0000${searchParams.toString()}`
+    if (handledFinishSetup.current === signature) {
+      return
     }
-    setShowFinishSetup(
-      shouldShowFinishSetupCard({ aboutSaved, stored, userId: shell.me.id })
-    )
-  }, [savedKey, searchParams, setSearchParams, shell.me.id, skippedKey])
+    handledFinishSetup.current = signature
+    try {
+      window.localStorage.setItem(savedKey, "1")
+      window.localStorage.removeItem(skippedKey)
+    } catch {
+      // The card stays hidden below either way.
+    }
+    const next = new URLSearchParams(searchParams)
+    next.delete(SETUP_FINISHED_PARAM)
+    if (next.get(MASKED_NAME_PARAM) === "1") {
+      toast.info(MASKED_NAME_NOTICE, { id: MASKED_NAME_PARAM })
+      next.delete(MASKED_NAME_PARAM)
+    }
+    setSearchParams(next, { preventScrollReset: true, replace: true })
+  }, [savedKey, searchParams, setSearchParams, skippedKey])
 
   const dismissFinishSetup = () => {
     try {
@@ -504,7 +532,7 @@ export function Home({ shell }: { shell: ShellData }) {
     } catch {
       return
     }
-    setShowFinishSetup(false)
+    setDismissedFor(shell.me.id)
   }
 
   const finishSetupCard = showFinishSetup ? (

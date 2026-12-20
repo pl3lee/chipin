@@ -36,10 +36,13 @@ export default function JoinGroupScreen() {
   const session = useSession()
   const { colors } = useTheme()
   const subscribed = useScreenSubscribed()
-  const [value, setValue] = useState(pasted ?? "")
+  const {
+    debounced: debouncedValue,
+    setValue,
+    value,
+  } = useDebouncedValue(pasted ?? "", 300)
   const [committed, setCommitted] = useState(pasted ?? null)
   const [pasteError, setPasteError] = useState<string | null>(null)
-  const debouncedValue = useDebouncedValue(value, 300)
   const invite = pastedInvite(value, { draft: committed !== value })
   const typed = value.trim().length > 0
   const keyboardHeight = useKeyboardHeight()

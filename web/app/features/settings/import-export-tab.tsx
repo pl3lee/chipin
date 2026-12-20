@@ -14,7 +14,7 @@ import {
 } from "@chipin/core/import-copy"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowDownToLine, FileSpreadsheet } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -96,7 +96,7 @@ export function ImportExportTab() {
   const submissionRejected =
     rejected === "file" || rejected?.mapping === mappingKey
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (needsCorrectedFile && busy === null) {
       correctedFileButton.current?.focus()
     }

@@ -11,6 +11,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog"
+import {
+  commentsFor,
+  pruneCommentsByAuthor,
+} from "~/features/expense-detail/comments-cache"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useDeleteV1BlocksPersonId,
@@ -19,14 +23,26 @@ import {
 
 export function useUnblockPerson() {
   const client = useQueryClient()
+  const writes = commentsFor(client)
   const unblock = useDeleteV1BlocksPersonId()
   return async (personId: string, name: string) => {
+    if (writes.closed) {
+      return
+    }
     try {
       await unblock.mutateAsync({ personId })
+      if (writes.closed) {
+        return
+      }
       await client.invalidateQueries()
+      if (writes.closed) {
+        return
+      }
       toast.success(`Unblocked ${name}.`)
     } catch (error) {
-      toast.error(errorMessage(error))
+      if (!writes.closed) {
+        toast.error(errorMessage(error))
+      }
     }
   }
 }
@@ -43,6 +59,7 @@ export function BlockPersonDialog({
   name: string
 }) {
   const client = useQueryClient()
+  const writes = commentsFor(client)
   const block = usePostV1Blocks()
   const unblockPerson = useUnblockPerson()
   const [error, setError] = useState("")
@@ -52,7 +69,11 @@ export function BlockPersonDialog({
     setError("")
     try {
       await block.mutateAsync({ data: { person_id: personId } })
-      await client.invalidateQueries()
+      if (writes.closed) {
+        return
+      }
+      pruneCommentsByAuthor(client, personId)
+      void client.invalidateQueries().catch(() => undefined)
       onOpenChange(false)
       toast.success(`Blocked ${name}.`, {
         action: {
@@ -61,7 +82,9 @@ export function BlockPersonDialog({
         },
       })
     } catch (cause) {
-      setError(errorMessage(cause))
+      if (!writes.closed) {
+        setError(errorMessage(cause))
+      }
     } finally {
       setPending(false)
     }

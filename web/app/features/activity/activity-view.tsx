@@ -18,7 +18,7 @@ import {
   ReceiptText,
   Sparkles,
 } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import { Link, useOutletContext } from "react-router"
 import { EmptyState } from "~/components/empty-state"
 import { Money, toneClassName } from "~/components/money"
@@ -246,49 +246,40 @@ export function ActivityView() {
       queryFn: unreadCountQueryFn(queryClient),
     },
   })
-  const loadMoreRef = useRef<HTMLDivElement | null>(null)
   const [fromOthers, setFromOthers] = useState(false)
   const [markAllPending, setMarkAllPending] = useState(false)
-  const flushRef = useRef<() => void>(() => undefined)
   const skipFlushRef = useRef(false)
 
-  const flushRead = () => {
+  const flushRead = useCallback(() => {
     void reads.markShownRead({ keepalive: true }).catch(() => undefined)
-  }
+  }, [reads])
 
-  useEffect(() => {
-    flushRef.current = flushRead
-  })
-
-  useEffect(() => {
-    skipFlushRef.current = false
-  }, [])
-
-  useEffect(() => {
-    return () => {
-      if (!skipFlushRef.current) {
-        flushRef.current()
+  const observeFlush = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node === null) {
+        return
       }
-    }
-  }, [])
-
-  useEffect(() => {
-    const onPageHide = () => flushRef.current()
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") {
-        flushRef.current()
-      } else {
-        skipFlushRef.current = false
-        void queryClient.invalidateQueries()
+      const onPageHide = () => flushRead()
+      const onVisibility = () => {
+        if (document.visibilityState === "hidden") {
+          flushRead()
+        } else {
+          skipFlushRef.current = false
+          void queryClient.invalidateQueries()
+        }
       }
-    }
-    window.addEventListener("pagehide", onPageHide)
-    document.addEventListener("visibilitychange", onVisibility)
-    return () => {
-      window.removeEventListener("pagehide", onPageHide)
-      document.removeEventListener("visibilitychange", onVisibility)
-    }
-  }, [queryClient])
+      window.addEventListener("pagehide", onPageHide)
+      document.addEventListener("visibilitychange", onVisibility)
+      return () => {
+        window.removeEventListener("pagehide", onPageHide)
+        document.removeEventListener("visibilitychange", onVisibility)
+        if (!skipFlushRef.current) {
+          flushRead()
+        }
+      }
+    },
+    [flushRead, queryClient]
+  )
 
   const activityParams = fromOthers ? { from_others: true } : undefined
   const query = useInfiniteQuery<
@@ -305,14 +296,13 @@ export function ActivityView() {
     queryKey: getGetV1ActivityQueryKey(activityParams),
   })
 
-  const activities =
-    query.data?.pages.flatMap(
-      (page) => successData(page.data)?.activities ?? []
-    ) ?? []
-
-  useEffect(() => {
-    reads.noteShown(activities)
-  }, [activities, reads])
+  const activities = useMemo(
+    () =>
+      query.data?.pages.flatMap(
+        (page) => successData(page.data)?.activities ?? []
+      ) ?? [],
+    [query.data]
+  )
 
   const fresh = activities.filter((activity) => !activity.read)
   const rest = activities.filter((activity) => activity.read)
@@ -340,24 +330,38 @@ export function ActivityView() {
       .finally(() => setMarkAllPending(false))
   }
 
-  useEffect(() => {
-    const node = loadMoreRef.current
-    if (!node || !query.hasNextPage || query.isError || query.isFetching) {
-      return
-    }
+  const observeLoadMore = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (
+        !node ||
+        !query.hasNextPage ||
+        query.isError ||
+        query.isFetchNextPageError ||
+        query.isFetching
+      ) {
+        return
+      }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          void query.fetchNextPage()
-        }
-      },
-      { rootMargin: "400px" }
-    )
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries[0]?.isIntersecting) {
+            void query.fetchNextPage()
+          }
+        },
+        { rootMargin: "400px" }
+      )
 
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [query.hasNextPage, query.isError, query.isFetching, query.fetchNextPage])
+      observer.observe(node)
+      return () => observer.disconnect()
+    },
+    [
+      query.hasNextPage,
+      query.isError,
+      query.isFetchNextPageError,
+      query.isFetching,
+      query.fetchNextPage,
+    ]
+  )
 
   const row = (activity: ActivityBody) => (
     <ActivityRow
@@ -368,9 +372,21 @@ export function ActivityView() {
     />
   )
 
+  const noteShown = useCallback(
+    (node: HTMLHeadingElement | null) => {
+      if (node !== null) {
+        reads.noteShown(activities)
+      }
+    },
+    [activities, reads]
+  )
+
   return (
-    <div className="py-5 lg:py-8">
-      <h1 className="font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
+    <div className="py-5 lg:py-8" ref={observeFlush}>
+      <h1
+        className="font-heading font-semibold text-3xl tracking-tight sm:text-4xl"
+        ref={noteShown}
+      >
         Activity
       </h1>
 
@@ -489,7 +505,7 @@ export function ActivityView() {
 
           <div
             className="flex flex-col items-center gap-2 py-2"
-            ref={loadMoreRef}
+            ref={observeLoadMore}
           >
             {query.isFetchNextPageError ? (
               <p className="text-sm" role="alert">

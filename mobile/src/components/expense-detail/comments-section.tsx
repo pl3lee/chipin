@@ -1,7 +1,12 @@
+import {
+  commentDraftAfterFailure,
+  isOptimisticComment,
+} from "@chipin/core/comments"
 import type { CommentBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
-import { type ComponentRef, type Ref, useState } from "react"
+import { Image } from "expo-image"
+import { type ComponentRef, type Ref, useRef, useState } from "react"
 import type { LayoutChangeEvent, ViewStyle } from "react-native"
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native"
 import { Avatar } from "@/components/avatar"
@@ -11,6 +16,7 @@ import {
   SkeletonText,
 } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+import { useAvatarSource } from "@/lib/avatar-source"
 import { formatDetailTime } from "@/lib/expense-detail"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -26,7 +32,69 @@ const COMPOSER_ROW: ViewStyle = {
 }
 const COMPOSER_HEIGHT = 46
 
+function CommentAvatar({
+  author,
+  size,
+}: {
+  author: CommentBody["author"]
+  size: number
+}) {
+  const source = useAvatarSource(author.avatar_url)
+  const [failedUri, setFailedUri] = useState<string | null>(null)
+  const uri = source?.uri ?? null
+
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+      style={{
+        borderRadius: size / 2,
+        height: size,
+        overflow: "hidden",
+        width: size,
+      }}
+    >
+      <Avatar
+        id={author.id}
+        isPlaceholder={author.is_placeholder}
+        name={author.name}
+        size={size}
+      />
+      {source && failedUri !== uri ? (
+        <Image
+          contentFit="cover"
+          onError={() => setFailedUri(uri)}
+          source={source}
+          style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }}
+        />
+      ) : null}
+    </View>
+  )
+}
+
+export function CommentsHeading({
+  headingRef,
+  title = "Comments",
+}: {
+  headingRef: Ref<ComponentRef<typeof View>>
+  title?: string
+}) {
+  return (
+    <View
+      accessibilityRole="header"
+      accessible
+      collapsable={false}
+      ref={headingRef}
+    >
+      <AppText tone="muted" variant="small">
+        {title}
+      </AppText>
+    </View>
+  )
+}
+
 export function CommentsSection({
+  canSend,
   comments,
   headingRef,
   jumpCommentId,
@@ -40,6 +108,7 @@ export function CommentsSection({
   onLongPressComment,
   readOnly = false,
 }: {
+  canSend: boolean
   comments: readonly CommentBody[]
   headingRef: Ref<ComponentRef<typeof View>>
   jumpCommentId: string | null
@@ -56,39 +125,36 @@ export function CommentsSection({
   const { colors } = useTheme()
   const [draft, setDraft] = useState("")
   const [sending, setSending] = useState(false)
-  const canSend = draft.trim() !== "" && !sending
+  const sendInFlight = useRef(false)
+  const canSubmit = canSend && draft.trim() !== "" && !sending
 
   const submit = async () => {
+    if (!canSend) {
+      return
+    }
     const body = draft.trim()
-    if (body === "" || sending) {
+    if (body === "" || sendInFlight.current) {
       return
     }
 
+    sendInFlight.current = true
     setSending(true)
-    const sent = await onAdd(body).then(
-      () => true,
-      () => false
-    )
-    if (sent) {
-      setDraft((current) => (current.trim() === body ? "" : current))
+    setDraft("")
+    try {
+      await onAdd(body)
+    } catch {
+      setDraft((current) => commentDraftAfterFailure(current, body))
+    } finally {
+      sendInFlight.current = false
+      setSending(false)
     }
-    setSending(false)
   }
 
   const title = comments.length > 0 ? `Comments ${comments.length}` : "Comments"
 
   return (
     <View style={{ gap: 10 }}>
-      <View
-        accessibilityRole="header"
-        accessible
-        collapsable={false}
-        ref={headingRef}
-      >
-        <AppText tone="muted" variant="small">
-          {title}
-        </AppText>
-      </View>
+      <CommentsHeading headingRef={headingRef} title={title} />
       {comments.length > 0 ? (
         <View style={{ gap: 14 }}>
           {comments.map((comment) => {
@@ -105,10 +171,8 @@ export function CommentsSection({
             const spoken = `${displayName(comment.author, meId)}, ${formatDetailTime(comment.created_at)}, ${comment.body}`
             const row = (
               <>
-                <Avatar
-                  id={comment.author.id}
-                  isPlaceholder={comment.author.is_placeholder}
-                  name={comment.author.name}
+                <CommentAvatar
+                  author={comment.author}
                   size={COMMENT_AVATAR_SIZE}
                 />
                 <View
@@ -150,8 +214,7 @@ export function CommentsSection({
                   </View>
                   <AppText variant="small">{comment.body}</AppText>
                 </View>
-                {comment.author.id === meId &&
-                !comment.id.startsWith("optimistic-") ? (
+                {comment.author.id === meId && !isOptimisticComment(comment) ? (
                   <Pressable
                     accessible
                     accessibilityLabel="Delete comment"
@@ -221,6 +284,7 @@ export function CommentsSection({
           <TextInput
             accessibilityLabel="Add a comment"
             autoCapitalize="sentences"
+            editable={canSend}
             onBlur={onComposerBlur}
             onChangeText={setDraft}
             onFocus={onComposerFocus}
@@ -250,8 +314,8 @@ export function CommentsSection({
             accessible
             accessibilityLabel="Send comment"
             accessibilityRole="button"
-            accessibilityState={{ disabled: !canSend }}
-            disabled={!canSend}
+            accessibilityState={{ disabled: !canSubmit }}
+            disabled={!canSubmit}
             onPress={() => void submit()}
             style={{
               alignItems: "center",
@@ -259,7 +323,7 @@ export function CommentsSection({
               borderRadius: radii.control,
               height: COMPOSER_HEIGHT,
               justifyContent: "center",
-              opacity: canSend ? 1 : 0.5,
+              opacity: canSubmit ? 1 : 0.5,
               width: COMPOSER_HEIGHT,
             }}
           >

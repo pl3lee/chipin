@@ -13,9 +13,9 @@ import {
 import { useQueryClient } from "@tanstack/react-query"
 import * as AppleAuthentication from "expo-apple-authentication"
 import * as Linking from "expo-linking"
-import { useLocalSearchParams, useRouter } from "expo-router"
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router"
 import * as WebBrowser from "expo-web-browser"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { Alert, Platform } from "react-native"
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
@@ -84,12 +84,14 @@ export default function SignInMethodsScreen() {
   const handledUrl = useRef<string | null>(null)
 
   const methods = successData(methodsQuery.data?.data)?.methods ?? []
-  useEffect(() => {
-    if (params.email_connected === "1") {
-      setMessage({ text: CONNECTED_MESSAGE, tone: "success" })
-      router.setParams({ email_connected: undefined })
-    }
-  }, [params.email_connected, router])
+  useFocusEffect(
+    useCallback(() => {
+      if (params.email_connected === "1") {
+        setMessage({ text: CONNECTED_MESSAGE, tone: "success" })
+        router.setParams({ email_connected: undefined })
+      }
+    }, [params.email_connected, router])
+  )
   const connectedCount = methods.filter((method) => method.connected).length
   const unavailable =
     methodsQuery.isError && isSignInMethodsUnavailable(methodsQuery.error)
@@ -156,13 +158,15 @@ export default function SignInMethodsScreen() {
     [finishConnect, queryClient]
   )
 
-  useEffect(() => {
-    if (returnedUrl === null || returnedUrl === handledUrl.current) {
-      return
-    }
-    handledUrl.current = returnedUrl
-    void handleReturn(returnedUrl)
-  }, [returnedUrl, handleReturn])
+  useFocusEffect(
+    useCallback(() => {
+      if (returnedUrl === null || returnedUrl === handledUrl.current) {
+        return
+      }
+      handledUrl.current = returnedUrl
+      void handleReturn(returnedUrl)
+    }, [returnedUrl, handleReturn])
+  )
 
   const connectThroughBrowser = async (provider: string) => {
     setMessage(null)

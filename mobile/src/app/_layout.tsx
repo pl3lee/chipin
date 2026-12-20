@@ -9,7 +9,7 @@ import { useFonts } from "expo-font"
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router"
 import * as SplashScreen from "expo-splash-screen"
 import { StatusBar } from "expo-status-bar"
-import { useEffect } from "react"
+import { useLayoutEffect } from "react"
 import { useColorScheme } from "react-native"
 import { queryClient } from "@/api/query-client"
 import { startQueryEnvironment } from "@/api/query-environment"
@@ -20,6 +20,7 @@ import { FirstRunGate } from "@/components/onboarding/first-run-gate"
 import { LoadingScreen } from "@/components/skeleton"
 import { ToastProvider } from "@/components/toast"
 import { PushNotifications } from "@/notifications/push-provider"
+import { startSessionLifecycle } from "@/session/lifecycle"
 import { SessionProvider } from "@/session/provider"
 import { useSession } from "@/session/use-session"
 import { useTheme } from "@/theme/use-theme"
@@ -28,6 +29,9 @@ void SplashScreen.preventAutoHideAsync()
 // Once for the app: a phone has no window events, so the query managers read
 // the network and AppState instead.
 startQueryEnvironment()
+// Once for the app: hydrate the stored session and register the 401 path
+// before the first request.
+startSessionLifecycle()
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -39,7 +43,9 @@ export default function RootLayout() {
     GeistMono_500Medium,
   })
 
-  useEffect(() => {
+  // Commit-time UI work: hide the splash in the same commit that first has
+  // the app's fonts, so it never covers or lags behind the first screen.
+  useLayoutEffect(() => {
     if (fontsLoaded || fontError) {
       void SplashScreen.hideAsync()
     }

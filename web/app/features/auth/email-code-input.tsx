@@ -1,16 +1,77 @@
 import { cleanSignInCode } from "@chipin/core/email-sign-in"
-import { useEffect, useId, useRef, useState } from "react"
+import {
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { Field, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 
+type CountdownStore = {
+  listeners: Set<() => void>
+  remaining: number
+  timer: number | undefined
+}
+
+const notifyCountdown = (store: CountdownStore) => {
+  for (const listener of store.listeners) {
+    listener()
+  }
+}
+
+const clearCountdownTimer = (store: CountdownStore) => {
+  if (store.timer !== undefined) {
+    window.clearTimeout(store.timer)
+    store.timer = undefined
+  }
+}
+
+const scheduleCountdownTick = (store: CountdownStore) => {
+  store.timer = window.setTimeout(() => {
+    store.timer = undefined
+    store.remaining = Math.max(0, store.remaining - 1)
+    notifyCountdown(store)
+    if (store.listeners.size > 0 && store.remaining > 0) {
+      scheduleCountdownTick(store)
+    }
+  }, 1000)
+}
+
 export function useEmailCodeCountdown(duration = 60) {
-  const [secondsLeft, setSecondsLeft] = useState(0)
-  useEffect(() => {
-    if (secondsLeft <= 0) return
-    const timer = window.setTimeout(() => setSecondsLeft(secondsLeft - 1), 1000)
-    return () => window.clearTimeout(timer)
-  }, [secondsLeft])
-  return { secondsLeft, startCountdown: () => setSecondsLeft(duration) }
+  const [store] = useState<CountdownStore>(() => ({
+    listeners: new Set(),
+    remaining: 0,
+    timer: undefined,
+  }))
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => {
+      store.listeners.add(onStoreChange)
+      return () => {
+        store.listeners.delete(onStoreChange)
+        if (store.listeners.size === 0) {
+          clearCountdownTimer(store)
+        }
+      }
+    },
+    [store]
+  )
+  const startCountdown = useCallback(() => {
+    clearCountdownTimer(store)
+    store.remaining = duration
+    notifyCountdown(store)
+    if (store.listeners.size > 0) {
+      scheduleCountdownTick(store)
+    }
+  }, [duration, store])
+  const secondsLeft = useSyncExternalStore(
+    subscribe,
+    () => store.remaining,
+    () => 0
+  )
+  return { secondsLeft, startCountdown }
 }
 
 type Props = {
@@ -32,7 +93,7 @@ export function EmailCodeInput({
   const feedback = useRef<HTMLDivElement>(null)
   const errorId = useId()
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const field = input.current
     const group = feedback.current
     if (!error || readOnly || !field || !group) return

@@ -5,7 +5,7 @@ import {
   useRootNavigationState,
   useRouter,
 } from "expo-router"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { BackHandler, View } from "react-native"
 
 import { Button } from "@/components/button"
@@ -64,54 +64,48 @@ export default function InviteServerScreen() {
         })
   const confirmed = useRef(false)
   const redirected = useRef(false)
-  const [paramsReady, setParamsReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    setParamsReady(true)
-  }, [])
-
-  useEffect(() => {
-    if (
-      confirmed.current ||
-      redirected.current ||
-      !paramsReady ||
-      !sessionReady ||
-      !navigationReady
-    ) {
-      return
-    }
-    if (decision === null) {
-      redirected.current = true
-      router.replace(accessibleHome(getSession()))
-      return
-    }
-    if (decision.kind === "open") {
-      redirected.current = true
-      if (pastedParam) {
-        router.replace({
-          params: { pasted: pastedParam, token: decision.token },
-          pathname: "/join/[token]",
-        })
-      } else {
-        router.replace(`/join/${decision.token}`)
+  useFocusEffect(
+    useCallback(() => {
+      if (
+        confirmed.current ||
+        redirected.current ||
+        !sessionReady ||
+        !navigationReady
+      ) {
+        return undefined
       }
-      return
-    }
-    if (decision.kind === "keep-invite") {
-      redirected.current = true
-      keepPendingInvite({ pasted: pastedParam ?? null, token: decision.token })
-      router.replace(accessibleHome(getSession()))
-    }
-  }, [
-    decision,
-    navigationReady,
-    paramsReady,
-    pastedParam,
-    router,
-    sessionReady,
-  ])
+      if (decision === null) {
+        redirected.current = true
+        router.replace(accessibleHome(getSession()))
+        return undefined
+      }
+      if (decision.kind === "open") {
+        redirected.current = true
+        if (pastedParam) {
+          router.replace({
+            params: { pasted: pastedParam, token: decision.token },
+            pathname: "/join/[token]",
+          })
+        } else {
+          router.replace(`/join/${decision.token}`)
+        }
+        return undefined
+      }
+      if (decision.kind === "keep-invite") {
+        redirected.current = true
+        keepPendingInvite({
+          pasted: pastedParam ?? null,
+          token: decision.token,
+        })
+        router.replace(accessibleHome(getSession()))
+        return undefined
+      }
+      return undefined
+    }, [decision, navigationReady, pastedParam, router, sessionReady])
+  )
 
   const leaveRef = useRef<(() => void) | null>(null)
 

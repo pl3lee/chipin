@@ -3,7 +3,7 @@ import type { Expense, Item } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { Avatar } from "@/components/avatar"
@@ -283,21 +283,12 @@ function ClaimMineSheet({
 }) {
   const { colors } = useTheme()
   const { height } = useWindowDimensions()
-  const [selected, setSelected] = useState<readonly string[]>([])
+  const [selected, setSelected] = useState<readonly string[]>(() =>
+    (expense.items ?? [])
+      .filter((item) => linePeople(item).includes(meId))
+      .map((item) => item.id)
+  )
   const [toggled, setToggled] = useState<readonly string[]>([])
-  const wasVisible = useRef(false)
-
-  useEffect(() => {
-    if (visible && !wasVisible.current) {
-      setSelected(
-        (expense.items ?? [])
-          .filter((item) => linePeople(item).includes(meId))
-          .map((item) => item.id)
-      )
-      setToggled([])
-    }
-    wasVisible.current = visible
-  }, [expense.items, meId, visible])
 
   const toggle = (item: Item) => {
     setSelected((current) =>

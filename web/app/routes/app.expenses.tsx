@@ -30,13 +30,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react"
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react"
+import { useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { useLocation, useNavigationType, useSearchParams } from "react-router"
 
 import { ExpenseList } from "~/components/expense-list"
@@ -112,9 +106,10 @@ const useIsPhone = () =>
 
 type OnFilterChange = (patch: Partial<ExpenseSearchFilters>) => void
 type DateRange = Pick<ExpenseSearchFilters, "dateFrom" | "dateTo">
-type DateDraft = {
+type ExpenseDateDraft = {
   dates: DateRange
   locationKey: string
+  nextUrlDates?: string
   urlDates: string
 }
 
@@ -273,11 +268,11 @@ export default function AllExpensesRoute() {
     () => parseExpensesSearch(searchParams),
     [searchParams]
   )
-  const filtersRef = useRef(filters)
-  useEffect(() => {
-    filtersRef.current = filters
-  }, [filters])
-  const [dateDraft, setDateDraft] = useState<DateDraft | null>(null)
+  const pendingFiltersRef = useRef<{
+    filters: ExpenseSearchFilters
+    locationKey: string
+  } | null>(null)
+  const [dateDraft, setDateDraft] = useState<ExpenseDateDraft | null>(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [filterShortcut, setFilterShortcut] = useState<
     "person" | "dates" | null
@@ -289,14 +284,21 @@ export default function AllExpensesRoute() {
   const filtersTriggerRef = useRef<HTMLButtonElement | null>(null)
   const isPhone = useIsPhone()
   const urlDates = `${filters.dateFrom}/${filters.dateTo}`
-
-  useEffect(() => {
+  const [seenNavigation, setSeenNavigation] = useState({
+    key: location.key,
+    navigationType,
+  })
+  if (
+    seenNavigation.key !== location.key ||
+    seenNavigation.navigationType !== navigationType
+  ) {
+    setSeenNavigation({ key: location.key, navigationType })
     if (navigationType === "POP") {
       setDateDraft((draft) =>
         draft?.locationKey === location.key ? draft : null
       )
     }
-  }, [location.key, navigationType])
+  }
 
   const openFilters = (shortcut: "person" | "dates") => {
     setFilterShortcut(shortcut)
@@ -347,17 +349,24 @@ export default function AllExpensesRoute() {
   const chips = activeExpenseFilterChips(filters, names).filter(
     (chip) => !urlDateError || chip.key !== "dateRange"
   )
-  const filterFields =
-    dateDraft?.urlDates === urlDates
-      ? { ...filters, ...dateDraft.dates }
-      : filters
+  const draftMatchesUrl =
+    dateDraft !== null &&
+    (dateDraft.urlDates === urlDates || dateDraft.nextUrlDates === urlDates)
+  const filterFields = draftMatchesUrl
+    ? { ...filters, ...dateDraft?.dates }
+    : filters
   const dateError = expenseSearchDateError(filterFields)
+
+  const activeFilters = () => {
+    const pending = pendingFiltersRef.current
+    return pending?.locationKey === location.key ? pending.filters : filters
+  }
 
   const replaceFilters = (
     change: (current: ExpenseSearchFilters) => ExpenseSearchFilters
   ) => {
-    const next = change(filtersRef.current)
-    filtersRef.current = next
+    const next = change(activeFilters())
+    pendingFiltersRef.current = { filters: next, locationKey: location.key }
     setSearchParams(expensesSearchParams(next, searchParams), {
       preventScrollReset: true,
       replace: true,
@@ -368,25 +377,26 @@ export default function AllExpensesRoute() {
     replaceFilters((current) => ({ ...current, ...patch }))
 
   const updateDates = (patch: Partial<DateRange>) => {
-    const { dateFrom, dateTo } = filtersRef.current
-    const pendingUrlDates = `${dateFrom}/${dateTo}`
-    const dates = {
-      dateFrom,
-      dateTo,
-      ...(dateDraft?.urlDates === pendingUrlDates ? dateDraft.dates : null),
+    const current = activeFilters()
+    const dates: DateRange = {
+      dateFrom: current.dateFrom,
+      dateTo: current.dateTo,
+      ...(draftMatchesUrl ? dateDraft?.dates : null),
       ...patch,
     }
     if (expenseSearchDateError(dates)) {
+      const nextUrlDates = `${current.dateFrom}/${current.dateTo}`
       setDateDraft({
         dates,
         locationKey: location.key,
-        urlDates: pendingUrlDates,
+        urlDates,
+        ...(nextUrlDates === urlDates ? null : { nextUrlDates }),
       })
       toDateRef.current?.focus()
       return
     }
     setDateDraft(null)
-    update(dates)
+    replaceFilters((current) => ({ ...current, ...dates }))
   }
 
   const clearFilters = () => {

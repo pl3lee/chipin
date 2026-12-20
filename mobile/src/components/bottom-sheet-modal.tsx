@@ -1,9 +1,9 @@
-import type { ReactNode } from "react"
+import type { ComponentRef, ReactNode } from "react"
 import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react"
@@ -87,6 +87,9 @@ export function BottomSheetModal({
   const [presentation, setPresentation] = useState(() =>
     visible ? newPresentation() : null
   )
+  if (visible && presentation === null) {
+    setPresentation(newPresentation())
+  }
   const mounted = presentation !== null
   const presentationId = presentation?.id
   const [panelHeight, setPanelHeight] = useState<number | null>(null)
@@ -109,30 +112,26 @@ export function BottomSheetModal({
     }
   }, [presses])
 
-  useEffect(() => {
-    if (!visible) {
-      return
-    }
-    setPresentation((current) => current ?? newPresentation())
-    dismissedNotified.current = false
-    presses.opened()
-  }, [presses, visible])
-
   // Session replay stops while a sheet is mounted: sheet content is never
   // recorded, whatever route sits underneath it.
-  useEffect(() => {
-    if (!mounted) {
-      return
-    }
-    noteModalOpened()
-    return () => {
-      noteModalClosed()
-    }
-  }, [mounted])
+  const noteSheetMount = useCallback(
+    (node: ComponentRef<typeof View> | null) => {
+      if (node === null) {
+        noteModalClosed()
+      } else {
+        noteModalOpened()
+      }
+    },
+    []
+  )
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!visible && !mounted) {
       return
+    }
+    if (visible) {
+      dismissedNotified.current = false
+      presses.opened()
     }
     const opening = visible
     const animation = Animated.timing(progress, {
@@ -159,7 +158,7 @@ export function BottomSheetModal({
       cancelAnimationFrame(frame)
       animation.stop()
     }
-  }, [mounted, notifyDismissed, progress, visible])
+  }, [mounted, notifyDismissed, presses, progress, visible])
 
   const slide = reduceMotion ? 0 : (panelHeight ?? windowHeight)
   const translateY = progress.interpolate({
@@ -193,6 +192,7 @@ export function BottomSheetModal({
             onLayout={(event) =>
               setModalHeight(event.nativeEvent.layout.height)
             }
+            ref={noteSheetMount}
             pointerEvents={visible ? "auto" : "none"}
             style={{ flex: 1 }}
           >

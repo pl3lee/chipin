@@ -9,7 +9,7 @@ import { Ionicons } from "@expo/vector-icons"
 import type { DateTimePickerEvent } from "@react-native-community/datetimepicker"
 import DateTimePicker from "@react-native-community/datetimepicker"
 import type { ComponentProps, ComponentRef, Ref } from "react"
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import {
   AccessibilityInfo,
   Platform,
@@ -235,12 +235,6 @@ export function ExpenseFilterSheet({
     }
   }
 
-  useEffect(() => {
-    if (!visible) {
-      focusInvalidDate.current = false
-    }
-  }, [visible])
-
   const dateError = expenseSearchDateError({
     ...filters,
     ...(dateField !== null && pendingDate !== null
@@ -248,7 +242,7 @@ export function ExpenseFilterSheet({
       : {}),
   })
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!visible || picker !== null || dateField !== null || !dateError) {
       return
     }
@@ -297,6 +291,7 @@ export function ExpenseFilterSheet({
   }
 
   const close = () => {
+    focusInvalidDate.current = false
     if (dateField !== null && pendingDate !== null) {
       const value = dateToISO(pendingDate)
       const error = expenseSearchDateError({ ...filters, [dateField]: value })

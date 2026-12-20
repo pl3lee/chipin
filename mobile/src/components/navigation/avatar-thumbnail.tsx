@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import type { ImageURISource } from "react-native"
 import { View } from "react-native"
 import Svg, {
@@ -28,13 +28,14 @@ export const useCircularAvatarThumbnail = (
   source: ImageURISource | undefined
 ) => {
   const sourceKey = source?.uri
+  const stateKey = sourceKey ?? ""
   const [state, setState] = useState<ThumbnailState>(() =>
     thumbnailForSource(sourceKey)
   )
 
-  useEffect(() => {
+  if (state.key !== stateKey) {
     setState(thumbnailForSource(sourceKey))
-  }, [sourceKey])
+  }
 
   const onRendered = useCallback(
     (base64: string) => {
@@ -47,8 +48,7 @@ export const useCircularAvatarThumbnail = (
     setState((current) => thumbnailFailed(current, sourceKey))
   }, [sourceKey])
 
-  const current =
-    state.key === sourceKey ? state : thumbnailForSource(sourceKey)
+  const current = state.key === stateKey ? state : thumbnailForSource(sourceKey)
 
   return {
     iconUri: thumbnailReadyUri(current),
@@ -67,7 +67,7 @@ export function AvatarThumbnailRenderer({
   onRendered: (base64: string) => void
   source: ImageURISource
 }) {
-  const svgRef = useRef<Svg>(null)
+  const svgRef = useRef<Svg | null>(null)
   const finished = useRef(false)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
 
@@ -115,20 +115,25 @@ export function AvatarThumbnailRenderer({
     [clearTimers, onFailed, onRendered]
   )
 
-  useEffect(() => {
-    finished.current = false
-    const timeout = setTimeout(() => {
-      if (!finished.current) {
-        finished.current = true
-        onFailed()
-      }
-    }, LOAD_TIMEOUT_MS)
-    timers.current.push(timeout)
-    return () => {
-      finished.current = true
+  const attachSvg = useCallback(
+    (node: Svg | null) => {
+      svgRef.current = node
       clearTimers()
-    }
-  }, [clearTimers, onFailed])
+      if (node === null) {
+        finished.current = true
+        return
+      }
+      finished.current = false
+      const timeout = setTimeout(() => {
+        if (!finished.current) {
+          finished.current = true
+          onFailed()
+        }
+      }, LOAD_TIMEOUT_MS)
+      timers.current.push(timeout)
+    },
+    [clearTimers, onFailed]
+  )
 
   return (
     <View
@@ -147,7 +152,7 @@ export function AvatarThumbnailRenderer({
     >
       <Svg
         height={THUMBNAIL_PIXELS}
-        ref={svgRef}
+        ref={attachSvg}
         viewBox={`0 0 ${THUMBNAIL_PIXELS} ${THUMBNAIL_PIXELS}`}
         width={THUMBNAIL_PIXELS}
       >

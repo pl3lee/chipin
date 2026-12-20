@@ -18,7 +18,7 @@ import {
   useNavigation,
   useRouter,
 } from "expo-router"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import type { ViewStyle } from "react-native"
 import { BackHandler, Pressable, View } from "react-native"
 import { Avatar } from "@/components/avatar"
@@ -222,11 +222,13 @@ export default function JoinTokenScreen() {
     })
   }
 
-  useEffect(() => {
-    if (inviteReached(session.pendingInvite?.token ?? null, token)) {
-      void clearPendingInvite()
-    }
-  }, [session.pendingInvite, token])
+  useFocusEffect(
+    useCallback(() => {
+      if (inviteReached(session.pendingInvite?.token ?? null, token)) {
+        void clearPendingInvite()
+      }
+    }, [session.pendingInvite, token])
+  )
 
   const leave = () => {
     if (pastedText) {

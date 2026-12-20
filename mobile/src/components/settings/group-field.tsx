@@ -1,6 +1,6 @@
 import type { GroupBody } from "@chipin/core/generated/model"
 import { Ionicons } from "@expo/vector-icons"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Pressable, View } from "react-native"
 import { AppText } from "@/components/text"
 import { radii } from "@/theme/tokens"
@@ -31,11 +31,13 @@ export function GroupField({
 }) {
   const { colors } = useTheme()
   const [open, setOpen] = useState(false)
-  useEffect(() => {
+  const [seenOpenSignal, setSeenOpenSignal] = useState(0)
+  if (seenOpenSignal !== openSignal) {
+    setSeenOpenSignal(openSignal)
     if (openSignal > 0) {
       setOpen(true)
     }
-  }, [openSignal])
+  }
   const selected = groups.find((group) => group.id === value)
   const shown = selected
     ? selected.name

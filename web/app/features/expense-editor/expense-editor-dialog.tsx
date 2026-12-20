@@ -25,7 +25,6 @@ import {
 import type {
   Expense,
   Input as ExpenseInput,
-  PreviewShareBody,
 } from "@chipin/core/generated/model"
 import { formatMoney, fromMinor } from "@chipin/core/money"
 import {
@@ -35,15 +34,17 @@ import {
   toEditorPerson,
 } from "@chipin/core/person"
 import { rateHintTarget } from "@chipin/core/rate-hint"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Check, ChevronDown, CircleAlert, Undo2 } from "lucide-react"
 import {
   type Dispatch,
-  useEffect,
+  useCallback,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react"
 import { toast } from "sonner"
 import {
@@ -68,11 +69,11 @@ import { nativeControlClassName } from "~/components/ui/native-field"
 import { Textarea } from "~/components/ui/textarea"
 import { errorMessage } from "~/features/shell/error-message"
 import {
+  postV1ExpensesPreview,
   useGetV1Categories,
   useGetV1ExpensesByExpenseId,
   useGetV1Groups,
   useGetV1Me,
-  usePostV1ExpensesPreview,
   usePostV1Friends,
 } from "~/generated/api/client"
 import { useDebouncedValue } from "~/hooks/use-debounced-value"
@@ -145,6 +146,53 @@ const FOCUS_IDS: Partial<Record<EditorErrorAnchor, string>> = {
 
 // A panel with no input to focus leaves its error region focusable through the
 // tabIndex the region carries.
+type PreviewDelayStore = {
+  listeners: Set<() => void>
+  settled: string | null
+}
+
+const useSettledPreview = (
+  draft: string | null,
+  delayMs = 150
+): string | null => {
+  const [store] = useState<PreviewDelayStore>(() => ({
+    listeners: new Set(),
+    settled: null,
+  }))
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => {
+      store.listeners.add(onStoreChange)
+      if (store.settled !== null) {
+        store.settled = null
+        for (const listener of store.listeners) {
+          listener()
+        }
+      }
+      if (draft === null) {
+        return () => {
+          store.listeners.delete(onStoreChange)
+        }
+      }
+      const timer = window.setTimeout(() => {
+        store.settled = draft
+        for (const listener of store.listeners) {
+          listener()
+        }
+      }, delayMs)
+      return () => {
+        window.clearTimeout(timer)
+        store.listeners.delete(onStoreChange)
+      }
+    },
+    [delayMs, draft, store]
+  )
+  return useSyncExternalStore(
+    subscribe,
+    () => store.settled,
+    () => null
+  )
+}
+
 const focusErrorTarget = (anchor: EditorErrorAnchor) => {
   const region = document.getElementById(ERROR_REGION_IDS[anchor])
   region?.scrollIntoView({ block: "start" })
@@ -325,16 +373,25 @@ function ExpenseEditorForm({
   const [withQuery, setWithQuery] = useState("")
   const debouncedQuery = useDebouncedValue(withQuery, 180)
   const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
-  const [previewResult, setPreviewResult] = useState<{
-    key: string
-    expenseId: string | null
-    shares?: PreviewShareBody[]
-    error?: string
-  } | null>(null)
+  const [previewNonce, setPreviewNonce] = useState(0)
   const [receiptPreview, setReceiptPreview] = useState<{
     file: File
     url: string
   } | null>(null)
+  const receiptPreviewUrlRef = useRef<string | null>(null)
+  const setReceiptPreviewFile = (file: File | null) => {
+    if (receiptPreviewUrlRef.current !== null) {
+      URL.revokeObjectURL(receiptPreviewUrlRef.current)
+      receiptPreviewUrlRef.current = null
+    }
+    if (file === null) {
+      setReceiptPreview(null)
+      return
+    }
+    const url = URL.createObjectURL(file)
+    receiptPreviewUrlRef.current = url
+    setReceiptPreview({ file, url })
+  }
   const [rateStatus, setRateStatus] = useState("")
   const [moreOpen, setMoreOpen] = useState(
     initialState.notes.trim() !== "" ||
@@ -383,72 +440,52 @@ function ExpenseEditorForm({
     : null
 
   const createFriend = usePostV1Friends()
-  const previewMutation = usePostV1ExpensesPreview()
-  const previewRef = useRef(previewMutation.mutateAsync)
-  previewRef.current = previewMutation.mutateAsync
-
-  useEffect(() => {
-    if (!state.receipt) {
-      setReceiptPreview(null)
-      return
-    }
-
-    const url = URL.createObjectURL(state.receipt)
-    setReceiptPreview({ file: state.receipt, url })
-    return () => URL.revokeObjectURL(url)
-  }, [state.receipt])
-
   const input = buildExpenseInput(state)
   const previewable = canPreview(state)
   const previewKey = JSON.stringify(input)
   const editingExpenseId = state.expenseId
-  const matchingPreview =
-    previewable &&
-    previewResult?.key === previewKey &&
-    previewResult.expenseId === editingExpenseId
-      ? previewResult
-      : null
-  const previewError = matchingPreview?.error ?? null
-  const previewShares = matchingPreview?.shares
-
-  useEffect(() => {
-    let cancelled = false
-    if (!previewable) return
-
-    const timer = setTimeout(async () => {
-      try {
-        const response = await previewRef.current({
-          data: JSON.parse(previewKey) as ExpenseInput,
-          ...(editingExpenseId
-            ? { params: { expense_id: editingExpenseId } }
-            : {}),
-        })
-        const body = successData(response.data)
-        if (!cancelled) {
-          setPreviewResult({
-            key: previewKey,
-            expenseId: editingExpenseId,
-            ...(body
-              ? { shares: body.shares ?? [] }
-              : { error: "Couldn't preview this split." }),
-          })
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setPreviewResult({
-            key: previewKey,
-            expenseId: editingExpenseId,
-            error: errorMessage(error),
-          })
-        }
+  const previewDraft = previewable
+    ? `${previewNonce}\u0000${editingExpenseId ?? ""}\u0000${previewKey}`
+    : null
+  const settledPreviewDraft = useSettledPreview(previewDraft)
+  const previewReady =
+    previewDraft !== null && settledPreviewDraft === previewDraft
+  const previewQuery = useQuery({
+    enabled: previewReady,
+    queryFn: async ({ signal }) => {
+      const response = await postV1ExpensesPreview(
+        JSON.parse(previewKey) as ExpenseInput,
+        editingExpenseId ? { expense_id: editingExpenseId } : undefined,
+        { signal }
+      )
+      const body = successData(response.data)
+      if (!body) {
+        throw new Error("Couldn't preview this split.")
       }
-    }, 150)
-
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [previewable, previewKey, editingExpenseId])
+      return {
+        expenseId: editingExpenseId,
+        key: previewKey,
+        shares: body.shares ?? [],
+      }
+    },
+    gcTime: 0,
+    queryKey: ["expense-preview", settledPreviewDraft],
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+    retry: false,
+    staleTime: 0,
+  })
+  const matchingPreview =
+    previewReady &&
+    previewQuery.data?.key === previewKey &&
+    previewQuery.data.expenseId === editingExpenseId
+      ? previewQuery.data
+      : null
+  const previewError =
+    previewReady && previewQuery.isError
+      ? errorMessage(previewQuery.error)
+      : null
+  const previewShares = matchingPreview?.shares
 
   const previewByPerson = useMemo(() => {
     if (!previewShares) {
@@ -535,6 +572,7 @@ function ExpenseEditorForm({
 
   const removeReceipt = () => {
     if (state.receipt) {
+      setReceiptPreviewFile(null)
       dispatch({ type: "setReceipt", receipt: null })
       return
     }
@@ -549,6 +587,7 @@ function ExpenseEditorForm({
       toast.error("That receipt is larger than 10 MB.")
       return
     }
+    setReceiptPreviewFile(file)
     dispatch({ type: "setReceipt", receipt: file })
   }
 
@@ -573,14 +612,15 @@ function ExpenseEditorForm({
     }
   }
 
-  const { save, saveError, saving } = useExpenseSave({
+  const { attachMount, save, saveError, saving } = useExpenseSave({
     addingPerson: addingPersonRef,
     dispatch: dispatchRaw,
     meId: me.id,
     onAddAnother: (notice) => {
       setSavedNotice(notice)
       setMoreOpen(false)
-      setPreviewResult(null)
+      setPreviewNonce((value) => value + 1)
+      setReceiptPreviewFile(null)
       setRateStatus("")
       setWithQuery("")
       requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }))
@@ -590,6 +630,16 @@ function ExpenseEditorForm({
     state,
     members: activeGroup ? liveMembers(activeGroup.members) : undefined,
   })
+  const attachRoot = useCallback(
+    (node: HTMLDivElement | null) => {
+      attachMount(node)
+      if (node === null && receiptPreviewUrlRef.current !== null) {
+        URL.revokeObjectURL(receiptPreviewUrlRef.current)
+        receiptPreviewUrlRef.current = null
+      }
+    },
+    [attachMount]
+  )
 
   // The draft and every panel control are frozen while a save runs, so what was
   // submitted is what lands; a refused save thaws them and keeps its field error.
@@ -599,31 +649,12 @@ function ExpenseEditorForm({
     }
     dispatchRaw(action)
   }
-  const formRef = useRef<HTMLDivElement | null>(null)
-
-  // The body is inert while saving, and this also swallows an Enter or Space
-  // that was already in flight for a control in the form. The close button sits
-  // outside the form, so closing stays available.
-  useEffect(() => {
-    const form = formRef.current
-    if (!saving || form === null) {
-      return
-    }
-    const block = (event: KeyboardEvent) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault()
-      }
-    }
-    form.addEventListener("keydown", block, true)
-    return () => form.removeEventListener("keydown", block, true)
-  }, [saving])
-
   const revealedRef = useRef<FieldError | null>(null)
 
   // The error's owner is opened first when it is collapsed, so the reveal runs
   // against the render that holds the message. It is spent for this error, and
   // a draft change clears the error, which cancels a reveal that has not run.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (saveError === null) {
       revealedRef.current = null
       return
@@ -684,7 +715,11 @@ function ExpenseEditorForm({
   return (
     <div
       className="flex min-h-0 flex-1 flex-col"
-      ref={formRef}
+      onKeyDownCapture={(event) => {
+        if (saving && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault()
+        }
+      }}
       onPaste={(event) => {
         const file = [...event.clipboardData.files].find((candidate) =>
           candidate.type.startsWith("image/")
@@ -695,6 +730,7 @@ function ExpenseEditorForm({
         event.preventDefault()
         acceptFile(file)
       }}
+      ref={attachRoot}
     >
       {/* One live region for the current failure, outside the frozen body, so a
           refused save is announced once without moving focus. */}

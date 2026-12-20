@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons"
+import { useFocusEffect } from "expo-router"
 import type { ReactNode } from "react"
-import { useEffect, useRef } from "react"
+import { useCallback } from "react"
 import {
   BackHandler,
   Modal,
@@ -30,22 +31,22 @@ export function EditorSheet({
 }) {
   const { colors } = useTheme()
   const reduceMotion = useReducedMotion(visible)
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
 
-  useEffect(() => {
-    if (!visible) {
-      return
-    }
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => {
-        onCloseRef.current()
-        return true
+  useFocusEffect(
+    useCallback(() => {
+      if (!visible) {
+        return undefined
       }
-    )
-    return () => subscription.remove()
-  }, [visible])
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          onClose()
+          return true
+        }
+      )
+      return () => subscription.remove()
+    }, [onClose, visible])
+  )
 
   return (
     <Modal

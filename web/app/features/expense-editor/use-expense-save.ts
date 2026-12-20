@@ -14,7 +14,7 @@ import {
 import { setExpenseHighlight } from "@chipin/core/expense-highlight"
 import type { Expense } from "@chipin/core/generated/model"
 import { type QueryClient, useQueryClient } from "@tanstack/react-query"
-import { type Dispatch, useEffect, useRef, useState } from "react"
+import { type Dispatch, useCallback, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router"
 import { toast } from "sonner"
 import { errorMessage } from "~/features/shell/error-message"
@@ -49,6 +49,7 @@ export type UseExpenseSaveOptions = {
 }
 
 export type UseExpenseSaveResult = {
+  attachMount: (node: HTMLElement | null) => void
   save: (mode: SaveMode) => Promise<void>
   saveError: FieldError | null
   saving: boolean
@@ -155,13 +156,8 @@ export function useExpenseSave({
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const mountedRef = useRef(true)
-
-  useEffect(() => {
-    mountedRef.current = true
-
-    return () => {
-      mountedRef.current = false
-    }
+  const attachMount = useCallback((node: HTMLElement | null) => {
+    mountedRef.current = node !== null
   }, [])
 
   const save = async (mode: SaveMode): Promise<void> => {
@@ -279,5 +275,5 @@ export function useExpenseSave({
     }
   }
 
-  return { save, saveError: state.submitError, saving }
+  return { attachMount, save, saveError: state.submitError, saving }
 }

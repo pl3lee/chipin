@@ -1,5 +1,5 @@
-import { useLocalSearchParams } from "expo-router"
-import { useEffect, useRef, useState } from "react"
+import { useFocusEffect, useLocalSearchParams } from "expo-router"
+import { useCallback, useRef, useState } from "react"
 import { AccessibilityInfo, BackHandler, View } from "react-native"
 
 import { Button } from "@/components/button"
@@ -94,21 +94,23 @@ export default function ConnectScreen() {
     setOwnServer(false)
   }
 
-  useEffect(() => {
-    if (!ownServer || officialOrigin === null) {
-      return undefined
-    }
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => {
-        if (requestActive.current) return true
-        setOwnServer(false)
-        setError(null)
-        return true
+  useFocusEffect(
+    useCallback(() => {
+      if (!ownServer || officialOrigin === null) {
+        return undefined
       }
-    )
-    return () => subscription.remove()
-  }, [ownServer])
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          if (requestActive.current) return true
+          setOwnServer(false)
+          setError(null)
+          return true
+        }
+      )
+      return () => subscription.remove()
+    }, [ownServer])
+  )
 
   return (
     <Screen
