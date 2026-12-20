@@ -2,6 +2,7 @@ import type { GroupBody } from "@chipin/core/generated/model"
 import type { CurrentPerson } from "~/lib/current-person"
 
 export type ShellMe = {
+  avatarUrl: string
   defaultCurrency: string
   email: string | null
   id: string
@@ -20,6 +21,7 @@ export type ShellData = {
 }
 
 export const toShellMe = (person: CurrentPerson): ShellMe => ({
+  avatarUrl: person.avatar_url,
   defaultCurrency: person.default_currency,
   email: person.email,
   id: person.id,

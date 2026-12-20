@@ -159,6 +159,19 @@ Cancelling, Back, the iOS swipe (mobile) and dialog close (web) ask before disca
 
 ### Settings `/app/settings`
 
+Show a circular photo in the profile editor with actions to choose,
+replace or remove it. Save photo changes immediately and independently
+of unsaved name and currency edits. Keep the previous photo on failure.
+Use initials when a photo is missing or cannot load.
+
+On iPhone, use native tabs with the system appearance and an unread
+Activity badge. Keep the five destinations and the settings route.
+Label the last tab Account on mobile and show the member's circular
+photo when available, with a person icon as fallback. Android keeps
+its existing tab navigator. The web shows the photo in the account menu.
+If a photo saves but the profile cannot refresh, offer to retry the
+refresh without repeating the upload or removal.
+
 On mobile, guard unsaved Profile changes on Back, keep picked currency pending until Save changes, and use a pushed Sign-in methods screen with last-method protection and row-local provider errors.
 
 Keep the import preview’s current mapping visible alongside the editable placeholder names, resolve the “paid by” line using that mapping, and keep the mobile import action and its errors pinned to the sheet footer.

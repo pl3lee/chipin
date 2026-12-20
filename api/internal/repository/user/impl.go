@@ -65,6 +65,34 @@ func (r *UserRepositoryImpl) UpdateUser(ctx context.Context, input domainuser.Us
 	return toDomainUser(row.ID, row.Email, row.HasIdentity, row.Name, row.AvatarUrl, row.DefaultCurrency, row.CreatedByUserID, row.CreatedAt, row.UpdatedAt, row.OnboardedAt, row.DeletedAt), nil
 }
 
+// SetUserAvatar replaces the person's avatar URL and returns the URL it replaced.
+func (r *UserRepositoryImpl) SetUserAvatar(ctx context.Context, input domainuser.AvatarUpdate) (string, error) {
+	previous, err := r.queries.SetUserAvatar(ctx, sqlc.SetUserAvatarParams{
+		ID:        pgtypeUUID(input.UserID),
+		AvatarUrl: input.AvatarURL,
+		UpdatedAt: pgtypeTimestamptz(input.UpdatedAt),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", fmt.Errorf("set user avatar: %w", domainuser.ErrUserNotFound)
+		}
+
+		return "", fmt.Errorf("set user avatar: %w", err)
+	}
+
+	return previous, nil
+}
+
+// IsAvatarCurrent reports whether a user's current avatar URL is avatarURL.
+func (r *UserRepositoryImpl) IsAvatarCurrent(ctx context.Context, avatarURL string) (bool, error) {
+	current, err := r.queries.AvatarIsCurrent(ctx, avatarURL)
+	if err != nil {
+		return false, fmt.Errorf("check current avatar: %w", err)
+	}
+
+	return current, nil
+}
+
 // CompleteOnboarding records when the person finished the first-run flow.
 func (r *UserRepositoryImpl) CompleteOnboarding(ctx context.Context, input domainuser.User) (domainuser.User, error) {
 	row, err := r.queries.CompleteOnboarding(ctx, sqlc.CompleteOnboardingParams{

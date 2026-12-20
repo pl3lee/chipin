@@ -4,11 +4,11 @@ import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import { Alert, View } from "react-native"
-import { Avatar } from "@/components/avatar"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
 import { AboutSection } from "@/components/settings/about-section"
+import { ProfilePhotoImage } from "@/components/settings/profile-photo"
 import { ReplaySection } from "@/components/settings/replay-section"
 import {
   SettingsGroup,
@@ -127,11 +127,11 @@ export default function SettingsScreen() {
             detail={me.email ?? "No email on this account"}
             label={me.name}
             leading={
-              <Avatar
-                id={me.id}
+              <ProfilePhotoImage
+                avatarUrl={me.avatar_url}
                 isPlaceholder={me.is_placeholder}
                 name={me.name}
-                size={40}
+                personId={me.id}
               />
             }
             onPress={() => router.push("/settings/profile")}

@@ -1,3 +1,4 @@
+import { isLocalAvatarUrl } from "@chipin/core/avatar"
 import { moderationMessage } from "@chipin/core/moderation"
 import { diagnosticEvents } from "@chipin/core/telemetry"
 import { announceModeration } from "@/lib/moderation-notice"
@@ -18,10 +19,44 @@ import {
 import { ApiError } from "./api-error"
 
 const NO_BODY_STATUS_CODES = new Set([204, 205, 304])
+const AVATAR_IMAGE_TYPES = new Set(["image/jpeg", "image/png"])
 
-const parseResponseData = async (response: Response): Promise<unknown> => {
+const responseMediaType = (response: Response): string =>
+  (response.headers.get("Content-Type") ?? "")
+    .split(";")[0]
+    ?.trim()
+    .toLowerCase() ?? ""
+
+const isAvatarImageRead = (
+  path: string,
+  method: string,
+  response: Response
+): boolean => {
+  if (method !== "GET" || !response.ok) {
+    return false
+  }
+  const mediaType = responseMediaType(response)
+  if (!mediaType || !AVATAR_IMAGE_TYPES.has(mediaType)) {
+    return false
+  }
+  try {
+    return isLocalAvatarUrl(new URL(path, "https://chipin.invalid").pathname)
+  } catch {
+    return false
+  }
+}
+
+const parseResponseData = async (
+  response: Response,
+  path: string,
+  method: string
+): Promise<unknown> => {
   if (NO_BODY_STATUS_CODES.has(response.status)) {
     return {}
+  }
+
+  if (isAvatarImageRead(path, method, response)) {
+    return response.blob()
   }
 
   const text = await response.text()
@@ -110,6 +145,7 @@ export const customFetch = async <T>(
   const snapshot = captureTelemetrySnapshot()
   const startedAt = Date.now()
 
+  const method = (init?.method ?? "GET").toUpperCase()
   let response: Response
   try {
     response = await send(path, init, tokenUsed)
@@ -154,7 +190,7 @@ export const customFetch = async <T>(
       await endExpiredSession()
     }
     throw new ApiError({
-      data: await parseResponseData(response),
+      data: await parseResponseData(response, path, method),
       headers: response.headers,
       status: response.status,
       statusText: "Your session ended. Sign in again.",
@@ -163,7 +199,7 @@ export const customFetch = async <T>(
 
   await captureSessionToken(response)
 
-  const data = await parseResponseData(response)
+  const data = await parseResponseData(response, path, method)
 
   if (!response.ok) {
     void reportFor(

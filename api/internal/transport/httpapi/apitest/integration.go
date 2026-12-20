@@ -40,6 +40,7 @@ type Server struct {
 	oauth           *oauthrepo.RepositoryImpl
 	accessTokenTTL  time.Duration
 	refreshTokenTTL time.Duration
+	uploadDir       string
 }
 
 // Pool exposes the migrated database so a test can assert on rows no endpoint
@@ -68,6 +69,11 @@ func (s *Server) RedisTTL(key string) time.Duration {
 // URL is the server's base address.
 func (s *Server) URL() string {
 	return s.url
+}
+
+// UploadDir is the temporary upload directory the server stores files in.
+func (s *Server) UploadDir() string {
+	return s.uploadDir
 }
 
 type ServerOptions struct {
@@ -253,6 +259,7 @@ func NewServer(t *testing.T, opts ...ServerOption) *Server {
 		oauth:           oauthRepository,
 		accessTokenTTL:  cfg.OAuthAccessTokenTTL,
 		refreshTokenTTL: cfg.OAuthRefreshTokenTTL,
+		uploadDir:       cfg.UploadDir,
 	}
 }
 
@@ -385,4 +392,13 @@ func (c *Client) ServerURL() string {
 func (s *Server) RequestRaw(t *testing.T, client *http.Client, method, path string, body io.Reader, opts ...RequestOption) *http.Response {
 	t.Helper()
 	return requestRaw(t, client, method, s.url+path, body, opts...)
+}
+
+func (c *Client) RequestRaw(t *testing.T, method, path string, body io.Reader, opts ...RequestOption) *http.Response {
+	t.Helper()
+	requestOptions := opts
+	if c.SessionToken != "" {
+		requestOptions = append([]RequestOption{WithHeader("Authorization", "Bearer "+c.SessionToken)}, opts...)
+	}
+	return requestRaw(t, c.client, method, c.server.url+path, body, requestOptions...)
 }

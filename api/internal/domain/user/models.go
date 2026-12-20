@@ -23,6 +23,13 @@ func NewPlaceholder(id uuid.UUID, name string, createdBy uuid.UUID, now time.Tim
 	}
 }
 
+// AvatarUpdate replaces one person's avatar URL and returns the URL it replaced.
+type AvatarUpdate struct {
+	UserID    uuid.UUID
+	AvatarURL string
+	UpdatedAt time.Time
+}
+
 type User struct {
 	ID uuid.UUID
 	// HasIdentity reports whether a sign-in identity points at this person.

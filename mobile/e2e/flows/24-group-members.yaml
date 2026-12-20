@@ -114,7 +114,7 @@ tags: [groups]
 - runFlow:
     file: ../subflows/open-tab.yaml
     env:
-      TAB: "Settings"
+      TAB: "Account"
       MARKER: "(Dev User|Dev User, .*|Settings)"
 - runFlow:
     file: ../subflows/down.yaml

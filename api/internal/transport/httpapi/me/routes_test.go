@@ -25,7 +25,7 @@ func newMeHandler(t *testing.T, authService sharedapi.AuthService, accountServic
 	t.Helper()
 
 	return apitest.NewHumaHandler(func(api huma.API) {
-		meapi.RegisterRoutes(api, authService, accountService)
+		meapi.RegisterRoutes(api, authService, accountService, nil)
 	})
 }
 

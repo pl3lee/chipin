@@ -2,7 +2,7 @@ import { usePathname } from "expo-router"
 import type { ComponentRef, ReactNode, RefObject } from "react"
 import { useState } from "react"
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from "react-native"
-import { ScrollView, View } from "react-native"
+import { Platform, ScrollView, View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { useKeyboardHeight } from "@/components/keyboard"
@@ -78,9 +78,14 @@ export function Screen({
     setFloatingFooterHeight(event.nativeEvent.layout.height)
   }
 
+  const onTabRoute = isTabRoute(pathname)
+  const iosTabRoute = Platform.OS === "ios" && onTabRoute
+
   // The scroll needs the keyboard and footer heights as bottom padding so a
-  // focused field near the end can travel up above both of them. Tab screens
-  // also clear the bar that floats over their last row.
+  // focused field near the end can travel up above both of them. Every iOS
+  // native tab wrapper provides insets.bottom for its tab bar because automatic
+  // content inset adjustment is disabled on the triggers; Android's JS tab bar
+  // also floats over the last row and adds its own height.
   const bottomPadding =
     40 +
     insets.bottom +
@@ -89,7 +94,7 @@ export function Screen({
     (floatingFooter
       ? floatingFooterHeight + FLOATING_FOOTER_GAP + spacing.lg
       : 0) +
-    (isTabRoute(pathname) ? TAB_BAR_HEIGHT : 0)
+    (onTabRoute && Platform.OS !== "ios" ? TAB_BAR_HEIGHT : 0)
 
   return (
     <SafeAreaView
@@ -147,7 +152,9 @@ export function Screen({
             onLayout={measureFloatingFooter}
             pointerEvents="box-none"
             style={{
-              bottom: FLOATING_FOOTER_GAP,
+              bottom: iosTabRoute
+                ? FLOATING_FOOTER_GAP + insets.bottom
+                : FLOATING_FOOTER_GAP,
               position: "absolute",
               right: 0,
               left: 0,

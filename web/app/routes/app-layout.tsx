@@ -170,7 +170,12 @@ function AccountMenu({
           )
         }
       >
-        <PersonAvatar id={me.id} name={me.name} size={compact ? "sm" : "md"} />
+        <PersonAvatar
+          avatarUrl={me.avatarUrl}
+          id={me.id}
+          name={me.name}
+          size={compact ? "sm" : "md"}
+        />
         {compact ? null : (
           <>
             <span className="min-w-0 flex-1">
