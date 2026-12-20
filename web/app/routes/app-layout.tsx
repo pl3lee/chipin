@@ -61,6 +61,7 @@ import {
   SettleUpProvider,
   useSettleUp,
 } from "~/features/settle-up/settle-up-context"
+import { DraftNavigationProvider } from "~/features/shell/draft-navigation"
 import { loadShellSnapshot } from "~/features/shell/loader.server"
 import {
   type ShellData,
@@ -532,12 +533,14 @@ export function AppShell({
   shell: ShellData
 }) {
   return (
-    <ExpenseEditorProvider>
-      <SettleUpProvider>
-        <ShellFrame shell={shell}>{children}</ShellFrame>
-        <ExpenseDetailSheetHost />
-      </SettleUpProvider>
-    </ExpenseEditorProvider>
+    <DraftNavigationProvider>
+      <ExpenseEditorProvider>
+        <SettleUpProvider>
+          <ShellFrame shell={shell}>{children}</ShellFrame>
+          <ExpenseDetailSheetHost />
+        </SettleUpProvider>
+      </ExpenseEditorProvider>
+    </DraftNavigationProvider>
   )
 }
 

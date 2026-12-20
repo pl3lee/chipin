@@ -1,28 +1,12 @@
 import { validateAvatarFile } from "@chipin/core/avatar"
-import {
-  DISCARD_PROFILE_CONFIRM,
-  DISCARD_PROFILE_DESCRIPTION,
-  DISCARD_PROFILE_KEEP_EDITING,
-  DISCARD_PROFILE_TITLE,
-} from "@chipin/core/profile-discard"
 import type { Telemetry } from "@chipin/core/telemetry"
 import { useQueryClient } from "@tanstack/react-query"
 import { TriangleAlert } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { useBlocker, useRevalidator } from "react-router"
+import { useRevalidator } from "react-router"
 import { toast } from "sonner"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Alert, AlertDescription } from "~/components/ui/alert"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
 import { Field, FieldError, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
@@ -34,6 +18,7 @@ import {
 } from "~/features/settings/profile-photo"
 import { ReplayConsentSection } from "~/features/settings/replay-consent-section"
 import { SettingsSection } from "~/features/settings/settings-section"
+import { useDraftNavigationGuard } from "~/features/shell/draft-navigation"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   type CurrentPerson,
@@ -75,7 +60,6 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
   const [isPhotoRefreshing, setIsPhotoRefreshing] = useState(false)
   const isPhotoSaving = photoStatus?.kind === "saving"
   const photoRefreshError = photoStatus?.kind === "refresh-error"
-  const [discardOpen, setDiscardOpen] = useState(false)
 
   useEffect(() => {
     setName(me.name)
@@ -84,23 +68,26 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
 
   const isDirty = name.trim() !== me.name || currency !== me.default_currency
 
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
-    if (!isDirty) {
-      return false
+  useDraftNavigationGuard(
+    "profile",
+    ({ currentLocation, nextLocation }) => {
+      if (!isDirty) {
+        return false
+      }
+      if (currentLocation.pathname !== nextLocation.pathname) {
+        return "discard"
+      }
+      const currentTab = new URLSearchParams(currentLocation.search).get("tab")
+      const nextTab = new URLSearchParams(nextLocation.search).get("tab")
+      return currentTab !== nextTab ? "discard" : false
+    },
+    () => {
+      setName(me.name)
+      setCurrency(me.default_currency)
+      setNameError(null)
+      setFormError(null)
     }
-    if (currentLocation.pathname !== nextLocation.pathname) {
-      return true
-    }
-    const currentTab = new URLSearchParams(currentLocation.search).get("tab")
-    const nextTab = new URLSearchParams(nextLocation.search).get("tab")
-    return currentTab !== nextTab
-  })
-
-  useEffect(() => {
-    if (blocker.state === "blocked") {
-      setDiscardOpen(true)
-    }
-  }, [blocker, blocker.state])
+  )
 
   useEffect(() => {
     if (!isDirty) {
@@ -340,40 +327,6 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
         </form>
       </SettingsSection>
       <ReplayConsentSection meId={me.id} telemetry={telemetry} />
-      <AlertDialog
-        onOpenChange={(next) => {
-          setDiscardOpen(next)
-          if (!next && blocker.state === "blocked") {
-            blocker.reset()
-          }
-        }}
-        open={discardOpen}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{DISCARD_PROFILE_TITLE}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {DISCARD_PROFILE_DESCRIPTION}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>
-              {DISCARD_PROFILE_KEEP_EDITING}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
-              onClick={() => {
-                setDiscardOpen(false)
-                if (blocker.state === "blocked") {
-                  blocker.proceed()
-                }
-              }}
-            >
-              {DISCARD_PROFILE_CONFIRM}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   )
 }

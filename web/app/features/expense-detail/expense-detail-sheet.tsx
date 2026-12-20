@@ -55,6 +55,7 @@ import { useOptionalExpenseEditor } from "~/features/expense-editor/editor-conte
 import { isClaimChecklist } from "~/features/expenses/item-claims"
 import { BlockPersonDialog } from "~/features/people/block-person-dialog"
 import { ReportDialog } from "~/features/people/report-dialog"
+import { StopRecurringDialog } from "~/features/settings/stop-recurring-dialog"
 import { useOptionalSettleUp } from "~/features/settle-up/settle-up-context"
 import { errorMessage } from "~/features/shell/error-message"
 import {
@@ -62,7 +63,6 @@ import {
   type getV1ActivityResponse,
   useDeleteV1ExpensesByExpenseId,
   useDeleteV1ExpensesByExpenseIdCommentsByCommentId,
-  useDeleteV1RecurringByScheduleId,
   useGetV1ExpensesByExpenseId,
   useGetV1ExpensesByExpenseIdComments,
   useGetV1ExpensesByExpenseIdHistory,
@@ -367,7 +367,6 @@ function ExpenseDetail({
   const recurringQuery = useGetV1Recurring()
   const addComment = usePostV1ExpensesByExpenseIdComments()
   const deleteComment = useDeleteV1ExpensesByExpenseIdCommentsByCommentId()
-  const stopRecurring = useDeleteV1RecurringByScheduleId()
   const deleteExpense = useDeleteV1ExpensesByExpenseId({
     mutation: { mutationKey: deleteExpenseMutationKey(expense.id) },
   })
@@ -825,33 +824,38 @@ function ExpenseDetail({
             <div className="min-w-0 flex-1">
               <p>
                 Repeats {repeatLabel[expense.repeat] ?? expense.repeat}
-                {schedule ? `, next on ${formatDate(schedule.next_date)}` : ""}
+                {schedule?.next_date
+                  ? `, next on ${formatDate(schedule.next_date)}`
+                  : ""}
               </p>
               <p className="text-muted-foreground text-xs">
                 Editing this expense updates the schedule.
               </p>
             </div>
             {expense.recurring_schedule_id ? (
-              <Button
-                disabled={stopRecurring.isPending}
-                onClick={() =>
-                  stopRecurring.mutate(
-                    { scheduleId: expense.recurring_schedule_id ?? "" },
-                    {
-                      onError: (error) => toast.error(errorMessage(error)),
-                      onSuccess: async () => {
-                        await queryClient.invalidateQueries()
-                        toast.success("Recurrence stopped")
-                      },
-                    }
-                  )
+              <StopRecurringDialog
+                active={isStillOpen()}
+                key={expense.recurring_schedule_id}
+                schedule={{
+                  amountMinor:
+                    schedule?.template.total_minor ?? expense.total_minor,
+                  currency: schedule?.template.currency ?? expense.currency,
+                  description:
+                    schedule?.template.description ?? expense.description,
+                  id: expense.recurring_schedule_id,
+                  nextDate: schedule?.next_date,
+                }}
+                trigger={
+                  <Button
+                    className="min-h-11"
+                    size="xs"
+                    type="button"
+                    variant="outline"
+                  >
+                    Stop
+                  </Button>
                 }
-                className="min-h-11 sm:h-7"
-                size="xs"
-                variant="outline"
-              >
-                Stop
-              </Button>
+              />
             ) : null}
           </section>
         ) : null}

@@ -44,28 +44,24 @@ test.describe("search", () => {
     ).toBeFocused()
   })
 
-  test("clears filters from the empty state and keeps the search text", async ({
+  test("clears the conversion filter from the empty state and keeps the search text", async ({
     page,
   }) => {
-    await openApp(page, "/app/expenses")
-    await page
-      .getByRole("textbox", { name: "Search expenses" })
-      .fill("no such thing")
-    await page.getByRole("button", { name: /Filters/ }).click()
-    await page
-      .getByRole("combobox", { name: "Group", exact: true })
-      .selectOption({ label: "Maple Street" })
-    await page.keyboard.press("Escape")
-    await expect(page.getByText("No matching expenses")).toBeVisible()
-    const emptyState = page
-      .getByRole("status")
-      .filter({ hasText: "No matching expenses" })
-    await emptyState.getByRole("button", { name: "Clear filters" }).click()
-    await expect(page.getByText("No matching expenses")).toBeVisible()
+    await openApp(page, "/app/expenses?kind=conversion&q=no-such-conversion")
+    const emptyState = page.getByRole("status")
+    const conversionEmpty = emptyState.filter({
+      hasText: "No matching conversions",
+    })
+    await expect(conversionEmpty).toBeVisible()
+    await conversionEmpty.getByRole("button", { name: "Clear filters" }).click()
+
+    await expect(page).toHaveURL(/\/app\/expenses\?q=no-such-conversion$/)
+    const searchEmpty = emptyState.filter({ hasText: "No matching expenses" })
+    await expect(searchEmpty).toBeVisible()
     await expect(
       page.getByRole("button", { name: "Clear filters" })
     ).toHaveCount(0)
-    await page.getByRole("button", { name: "Clear search" }).click()
+    await searchEmpty.getByRole("button", { name: "Clear search" }).click()
     await expect(page.getByRole("link", { name: /Rent/ })).toBeVisible()
   })
 
@@ -108,17 +104,6 @@ test.describe("search", () => {
     await expect(
       page.getByRole("menuitem", { name: "Export CSV" })
     ).toHaveAttribute("href", "/v1/export/expenses.csv")
-  })
-
-  test("names conversions in an empty search", async ({ page }) => {
-    await openApp(page, "/app/expenses?kind=conversion&q=no-such-conversion")
-    const empty = page
-      .getByRole("status")
-      .filter({ hasText: "No matching conversions" })
-    await expect(empty).toBeVisible()
-    await empty.getByRole("button", { name: "Clear filters" }).click()
-    await expect(page).toHaveURL(/q=no-such-conversion$/)
-    await expect(page.getByText("No matching expenses")).toBeVisible()
   })
 
   test("@mobile opens the editor from the search toolbar", async ({ page }) => {

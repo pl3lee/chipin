@@ -44,7 +44,7 @@ import {
   useRef,
   useState,
 } from "react"
-import { useBlocker, useLocation, useNavigate } from "react-router"
+import { useLocation, useNavigate } from "react-router"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import {
@@ -70,6 +70,11 @@ import { Input } from "~/components/ui/input"
 import { nativeControlClassName } from "~/components/ui/native-field"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
+import {
+  DISCARD_PAYMENT_DESCRIPTION,
+  DISCARD_PAYMENT_TITLE,
+  useDraftNavigationGuard,
+} from "~/features/shell/draft-navigation"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useGetV1Friends,
@@ -182,13 +187,11 @@ function PaymentDraftGuard({
   pending: (() => void) | null
   saving: boolean
 }) {
-  const blocker = useBlocker(true)
-
-  useEffect(() => {
-    if (saving && blocker.state === "blocked") {
-      blocker.reset()
-    }
-  }, [blocker, saving])
+  useDraftNavigationGuard(
+    "payment",
+    () => (saving ? "locked" : "discard"),
+    onClose
+  )
 
   useEffect(() => {
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -203,18 +206,15 @@ function PaymentDraftGuard({
       onOpenChange={(next) => {
         if (!next) {
           onDismiss()
-          if (blocker.state === "blocked") {
-            blocker.reset()
-          }
         }
       }}
-      open={!saving && (pending !== null || blocker.state === "blocked")}
+      open={!saving && pending !== null}
     >
-      <AlertDialogContent>
+      <AlertDialogContent onKeyDown={stopHotkeyPropagation}>
         <AlertDialogHeader>
-          <AlertDialogTitle>Discard this payment?</AlertDialogTitle>
+          <AlertDialogTitle>{DISCARD_PAYMENT_TITLE}</AlertDialogTitle>
           <AlertDialogDescription>
-            The amount and note you entered will not be saved.
+            {DISCARD_PAYMENT_DESCRIPTION}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -223,12 +223,7 @@ function PaymentDraftGuard({
             className="bg-destructive text-white hover:bg-destructive/90"
             onClick={() => {
               onDismiss()
-              if (blocker.state === "blocked") {
-                blocker.proceed()
-                onClose()
-              } else {
-                pending?.()
-              }
+              pending?.()
             }}
           >
             Discard
@@ -344,6 +339,11 @@ export function SettleUpDialog({
         simplified: contextGroup.simplify_debts === true,
       }
     : null
+  const groupName =
+    contextGroup?.name ??
+    (editing && paymentGroupId !== null && editing.group_id === paymentGroupId
+      ? editing.group_name || undefined
+      : undefined)
   const participantsQuery = paymentGroupId === null ? friendsQuery : groupsQuery
   const manualPeople = useMemo(
     () =>
@@ -695,9 +695,9 @@ export function SettleUpDialog({
             ref={headerRef}
           >
             <DialogTitle>{editing ? "Edit payment" : "Settle up"}</DialogTitle>
-            {contextGroup ? (
+            {groupName ? (
               <DialogDescription className="truncate">
-                {contextGroup.name}
+                {groupName}
               </DialogDescription>
             ) : null}
           </DialogHeader>
@@ -1111,7 +1111,7 @@ export function SettleUpDialog({
                 id="settle-up-confirmation"
               >
                 <p>
-                  {group?.name ??
+                  {groupName ??
                     (paymentGroupId === null ? "Direct payment" : "Group")}
                   {" · "}
                   From {payerName} to {recipientName}

@@ -830,7 +830,7 @@ function DangerZoneCard({
             <p className="text-muted-foreground text-xs">{deleteState.hint}</p>
             {!balancesSettled ? (
               <Link
-                className="mt-1 inline-block text-sm underline underline-offset-4"
+                className="mt-1 inline-flex min-h-11 min-w-11 items-center text-sm underline underline-offset-4"
                 to={`/app/groups/${group.id}/balances`}
               >
                 View balances
