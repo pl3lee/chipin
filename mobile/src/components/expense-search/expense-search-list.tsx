@@ -1,5 +1,5 @@
 import {
-  expenseSearchClearFiltersLabel,
+  type ExpenseKind,
   expenseSearchClearSearchLabel,
   expenseSearchEmptyDescription,
   expenseSearchEmptyTitle,
@@ -45,10 +45,10 @@ export type NextPageState = {
 
 export function ExpenseSearchList({
   expenses,
+  kind,
   meId,
   nextPage,
   onAddExpense,
-  onClearFilters,
   onClearSearch,
   onEndReached,
   refresh,
@@ -56,10 +56,10 @@ export function ExpenseSearchList({
   state,
 }: {
   expenses: readonly Expense[]
+  kind: ExpenseKind
   meId: string
   nextPage: NextPageState
   onAddExpense: () => void
-  onClearFilters?: () => void
   onClearSearch?: () => void
   onEndReached: () => void
   refresh: PullToRefresh
@@ -103,32 +103,20 @@ export function ExpenseSearchList({
       return (
         <EmptyState
           actions={
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                justifyContent: "center",
-                gap: 8,
-              }}
-            >
-              {onClearSearch ? (
-                <Button
-                  label={expenseSearchClearSearchLabel}
-                  onPress={onClearSearch}
-                  variant="secondary"
-                />
-              ) : null}
-              {onClearFilters ? (
-                <Button
-                  label={expenseSearchClearFiltersLabel}
-                  onPress={onClearFilters}
-                  variant="secondary"
-                />
-              ) : null}
-            </View>
+            onClearSearch ? (
+              <Button
+                label={expenseSearchClearSearchLabel}
+                onPress={onClearSearch}
+                variant="secondary"
+              />
+            ) : null
           }
           body={expenseSearchEmptyDescription}
-          title={expenseSearchEmptyTitle}
+          title={
+            kind === "conversion"
+              ? "No matching conversions."
+              : expenseSearchEmptyTitle
+          }
         />
       )
     }

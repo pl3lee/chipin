@@ -9,7 +9,6 @@ import {
 } from "react"
 import type { LayoutChangeEvent } from "react-native"
 import {
-  AccessibilityInfo,
   Animated,
   Easing,
   Modal,
@@ -20,6 +19,7 @@ import {
 } from "react-native"
 
 import { createSheetPresses } from "@/lib/sheet-presses"
+import { useReducedMotion } from "@/lib/use-reduced-motion"
 import { noteModalClosed, noteModalOpened } from "@/telemetry/replay"
 import { useTheme } from "@/theme/use-theme"
 
@@ -80,8 +80,8 @@ export function BottomSheetModal({
   const [mounted, setMounted] = useState(visible)
   const [panelHeight, setPanelHeight] = useState<number | null>(null)
   const [modalHeight, setModalHeight] = useState(0)
-  const [reduceMotion, setReduceMotion] = useState(false)
-  const progress = useRef(new Animated.Value(visible ? 1 : 0)).current
+  const reduceMotion = useReducedMotion(visible)
+  const progress = useRef(new Animated.Value(0)).current
 
   const runInSheet = useCallback(
     (action: () => void) => presses.press(action, onClose),
@@ -97,23 +97,6 @@ export function BottomSheetModal({
       onDismissedRef.current?.()
     }
   }, [presses])
-
-  useEffect(() => {
-    let listening = true
-    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      if (listening) {
-        setReduceMotion(enabled)
-      }
-    })
-    const subscription = AccessibilityInfo.addEventListener(
-      "reduceMotionChanged",
-      setReduceMotion
-    )
-    return () => {
-      listening = false
-      subscription.remove()
-    }
-  }, [])
 
   useEffect(() => {
     if (!visible) {

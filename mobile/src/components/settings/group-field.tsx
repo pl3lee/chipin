@@ -12,6 +12,7 @@ export const ALL_GROUPS = ""
 
 export function GroupField({
   allLabel,
+  disabled = false,
   groups,
   label,
   onChange,
@@ -20,6 +21,7 @@ export function GroupField({
   value,
 }: {
   allLabel?: string
+  disabled?: boolean
   groups: readonly GroupBody[]
   label: string
   onChange: (groupId: string) => void
@@ -57,6 +59,8 @@ export function GroupField({
       <Pressable
         accessibilityLabel={`${label}: ${shown}`}
         accessibilityRole="button"
+        accessibilityState={{ disabled }}
+        disabled={disabled}
         onPress={() => setOpen(true)}
         style={({ pressed }) => ({
           alignItems: "center",
@@ -67,7 +71,7 @@ export function GroupField({
           flexDirection: "row",
           gap: 10,
           minHeight: 50,
-          opacity: pressed ? 0.65 : 1,
+          opacity: pressed || disabled ? 0.65 : 1,
           paddingHorizontal: 14,
         })}
       >

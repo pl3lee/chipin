@@ -1,6 +1,7 @@
 import {
   balancesAlreadyInCurrency,
   type ConversionLegScope,
+  canConvertBalances,
   conversionAlreadyInCurrencyNotice,
   conversionHeading,
   conversionPreviewNote,
@@ -10,12 +11,22 @@ import {
 } from "@chipin/core/conversion"
 import { todayISO } from "@chipin/core/date"
 import { isRetryableError } from "@chipin/core/errors"
-import type { ConvertBody, MoneyBody } from "@chipin/core/generated/model"
+import type {
+  ConversionResponseBody,
+  ConvertBody,
+  MoneyBody,
+} from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
-import { type QueryClient, useQueryClient } from "@tanstack/react-query"
-import { useLocalSearchParams, useRouter } from "expo-router"
-import { useState } from "react"
+import {
+  onlineManager,
+  type QueryClient,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router"
+import { useLayoutEffect, useRef, useState } from "react"
 import { View } from "react-native"
+import { ApiError } from "@/api/api-error"
 import { Button } from "@/components/button"
 import {
   ConversionLegs,
@@ -34,17 +45,31 @@ import { AppText } from "@/components/text"
 import { useToast } from "@/components/toast"
 import {
   getGetV1ConversionsPreviewQueryKey,
+  getGetV1MeQueryKey,
+  postV1Conversions,
   useDeleteV1ConversionsByConversionId,
   useGetV1ConversionsPreview,
   useGetV1FriendsByPersonIdBalance,
   useGetV1GroupsByGroupId,
   useGetV1GroupsByGroupIdBalances,
   useGetV1Me,
-  usePostV1Conversions,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
+import {
+  conversionWriteOutcome,
+  refreshConversionPreview,
+} from "@/lib/conversion"
+import {
+  beginConversionRecovery,
+  type ConversionRecoveryScope,
+  clearConversionRecovery,
+  readConversionRecovery,
+  withConversionRecovery,
+} from "@/lib/conversion-recovery"
 import { describeError } from "@/lib/errors"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
+import { getSession } from "@/session/store"
+import { useSession } from "@/session/use-session"
 
 const forgetConsumedPreview = (
   queryClient: QueryClient,
@@ -53,6 +78,36 @@ const forgetConsumedPreview = (
   queryClient.removeQueries({ queryKey: [previewPrefix] })
   void queryClient.invalidateQueries()
 }
+
+const missingRateGuidance =
+  "Choose another currency or go back to keep the current balances."
+
+const missingRate = (error: unknown) =>
+  error instanceof ApiError &&
+  typeof error.data === "object" &&
+  error.data !== null &&
+  "key" in error.data &&
+  error.data.key === "invalid_currency"
+
+type ConversionRecovery = {
+  currency: string
+  kind: "pending" | "offline" | "unsaved" | "unknown" | "storage"
+  message: string
+}
+
+const unknownRecovery = (currency: string): ConversionRecovery => ({
+  currency,
+  kind: "unknown",
+  message:
+    "ChipIn couldn't confirm whether the conversion was saved. Check the ledger before trying again.",
+})
+
+const offlineRecovery = (currency: string): ConversionRecovery => ({
+  currency,
+  kind: "offline",
+  message:
+    "You're offline. The conversion wasn't saved. Reconnect and refresh the preview to confirm again.",
+})
 
 function ConversionPreviewSkeleton() {
   return (
@@ -66,7 +121,9 @@ function ConversionPreviewSkeleton() {
 
 export default function ConvertScreen() {
   const router = useRouter()
+  const navigation = useNavigation()
   const queryClient = useQueryClient()
+  const session = useSession()
   const params = useLocalSearchParams<{ groupId?: string; personId?: string }>()
   const groupId = typeof params.groupId === "string" ? params.groupId : ""
   const personId = typeof params.personId === "string" ? params.personId : ""
@@ -76,27 +133,103 @@ export default function ConvertScreen() {
   const groupQuery = useGetV1GroupsByGroupId(groupId, {
     query: { enabled: groupId !== "", subscribed },
   })
+  const me = successData(meQuery.data?.data)
+  const group = successData(groupQuery.data?.data)
+  const recoveryScope: ConversionRecoveryScope | null =
+    session.origin &&
+    session.token &&
+    me &&
+    (groupId !== "") !== (personId !== "")
+      ? [
+          "conversion-recovery",
+          new URL(session.origin).origin,
+          me.id,
+          groupId ? "group" : "direct",
+          groupId || personId,
+        ]
+      : null
+  const recoveryKey = recoveryScope ?? ["conversion-recovery", "unavailable"]
+  const scopeId = recoveryScope ? JSON.stringify(recoveryScope) : null
+  const activeScope = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    activeScope.current = scopeId
+    return () => {
+      activeScope.current = null
+    }
+  }, [scopeId])
+
+  const isCurrentAccount = () =>
+    getSession().origin === session.origin &&
+    successData(queryClient.getQueryData(getGetV1MeQueryKey())?.data)?.id ===
+      me?.id
+  const isCurrentScope = () =>
+    activeScope.current === scopeId &&
+    isCurrentAccount() &&
+    navigation.isFocused()
+  const isCurrentRequest = () =>
+    isCurrentScope() && getSession().token === session.token
+
+  const recoveryQuery = useQuery({
+    enabled: recoveryScope !== null,
+    queryKey: recoveryKey,
+    queryFn: async () => {
+      if (!recoveryScope) {
+        return null
+      }
+      const target = await readConversionRecovery(recoveryScope)
+      return target === null ? null : unknownRecovery(target)
+    },
+    retry: false,
+    staleTime: "static",
+  })
+  const recovery = recoveryQuery.data
+  const recoveryReady =
+    recoveryScope !== null &&
+    recoveryQuery.isSuccess &&
+    !recoveryQuery.isFetching
+  const setRecovery = (value: ConversionRecovery | null) =>
+    queryClient.setQueryData(recoveryKey, value)
+  const balanceOptions = {
+    subscribed,
+    ...(recovery ? { retry: false } : {}),
+  } as const
   const friendBalanceQuery = useGetV1FriendsByPersonIdBalance(personId, {
-    query: { enabled: personId !== "", subscribed },
+    query: {
+      ...balanceOptions,
+      enabled: recoveryReady && personId !== "" && !recovery,
+    },
   })
   const groupBalancesQuery = useGetV1GroupsByGroupIdBalances(
     groupId,
     undefined,
-    { query: { enabled: groupId !== "", subscribed } }
+    {
+      query: {
+        ...balanceOptions,
+        enabled: recoveryReady && groupId !== "" && !recovery,
+      },
+    }
   )
-  const create = usePostV1Conversions()
+  const balanceQuery = personId !== "" ? friendBalanceQuery : groupBalancesQuery
   const remove = useDeleteV1ConversionsByConversionId()
 
-  const [chosen, setChosen] = useState<string | null>(null)
-  const [failure, setFailure] = useState<string | null>(null)
-
-  const me = successData(meQuery.data?.data)
-  const group = successData(groupQuery.data?.data)
+  const [choice, setChoice] = useState<{
+    scopeId: string | null
+    currency: string
+  }>()
+  const [refresh, setRefresh] = useState<{
+    scopeId: string | null
+    pending: boolean
+    error?: string
+  }>()
+  const refreshing = refresh?.scopeId === scopeId && refresh.pending
+  const refreshError = refresh?.scopeId === scopeId ? refresh.error : undefined
   const target =
     groupId !== ""
       ? (group?.default_currency ?? "")
       : (me?.default_currency ?? "")
-  const currency = chosen ?? target
+  const currency =
+    recovery?.currency ??
+    (choice?.scopeId === scopeId ? choice.currency : target)
 
   const friendBalance = successData(friendBalanceQuery.data?.data)
   const groupBalances = successData(groupBalancesQuery.data?.data)
@@ -105,27 +238,29 @@ export default function ConvertScreen() {
       ? (friendBalance?.direct ?? [])
       : debtBalances(groupBalances?.debts)
   const balancesLoaded =
-    personId !== ""
-      ? friendBalanceQuery.data !== undefined || friendBalanceQuery.isError
-      : groupId !== ""
-        ? groupBalancesQuery.data !== undefined || groupBalancesQuery.isError
-        : false
+    balanceQuery.isSuccess && (friendBalance ?? groupBalances) !== null
+  const settled = balancesLoaded && !canConvertBalances(scopeBalances)
   const alreadyInCurrency =
     balancesLoaded && balancesAlreadyInCurrency(scopeBalances, currency)
-
-  const previewQuery = useGetV1ConversionsPreview(
-    {
-      currency,
-      group_id: groupId === "" ? undefined : groupId,
-      person_id: personId === "" ? undefined : personId,
+  const scope = {
+    group_id: groupId === "" ? undefined : groupId,
+    person_id: personId === "" ? undefined : personId,
+  }
+  const previewParams = { ...scope, currency }
+  const previewKey = getGetV1ConversionsPreviewQueryKey(previewParams)
+  const previewQuery = useGetV1ConversionsPreview(previewParams, {
+    query: {
+      enabled:
+        recoveryReady &&
+        currency !== "" &&
+        balancesLoaded &&
+        !settled &&
+        !alreadyInCurrency &&
+        !recovery,
+      subscribed,
+      ...(recovery ? { retry: false } : {}),
     },
-    {
-      query: {
-        enabled: currency !== "" && balancesLoaded && !alreadyInCurrency,
-        subscribed,
-      },
-    }
-  )
+  })
 
   const preview = successData(previewQuery.data?.data)
   const legs = preview?.legs ?? []
@@ -173,64 +308,254 @@ export default function ConvertScreen() {
     }
   }
 
-  const confirm = async () => {
-    setFailure(null)
-    const body: ConvertBody = {
-      currency,
-      date: todayISO(),
-      ...(groupId === "" ? {} : { group_id: groupId }),
-      ...(personId === "" ? {} : { person_id: personId }),
+  const recover = async () => {
+    if (
+      !recoveryScope ||
+      !recovery ||
+      recovery.kind === "pending" ||
+      !recoveryReady ||
+      !isCurrentRequest()
+    ) {
+      return
     }
+    await withConversionRecovery(recoveryScope, async () => {
+      if (queryClient.getQueryData(recoveryKey) !== recovery) {
+        return
+      }
+      if (recovery.kind === "storage") {
+        await recoveryQuery.refetch()
+        return
+      }
+      const assertCurrentRequest = () => {
+        if (!isCurrentRequest()) {
+          throw new Error("The conversion screen changed.")
+        }
+      }
+      setRefresh({ scopeId, pending: true })
+      try {
+        await refreshConversionPreview(
+          currency,
+          async () => {
+            await queryClient.cancelQueries({
+              queryKey: balanceQuery.queryKey,
+              exact: true,
+            })
+            assertCurrentRequest()
+            if (personId !== "") {
+              const result = await friendBalanceQuery.refetch({
+                throwOnError: true,
+              })
+              const fresh = successData(result.data?.data)
+              if (fresh) {
+                return fresh.direct ?? []
+              }
+            } else {
+              const result = await groupBalancesQuery.refetch({
+                throwOnError: true,
+              })
+              const fresh = successData(result.data?.data)
+              if (fresh) {
+                return debtBalances(fresh.debts)
+              }
+            }
+            throw new Error("ChipIn couldn't refresh these balances.")
+          },
+          async () => {
+            await queryClient.cancelQueries({
+              queryKey: previewKey,
+              exact: true,
+            })
+            assertCurrentRequest()
+            const result = await previewQuery.refetch({ throwOnError: true })
+            if (!successData(result.data?.data)) {
+              throw new Error("ChipIn couldn't refresh the conversion preview.")
+            }
+          }
+        )
+        assertCurrentRequest()
+        if (recovery.kind === "unknown") {
+          try {
+            await clearConversionRecovery(recoveryScope)
+          } catch {
+            throw new Error(
+              "ChipIn couldn't clear the saved recovery status. Try again."
+            )
+          }
+        }
+        if (activeScope.current === scopeId) {
+          setChoice({ scopeId, currency })
+          setRefresh(undefined)
+        }
+        setRecovery(null)
+      } catch (caught) {
+        const message = describeError(
+          caught,
+          "ChipIn couldn't refresh the conversion preview."
+        )
+        if (activeScope.current === scopeId) {
+          setRefresh({
+            scopeId,
+            pending: false,
+            error:
+              missingRate(caught) && recovery.kind !== "unknown"
+                ? `${message} ${missingRateGuidance}`
+                : message,
+          })
+        }
+      }
+    })
+  }
 
-    try {
-      const response = await create.mutateAsync({ data: body })
-      const created = successData(response.data)
-      close()
-      const previewPrefix = getGetV1ConversionsPreviewQueryKey({
-        currency,
-        group_id: groupId === "" ? undefined : groupId,
-        person_id: personId === "" ? undefined : personId,
-      })[0]
-      forgetConsumedPreview(queryClient, previewPrefix)
-      toast.show({
-        actions: created
-          ? [
-              {
-                label: "Undo",
-                onPress: () => void undo(created.id),
-              },
-              {
-                label: "View",
-                onPress: () => router.push(`/conversion/${created.id}`),
-              },
-            ]
-          : undefined,
-        message: conversionToastMessage(created?.currency ?? currency),
-      })
-    } catch (caught) {
-      setFailure(describeError(caught))
+  const canConfirm =
+    recoveryReady &&
+    balancesLoaded &&
+    !settled &&
+    !alreadyInCurrency &&
+    preview !== null &&
+    previewQuery.isSuccess &&
+    !previewQuery.isFetching &&
+    !recovery &&
+    !refreshing
+
+  const confirm = async () => {
+    if (!recoveryScope || !canConfirm || !isCurrentRequest()) {
+      return
     }
+    await withConversionRecovery(recoveryScope, async () => {
+      if (
+        queryClient.getQueryData(recoveryKey) !== null ||
+        !isCurrentRequest()
+      ) {
+        return
+      }
+      if (!onlineManager.isOnline()) {
+        setRecovery(offlineRecovery(currency))
+        return
+      }
+
+      setRecovery({ currency, kind: "pending", message: "" })
+      try {
+        const existing = await beginConversionRecovery(recoveryScope, currency)
+        if (existing !== null) {
+          setRecovery(unknownRecovery(existing))
+          return
+        }
+      } catch {
+        setRecovery({
+          currency,
+          kind: "storage",
+          message:
+            "The conversion wasn't sent. ChipIn couldn't save its recovery status. Try again.",
+        })
+        return
+      }
+
+      if (!isCurrentRequest()) {
+        setRecovery(unknownRecovery(currency))
+        return
+      }
+
+      const clearKnownOutcome = async (next: ConversionRecovery | null) => {
+        try {
+          await clearConversionRecovery(recoveryScope)
+          setRecovery(next)
+          return true
+        } catch {
+          setRecovery({
+            ...unknownRecovery(currency),
+            message:
+              "ChipIn couldn't clear the saved recovery status. Check the ledger before trying again.",
+          })
+          return false
+        }
+      }
+      if (!onlineManager.isOnline()) {
+        await clearKnownOutcome(offlineRecovery(currency))
+        return
+      }
+
+      const body: ConvertBody = { ...scope, currency, date: todayISO() }
+      let created: ConversionResponseBody | null
+      try {
+        const response = await postV1Conversions(body)
+        created = successData(response.data)
+        if (!created?.id) {
+          throw new Error("ChipIn couldn't confirm the conversion.")
+        }
+      } catch (caught) {
+        if (conversionWriteOutcome(caught) === "unknown") {
+          setRecovery(unknownRecovery(currency))
+        } else {
+          await clearKnownOutcome({
+            currency,
+            kind: "unsaved",
+            message: `${describeError(caught)} The conversion wasn't saved. Refresh the preview to confirm again.`,
+          })
+        }
+        return
+      }
+
+      const cleared = await clearKnownOutcome(null)
+      if (isCurrentAccount()) {
+        forgetConsumedPreview(queryClient, previewKey[0])
+      }
+      if (!isCurrentScope()) {
+        return
+      }
+      if (cleared) {
+        close()
+      }
+      toast.show({
+        actions: [
+          { label: "Undo", onPress: () => void undo(created.id) },
+          {
+            label: "View conversion",
+            onPress: () => router.push(`/conversion/${created.id}`),
+          },
+        ],
+        message: conversionToastMessage(created.currency, legScope),
+        persistent: true,
+      })
+    })
   }
 
   return (
     <Screen
       footer={
         <FormFooter>
-          {failure ? <Notice message={failure} tone="error" /> : null}
-          <Button
-            disabled={
-              alreadyInCurrency ||
-              !balancesLoaded ||
-              preview === null ||
-              !previewQuery.isSuccess ||
-              previewQuery.isFetching
-            }
-            label={
-              currency === "" ? "Convert balances" : `Convert to ${currency}`
-            }
-            loading={create.isPending}
-            onPress={() => void confirm()}
-          />
+          {recoveryQuery.isError ? (
+            <Button
+              label="Retry recovery check"
+              loading={recoveryQuery.isFetching}
+              onPress={() => void recoveryQuery.refetch()}
+            />
+          ) : recovery && recovery.kind !== "pending" ? (
+            <>
+              <Button
+                label={
+                  recovery.kind === "unknown"
+                    ? "I checked the ledger"
+                    : recovery.kind === "storage"
+                      ? "Retry recovery check"
+                      : "Refresh preview"
+                }
+                loading={refreshing || recoveryQuery.isFetching}
+                onPress={() => void recover()}
+              />
+              {recovery.kind === "unknown" ? (
+                <Button label="Close" onPress={close} variant="ghost" />
+              ) : null}
+            </>
+          ) : (
+            <Button
+              disabled={!canConfirm}
+              label={
+                currency === "" ? "Convert balances" : `Convert to ${currency}`
+              }
+              loading={recovery?.kind === "pending"}
+              onPress={() => void confirm()}
+            />
+          )}
         </FormFooter>
       }
     >
@@ -250,44 +575,96 @@ export default function ConvertScreen() {
         </>
       ) : (
         <CurrencyPicker
-          disabled={create.isPending}
+          disabled={
+            !recoveryReady ||
+            recovery?.kind === "storage" ||
+            recovery?.kind === "unknown" ||
+            recovery?.kind === "pending" ||
+            refreshing
+          }
           label="Convert to"
           onChange={(code) => {
-            setChosen(code)
-            setFailure(null)
+            if (!isCurrentRequest()) {
+              return
+            }
+            setChoice({ scopeId, currency: code })
+            setRefresh(undefined)
+            if (recovery) {
+              setRecovery({ ...recovery, currency: code })
+            }
           }}
           value={currency}
         />
       )}
 
-      {alreadyInCurrency ? (
+      {recoveryQuery.isError ? (
+        <Notice
+          message="ChipIn couldn't check for a pending conversion. Try again before converting."
+          tone="error"
+        />
+      ) : null}
+      {recovery?.message ? (
+        <Notice message={recovery.message} tone="error" />
+      ) : null}
+      {refreshError && recovery ? (
+        <Notice message={refreshError} tone="error" />
+      ) : null}
+
+      {!recovery && balanceQuery.error ? (
+        <Notice
+          message={describeError(balanceQuery.error)}
+          onRetry={() => void balanceQuery.refetch()}
+          tone="error"
+        />
+      ) : null}
+      {!recovery && settled ? (
+        <Notice
+          message="There are no outstanding balances to convert."
+          tone="info"
+        />
+      ) : null}
+      {!recovery && alreadyInCurrency ? (
         <Notice
           message={conversionAlreadyInCurrencyNotice(currency)}
           tone="info"
         />
       ) : null}
 
-      {previewQuery.isLoading && !loading && !alreadyInCurrency ? (
+      {!recovery && previewQuery.isLoading && !loading ? (
         <ConversionPreviewSkeleton />
       ) : null}
 
-      {previewQuery.error && !alreadyInCurrency ? (
-        <Notice
-          message={describeError(previewQuery.error)}
-          onRetry={
-            isRetryableError(previewQuery.error)
-              ? () => void previewQuery.refetch()
-              : undefined
-          }
-          retryLabel="Retry"
-          tone="error"
-        />
+      {!recovery && previewQuery.error && !alreadyInCurrency && !settled ? (
+        <View style={{ gap: 8 }}>
+          <Notice
+            message={describeError(previewQuery.error)}
+            onRetry={
+              isRetryableError(previewQuery.error)
+                ? () => void previewQuery.refetch()
+                : undefined
+            }
+            retryLabel="Retry"
+            tone="error"
+          />
+          {missingRate(previewQuery.error) ? (
+            <AppText tone="muted" variant="small">
+              {missingRateGuidance}
+            </AppText>
+          ) : null}
+        </View>
       ) : null}
 
-      {preview && !alreadyInCurrency && !previewQuery.isError ? (
+      {preview &&
+      recoveryReady &&
+      !recovery &&
+      !alreadyInCurrency &&
+      !settled &&
+      !previewQuery.isError ? (
         <View style={{ gap: 12 }}>
           <AppText variant="heading">
-            {conversionHeading(legScope, preview.currency)}
+            {legScope.kind === "group"
+              ? `After converting, outstanding group balances will be in ${preview.currency}.`
+              : conversionHeading(legScope, preview.currency)}
           </AppText>
           <Notice message={conversionPreviewNote} tone="info" />
           <ConversionLegs legs={legs} meId={me?.id ?? ""} scope={legScope} />

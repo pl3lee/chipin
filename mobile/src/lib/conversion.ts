@@ -1,6 +1,16 @@
-import type { ConvertedAmount } from "@chipin/core/conversion"
-import type { ConvertedExpense, Expense } from "@chipin/core/generated/model"
+import {
+  balancesAlreadyInCurrency,
+  type ConvertedAmount,
+  canConvertBalances,
+  isDefiniteConversionRejection,
+} from "@chipin/core/conversion"
+import type {
+  ConvertedExpense,
+  Expense,
+  MoneyBody,
+} from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
+import { ApiError } from "@/api/api-error"
 import { formatLongISODate } from "./date"
 
 export const formatRatesDate = (ratesDate: string): string =>
@@ -49,3 +59,24 @@ export const expenseConvertedAmount = (
 
 export const convertedExpenseLine = (converted: ConvertedExpense): string =>
   `${approximateMoney(converted.total_minor, converted.currency)} total · your share ${approximateMoney(converted.my_share_minor, converted.currency)} · rates of ${formatRatesDate(converted.rates_date)}`
+
+export const conversionWriteOutcome = (error: unknown) =>
+  error instanceof ApiError &&
+  (error.status === 0 ||
+    isDefiniteConversionRejection(error.status, error.data))
+    ? "unsaved"
+    : "unknown"
+
+export async function refreshConversionPreview(
+  currency: string,
+  loadBalances: () => Promise<readonly MoneyBody[]>,
+  loadPreview: () => Promise<void>
+) {
+  const balances = await loadBalances()
+  if (
+    canConvertBalances(balances) &&
+    !balancesAlreadyInCurrency(balances, currency)
+  ) {
+    await loadPreview()
+  }
+}

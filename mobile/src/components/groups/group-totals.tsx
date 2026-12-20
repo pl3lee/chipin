@@ -19,6 +19,7 @@ import { SectionError } from "@/components/section-error"
 import { SectionLabel, SectionLabelSkeleton } from "@/components/section-label"
 import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+import { TextLink } from "@/components/text-link"
 import {
   useGetV1Categories,
   useGetV1GroupsByGroupIdTotals,
@@ -48,6 +49,7 @@ const PERCENT_WIDTH = 42
 const monthFormatter = new Intl.DateTimeFormat("en-US", {
   month: "short",
   timeZone: "UTC",
+  year: "numeric",
 })
 
 const monthLabel = (month: string): string => {
@@ -69,6 +71,7 @@ export function GroupTotals({
   groupId: string
 }) {
   const [preset, setPreset] = useState<TotalsPreset>("this-month")
+  const [showQuietMonths, setShowQuietMonths] = useState(false)
   const range = useMemo(
     () => rangeFilters(totalsRange(preset, new Date())),
     [preset]
@@ -130,6 +133,12 @@ export function GroupTotals({
         paidMinor: entry.paid_minor,
       }))
     : []
+  const activeMonths = monthData.filter(
+    (entry) => entry.myShareMinor !== 0 || entry.paidMinor !== 0
+  )
+  const quietMonths = monthData.filter(
+    (entry) => entry.myShareMinor === 0 && entry.paidMinor === 0
+  )
   const leftOutNote = leftOutCurrenciesNote(insights?.left_out_currencies)
 
   const isEmpty = spent.length === 0 && categoryData.length === 0
@@ -138,7 +147,10 @@ export function GroupTotals({
     <View style={{ gap: TOTALS_GAP }}>
       <Segmented
         columns={2}
-        onChange={setPreset}
+        onChange={(next) => {
+          setPreset(next)
+          setShowQuietMonths(false)
+        }}
         options={TOTALS_PRESETS}
         value={preset}
       />
@@ -175,13 +187,16 @@ export function GroupTotals({
               </AppText>
             ))}
             <AppText tone="muted" variant="small">
-              Your share {totalsSection.data.insights.rates_date ? "≈ " : ""}
+              {totalsSection.data.insights.approximate
+                ? "Your estimated share "
+                : "Your share "}
               <Money
                 amountMinor={totalsSection.data.insights.my_share_minor}
                 currency={totalsSection.data.insights.currency}
                 tone="ink"
                 variant="small"
-              />
+              />{" "}
+              (in {totalsSection.data.insights.currency})
             </AppText>
             {totalsSection.data.insights.rates_date ? (
               <AppText tone="muted" variant="caption">
@@ -198,85 +213,104 @@ export function GroupTotals({
           ) : null}
 
           {compact ? null : (
-            <>
-              <View>
-                <SectionLabel>Your share by category</SectionLabel>
-                {categoryData.length === 0 ? (
-                  <AppText tone="muted" variant="small">
-                    No expenses in this range involve you.
-                  </AppText>
-                ) : (
-                  <View style={{ gap: LIST_GAP }}>
-                    {categoryData.map((entry) => (
-                      <View
-                        collapsable={false}
-                        key={entry.category}
-                        style={CATEGORY_LINE}
-                        testID="category-line"
+            <View>
+              <SectionLabel>
+                {`Your share by category · ${totalsSection.data.insights.currency}`}
+              </SectionLabel>
+              {categoryData.length === 0 ? (
+                <AppText tone="muted" variant="small">
+                  No expenses in this range involve you.
+                </AppText>
+              ) : (
+                <View style={{ gap: LIST_GAP }}>
+                  {categoryData.map((entry) => (
+                    <View
+                      collapsable={false}
+                      key={entry.category}
+                      style={CATEGORY_LINE}
+                      testID="category-line"
+                    >
+                      <CategoryIcon
+                        category={entry.category}
+                        size={CATEGORY_ICON_SIZE}
+                      />
+                      <AppText
+                        numberOfLines={2}
+                        style={{ flex: 1 }}
+                        variant="small"
                       >
-                        <CategoryIcon
-                          category={entry.category}
-                          size={CATEGORY_ICON_SIZE}
-                        />
-                        <AppText
-                          numberOfLines={2}
-                          style={{ flex: 1 }}
-                          variant="small"
-                        >
-                          {entry.label}
-                        </AppText>
-                        <Money
-                          amountMinor={entry.amountMinor}
-                          currency={totalsSection.data.insights.currency}
-                          tone="muted"
-                          variant="small"
-                        />
-                        <AppText
-                          style={{ textAlign: "right", width: PERCENT_WIDTH }}
-                          tone="muted"
-                          variant="caption"
-                        >
-                          {Math.round(entry.percent)}%
-                        </AppText>
-                      </View>
-                    ))}
-                  </View>
-                )}
-              </View>
-
-              <View>
-                <SectionLabel>Your share by month</SectionLabel>
-                {monthData.length === 0 ? (
-                  <AppText tone="muted" variant="small">
-                    No expenses in this range.
-                  </AppText>
-                ) : (
-                  <View style={{ gap: LIST_GAP }}>
-                    {monthData.map((entry) => (
-                      <View key={entry.month} style={{ gap: 2 }}>
-                        <AppText variant="small">{entry.label}</AppText>
-                        <AppText tone="muted" variant="caption">
-                          {TOTALS_LEGEND_MY_SHARE}{" "}
-                          <Money
-                            amountMinor={entry.myShareMinor}
-                            currency={totalsSection.data.insights.currency}
-                            variant="caption"
-                          />
-                          {` · ${TOTALS_LEGEND_I_PAID} `}
-                          <Money
-                            amountMinor={entry.paidMinor}
-                            currency={totalsSection.data.insights.currency}
-                            variant="caption"
-                          />
-                        </AppText>
-                      </View>
-                    ))}
-                  </View>
-                )}
-              </View>
-            </>
+                        {entry.label}
+                      </AppText>
+                      <Money
+                        amountMinor={entry.amountMinor}
+                        currency={totalsSection.data.insights.currency}
+                        tone="muted"
+                        variant="small"
+                      />
+                      <AppText
+                        style={{ textAlign: "right", width: PERCENT_WIDTH }}
+                        tone="muted"
+                        variant="caption"
+                      >
+                        {Math.round(entry.percent)}%
+                      </AppText>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
           )}
         </>
+      ) : null}
+
+      {!compact && insights && monthData.length > 0 ? (
+        <View>
+          <SectionLabel>{`Your share by month · ${insights.currency}`}</SectionLabel>
+          <View style={{ gap: LIST_GAP }}>
+            {quietMonths.length > 0 ? (
+              <TextLink
+                disclosure
+                expanded={showQuietMonths}
+                onPress={() => setShowQuietMonths((shown) => !shown)}
+                tone="accent"
+              >
+                {showQuietMonths
+                  ? "Hide months with no activity"
+                  : "Show months with no activity"}
+              </TextLink>
+            ) : null}
+            {[...activeMonths, ...(showQuietMonths ? quietMonths : [])].map(
+              (entry) => (
+                <View
+                  collapsable={false}
+                  key={entry.month}
+                  style={{ gap: 2 }}
+                  testID={
+                    entry.myShareMinor === 0 && entry.paidMinor === 0
+                      ? "quiet-month"
+                      : "active-month"
+                  }
+                >
+                  <AppText variant="small">{entry.label}</AppText>
+                  <AppText tone="muted" variant="caption">
+                    {TOTALS_LEGEND_MY_SHARE}{" "}
+                    <Money
+                      amountMinor={entry.myShareMinor}
+                      currency={insights.currency}
+                      variant="caption"
+                    />
+                    {` · ${TOTALS_LEGEND_I_PAID} `}
+                    <Money
+                      amountMinor={entry.paidMinor}
+                      currency={insights.currency}
+                      variant="caption"
+                    />
+                  </AppText>
+                </View>
+              )
+            )}
+          </View>
+        </View>
       ) : null}
     </View>
   )

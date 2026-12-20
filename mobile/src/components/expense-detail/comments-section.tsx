@@ -1,8 +1,8 @@
 import type { CommentBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
-import { useState } from "react"
-import type { ViewStyle } from "react-native"
+import { type ComponentRef, type Ref, useState } from "react"
+import type { LayoutChangeEvent, ViewStyle } from "react-native"
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native"
 import { Avatar } from "@/components/avatar"
 import {
@@ -15,7 +15,7 @@ import { formatDetailTime } from "@/lib/expense-detail"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
-import { DetailSection, DetailSectionSkeleton } from "./section"
+import { DetailSectionSkeleton } from "./section"
 
 const COMMENT_ROW: ViewStyle = { flexDirection: "row", gap: 10 }
 const COMMENT_AVATAR_SIZE = 30
@@ -28,15 +28,27 @@ const COMPOSER_HEIGHT = 46
 
 export function CommentsSection({
   comments,
+  headingRef,
+  jumpCommentId,
+  jumpRef,
   meId,
   onAdd,
+  onComposerBlur,
+  onComposerFocus,
+  onComposerLayout,
   onDelete,
   onLongPressComment,
   readOnly = false,
 }: {
   comments: readonly CommentBody[]
+  headingRef: Ref<ComponentRef<typeof View>>
+  jumpCommentId: string | null
+  jumpRef: Ref<ComponentRef<typeof View>>
   meId: string
   onAdd: (body: string) => Promise<void>
+  onComposerBlur: () => void
+  onComposerFocus: () => void
+  onComposerLayout: (event: LayoutChangeEvent) => void
   onDelete: (comment: CommentBody) => void
   onLongPressComment: (comment: CommentBody) => void
   readOnly?: boolean
@@ -58,19 +70,39 @@ export function CommentsSection({
       () => false
     )
     if (sent) {
-      setDraft("")
+      setDraft((current) => (current.trim() === body ? "" : current))
     }
     setSending(false)
   }
 
+  const title = comments.length > 0 ? `Comments ${comments.length}` : "Comments"
+
   return (
-    <DetailSection
-      detail={comments.length > 0 ? String(comments.length) : undefined}
-      title="Comments"
-    >
+    <View style={{ gap: 10 }}>
+      <View
+        accessibilityRole="header"
+        accessible
+        collapsable={false}
+        ref={headingRef}
+      >
+        <AppText tone="muted" variant="small">
+          {title}
+        </AppText>
+      </View>
       {comments.length > 0 ? (
         <View style={{ gap: 14 }}>
           {comments.map((comment) => {
+            const highlighted = comment.id === jumpCommentId
+            const rowStyle = [
+              COMMENT_ROW,
+              highlighted
+                ? {
+                    backgroundColor: colors.cardAlt,
+                    borderRadius: radii.control,
+                  }
+                : null,
+            ]
+            const spoken = `${displayName(comment.author, meId)}, ${formatDetailTime(comment.created_at)}, ${comment.body}`
             const row = (
               <>
                 <Avatar
@@ -79,7 +111,25 @@ export function CommentsSection({
                   name={comment.author.name}
                   size={COMMENT_AVATAR_SIZE}
                 />
-                <View style={{ flex: 1, gap: 2 }}>
+                <View
+                  accessibilityLabel={
+                    highlighted && comment.author.id === meId
+                      ? spoken
+                      : undefined
+                  }
+                  accessible={highlighted && comment.author.id === meId}
+                  ref={
+                    highlighted && comment.author.id === meId
+                      ? jumpRef
+                      : undefined
+                  }
+                  style={{ flex: 1, gap: 2 }}
+                  testID={
+                    highlighted && comment.author.id === meId
+                      ? "activity-comment-target"
+                      : undefined
+                  }
+                >
                   <View
                     style={{
                       alignItems: "baseline",
@@ -128,7 +178,7 @@ export function CommentsSection({
             const rowKey = comment.id
             if (comment.author.id === meId) {
               return (
-                <View key={rowKey} style={COMMENT_ROW}>
+                <View key={rowKey} style={rowStyle}>
                   {row}
                 </View>
               )
@@ -145,6 +195,7 @@ export function CommentsSection({
                   { name: "longpress", label: actionLabel },
                 ]}
                 accessibilityHint={accessibilityHint}
+                accessibilityLabel={highlighted ? spoken : undefined}
                 accessibilityRole="button"
                 delayLongPress={350}
                 key={rowKey}
@@ -154,7 +205,9 @@ export function CommentsSection({
                   }
                 }}
                 onLongPress={() => onLongPressComment(comment)}
-                style={COMMENT_ROW}
+                ref={highlighted ? jumpRef : undefined}
+                style={rowStyle}
+                testID={highlighted ? "activity-comment-target" : undefined}
               >
                 {row}
               </Pressable>
@@ -164,15 +217,19 @@ export function CommentsSection({
       ) : null}
 
       {readOnly ? null : (
-        <View style={COMPOSER_ROW}>
+        <View onLayout={onComposerLayout} style={COMPOSER_ROW}>
           <TextInput
             accessibilityLabel="Add a comment"
             autoCapitalize="sentences"
+            onBlur={onComposerBlur}
             onChangeText={setDraft}
+            onFocus={onComposerFocus}
+            onPressIn={onComposerFocus}
             onSubmitEditing={() => void submit()}
             placeholder="Add a comment"
             placeholderTextColor={colors.muted}
             returnKeyType="send"
+            submitBehavior="submit"
             selectionColor={colors.accent}
             style={{
               backgroundColor: colors.card,
@@ -214,7 +271,7 @@ export function CommentsSection({
           </Pressable>
         </View>
       )}
-    </DetailSection>
+    </View>
   )
 }
 

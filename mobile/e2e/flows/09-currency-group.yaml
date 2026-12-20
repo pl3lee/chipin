@@ -56,7 +56,7 @@ tags: [currency]
       TARGET: "Convert balances"
 - tapOn: "Convert balances"
 - extendedWaitUntil:
-    visible: "After converting"
+    visible: "After converting, outstanding group balances will be in USD[.]"
     timeout: 20000
 - assertVisible: "Convert to: USD US Dollar"
 - assertVisible: "You owe"
@@ -86,8 +86,10 @@ tags: [currency]
 
 # The confirmation offers an undo, which puts the balances back.
 - extendedWaitUntil:
-    visible: "Balances are in USD[.]"
+    visible: "Group balances converted to USD[.]"
     timeout: 20000
+- assertVisible: "View conversion"
+- assertVisible: "Dismiss conversion notice"
 - tapOn: "Undo"
 - extendedWaitUntil:
     visible: "Convert balances"
@@ -106,7 +108,7 @@ tags: [currency]
       TARGET: "Convert balances"
 - tapOn: "Convert balances"
 - extendedWaitUntil:
-    visible: "After converting"
+    visible: "After converting, outstanding group balances will be in USD[.]"
     timeout: 20000
 - runFlow:
     file: ../subflows/down.yaml
@@ -114,11 +116,16 @@ tags: [currency]
       TARGET: "Convert to USD"
 - tapOn: "Convert to USD"
 - extendedWaitUntil:
-    visible: "Balances are in USD[.]"
+    visible: "Group balances converted to USD[.]"
     timeout: 20000
 - extendedWaitUntil:
     visible: "Debts"
     timeout: 20000
+- assertVisible: "Undo"
+- tapOn: "Dismiss conversion notice"
+- extendedWaitUntil:
+    notVisible: "Group balances converted to USD[.]"
+    timeout: 5000
 - runFlow:
     file: ../subflows/line.yaml
     env:
@@ -154,32 +161,53 @@ tags: [currency]
 - assertVisible: "Converted to USD"
 - assertVisible: "Maple Street"
 - assertVisible: "Rates of January 15, 2026"
-- assertVisible: "Before"
-- assertVisible: "After"
+- assertVisible: "Original amounts"
+- assertVisible: "Converted amount"
 - runFlow:
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "You owe"
+      NAME: "Your balance"
       VALUE: "[$]760[.]31"
 - runFlow:
     file: ../subflows/line.yaml
     env:
       ROW: "conversion-leg"
-      NAME: "Alex Chen is owed"
+      NAME: "Alex Chen’s balance"
       VALUE: "[$]760[.]31"
 - tapOn: "Undo conversion"
+- assertVisible: "Undo this group conversion[?]"
 - tapOn:
     text: "Undo"
-    below: "Every balance goes back to the currencies it was in[.]"
+    below: "This removes the conversion from the balances in this group[.] The conversion stays in your history as undone[.]"
 - extendedWaitUntil:
     visible: "This conversion was undone[.]"
     timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Undone"
+- assertVisible: "Undone"
+- assertVisible: "Original amounts"
+- assertVisible: "Converted amount"
+- assertNotVisible: ".*will (owe|be owed).*"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Restore"
 - tapOn: "Restore"
 - extendedWaitUntil:
     notVisible: "This conversion was undone[.]"
     timeout: 20000
 - assertVisible: "Undo conversion"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Converted to USD"
+- assertNotVisible: "Undone"
+- assertVisible: "Original amounts"
+- assertVisible: "Converted amount"
+- assertNotVisible: ".*will (owe|be owed).*"
 
 # The conversion also shows up in activity.
 - runFlow: ../subflows/back.yaml
@@ -205,7 +233,7 @@ tags: [currency]
     file: ../subflows/open-tab.yaml
     env:
       TAB: "Home"
-      MARKER: "Overall, .*"
+      MARKER: "Estimated total in USD[\\s.,]+(Overall, you (owe|are owed)|You (owe|are owed)).*"
 - tapOn: "Search expenses"
 - extendedWaitUntil:
     visible: "All expenses"

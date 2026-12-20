@@ -3,16 +3,19 @@ import type {
   Expense,
   Person,
 } from "@chipin/core/generated/model"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+import { ApiError } from "@/api/api-error"
 
 import {
   approximateMoney,
   approximateMoneyLabel,
   conversionTitle,
+  conversionWriteOutcome,
   convertedExpenseLine,
   expenseConvertedAmount,
   formatRatesDate,
   ratesSentence,
+  refreshConversionPreview,
 } from "./conversion"
 
 const person = (id: string, name: string): Person => ({
@@ -199,5 +202,118 @@ describe("convertedExpenseLine", () => {
 describe("conversionTitle", () => {
   it("names the target currency", () => {
     expect(conversionTitle("CAD")).toBe("Converted to CAD")
+  })
+})
+
+describe("conversionWriteOutcome", () => {
+  const responseError = (status: number, data: unknown = null) =>
+    new ApiError({ data, headers: new Headers(), status, statusText: "" })
+
+  it.each([
+    400, 401, 403, 404, 409, 422,
+  ])("recognizes a definitive application rejection at %i", (status) => {
+    expect(
+      conversionWriteOutcome(responseError(status, { key: "invalid_request" }))
+    ).toBe("unsaved")
+  })
+
+  it("recognizes the mutator's no-server rejection before submission", () => {
+    expect(conversionWriteOutcome(responseError(0))).toBe("unsaved")
+  })
+
+  it.each([
+    405, 408, 413, 429, 503,
+  ])("keeps an unrecognized write outcome at %i unknown", (status) => {
+    expect(
+      conversionWriteOutcome(
+        responseError(status, { key: "unavailable", status })
+      )
+    ).toBe("unknown")
+  })
+
+  it.each([
+    null,
+    "Gateway error",
+    {},
+    { key: "" },
+    { key: 42 },
+    { key: "invalid_request", status: 503 },
+  ])("requires an application error body at an allowlisted status (%j)", (data) => {
+    expect(conversionWriteOutcome(responseError(422, data))).toBe("unknown")
+  })
+
+  it.each([
+    { key: "rates_unavailable", status: 503 },
+    { key: "rates_unavailable" },
+  ])("recognizes a structured rates outage at 503 (%j)", (data) => {
+    expect(conversionWriteOutcome(responseError(503, data))).toBe("unsaved")
+  })
+
+  it.each([
+    null,
+    "Service unavailable",
+    { key: "rates_unavailable", status: 502 },
+    { key: 503 },
+    { key: "gateway_unavailable", status: 503 },
+  ])("keeps an unconfirmed 503 response unknown (%j)", (data) => {
+    expect(conversionWriteOutcome(responseError(503, data))).toBe("unknown")
+  })
+
+  it("keeps a rates error with a different HTTP status unknown", () => {
+    expect(
+      conversionWriteOutcome(responseError(502, { key: "rates_unavailable" }))
+    ).toBe("unknown")
+  })
+
+  it("keeps a transport exception unknown", () => {
+    expect(
+      conversionWriteOutcome(new TypeError("Network request failed"))
+    ).toBe("unknown")
+  })
+})
+
+describe("refreshConversionPreview", () => {
+  it("loads the scope balances before requesting a fresh preview", async () => {
+    const calls: string[] = []
+    await refreshConversionPreview(
+      "USD",
+      async () => {
+        calls.push("balances")
+        return [{ amount_minor: 100, currency: "EUR" }]
+      },
+      async () => {
+        calls.push("preview")
+      }
+    )
+    expect(calls).toEqual(["balances", "preview"])
+  })
+
+  it("skips the preview for settled and already converted scopes", async () => {
+    const preview = vi.fn()
+    await refreshConversionPreview("USD", async () => [], preview)
+    await refreshConversionPreview(
+      "USD",
+      async () => [{ amount_minor: 100, currency: "USD" }],
+      preview
+    )
+    expect(preview).not.toHaveBeenCalled()
+  })
+
+  it("propagates either read failure to keep recovery gated", async () => {
+    const unavailable = new Error("Unavailable")
+    const loadBalances = async () => [{ amount_minor: 100, currency: "EUR" }]
+    const preview = vi.fn().mockRejectedValue(unavailable)
+    await expect(
+      refreshConversionPreview(
+        "USD",
+        () => Promise.reject(unavailable),
+        preview
+      )
+    ).rejects.toBe(unavailable)
+    expect(preview).not.toHaveBeenCalled()
+    await expect(
+      refreshConversionPreview("USD", loadBalances, preview)
+    ).rejects.toBe(unavailable)
+    expect(preview).toHaveBeenCalledOnce()
   })
 })

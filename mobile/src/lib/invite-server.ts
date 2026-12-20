@@ -1,6 +1,8 @@
 import { inviteToken, inviteTokenFromUrl } from "./group-invite"
 import { normalizeServerUrl } from "./server-url"
 
+// The server encodes 32 bytes as unpadded base64url.
+const ISSUED_INVITE_TOKEN_LENGTH = 43
 const PASTED_JOIN_PATH = /^\/join\/([A-Za-z0-9_-]+)\/?$/
 
 export type InviteLinkSession = {
@@ -151,11 +153,15 @@ const parsedCandidate = (
 }
 
 export const pastedInvite = (
-  value: string
+  value: string,
+  { draft = false } = {}
 ): { origin: string | null; token: string } | null => {
   const candidate = linkCandidate(value)
   const parsed = parsedCandidate(candidate)
-  if (parsed === null) {
+  if (
+    parsed === null ||
+    (draft && parsed.token.length !== ISSUED_INVITE_TOKEN_LENGTH)
+  ) {
     return null
   }
   const target = inviteLinkTarget(candidate)

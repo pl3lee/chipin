@@ -1,20 +1,23 @@
 import { useLocalSearchParams } from "expo-router"
-import { useEffect, useState } from "react"
-import { BackHandler, View } from "react-native"
+import { useEffect, useRef, useState } from "react"
+import { AccessibilityInfo, BackHandler, View } from "react-native"
 
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { FormFooter } from "@/components/form-footer"
 import { useKeyboardHeight, useScrollToFocused } from "@/components/keyboard"
+import { Notice } from "@/components/notice"
 import { Screen } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
+import { TextLink } from "@/components/text-link"
 import type { ConnectFailure } from "@/lib/connect-form"
 import {
   describeConnectFailure,
   describeServerAddress,
 } from "@/lib/connect-form"
 import { defaultServerUrl, isReleaseBuild } from "@/lib/runtime-config"
+import { ServerCheckError } from "@/lib/server-check"
 import { serverHost } from "@/lib/server-url"
 import { useSessionActions } from "@/session/provider"
 
@@ -28,6 +31,7 @@ export default function ConnectScreen() {
   const [ownServer, setOwnServer] = useState(
     officialOrigin === null || params.ownServer === "1"
   )
+  const requestActive = useRef(false)
   const [busy, setBusy] = useState<Busy>(null)
   const [error, setError] = useState<ConnectFailure | null>(null)
   const typed = describeServerAddress(address, { release: isReleaseBuild })
@@ -37,21 +41,37 @@ export default function ConnectScreen() {
     useScrollToFocused(keyboardHeight)
 
   const run = async (input: string, kind: Exclude<Busy, null>) => {
-    if (busy !== null) {
+    if (requestActive.current) {
       return
     }
+    requestActive.current = true
     setError(null)
     setBusy(kind)
     try {
       await connect(input)
     } catch (caught) {
-      setError(describeConnectFailure(caught))
+      const failure = describeConnectFailure(caught)
+      if (kind === "custom") {
+        AccessibilityInfo.announceForAccessibility(failure.message)
+      }
+      setError({
+        ...failure,
+        retryable:
+          failure.retryable ||
+          (caught instanceof ServerCheckError &&
+            caught.result.status === "unreachable"),
+      })
     } finally {
+      requestActive.current = false
       setBusy(null)
     }
   }
 
-  const submitAddress = () => void run(address, "custom")
+  const submitAddress = () => {
+    if (address.trim() !== "" && typed.httpsError === null) {
+      void run(address, "custom")
+    }
+  }
 
   const continueToOfficial = () => {
     if (officialOrigin !== null) {
@@ -70,7 +90,6 @@ export default function ConnectScreen() {
   }
 
   const useOfficialServer = () => {
-    setAddress("")
     setError(null)
     setOwnServer(false)
   }
@@ -82,6 +101,7 @@ export default function ConnectScreen() {
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => {
+        if (requestActive.current) return true
         setOwnServer(false)
         setError(null)
         return true
@@ -149,8 +169,8 @@ export default function ConnectScreen() {
         <View onLayout={remember("address")} style={{ gap: 14 }}>
           <TextField
             autoFocus
-            error={typed.httpsError}
-            hint="For example chipin.example.com"
+            editable={busy === null}
+            error={typed.httpsError ?? error?.message}
             keyboardType="url"
             label="Server address"
             onBlur={releaseOnBlur("address")}
@@ -161,16 +181,15 @@ export default function ConnectScreen() {
             returnKeyType="go"
             value={address}
           />
-          {typed.insecure ? (
-            <AppText tone="owe" variant="small">
-              Traffic to this server is not encrypted.
-            </AppText>
+          {error?.retryable ? (
+            <TextLink onPress={submitAddress} tone="accent">
+              Retry
+            </TextLink>
           ) : null}
-          {error ? (
-            <ErrorNotice
-              message={error.message}
-              onRetry={error.retryable ? continueToOfficial : undefined}
-              retryLabel="Retry"
+          {typed.insecure ? (
+            <Notice
+              message="Traffic to this server is not encrypted."
+              tone="info"
             />
           ) : null}
           <AppText tone="muted" variant="caption">

@@ -51,6 +51,11 @@ export function ActivityRow({
   const segments = describeActivity(activity, meId)
   const label = activityAmountLabel(activity, defaultCurrency)
   const target = activityTarget(activity, meId)
+  const kindLabel = activity.kind.startsWith("payment_")
+    ? "Payment"
+    : activity.kind === "expense_created" || activity.kind === "expense_updated"
+      ? "Expense"
+      : null
   const spoken = [
     activity.read ? null : "Unread.",
     segments.map((segment) => segment.text).join(""),
@@ -60,6 +65,7 @@ export function ActivityRow({
           signDisplay: label.sign === null ? "never" : "always",
         })
       : null,
+    kindLabel,
     activity.group_name ? activity.group_name : null,
     formatTime(activity.created_at),
     activity.via_agent ? "via agent" : null,
@@ -126,6 +132,7 @@ export function ActivityRow({
           ))}
         </AppText>
         <AppText tone="muted" variant="caption">
+          {kindLabel ? `${kindLabel} · ` : ""}
           {activity.group_name ? `${activity.group_name} · ` : ""}
           {formatTime(activity.created_at)}
           {activity.via_agent ? " · via agent" : ""}

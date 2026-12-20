@@ -17,10 +17,12 @@ export function GroupSettingsDanger({
   balancesSettled,
   group,
   onDeleted,
+  onOpenBalances,
 }: {
   balancesSettled: boolean
   group: GroupBody
   onDeleted: () => void
+  onOpenBalances: () => void
 }) {
   const queryClient = useQueryClient()
   const remove = useDeleteV1GroupsByGroupId()
@@ -37,6 +39,9 @@ export function GroupSettingsDanger({
   })
 
   const deleteGroup = async () => {
+    if (!deleteState.allowed || isArchiving || remove.isPending) {
+      return
+    }
     setMessage(null)
     try {
       await remove.mutateAsync({ groupId: group.id })
@@ -84,8 +89,15 @@ export function GroupSettingsDanger({
         <AppText tone="muted" variant="caption">
           {deleteState.hint}
         </AppText>
+        {!deleteState.allowed ? (
+          <Button
+            label="View balances"
+            onPress={onOpenBalances}
+            variant="secondary"
+          />
+        ) : null}
         <Button
-          disabled={remove.isPending || !deleteState.allowed}
+          disabled={isArchiving || remove.isPending || !deleteState.allowed}
           label={remove.isPending ? "Deleting…" : "Delete group"}
           onPress={confirmDelete}
           variant="destructive"
@@ -104,7 +116,7 @@ export function GroupSettingsDanger({
         onCancel={() => setDeleteOpen(false)}
         onConfirm={() => void deleteGroup()}
         title={`Delete ${group.name} permanently?`}
-        visible={deleteOpen}
+        visible={deleteOpen && deleteState.allowed}
       />
     </SettingsSection>
   )

@@ -41,6 +41,9 @@ export function SplitPanel({
   directory,
   dispatch,
   error,
+  fieldFocus,
+  rememberFields,
+  showAllocation,
   meId,
   pending,
   preview,
@@ -53,6 +56,13 @@ export function SplitPanel({
   directory: Record<string, EditorPerson>
   dispatch: Dispatch<ExpenseEditorAction<EditorReceipt>>
   error?: string | null
+  fieldFocus: (key: string) => {
+    onBlur: () => void
+    onFocus: () => void
+    onLayout: (event: LayoutChangeEvent) => void
+  }
+  rememberFields: (event: LayoutChangeEvent) => void
+  showAllocation: boolean
   meId: string
   pending: boolean
   preview: Record<string, number> | null
@@ -87,8 +97,19 @@ export function SplitPanel({
         </AppText>
       ) : null}
 
+      <AppText accessibilityLiveRegion="polite" tone="muted" variant="caption">
+        {pending ? "Shares updating…" : "Share preview"}
+      </AppText>
+
+      {state.splitMethod === "adjustment" ? (
+        <AppText tone="muted" variant="caption">
+          Split the amount left after adjustments equally, then add each
+          person’s adjustment to their share.
+        </AppText>
+      ) : null}
+
       {claimsAfterSave ? null : (
-        <View style={{ gap: 2 }}>
+        <View onLayout={rememberFields} style={{ gap: 2 }}>
           {state.peopleIds.map((personId) => {
             const person = directory[personId]
             const participant = state.participants.find(
@@ -105,6 +126,7 @@ export function SplitPanel({
               <View
                 collapsable={false}
                 key={personId}
+                onLayout={fieldFocus(personId).onLayout}
                 style={{
                   alignItems: "center",
                   flexDirection: "row",
@@ -155,7 +177,14 @@ export function SplitPanel({
                   >
                     <TextInput
                       accessibilityLabel={`${displayName(person, meId, "Person")} split value`}
+                      accessibilityHint={
+                        state.splitMethod === "adjustment"
+                          ? "Amount added to or subtracted from the equal base"
+                          : undefined
+                      }
                       inputMode="decimal"
+                      onBlur={fieldFocus(personId).onBlur}
+                      onFocus={fieldFocus(personId).onFocus}
                       onChangeText={(value) =>
                         dispatch({
                           type: "setParticipantValue",
@@ -185,12 +214,21 @@ export function SplitPanel({
                   </View>
                 ) : null}
                 <View style={{ alignItems: "flex-end", minWidth: 68 }}>
+                  {state.splitMethod === "adjustment" && isIncluded ? (
+                    <AppText tone="muted" variant="caption">
+                      Final share
+                    </AppText>
+                  ) : null}
                   {!isIncluded ? (
                     <AppText tone="muted" variant="caption">
                       excluded
                     </AppText>
                   ) : pending ? (
-                    <AppText tone="muted" variant="caption">
+                    <AppText
+                      accessibilityLabel="Share updating"
+                      tone="muted"
+                      variant="money"
+                    >
                       {"\u2026"}
                     </AppText>
                   ) : share === undefined ? (
@@ -304,8 +342,8 @@ export function SplitPanel({
                     return (
                       <Pressable
                         accessibilityLabel={`${item.name.trim() || "Item"} for ${displayName(person, meId, "Unknown")}`}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: assigned }}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: assigned }}
                         key={participant.personId}
                         onPress={() =>
                           dispatch({
@@ -445,9 +483,9 @@ export function SplitPanel({
               <AppText tone="muted" variant="caption">
                 {previewError}
               </AppText>
-            ) : (
+            ) : showAllocation ? (
               remainingLabel(state)
-            )}
+            ) : null}
           </View>
           {total !== null ? (
             <AppText tone="muted" variant="caption">

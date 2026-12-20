@@ -1,3 +1,7 @@
+import {
+  type ConversionLegScope,
+  conversionUndoDescription,
+} from "@chipin/core/conversion"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
@@ -75,13 +79,19 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
   const meId = me?.id ?? ""
   const legs = conversion?.legs ?? []
   const deleted = conversion !== null && conversion.deleted_at !== null
-  const other = legs.find((leg) => leg.person.id !== meId)?.person
+  const other = meId
+    ? legs.find((leg) => leg.person.id !== meId)?.person
+    : undefined
+  const legScope: ConversionLegScope =
+    conversion?.scope === "direct"
+      ? { kind: "direct", friendName: other ? displayName(other, meId) : "" }
+      : { kind: "group" }
   const scope =
-    conversion?.group_id != null
-      ? group?.name
-      : conversion
-        ? `Direct with ${displayName(other, meId)}`
-        : undefined
+    legScope.kind === "direct"
+      ? legScope.friendName
+        ? `Direct with ${legScope.friendName}`
+        : "Direct balance"
+      : group?.name
 
   const close = () => {
     if (router.canGoBack()) {
@@ -127,7 +137,14 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
         <>
           <ScreenHeader
             onBack={close}
-            subtitle={scope ?? undefined}
+            right={
+              deleted ? (
+                <AppText tone="owe" variant="small">
+                  Undone
+                </AppText>
+              ) : undefined
+            }
+            subtitle={scope}
             title={
               conversion ? conversionTitle(conversion.currency) : "Conversion"
             }
@@ -156,21 +173,14 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
                   detail
                   legs={legs}
                   meId={meId}
-                  scope={
-                    conversion.group_id === null && other
-                      ? {
-                          friendName: displayName(other, meId),
-                          kind: "direct",
-                        }
-                      : { kind: "group" }
-                  }
+                  scope={legScope}
                 />
                 <AppText tone="muted" variant="small">
                   {ratesLabel(conversion.rates_date)}
                 </AppText>
               </View>
 
-              <AppText tone="muted" variant="caption">
+              <AppText tone="muted" variant="small">
                 {displayName(conversion.created_by, meId, "Someone")} converted
                 on {formatShortDate(conversion.created_at)} at{" "}
                 {formatTime(conversion.created_at)}
@@ -198,10 +208,14 @@ export function ConversionDetail({ conversionId }: { conversionId: string }) {
         cancelLabel="Keep it"
         confirmLabel="Undo"
         destructive
-        message="Every balance goes back to the currencies it was in."
+        message={conversionUndoDescription(legScope)}
         onCancel={() => setUndoOpen(false)}
         onConfirm={() => void undo()}
-        title="Undo this conversion?"
+        title={
+          legScope.kind === "direct"
+            ? "Undo this direct balance conversion?"
+            : "Undo this group conversion?"
+        }
         visible={undoOpen}
       />
     </Screen>

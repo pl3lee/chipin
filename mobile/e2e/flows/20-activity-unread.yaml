@@ -41,11 +41,17 @@ tags: [activity]
 - assertNotVisible: ".*[Nn][Ee][Ww] [Ss]ince your last visit.*"
 - tapOn: "Mark all read"
 
-# A comment row opens the expense it is on.
+# The specific comment opens in view before manually scrolling the detail.
 - tapOn: ".*Mia Park commented on Moving van: .Trip 51..*"
 - extendedWaitUntil:
-    visible: "Paid by"
+    visible:
+      id: "activity-comment-target"
+      text: "Mia Park, .*Trip 51"
     timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Paid by"
 - assertVisible: "Moving van"
 - assertVisible: "[$]40[.]00"
 - runFlow:
@@ -70,6 +76,12 @@ tags: [activity]
     file: ../subflows/down.yaml
     env:
       TARGET: "Trip 1"
+- tapOn: "Jump to comment"
+- extendedWaitUntil:
+    visible:
+      id: "activity-comment-target"
+      text: "Mia Park, .*Trip 51"
+    timeout: 20000
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
     visible: "(Today|Yesterday)"

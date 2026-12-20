@@ -226,11 +226,11 @@ tags: [expenses]
     visible: "Remove Conversions filter"
     timeout: 20000
 - extendedWaitUntil:
-    visible: "No matching expenses"
+    visible: "No matching conversions[.]"
     timeout: 20000
 - assertVisible: "Try another search or clear the filters."
 - assertVisible: "Clear filters"
-- tapOn: "Remove Conversions filter"
+- tapOn: "Clear filters"
 - extendedWaitUntil:
     notVisible: "Remove Conversions filter"
     timeout: 20000
@@ -383,6 +383,58 @@ tags: [expenses]
     file: ../subflows/top.yaml
     env:
       TARGET: "(Household supplies|Household supplies, .*)"
+
+# A reversed range stays editable without replacing the valid chip or rows.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Filters"
+      - tapOn: "From: Any date"
+      - tapOn: "Previous month"
+      - waitForAnimationToEnd
+      - tapOn: "15( .*)?"
+      - tapOn: "OK"
+      - tapOn: "Close"
+      - extendedWaitUntil:
+          visible: "Remove since .* filter"
+          timeout: 20000
+      - tapOn: "Filters.*"
+      - tapOn: "To: Any date"
+      - tapOn: "Previous month"
+      - waitForAnimationToEnd
+      - tapOn: "14( .*)?"
+      - tapOn: "OK"
+      - assertVisible: "The To date must be on or after the From date[.]"
+      - tapOn: "Close"
+      - assertVisible: "Remove since .* filter"
+      - assertNotVisible: "Remove .* – .* filter"
+      - assertVisible: "(Sunday roast|Sunday roast, .*)"
+      - assertVisible:
+          text: "Export CSV"
+          enabled: false
+      - tapOn: "Edit dates"
+      - extendedWaitUntil:
+          visible: "Next month"
+          timeout: 20000
+      - tapOn: "Next month"
+      - waitForAnimationToEnd
+      - tapOn: "Next month"
+      - waitForAnimationToEnd
+      - tapOn: "15( .*)?"
+      - tapOn: "OK"
+      - tapOn: "Close"
+      - extendedWaitUntil:
+          visible: "Remove .* – .* filter"
+          timeout: 20000
+      - assertNotVisible: "The To date must be on or after the From date[.]"
+      - assertVisible:
+          text: "Export CSV"
+          enabled: true
+      - tapOn: "Clear filters"
+      - extendedWaitUntil:
+          notVisible: "Remove .* – .* filter"
+          timeout: 20000
 
 # Include deleted, which brings the deleted seed expense back into the list.
 - runFlow:

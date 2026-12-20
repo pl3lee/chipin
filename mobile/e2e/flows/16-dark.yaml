@@ -35,4 +35,10 @@ tags: [dark]
     timeout: 20000
 - assertVisible: "Taxi to the airport"
 - assertVisible: "€18[.]50"
+- assertVisible: "Expense date · .*"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Estimated share · USD"
+- assertVisible: "Rate from .*"
 - takeScreenshot: dark-expense

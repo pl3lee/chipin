@@ -63,6 +63,21 @@ tags: [onboarding]
 - runFlow: ../subflows/warm-keyboard.yaml
 - eraseText: 60
 - eraseText: 60
+- assertVisible:
+    id: "Name"
+    text: "Your name"
+- assertVisible: "Enter your name to continue[.]"
+- scrollUntilVisible:
+    element:
+      text: "Continue"
+    direction: DOWN
+    speed: 40
+    timeout: 20000
+- tapOn: "Continue"
+- assertVisible: "Enter your name[.]"
+- assertNotVisible: "Start with something"
+- tapOn:
+    id: "Name"
 - inputText: "Dev User"
 - assertVisible: "Dev User"
 - scrollUntilVisible:
@@ -109,9 +124,9 @@ tags: [onboarding]
     file: ../subflows/open-tab.yaml
     env:
       TAB: "Home"
-      MARKER: "Overall, .*"
+      MARKER: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86"
+    visible: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
     timeout: 60000
 - back
 - assertNotVisible: "Start with something"
@@ -122,7 +137,7 @@ tags: [onboarding]
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86"
+    visible: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
     timeout: 60000
 - assertNotVisible: "Split anything"
 

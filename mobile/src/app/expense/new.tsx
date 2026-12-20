@@ -124,13 +124,15 @@ export default function NewExpenseScreen() {
     today,
   ])
 
-  const [readyState, setReadyState] =
-    useState<ExpenseEditorState<EditorReceipt> | null>(null)
+  const [ready, setReady] = useState<{
+    state: ExpenseEditorState<EditorReceipt>
+    originalDate?: string
+  } | null>(null)
   useEffect(() => {
-    if (readyState === null && seedState !== null) {
-      setReadyState(seedState)
+    if (ready === null && seedState !== null) {
+      setReady({ state: seedState, originalDate: duplicate?.date })
     }
-  }, [readyState, seedState])
+  }, [duplicate?.date, ready, seedState])
 
   const me = meBody
     ? {
@@ -158,10 +160,11 @@ export default function NewExpenseScreen() {
           title: duplicateOfId === null ? "Add expense" : "Duplicate expense",
         }}
       />
-      {me && readyState ? (
+      {me && ready ? (
         <ExpenseEditorForm
           categories={categories}
-          initialState={readyState}
+          initialState={ready.state}
+          originalDate={ready.originalDate}
           me={me}
           onClose={() => router.back()}
           onSaved={(saved) => {

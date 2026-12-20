@@ -2,12 +2,13 @@ import type { GroupBody, ImportPreviewBody } from "@chipin/core/generated/model"
 import {
   type ImportErrorParts,
   type ImportMappingPerson,
+  importApiError,
   importButtonLabel,
   importChooseGroupHint,
-  importErrorParts,
   importedLabel,
   importMappingBody,
   importMappingIssue,
+  importMappingSummary,
   importMappingTarget,
   importPayerLabel,
   importPreviewRows,
@@ -16,19 +17,20 @@ import {
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
-import { useRef, useState } from "react"
+import { useState } from "react"
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
+import { ApiError } from "@/api/api-error"
 import {
   BottomSheetModal,
   useSheetAction,
 } from "@/components/bottom-sheet-modal"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { useKeyboardHeight, useScrollToFocused } from "@/components/keyboard"
+import { Notice } from "@/components/notice"
 import { SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextField, TextFieldSkeleton } from "@/components/text-field"
-import { useToast } from "@/components/toast"
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
@@ -45,10 +47,23 @@ import {
 } from "./import-api"
 import { SettingsBlock, SettingsGroup, SettingsGroupSkeleton } from "./rows"
 
-type Busy = "import" | "preview" | null
+type Busy = "import" | "pick" | "preview" | null
 
-const errorData = (caught: unknown): unknown =>
-  (caught as { data?: unknown }).data
+const readError = (
+  caught: unknown,
+  fallback?: string,
+  stage?: "preview" | "import"
+) => {
+  const apiError = caught instanceof ApiError ? caught : undefined
+  return importApiError(
+    apiError?.status,
+    apiError?.data,
+    describeError(caught, fallback),
+    stage
+  )
+}
+
+const CORRECTED_FILE_LABEL = "Choose a corrected CSV"
 
 function ImportErrorNotice({ parts }: { parts: ImportErrorParts }) {
   const { colors } = useTheme()
@@ -83,7 +98,6 @@ export function ImportSection({
   initialGroupId: string
 }) {
   const router = useRouter()
-  const toast = useToast()
   const queryClient = useQueryClient()
   const meQuery = useGetV1Me()
   const meId = successData(meQuery.data?.data)?.id ?? ""
@@ -96,37 +110,65 @@ export function ImportSection({
   const [error, setError] = useState<ImportErrorParts | null>(null)
   const [mappingColumn, setMappingColumn] = useState<string | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
-  const previewToken = useRef(0)
-  const pendingSuccess = useRef<{
+  const [fileRejected, setFileRejected] = useState(false)
+  const [rejectedMapping, setRejectedMapping] = useState<string | null>(null)
+  const [receipt, setReceipt] = useState<{
     groupId: string
-    paymentCount: number
-    rowCount: number
-    token: number
+    groupName: string
+    message: string
   } | null>(null)
 
   const group = groups.find((candidate) => candidate.id === groupId) ?? null
   const members = group?.members ?? []
+  const selectingDisabled = busy !== null || preview !== null
   const issue = importMappingIssue(drafts)
+  const mapping = importMappingBody(drafts)
+  const mappingRejected =
+    rejectedMapping !== null && rejectedMapping === JSON.stringify(mapping)
 
   const reset = () => {
-    previewToken.current += 1
     setFile(null)
     setPreview(null)
     setDrafts([])
     setError(null)
     setMappingColumn(null)
+    setFileRejected(false)
+    setRejectedMapping(null)
   }
 
   const chooseGroup = (nextId: string) => {
-    setGroupId(nextId)
-    reset()
+    if (nextId !== groupId) {
+      setGroupId(nextId)
+      reset()
+    }
+  }
+
+  const readPreview = async (selected: PickedCsv) => {
+    setBusy("preview")
+    setError(null)
+    try {
+      const result = await previewSplitwiseCsv(groupId, selected)
+      setPreview(result)
+      setDrafts(initialImportMapping(result))
+      setSheetOpen(true)
+    } catch (caught) {
+      const { correction, display } = readError(
+        caught,
+        "Could not read that file.",
+        "preview"
+      )
+      setError(display)
+      setFileRejected(correction !== null)
+    } finally {
+      setBusy(null)
+    }
   }
 
   const chooseFile = async () => {
-    if (busy) {
+    if (busy || !groupId) {
       return
     }
-    let token = -1
+    setBusy("pick")
     try {
       const picked = await pickSplitwiseCsv()
       if (!picked) {
@@ -134,26 +176,11 @@ export function ImportSection({
       }
 
       reset()
+      setReceipt(null)
       setFile(picked)
-      setBusy("preview")
-      token = previewToken.current
-      const result = await previewSplitwiseCsv(groupId, picked)
-      if (previewToken.current !== token) {
-        return
-      }
-      setPreview(result)
-      setDrafts(initialImportMapping(result))
-      setSheetOpen(true)
+      await readPreview(picked)
     } catch (caught) {
-      if (token >= 0 && previewToken.current !== token) {
-        return
-      }
-      setError(
-        importErrorParts(
-          errorData(caught),
-          describeError(caught, "Could not read that file.")
-        )
-      )
+      setError(readError(caught, "Could not choose a file.").display)
     } finally {
       setBusy(null)
     }
@@ -165,38 +192,34 @@ export function ImportSection({
         draft.column === column ? { ...draft, ...patch } : draft
       )
     )
-    setError(null)
   }
 
   const runImport = async () => {
-    if (!file || !groupId || busy) {
-      return
-    }
-    if (issue) {
-      setError({ headline: issue, recovery: "" })
+    if (!file || !group || busy || issue || fileRejected || mappingRejected) {
       return
     }
 
     setBusy("import")
     setError(null)
     try {
-      const count = await importSplitwiseCsv(
-        groupId,
-        file,
-        importMappingBody(drafts)
-      )
-      await queryClient.invalidateQueries()
-      pendingSuccess.current = {
-        groupId,
-        paymentCount: preview?.payment_count ?? 0,
-        rowCount: preview?.row_count ?? count,
-        token: previewToken.current,
-      }
+      const count = await importSplitwiseCsv(group.id, file, mapping)
+      setReceipt({
+        groupId: group.id,
+        groupName: group.name,
+        message: importedLabel(count, preview?.payment_count ?? 0),
+      })
       setSheetOpen(false)
     } catch (caught) {
-      setError(importErrorParts(errorData(caught), describeError(caught)))
-      void queryClient.invalidateQueries()
+      const { correction, display } = readError(caught)
+      setError(display)
+      if (correction === "file") {
+        setFileRejected(true)
+      }
+      if (correction === "mapping" || correction === "file-or-mapping") {
+        setRejectedMapping(JSON.stringify(mapping))
+      }
     } finally {
+      void queryClient.invalidateQueries()
       setBusy(null)
     }
   }
@@ -209,28 +232,11 @@ export function ImportSection({
   }
 
   const handleSheetDismissed = () => {
-    const pending = pendingSuccess.current
-    pendingSuccess.current = null
-    if (pending && pending.token !== previewToken.current) {
+    if (fileRejected) {
+      setPreview(null)
       return
     }
     reset()
-    if (pending) {
-      toast.show({
-        actions: [
-          {
-            label: "Open group",
-            onPress: () =>
-              router.push({
-                params: { id: pending.groupId },
-                pathname: "/group/[id]",
-              }),
-          },
-        ],
-        check: true,
-        message: importedLabel(pending.rowCount, pending.paymentCount),
-      })
-    }
   }
 
   return (
@@ -238,6 +244,7 @@ export function ImportSection({
       <SettingsGroup title="Import from Splitwise">
         <SettingsBlock>
           <GroupField
+            disabled={selectingDisabled}
             groups={groups}
             label="Into group"
             onChange={chooseGroup}
@@ -248,11 +255,13 @@ export function ImportSection({
 
           <View style={{ gap: 6 }}>
             <Button
-              disabled={busy !== null || groupId === ""}
+              disabled={selectingDisabled || groupId === ""}
               label={
                 busy === "preview"
                   ? "Reading the file\u2026"
-                  : (file?.name ?? "Choose a CSV file")
+                  : fileRejected
+                    ? CORRECTED_FILE_LABEL
+                    : "Choose a CSV file"
               }
               onPress={() => void chooseFile()}
             />
@@ -264,6 +273,33 @@ export function ImportSection({
           </View>
 
           {error && !preview ? <ImportErrorNotice parts={error} /> : null}
+          {file && !preview && !fileRejected && error ? (
+            <Button
+              disabled={busy !== null}
+              label="Retry preview"
+              onPress={() => void readPreview(file)}
+              variant="secondary"
+            />
+          ) : null}
+          {receipt ? (
+            <View style={{ gap: 6 }}>
+              <Notice
+                message={`${receipt.message} into ${receipt.groupName}.`}
+                tone="success"
+              />
+              <Button
+                disabled={selectingDisabled}
+                label="Open group"
+                onPress={() =>
+                  router.push({
+                    params: { id: receipt.groupId },
+                    pathname: "/group/[id]",
+                  })
+                }
+                variant="secondary"
+              />
+            </View>
+          ) : null}
         </SettingsBlock>
       </SettingsGroup>
 
@@ -277,15 +313,18 @@ export function ImportSection({
             busy={busy}
             drafts={drafts}
             error={error}
+            fileRejected={fileRejected}
             groupName={group?.name ?? "selected group"}
             issue={issue}
             mappingColumn={mappingColumn}
+            mappingRejected={mappingRejected}
             meId={meId}
             members={members}
             onChangeGroup={() => {
               reset()
               setGroupOpenSignal((n) => n + 1)
             }}
+            onChooseFile={() => void chooseFile()}
             onImport={() => void runImport()}
             onSelectMapping={(column) => setMappingColumn(column)}
             onUpdateDraft={updateDraft}
@@ -301,12 +340,15 @@ function PreviewSheet({
   busy,
   drafts,
   error,
+  fileRejected,
   groupName,
   issue,
   mappingColumn,
+  mappingRejected,
   meId,
   members,
   onChangeGroup,
+  onChooseFile,
   onImport,
   onSelectMapping,
   onUpdateDraft,
@@ -315,12 +357,15 @@ function PreviewSheet({
   busy: Busy
   drafts: readonly ImportMappingPerson[]
   error: ImportErrorParts | null
+  fileRejected: boolean
   groupName: string
   issue: string | null
   mappingColumn: string | null
+  mappingRejected: boolean
   meId: string
   members: readonly { id: string; is_placeholder: boolean; name: string }[]
   onChangeGroup: () => void
+  onChooseFile: () => void
   onImport: () => void
   onSelectMapping: (column: string | null) => void
   onUpdateDraft: (column: string, patch: Partial<ImportMappingPerson>) => void
@@ -398,7 +443,9 @@ function PreviewSheet({
               justifyContent: "space-between",
             }}
           >
-            <AppText variant="small">{`Into ${groupName}`}</AppText>
+            <AppText style={{ flex: 1 }} variant="small">
+              {`Into ${groupName}`}
+            </AppText>
             <Button
               disabled={importPending}
               label="Change"
@@ -617,21 +664,37 @@ function PreviewSheet({
             paddingTop: 12,
           }}
         >
+          {fileRejected ? null : (
+            <AppText
+              accessibilityLiveRegion="polite"
+              tone="muted"
+              variant="small"
+            >
+              {importMappingSummary(drafts)}
+            </AppText>
+          )}
           {issue ? (
             <AppText tone="owe" variant="caption">
               {issue}
             </AppText>
           ) : null}
           {error ? <ImportErrorNotice parts={error} /> : null}
-          <Button
-            disabled={busy !== null || Boolean(issue)}
-            label={
-              busy === "import"
-                ? "Importing\u2026"
-                : importButtonLabel(preview.row_count, preview.payment_count)
-            }
-            onPress={onImport}
-          />
+          {fileRejected ? (
+            <Button
+              label={CORRECTED_FILE_LABEL}
+              onPress={() => runAfterClose(onChooseFile)}
+            />
+          ) : (
+            <Button
+              disabled={busy !== null || Boolean(issue) || mappingRejected}
+              label={
+                importPending
+                  ? "Importing\u2026"
+                  : importButtonLabel(preview.row_count, preview.payment_count)
+              }
+              onPress={onImport}
+            />
+          )}
         </View>
       </SafeAreaView>
     </View>

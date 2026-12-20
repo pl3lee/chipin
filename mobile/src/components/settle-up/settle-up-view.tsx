@@ -16,6 +16,7 @@ import {
   paymentParties,
   paymentPartiesError,
   paymentPeople,
+  paymentProjection,
   pickedPerson,
   recordedForPayment,
   suggestionDraft,
@@ -28,7 +29,7 @@ import {
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
-import { usePreventRemove } from "expo-router"
+import { usePreventRemove, useRouter } from "expo-router"
 import type { ReactNode } from "react"
 import { useMemo, useRef, useState } from "react"
 import type { ViewStyle } from "react-native"
@@ -282,6 +283,7 @@ function SettleUpForm({
   payment: Expense | null
   personId: string | null
 }) {
+  const router = useRouter()
   const queryClient = useQueryClient()
   const { colors, fonts } = useTheme()
   const insets = useSafeAreaInsets()
@@ -306,8 +308,8 @@ function SettleUpForm({
   const meId = me?.id ?? ""
   const friends = successData(friendsQuery.data?.data)?.friends ?? []
   const groups = successData(groupsQuery.data?.data)?.groups ?? []
-  const suggestions =
-    successData(suggestionsQuery.data?.data)?.suggestions ?? []
+  const suggestionData = successData(suggestionsQuery.data?.data)
+  const suggestions = suggestionData?.suggestions ?? []
   const visibleSuggestions = suggestionsForPerson(suggestions, personId)
 
   const [manual, setManual] = useState(false)
@@ -506,6 +508,35 @@ function SettleUpForm({
 
   const check = validatePaymentDraft(draft, paymentGroupId, meId || undefined)
   const canSubmit = formVisible && check.ok
+  const projectionInput = check.ok
+    ? {
+        currency: check.body.currency,
+        group,
+        groupId: paymentGroupId,
+        iPaid,
+        meId,
+        otherId,
+        otherName: otherName ?? "",
+        paymentMinor: check.body.amount_minor,
+        personal: meInvolved,
+        suggestions:
+          suggestionsQuery.isSuccess && suggestionData ? suggestions : null,
+      }
+    : null
+  const projection =
+    payment === null && manual && selected === null && projectionInput
+      ? paymentProjection(projectionInput)
+      : null
+  const confirmationPerson = (id: string) =>
+    people.find((person) => person.id === id) ??
+    (otherPerson?.id === id ? otherPerson : null)
+  const from = confirmationPerson(fromId)
+  const to = confirmationPerson(toId)
+  const scopeName =
+    paymentGroupId === null
+      ? "Direct payment"
+      : group?.name || payment?.group_name || "Group payment"
+
   const partyInvalid =
     !check.ok &&
     (draft.fromId === "" || draft.toId === "" || draft.fromId === draft.toId)
@@ -625,6 +656,9 @@ function SettleUpForm({
       setError(check.message)
       return
     }
+    if (!projectionInput) {
+      return
+    }
 
     savingRef.current = true
     setSaving(true)
@@ -637,35 +671,29 @@ function SettleUpForm({
             expenseId: payment.id,
           })
         : await createPayment.mutateAsync({ data: check.body })
-      if (!successData(response.data)) {
+      const savedPayment = successData(response.data)
+      if (!savedPayment) {
         throw new Error("ChipIn couldn't record that payment.")
       }
       void queryClient.invalidateQueries()
-      const paidGroup = groups.find((group) => group.id === paymentGroupId)
       const line = payment
         ? null
-        : recordedForPayment({
-            currency: check.body.currency,
-            group: paidGroup
-              ? {
-                  name: paidGroup.name,
-                  simplified: paidGroup.simplify_debts === true,
-                }
-              : null,
-            groupId: paymentGroupId,
-            iPaid,
-            meId,
-            otherId,
-            otherName: otherName ?? "",
-            paymentMinor: check.body.amount_minor,
-            personal: meInvolved,
-            suggestions: suggestionsQuery.isSuccess ? suggestions : null,
-          })
+        : recordedForPayment({ ...projectionInput, savedPayment })
       toast.show({
+        actions:
+          payment === null && !meInvolved && savedPayment.id
+            ? [
+                {
+                  label: "View payment",
+                  onPress: () => router.push(`/expense/${savedPayment.id}`),
+                },
+              ]
+            : undefined,
         amount: line?.amount ?? undefined,
         amountSuffix: line?.suffix,
         check: true,
         message: line ? line.prefix : "Payment updated",
+        stackActions: payment === null && !meInvolved,
       })
       disablePrevention()
       onClose()
@@ -1190,6 +1218,22 @@ function SettleUpForm({
               }
             >
               <FormFooter>
+                {from && to ? (
+                  <AppText variant="small">
+                    {amountResult.ok
+                      ? `${formatMoney(amountResult.amountMinor, currency)} · `
+                      : ""}
+                    {displayName(from, meId)} to {displayName(to, meId)} ·{" "}
+                    {scopeName}
+                  </AppText>
+                ) : null}
+                {projection ? (
+                  <AppText tone="muted" variant="small">
+                    {projection.prefix}
+                    {projection.amount ?? ""}
+                    {projection.suffix}
+                  </AppText>
+                ) : null}
                 <View style={FOOTER_ACTIONS}>
                   <Button
                     disabled={saving}

@@ -112,7 +112,7 @@ export default function SettingsScreen() {
 
   return (
     <Screen refresh={refresh}>
-      <ScreenHeader title="Settings" />
+      <ScreenHeader title="Account" />
 
       {meQuery.isLoading ? (
         <SettingsGroup>

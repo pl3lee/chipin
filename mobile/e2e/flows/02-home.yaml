@@ -6,12 +6,12 @@ tags: [home]
 
 # TWD has no rate at the primary provider, so the fallback provider's rate is
 # what lets the headline show one total instead of a sentence per currency.
-- assertVisible: "Overall, you owe [$]741[.]86"
+- assertVisible: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
 - assertVisible: "Add expense"
 - assertVisible: "You owe [$]1,166[.]52 · you are owed [$]424[.]66"
-- assertVisible: "Includes CA[$]200[.]00, €127[.]73, ¥2,400, (฿|THB.)600[.]00, and NT[$]480[.]00, converted at today.s rate[.]"
+- assertVisible: "Includes CA[$]200[.]00, €127[.]73, ¥2,400, (฿|THB.)600[.]00, and NT[$]480[.]00, converted at rates from January 15, 2026[.]"
 # The conversion strip opens its rates alert.
-- tapOn: "Includes CA[$]200[.]00, €127[.]73, ¥2,400, (฿|THB.)600[.]00, and NT[$]480[.]00, converted at today.s rate[.]"
+- tapOn: "Includes CA[$]200[.]00, €127[.]73, ¥2,400, (฿|THB.)600[.]00, and NT[$]480[.]00, converted at rates from January 15, 2026[.]"
 - assertVisible: "Converted to USD"
 - assertVisible: "Rates of January 15, 2026"
 - assertVisible: "CA[$]200[.]00"
@@ -25,7 +25,7 @@ tags: [home]
     env:
       ROW: "balance-row"
       NAME: "Alex Chen"
-      VALUE: ".*owes you CA[$]200[.]00.*"
+      VALUE: ".*You are owed CA[$]200[.]00.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -37,7 +37,7 @@ tags: [home]
     env:
       ROW: "balance-row"
       NAME: "Alex Chen"
-      VALUE: ".*you owe [$]780[.]31.*"
+      VALUE: ".*You owe [$]780[.]31.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -49,25 +49,25 @@ tags: [home]
     env:
       ROW: "balance-row"
       NAME: "Sam Rivera"
-      VALUE: ".*owes you (฿|THB.)600[.]00.*"
+      VALUE: ".*You are owed (฿|THB.)600[.]00.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "balance-row"
       NAME: "Sam Rivera"
-      VALUE: ".*you owe [$]386[.]21.*"
+      VALUE: ".*You owe [$]386[.]21.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "balance-row"
       NAME: "Jordan Blake"
-      VALUE: ".*owes you [$]60[.]00.*"
+      VALUE: ".*You are owed [$]60[.]00.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "balance-row"
       NAME: "Priya Nair"
-      VALUE: ".*owes you ¥2,400.*"
+      VALUE: ".*You are owed ¥2,400.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -101,7 +101,7 @@ tags: [home]
       NAME: "You owe Sam Rivera [$]386[.]21"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86"
+    visible: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
     timeout: 20000
 
 # A row opens the person behind it.
@@ -110,13 +110,15 @@ tags: [home]
     env:
       ROW: "balance-row"
       NAME: "Alex Chen"
-      VALUE: ".*you owe [$]780[.]31.*"
+      VALUE: ".*You owe [$]780[.]31.*"
 - extendedWaitUntil:
-    visible: "Alex owes you CA[$]200[.]00 and €127[.]73, and you owe Alex [$]780[.]31"
+    visible: "You are owed CA[$]200[.]00 and €127[.]73"
     timeout: 20000
+- assertVisible: "You owe [$]780[.]31"
+- assertVisible: "Estimated net in USD.*January 15, 2026.*"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86"
+    visible: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
     timeout: 20000
 
 # Settled friends stay behind a link.
