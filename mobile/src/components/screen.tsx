@@ -82,9 +82,10 @@ export function Screen({
   const iosTabRoute = Platform.OS === "ios" && onTabRoute
 
   // The scroll needs the keyboard and footer heights as bottom padding so a
-  // focused field near the end can travel up above both of them. Android's JS
-  // tab bar also floats over the last row; native iOS tabs use automatic scroll
-  // content inset adjustment instead.
+  // focused field near the end can travel up above both of them. Every iOS
+  // native tab wrapper provides insets.bottom for its tab bar because automatic
+  // content inset adjustment is disabled on the triggers; Android's JS tab bar
+  // also floats over the last row and adds its own height.
   const bottomPadding =
     40 +
     insets.bottom +

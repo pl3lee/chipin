@@ -134,13 +134,14 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
   }
 
   const savePhoto = async (file: File) => {
+    setPhotoError(null)
+    setPhotoRefreshError(null)
     const error = validateAvatarFile(file.type, file.size)
     if (error) {
       setPhotoError(error)
       return
     }
 
-    setPhotoError(null)
     setIsPhotoSaving(true)
     try {
       const result = await uploadProfilePhoto(file, {
@@ -162,6 +163,7 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
 
   const removePhoto = async () => {
     setPhotoError(null)
+    setPhotoRefreshError(null)
     setIsPhotoSaving(true)
     try {
       const result = await removeProfilePhoto({
@@ -182,6 +184,7 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
   }
 
   const retryPhotoRefresh = async () => {
+    setPhotoRefreshError(null)
     setIsPhotoRefreshing(true)
     try {
       const result = await refreshProfilePhoto({
@@ -273,8 +276,8 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
           {photoRefreshError ? (
             <div className="flex flex-col items-start gap-2" role="alert">
               <p className="text-destructive text-sm">
-                Photo saved, but your profile could not refresh.{" "}
-                {photoRefreshError}
+                Your photo change went through, but we could not refresh your
+                profile. {photoRefreshError}
               </p>
               <Button
                 disabled={isPhotoSaving || isPhotoRefreshing}

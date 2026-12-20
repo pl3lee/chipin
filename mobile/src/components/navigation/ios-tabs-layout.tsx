@@ -34,23 +34,35 @@ export function IosNativeTabsLayout() {
         }}
         tintColor={colors.accent}
       >
-        <NativeTabs.Trigger name={TAB_ROUTES.home}>
+        <NativeTabs.Trigger
+          disableAutomaticContentInsets
+          name={TAB_ROUTES.home}
+        >
           <NativeTabs.Trigger.Label>{TAB_LABELS.home}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={IOS_TAB_SYMBOLS.home} />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name={TAB_ROUTES.groups}>
+        <NativeTabs.Trigger
+          disableAutomaticContentInsets
+          name={TAB_ROUTES.groups}
+        >
           <NativeTabs.Trigger.Label>
             {TAB_LABELS.groups}
           </NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={IOS_TAB_SYMBOLS.groups} />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name={TAB_ROUTES.friends}>
+        <NativeTabs.Trigger
+          disableAutomaticContentInsets
+          name={TAB_ROUTES.friends}
+        >
           <NativeTabs.Trigger.Label>
             {TAB_LABELS.friends}
           </NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={IOS_TAB_SYMBOLS.friends} />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name={TAB_ROUTES.activity}>
+        <NativeTabs.Trigger
+          disableAutomaticContentInsets
+          name={TAB_ROUTES.activity}
+        >
           <NativeTabs.Trigger.Label>
             {TAB_LABELS.activity}
           </NativeTabs.Trigger.Label>
@@ -59,7 +71,10 @@ export function IosNativeTabsLayout() {
             <NativeTabs.Trigger.Badge>{badgeValue}</NativeTabs.Trigger.Badge>
           ) : null}
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name={TAB_ROUTES.account}>
+        <NativeTabs.Trigger
+          disableAutomaticContentInsets
+          name={TAB_ROUTES.account}
+        >
           <NativeTabs.Trigger.Label>
             {TAB_LABELS.account}
           </NativeTabs.Trigger.Label>
