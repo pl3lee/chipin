@@ -221,9 +221,10 @@ tags: [expenses]
     visible: "Edit expense"
     timeout: 20000
 - tapOn: "Cancel"
-- extendedWaitUntil:
-    visible: "^Time Out Market lunch$"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "^Time Out Market lunch$"
 - assertNotVisible: "Expense not found"
 - tapOn: "More actions"
 - tapOn: "Edit"
@@ -287,9 +288,10 @@ tags: [expenses]
     visible: "^Time Out Market lunch copy$"
     timeout: 30000
 - runFlow: ../subflows/back.yaml
-- extendedWaitUntil:
-    visible: "^Time Out Market lunch$"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "^Time Out Market lunch$"
 - extendedWaitUntil:
     notVisible: "Added Time Out Market lunch copy"
     timeout: 20000
