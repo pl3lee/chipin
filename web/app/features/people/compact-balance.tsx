@@ -70,7 +70,7 @@ function AmountList({
         "inline-flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1 gap-y-0.5",
         align === "right"
           ? "ml-auto justify-end text-right"
-          : "@min-[24rem]:ml-0 ml-auto @min-[24rem]:justify-start justify-end @min-[24rem]:text-left text-right"
+          : "@min-[14rem]:ml-0 ml-auto @min-[14rem]:justify-start justify-end @min-[14rem]:text-left text-right"
       )}
     >
       {amounts.map((amount, index) => (
@@ -113,7 +113,7 @@ function OriginalAmounts({
         "flex min-w-0 flex-wrap items-baseline gap-x-1 gap-y-0.5 text-muted-foreground text-xs",
         align === "right"
           ? "justify-end text-right"
-          : "col-span-full @min-[24rem]:justify-start justify-end @min-[24rem]:text-left text-right"
+          : "col-span-full @min-[14rem]:justify-start justify-end @min-[14rem]:text-left text-right"
       )}
     >
       <span className="sr-only">Original amounts: </span>
@@ -284,7 +284,7 @@ export function CompactBalance({
   if (title && !stacked) {
     return (
       <div className={cn("@container min-w-0", className)}>
-        <div className="grid min-w-0 @min-[24rem]:grid-cols-[minmax(8rem,1fr)_minmax(0,auto)] grid-cols-1 @min-[24rem]:items-baseline gap-x-3 gap-y-1">
+        <div className="grid min-w-0 @min-[14rem]:grid-cols-[minmax(6rem,1fr)_minmax(0,auto)] grid-cols-1 @min-[14rem]:items-baseline gap-x-3 gap-y-1">
           <div className="min-w-0 max-w-full">{title}</div>
           <span className="ml-auto inline-flex min-w-0 max-w-full flex-wrap items-baseline justify-end gap-x-1.5 gap-y-0.5 text-right">
             {showSingleLabel ? (

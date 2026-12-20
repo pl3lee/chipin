@@ -126,7 +126,10 @@ tags: [people]
       ROW: "friend-row"
       NAME: "Quinn Park"
       VALUE: ".*Settled up.*"
-- assertNotVisible: "quinn@example[.]com"
+- assertNotVisible: "(Email )?quinn@example[.]com"
+- extendedWaitUntil:
+    notVisible: "Quinn Park is on your list[.] Add an expense with them, or share an invite so they can sign in[.]"
+    timeout: 15000
 - tapOn: "Show email for Quinn Park"
 - assertVisible: "Email quinn@example[.]com"
 - assertVisible: "Hide email for Quinn Park"
