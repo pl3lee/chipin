@@ -323,7 +323,7 @@ describe("conversionRateText", () => {
 })
 
 describe("conversion copy", () => {
-  it("heads, footnotes and toasts by scope", () => {
+  it("heads and footnotes by scope", () => {
     expect(conversionHeading(group, "USD")).toBe(
       "After converting, this group holds USD"
     )
@@ -336,7 +336,6 @@ describe("conversion copy", () => {
     expect(conversionActivityLine(directWithZoe)).toBe(
       "The conversion is listed in your activity with Zoe, and it can be undone there."
     )
-    expect(conversionToastMessage("USD")).toBe("Balances are in USD.")
   })
 })
 

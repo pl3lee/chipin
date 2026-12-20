@@ -191,11 +191,8 @@ export const conversionPreviewRateFailure = (status: number, data: unknown) => {
 
 export const conversionToastMessage = (
   currency: string,
-  scope?: ConversionLegScope
+  scope: ConversionLegScope
 ): string => {
-  if (!scope) {
-    return `Balances are in ${currency}.`
-  }
   if (scope.kind === "group") {
     const group = scope.groupName?.trim()
     return `${group ? `Balances in ${group}` : "Group balances"} converted to ${currency}.`
