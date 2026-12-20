@@ -11,7 +11,7 @@ import {
 } from "@chipin/core/first-run"
 import { moderationMessage } from "@chipin/core/moderation"
 import { ArrowRight, DoorOpen, UserPlus, UsersRound } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router"
 import {
   data,
@@ -375,28 +375,40 @@ function StartStep({ meId, returnTo }: { meId: string; returnTo: string }) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const pending = navigation.state !== "idle"
-
-  useEffect(() => {
-    if (searchParams.get(ABOUT_SAVED_PARAM) !== "1") {
-      return
-    }
-    try {
-      window.localStorage.setItem(aboutSavedStorageKey(meId), "1")
-      window.localStorage.removeItem(setupSkippedStorageKey(meId))
-    } catch {
-      // The save still succeeded when local storage is unavailable.
-    }
-    const next = new URLSearchParams(searchParams)
-    next.delete(ABOUT_SAVED_PARAM)
-    if (next.get(MASKED_NAME_PARAM) === "1") {
-      toast.info(MASKED_NAME_NOTICE, { id: MASKED_NAME_PARAM })
-      next.delete(MASKED_NAME_PARAM)
-    }
-    void navigate(`?${next.toString()}`, { replace: true })
-  }, [meId, navigate, searchParams])
+  const handledSaved = useRef<string | null>(null)
+  const applySaved = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node === null) {
+        return
+      }
+      if (searchParams.get(ABOUT_SAVED_PARAM) !== "1") {
+        handledSaved.current = null
+        return
+      }
+      const signature = searchParams.toString()
+      if (handledSaved.current === signature) {
+        return
+      }
+      handledSaved.current = signature
+      try {
+        window.localStorage.setItem(aboutSavedStorageKey(meId), "1")
+        window.localStorage.removeItem(setupSkippedStorageKey(meId))
+      } catch {
+        // The save still succeeded when local storage is unavailable.
+      }
+      const next = new URLSearchParams(searchParams)
+      next.delete(ABOUT_SAVED_PARAM)
+      if (next.get(MASKED_NAME_PARAM) === "1") {
+        toast.info(MASKED_NAME_NOTICE, { id: MASKED_NAME_PARAM })
+        next.delete(MASKED_NAME_PARAM)
+      }
+      void navigate(`?${next.toString()}`, { replace: true })
+    },
+    [meId, navigate, searchParams]
+  )
 
   return (
-    <div className="mt-8">
+    <div className="mt-8" ref={applySaved}>
       <h1 className="wrap-break-word font-heading font-semibold text-3xl tracking-tight max-sm:text-2xl">
         {START_WITH_SOMETHING_TITLE}
       </h1>

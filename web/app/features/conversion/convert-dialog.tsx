@@ -17,7 +17,7 @@ import { isRetryableError } from "@chipin/core/errors"
 import type { MoneyBody } from "@chipin/core/generated/model"
 import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { Info, Loader2 } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState, useSyncExternalStore } from "react"
 import { useLocation, useNavigate } from "react-router"
 import { toast } from "sonner"
 import { Button } from "~/components/ui/button"
@@ -99,6 +99,75 @@ const forgetConsumedPreview = (
   void queryClient.invalidateQueries()
 }
 
+type ConversionRecovery = {
+  blocked: boolean
+  scopeId: string
+  target: string | null
+}
+
+const sameRecovery = (
+  left: ConversionRecovery | null,
+  right: ConversionRecovery | null
+) =>
+  left === right ||
+  (left !== null &&
+    right !== null &&
+    left.scopeId === right.scopeId &&
+    left.target === right.target &&
+    left.blocked === right.blocked)
+
+const getServerRecovery = () => null
+
+const createRecoveryStore = () => {
+  const listeners = new Set<() => void>()
+  let snapshot: ConversionRecovery | null = null
+
+  return {
+    getSnapshot: () => snapshot,
+    set(next: ConversionRecovery | null) {
+      if (sameRecovery(snapshot, next)) {
+        return
+      }
+      snapshot = next
+      for (const listener of listeners) {
+        listener()
+      }
+    },
+    subscribe(onStoreChange: () => void) {
+      listeners.add(onStoreChange)
+      return () => {
+        listeners.delete(onStoreChange)
+      }
+    },
+    sync(open: boolean, scopeId: string) {
+      if (!open) {
+        const changed = snapshot !== null
+        snapshot = null
+        return changed
+      }
+      let next: ConversionRecovery
+      try {
+        next = {
+          blocked: false,
+          scopeId,
+          target: readConversionRecovery(window.sessionStorage, scopeId),
+        }
+      } catch {
+        next = {
+          blocked: true,
+          scopeId,
+          target: unresolvedConversions.get(scopeId) ?? null,
+        }
+      }
+      if (sameRecovery(snapshot, next)) {
+        return false
+      }
+      snapshot = next
+      return true
+    },
+  }
+}
+
 export function ConvertDialog({
   balances,
   defaultCurrency,
@@ -118,11 +187,40 @@ export function ConvertDialog({
   const [alternateScope, setAlternateScope] = useState<string | null>(null)
   const [recoveryError, setRecoveryError] = useState<string | null>(null)
   const scopeId = conversionRecoveryKey(meId, scope)
-  const [recovery, setRecovery] = useState<{
-    scopeId: string
-    target: string | null
-    blocked: boolean
-  } | null>(null)
+  const [recoveryStore] = useState(createRecoveryStore)
+  const subscribeRecovery = useCallback(
+    (onStoreChange: () => void) => {
+      const changed = recoveryStore.sync(open, scopeId)
+      const unsubscribe = recoveryStore.subscribe(onStoreChange)
+      if (changed) {
+        onStoreChange()
+      }
+      return unsubscribe
+    },
+    [open, recoveryStore, scopeId]
+  )
+  const recovery = useSyncExternalStore(
+    subscribeRecovery,
+    recoveryStore.getSnapshot,
+    getServerRecovery
+  )
+  const [resetSeen, setResetSeen] = useState({ defaultCurrency, open })
+  const [scopeSeen, setScopeSeen] = useState({ open, scopeId })
+  if (
+    resetSeen.open !== open ||
+    resetSeen.defaultCurrency !== defaultCurrency
+  ) {
+    setResetSeen({ defaultCurrency, open })
+    if (open) {
+      setStep("currency")
+      setTarget(defaultCurrency)
+      setRecoveryError(null)
+    }
+  }
+  if (scopeSeen.open !== open || scopeSeen.scopeId !== scopeId) {
+    setScopeSeen({ open, scopeId })
+    setAlternateScope(null)
+  }
   const recoveryReady = recovery?.scopeId === scopeId
   const recoveryBlocked = recoveryReady && recovery.blocked
   const marker = recoveryReady ? recovery.target : null
@@ -139,36 +237,10 @@ export function ConvertDialog({
     mutation: { networkMode: "always", retry: false },
   })
 
-  useEffect(() => {
-    if (open) {
-      setStep("currency")
-      setTarget(defaultCurrency)
-      setRecoveryError(null)
-    }
-  }, [defaultCurrency, open])
-
-  useEffect(() => {
-    setAlternateScope(null)
-    if (!open) {
-      setRecovery(null)
-      return
-    }
-    try {
-      const target = readConversionRecovery(window.sessionStorage, scopeId)
-      setRecovery({ scopeId, target, blocked: false })
-    } catch {
-      setRecovery({
-        scopeId,
-        target: unresolvedConversions.get(scopeId) ?? null,
-        blocked: true,
-      })
-    }
-  }, [open, scopeId])
-
   const clearRecovery = () => {
     window.sessionStorage.removeItem(scopeId)
     unresolvedConversions.delete(scopeId)
-    setRecovery({ scopeId, target: null, blocked: false })
+    recoveryStore.set({ blocked: false, scopeId, target: null })
   }
 
   const alreadyInCurrency = balancesAlreadyInCurrency(balances, currency)
@@ -355,16 +427,16 @@ export function ConvertDialog({
       const storage = window.sessionStorage
       const pending = readConversionRecovery(storage, scopeId)
       if (pending !== null) {
-        setRecovery({ scopeId, target: pending, blocked: false })
+        recoveryStore.set({ blocked: false, scopeId, target: pending })
         return
       }
       storage.setItem(scopeId, target)
       unresolvedConversions.set(scopeId, target)
     } catch {
-      setRecovery({
+      recoveryStore.set({
+        blocked: true,
         scopeId,
         target: unresolvedConversions.get(scopeId) ?? null,
-        blocked: true,
       })
       return
     }
@@ -387,7 +459,7 @@ export function ConvertDialog({
       try {
         clearRecovery()
       } catch {
-        setRecovery({ scopeId, target, blocked: true })
+        recoveryStore.set({ blocked: true, scopeId, target })
       }
       onClose()
       const previewPrefix = getGetV1ConversionsPreviewQueryKey(
@@ -432,10 +504,10 @@ export function ConvertDialog({
             target,
           })
         } catch {
-          setRecovery({ scopeId, target, blocked: true })
+          recoveryStore.set({ blocked: true, scopeId, target })
         }
       } else {
-        setRecovery({ scopeId, target, blocked: false })
+        recoveryStore.set({ blocked: false, scopeId, target })
         void queryClient.invalidateQueries()
       }
     } finally {

@@ -1,12 +1,14 @@
-import { type ReactNode, useId } from "react"
+import { type ReactNode, type Ref, useId } from "react"
 
 export function SettingsSection({
   children,
   description,
+  sectionRef,
   title,
 }: {
   children: ReactNode
   description?: string
+  sectionRef?: Ref<HTMLElement>
   title?: string
 }) {
   const headingId = useId()
@@ -14,6 +16,7 @@ export function SettingsSection({
     <section
       aria-labelledby={title ? headingId : undefined}
       className="[section+&]:mt-10 [section+&]:border-border [section+&]:border-t [section+&]:pt-6"
+      ref={sectionRef}
     >
       {title ? (
         <div className="mb-4">

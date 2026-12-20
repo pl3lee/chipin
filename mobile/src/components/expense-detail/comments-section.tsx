@@ -1,7 +1,11 @@
+import {
+  commentDraftAfterFailure,
+  isOptimisticComment,
+} from "@chipin/core/comments"
 import type { CommentBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
-import { type ComponentRef, type Ref, useState } from "react"
+import { type ComponentRef, type Ref, useRef, useState } from "react"
 import type { LayoutChangeEvent, ViewStyle } from "react-native"
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native"
 import { Avatar } from "@/components/avatar"
@@ -56,23 +60,26 @@ export function CommentsSection({
   const { colors } = useTheme()
   const [draft, setDraft] = useState("")
   const [sending, setSending] = useState(false)
+  const sendInFlight = useRef(false)
   const canSend = draft.trim() !== "" && !sending
 
   const submit = async () => {
     const body = draft.trim()
-    if (body === "" || sending) {
+    if (body === "" || sendInFlight.current) {
       return
     }
 
+    sendInFlight.current = true
     setSending(true)
-    const sent = await onAdd(body).then(
-      () => true,
-      () => false
-    )
-    if (sent) {
-      setDraft((current) => (current.trim() === body ? "" : current))
+    setDraft("")
+    try {
+      await onAdd(body)
+    } catch {
+      setDraft((current) => commentDraftAfterFailure(current, body))
+    } finally {
+      sendInFlight.current = false
+      setSending(false)
     }
-    setSending(false)
   }
 
   const title = comments.length > 0 ? `Comments ${comments.length}` : "Comments"
@@ -150,8 +157,7 @@ export function CommentsSection({
                   </View>
                   <AppText variant="small">{comment.body}</AppText>
                 </View>
-                {comment.author.id === meId &&
-                !comment.id.startsWith("optimistic-") ? (
+                {comment.author.id === meId && !isOptimisticComment(comment) ? (
                   <Pressable
                     accessible
                     accessibilityLabel="Delete comment"

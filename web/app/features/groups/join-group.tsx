@@ -15,7 +15,7 @@ import {
 } from "@chipin/core/group-invite"
 import { useQueryClient } from "@tanstack/react-query"
 import { Info, TriangleAlert, UserPlus } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useState } from "react"
 import { Link, useNavigate } from "react-router"
 import { toast } from "sonner"
 import { BrandLogo } from "~/components/brand-mark"
@@ -58,7 +58,6 @@ export function JoinGroup({ signedInAs, signedInName, token }: JoinGroupProps) {
   const [selection, setSelection] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const joinedHeading = useRef<HTMLHeadingElement>(null)
   const [joined, setJoined] = useState<{
     groupId: string
     message: string
@@ -66,21 +65,24 @@ export function JoinGroup({ signedInAs, signedInName, token }: JoinGroupProps) {
     hasAppHandoff: boolean
   } | null>(null)
 
-  useEffect(() => {
-    if (!joined) return
+  const joinedHeadingRef = useCallback(
+    (node: HTMLHeadingElement | null) => {
+      if (!node || !joined) return
 
-    joinedHeading.current?.focus()
-    let active = true
-    void queryClient.invalidateQueries().then(() => {
-      if (active && !joined.hasAppHandoff) {
-        toast.success(joined.message)
-        void navigate(`/app/groups/${joined.groupId}`)
+      node.focus()
+      let active = true
+      void queryClient.invalidateQueries().then(() => {
+        if (active && !joined.hasAppHandoff) {
+          toast.success(joined.message)
+          void navigate(`/app/groups/${joined.groupId}`)
+        }
+      })
+      return () => {
+        active = false
       }
-    })
-    return () => {
-      active = false
-    }
-  }, [joined, navigate, queryClient])
+    },
+    [joined, navigate, queryClient]
+  )
 
   const invite = inviteQuery.data?.status === 200 ? inviteQuery.data.data : null
   const group = invite?.group ?? null
@@ -144,7 +146,7 @@ export function JoinGroup({ signedInAs, signedInName, token }: JoinGroupProps) {
           <BrandLogo className="mb-8" />
           <h1
             className="font-heading font-semibold text-3xl tracking-tight"
-            ref={joinedHeading}
+            ref={joinedHeadingRef}
             tabIndex={-1}
           >
             {joined.message}

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ThemeProvider } from "next-themes"
-import { type ReactNode, useEffect, useState } from "react"
+import { type ReactNode, useCallback, useRef, useState } from "react"
 import {
   isRouteErrorResponse,
   Links,
@@ -84,11 +84,21 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  useEffect(() => {
-    if (!isRouteErrorResponse(error) || error.status >= 500) {
+  const reported = useRef<unknown>(null)
+  const report = useCallback(
+    (node: HTMLElement | null) => {
+      if (
+        node === null ||
+        reported.current === error ||
+        (isRouteErrorResponse(error) && error.status < 500)
+      ) {
+        return
+      }
+      reported.current = error
       handleClientError(error)
-    }
-  }, [error])
+    },
+    [error]
+  )
   let message = "Oops!"
   let details = "An unexpected error occurred."
   let stack: string | undefined
@@ -105,7 +115,10 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-xl flex-col justify-center gap-3 px-6">
+    <main
+      className="mx-auto flex min-h-svh max-w-xl flex-col justify-center gap-3 px-6"
+      ref={report}
+    >
       <p className="font-mono text-muted-foreground text-xs uppercase tracking-[0.2em]">
         {message}
       </p>

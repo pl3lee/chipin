@@ -19,8 +19,7 @@ import {
   Component,
   createRef,
   type ReactNode,
-  useEffect,
-  useRef,
+  useCallback,
   useState,
 } from "react"
 import { useLocation } from "react-router"
@@ -169,7 +168,6 @@ export function ExpenseList({
   const location = useLocation()
   const params = new URLSearchParams(location.search)
   const detailOpen = params.has("expense") || params.has("conversion")
-  const sentinelRef = useRef<HTMLDivElement | null>(null)
   const queryKey = [...getGetV1ExpensesQueryKey(filters), "infinite"]
   const query = useInfiniteQuery<
     ListExpensesResponseBody,
@@ -218,6 +216,15 @@ export function ExpenseList({
   const nextCursor = query.data?.pages.at(-1)?.next_cursor ?? null
   const [failedCursor, setFailedCursor] = useState<string | null>(null)
   const latchKey = nextPageFailureKey(queryKey, nextCursor)
+  if (
+    query.isFetchNextPageError &&
+    latchKey &&
+    nextCursor &&
+    query.errorUpdatedAt > 0 &&
+    failedCursor !== latchKey
+  ) {
+    setFailedCursor(latchKey)
+  }
   const pagination = nextPageState({
     failedCursor,
     isFetchNextPageError: query.isFetchNextPageError,
@@ -225,18 +232,6 @@ export function ExpenseList({
     nextCursor,
     queryKey,
   })
-
-  useEffect(() => {
-    const errorUpdatedAt = query.errorUpdatedAt
-    if (
-      query.isFetchNextPageError &&
-      latchKey &&
-      nextCursor &&
-      errorUpdatedAt > 0
-    ) {
-      setFailedCursor((prev) => (prev === latchKey ? prev : latchKey))
-    }
-  }, [query.isFetchNextPageError, query.errorUpdatedAt, latchKey, nextCursor])
 
   const nextPage = {
     failed: pagination.failed,
@@ -247,37 +242,39 @@ export function ExpenseList({
     },
   }
 
-  useEffect(() => {
-    const node = sentinelRef.current
-    if (
-      singlePage ||
-      !node ||
-      !hasNextPage ||
-      pagination.blocked ||
-      query.isFetchNextPageError
-    ) {
-      return
-    }
+  const observeSentinel = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (
+        singlePage ||
+        !node ||
+        !hasNextPage ||
+        pagination.blocked ||
+        query.isFetchNextPageError
+      ) {
+        return
+      }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && !isFetchingNextPage) {
-          fetchNextPage()
-        }
-      },
-      { rootMargin: "400px" }
-    )
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries[0]?.isIntersecting && !isFetchingNextPage) {
+            fetchNextPage()
+          }
+        },
+        { rootMargin: "400px" }
+      )
 
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    pagination.blocked,
-    query.isFetchNextPageError,
-    singlePage,
-  ])
+      observer.observe(node)
+      return () => observer.disconnect()
+    },
+    [
+      fetchNextPage,
+      hasNextPage,
+      isFetchingNextPage,
+      pagination.blocked,
+      query.isFetchNextPageError,
+      singlePage,
+    ]
+  )
 
   if (state === "loading") {
     return (
@@ -414,7 +411,7 @@ export function ExpenseList({
 
       {footer ? footer(hasNextPage) : null}
 
-      <div aria-hidden className="h-px w-full" ref={sentinelRef} />
+      <div aria-hidden className="h-px w-full" ref={observeSentinel} />
     </ExpenseGroups>
   )
 }

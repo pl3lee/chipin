@@ -6,7 +6,7 @@ import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
 import Constants, { ExecutionEnvironment } from "expo-constants"
 import { useFocusEffect, useRouter } from "expo-router"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useState } from "react"
 import {
   AppState,
   Linking,
@@ -154,21 +154,26 @@ export default function NotificationsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void readPushPermission().then(setPermission)
+      let live = true
+      const read = () => {
+        void readPushPermission().then((value) => {
+          if (live) {
+            setPermission(value)
+          }
+        })
+      }
+      read()
+      const subscription = AppState.addEventListener("change", (status) => {
+        if (status === "active") {
+          read()
+        }
+      })
+      return () => {
+        live = false
+        subscription.remove()
+      }
     }, [])
   )
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (status) => {
-      if (status === "active") {
-        void readPushPermission().then(setPermission)
-      }
-    })
-
-    return () => {
-      subscription.remove()
-    }
-  }, [])
 
   const goBack = () => {
     if (router.canGoBack()) {

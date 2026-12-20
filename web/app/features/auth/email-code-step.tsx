@@ -1,5 +1,5 @@
 import { formatSignInCodeCountdown } from "@chipin/core/email-sign-in"
-import { useEffect, useRef } from "react"
+import { useLayoutEffect, useRef } from "react"
 import { Button } from "~/components/ui/button"
 import { FieldSet } from "~/components/ui/field"
 import { cn } from "~/lib/utils"
@@ -37,7 +37,7 @@ export function EmailCodeStep({
   primary = false,
 }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (primary) heading.current?.focus()
   }, [primary])
 

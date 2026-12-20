@@ -38,13 +38,13 @@ import {
 } from "lucide-react"
 import {
   type ReactNode,
-  useEffect,
+  useCallback,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react"
-import { useLocation, useNavigate } from "react-router"
+import { useBeforeUnload, useLocation, useNavigate } from "react-router"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import {
@@ -197,13 +197,11 @@ function PaymentDraftGuard({
     onClose
   )
 
-  useEffect(() => {
-    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+  useBeforeUnload(
+    useCallback((event: BeforeUnloadEvent) => {
       event.preventDefault()
-    }
-    window.addEventListener("beforeunload", warnBeforeUnload)
-    return () => window.removeEventListener("beforeunload", warnBeforeUnload)
-  }, [])
+    }, [])
+  )
 
   return (
     <AlertDialog
@@ -293,12 +291,13 @@ export function SettleUpDialog({
   const navigate = useNavigate()
   const account = useToastAccount()
   const receiptOwner = useRef<{ account: string } | null>(null)
-  useLayoutEffect(() => {
-    receiptOwner.current = account ? { account } : null
-    return () => {
-      receiptOwner.current = null
-    }
-  }, [account])
+  const setDialogNode = useCallback(
+    (node: HTMLDivElement | null) => {
+      setDialog(node)
+      receiptOwner.current = node !== null && account ? { account } : null
+    },
+    [account]
+  )
   const meQuery = useGetV1Me({ query: { enabled: open } })
   const friendsQuery = useGetV1Friends({ query: { enabled: open } })
   const groupsQuery = useGetV1Groups(
@@ -715,7 +714,7 @@ export function SettleUpDialog({
               : "overflow-y-auto overscroll-contain"
           )}
           onKeyDown={stopHotkeyPropagation}
-          ref={setDialog}
+          ref={setDialogNode}
         >
           <DialogHeader
             className="shrink-0 border-border border-b px-5 py-4"

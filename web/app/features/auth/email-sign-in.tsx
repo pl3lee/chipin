@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState } from "react"
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { useFetcher } from "react-router"
 
 import { Button } from "~/components/ui/button"
@@ -16,6 +22,10 @@ type Props = {
 }
 type Result = { intent?: string; email?: string; error?: string | null }
 
+const subscribe = () => () => undefined
+const getClientReady = () => true
+const getServerReady = () => false
+
 export function EmailSignIn({
   invite,
   returnTo,
@@ -24,7 +34,7 @@ export function EmailSignIn({
   onCodeStepChange,
 }: Props) {
   const fetcher = useFetcher<Result>()
-  const [ready, setReady] = useState(false)
+  const ready = useSyncExternalStore(subscribe, getClientReady, getServerReady)
   const [email, setEmail] = useState("")
   const [code, setCode] = useState("")
   const addressInput = useRef<HTMLInputElement>(null)
@@ -35,21 +45,25 @@ export function EmailSignIn({
   const startKind = useRef<"initial" | "resend">("initial")
   const busy = !ready || fetcher.state !== "idle"
 
-  useEffect(() => setReady(true), [])
+  const applyResult = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node === null) {
+        return
+      }
+      const result = fetcher.data
+      if (!result || result.intent !== "sent" || result === handledData.current)
+        return
+      handledData.current = result
+      setEmail(result.email ?? "")
+      setCode("")
+      onCodeStepChange(true)
+      startCountdown()
+      setResent(startKind.current === "resend")
+    },
+    [fetcher.data, onCodeStepChange, startCountdown]
+  )
 
-  useEffect(() => {
-    const result = fetcher.data
-    if (!result || result.intent !== "sent" || result === handledData.current)
-      return
-    handledData.current = result
-    setEmail(result.email ?? "")
-    setCode("")
-    onCodeStepChange(true)
-    startCountdown()
-    setResent(startKind.current === "resend")
-  }, [fetcher.data, onCodeStepChange, startCountdown])
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!codeStep && changingAddress.current) {
       changingAddress.current = false
       addressInput.current?.focus()
@@ -78,7 +92,7 @@ export function EmailSignIn({
   }
 
   return (
-    <div className="mt-4 w-full max-w-xs">
+    <div className="mt-4 w-full max-w-xs" ref={applyResult}>
       {!codeStep && showOr && (
         <div className="relative mb-4 text-center text-muted-foreground text-xs before:absolute before:top-1/2 before:left-0 before:w-full before:border-border before:border-t">
           <span className="relative bg-background px-3">or</span>

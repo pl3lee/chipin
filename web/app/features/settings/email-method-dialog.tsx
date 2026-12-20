@@ -1,5 +1,5 @@
 import { emailSignInMessage } from "@chipin/core/email-sign-in"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { Button } from "~/components/ui/button"
 import {
@@ -47,15 +47,17 @@ export function EmailMethodDialog({ open, onOpenChange, onConnected }: Props) {
   const [resent, setResent] = useState(false)
   const { secondsLeft, startCountdown } = useEmailCodeCountdown()
   const busy = start.isPending || verify.isPending
-
-  useEffect(() => {
-    if (!open) return
-    setStep("email")
-    setEmail("")
-    setCode("")
-    setError(null)
-    setResent(false)
-  }, [open])
+  const [seenOpen, setSeenOpen] = useState(open)
+  if (seenOpen !== open) {
+    setSeenOpen(open)
+    if (open) {
+      setStep("email")
+      setEmail("")
+      setCode("")
+      setError(null)
+      setResent(false)
+    }
+  }
 
   const sendCode = async (isResend = false) => {
     setError(null)

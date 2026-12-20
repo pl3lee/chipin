@@ -6,9 +6,20 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 import { useNavigation, useRouter } from "expo-router"
-import { useEffect, useRef, useState } from "react"
+import {
+  type ComponentRef,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { AppState, FlatList, Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
+import {
+  activityTabTransition,
+  isActivityTabSelected,
+  noteCommittedActivityFeed,
+} from "@/components/activity/activity-read-lifecycle"
 import {
   ActivityRow,
   ActivityRowSkeleton,
@@ -71,6 +82,7 @@ function ActivityFeedSkeleton() {
 
 export default function ActivityScreen() {
   const router = useRouter()
+  const navigation = useNavigation()
   const queryClient = useQueryClient()
   const toast = useToast()
   const { colors } = useTheme()
@@ -83,11 +95,8 @@ export default function ActivityScreen() {
       queryFn: unreadCountQueryFn(queryClient),
     },
   })
-  const navigation = useNavigation()
   const [fromOthers, setFromOthers] = useState(false)
   const [markAllPending, setMarkAllPending] = useState(false)
-  const flushRef = useRef<() => void>(() => undefined)
-  const tabSelectedRef = useRef(false)
 
   const activityParams = fromOthers ? { from_others: true } : undefined
   const activityQuery = useInfiniteQuery<
@@ -105,56 +114,75 @@ export default function ActivityScreen() {
     subscribed,
   })
 
-  const activities =
-    activityQuery.data?.pages.flatMap(
-      (page) => successData(page.data)?.activities ?? []
-    ) ?? []
+  const activities = useMemo<ActivityBody[]>(
+    () =>
+      activityQuery.data?.pages.flatMap(
+        (page) => successData(page.data)?.activities ?? []
+      ) ?? [],
+    [activityQuery.data]
+  )
 
-  const flushRead = () => {
+  const [tabSelected, setTabSelected] = useState(false)
+  const tabSelectedRef = useRef(false)
+  const navigationCleanup = useRef<(() => void) | null>(null)
+
+  const flushRead = useCallback(() => {
     void reads.markShownRead().catch(() => undefined)
-  }
+  }, [reads])
 
-  useEffect(() => {
-    flushRef.current = flushRead
-  })
-
-  useEffect(() => {
-    return () => flushRef.current()
-  }, [])
-
-  useEffect(() => {
-    const checkTab = () => {
-      const state = navigation.getState()
-      if (!state) {
+  const bindNavigation = useCallback(
+    (node: ComponentRef<typeof SafeAreaView> | null) => {
+      navigationCleanup.current?.()
+      navigationCleanup.current = null
+      if (node === null) {
+        flushRead()
         return
       }
-      const selected = state.routes[state.index]?.name === "activity"
-      if (tabSelectedRef.current && !selected) {
-        flushRef.current()
+      const checkTab = () => {
+        const state = navigation.getState()
+        if (!state) {
+          return
+        }
+        const selected = isActivityTabSelected(state)
+        const transition = activityTabTransition(
+          tabSelectedRef.current,
+          selected
+        )
+        if (transition.flush) {
+          flushRead()
+        }
+        if (transition.invalidate) {
+          void queryClient.invalidateQueries({
+            queryKey: getGetV1ActivityQueryKey(),
+          })
+        }
+        tabSelectedRef.current = selected
+        setTabSelected(selected)
       }
-      if (!tabSelectedRef.current && selected) {
-        void queryClient.invalidateQueries({
-          queryKey: getGetV1ActivityQueryKey(),
-        })
+      const unsubscribe = navigation.addListener("state", checkTab)
+      const appState = AppState.addEventListener("change", (status) => {
+        if (status === "background" && tabSelectedRef.current) {
+          flushRead()
+        }
+      })
+      checkTab()
+      navigationCleanup.current = () => {
+        unsubscribe()
+        appState.remove()
       }
-      tabSelectedRef.current = selected
-    }
-    checkTab()
-    return navigation.addListener("state", checkTab)
-  }, [navigation, queryClient])
+    },
+    [flushRead, navigation, queryClient]
+  )
 
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (status) => {
-      if (status === "background" && tabSelectedRef.current) {
-        flushRef.current()
+  const commitActiveFeed = useCallback(
+    (node: FlatList<ActivityDay> | null) => {
+      if (node === null) {
+        return
       }
-    })
-    return () => subscription.remove()
-  }, [])
-
-  useEffect(() => {
-    reads.noteShown(activities)
-  }, [activities, reads])
+      noteCommittedActivityFeed(reads, activities, tabSelected)
+    },
+    [activities, reads, tabSelected]
+  )
 
   const fresh = activities.filter((activity) => !activity.read)
   const rest = activities.filter((activity) => activity.read)
@@ -236,9 +264,10 @@ export default function ActivityScreen() {
   return (
     <SafeAreaView
       edges={["top", "left", "right"]}
+      ref={bindNavigation}
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
-      <FlatList
+      <FlatList<ActivityDay>
         contentContainerStyle={{
           ...contentColumn,
           gap: 18,
@@ -357,6 +386,7 @@ export default function ActivityScreen() {
           }
         }}
         onEndReachedThreshold={0.4}
+        ref={commitActiveFeed}
         refreshControl={refresh.control}
         renderItem={({ item: day }) => (
           <View style={{ gap: 8 }}>

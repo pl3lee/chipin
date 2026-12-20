@@ -30,13 +30,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react"
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react"
+import { useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { useLocation, useNavigationType, useSearchParams } from "react-router"
 
 import { ExpenseList } from "~/components/expense-list"
@@ -273,10 +267,6 @@ export default function AllExpensesRoute() {
     () => parseExpensesSearch(searchParams),
     [searchParams]
   )
-  const filtersRef = useRef(filters)
-  useEffect(() => {
-    filtersRef.current = filters
-  }, [filters])
   const [dateDraft, setDateDraft] = useState<DateDraft | null>(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [filterShortcut, setFilterShortcut] = useState<
@@ -289,14 +279,21 @@ export default function AllExpensesRoute() {
   const filtersTriggerRef = useRef<HTMLButtonElement | null>(null)
   const isPhone = useIsPhone()
   const urlDates = `${filters.dateFrom}/${filters.dateTo}`
-
-  useEffect(() => {
+  const [seenNavigation, setSeenNavigation] = useState({
+    key: location.key,
+    navigationType,
+  })
+  if (
+    seenNavigation.key !== location.key ||
+    seenNavigation.navigationType !== navigationType
+  ) {
+    setSeenNavigation({ key: location.key, navigationType })
     if (navigationType === "POP") {
       setDateDraft((draft) =>
         draft?.locationKey === location.key ? draft : null
       )
     }
-  }, [location.key, navigationType])
+  }
 
   const openFilters = (shortcut: "person" | "dates") => {
     setFilterShortcut(shortcut)
@@ -356,8 +353,7 @@ export default function AllExpensesRoute() {
   const replaceFilters = (
     change: (current: ExpenseSearchFilters) => ExpenseSearchFilters
   ) => {
-    const next = change(filtersRef.current)
-    filtersRef.current = next
+    const next = change(filters)
     setSearchParams(expensesSearchParams(next, searchParams), {
       preventScrollReset: true,
       replace: true,
@@ -368,7 +364,7 @@ export default function AllExpensesRoute() {
     replaceFilters((current) => ({ ...current, ...patch }))
 
   const updateDates = (patch: Partial<DateRange>) => {
-    const { dateFrom, dateTo } = filtersRef.current
+    const { dateFrom, dateTo } = filters
     const pendingUrlDates = `${dateFrom}/${dateTo}`
     const dates = {
       dateFrom,

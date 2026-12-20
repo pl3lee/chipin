@@ -9,7 +9,7 @@ import {
   signInProviderLabel,
 } from "@chipin/core/sign-in-methods"
 import { useQueryClient } from "@tanstack/react-query"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { Badge } from "~/components/ui/badge"
@@ -61,60 +61,76 @@ export function SignInMethodsSection() {
   const [emailDialogOpen, setEmailDialogOpen] = useState(false)
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({})
   const settledCode = useRef<string | null>(null)
+  const settledResult = useRef<string | null>(null)
 
   const methods = successData(methodsQuery.data?.data)?.methods ?? []
   const connectedCount = methods.filter((method) => method.connected).length
   const code = searchParams.get(CONNECT_CODE_PARAM)
   const result = searchParams.get(CONNECT_RESULT_PARAM)
 
-  useEffect(() => {
-    if (!code && !result) {
-      return
-    }
-
-    const settle = () => {
-      const next = new URLSearchParams(searchParams)
-      next.delete(CONNECT_CODE_PARAM)
-      next.delete(CONNECT_RESULT_PARAM)
-      setSearchParams(next, { replace: true })
-    }
-
-    const failure = connectFailureMessage(result)
-    if (failure) {
-      toast.error(failure)
-      settle()
-      return
-    }
-    if (!code) {
-      settle()
-      return
-    }
-    if (settledCode.current === code) {
-      return
-    }
-    settledCode.current = code
-
-    void (async () => {
-      try {
-        await finishConnect.mutateAsync({ data: { code } })
-        toast.success(CONNECTED_MESSAGE)
-        await queryClient.invalidateQueries()
-        await methodsQuery.refetch()
-      } catch (error) {
-        toast.error(signInMethodErrorMessage(error))
-      } finally {
-        settle()
+  const settleConnect = useCallback(
+    (node: HTMLElement | null) => {
+      if (node === null) {
+        return
       }
-    })()
-  }, [
-    code,
-    finishConnect,
-    methodsQuery,
-    queryClient,
-    result,
-    searchParams,
-    setSearchParams,
-  ])
+      if (!code && !result) {
+        settledResult.current = null
+        return
+      }
+
+      const settle = () => {
+        const next = new URLSearchParams(searchParams)
+        next.delete(CONNECT_CODE_PARAM)
+        next.delete(CONNECT_RESULT_PARAM)
+        setSearchParams(next, { replace: true })
+      }
+
+      const failure = connectFailureMessage(result)
+      if (failure) {
+        if (settledResult.current === result) {
+          return
+        }
+        settledResult.current = result
+        toast.error(failure)
+        settle()
+        return
+      }
+      if (!code) {
+        if (settledResult.current === result) {
+          return
+        }
+        settledResult.current = result
+        settle()
+        return
+      }
+      if (settledCode.current === code) {
+        return
+      }
+      settledCode.current = code
+
+      void (async () => {
+        try {
+          await finishConnect.mutateAsync({ data: { code } })
+          toast.success(CONNECTED_MESSAGE)
+          await queryClient.invalidateQueries()
+          await methodsQuery.refetch()
+        } catch (error) {
+          toast.error(signInMethodErrorMessage(error))
+        } finally {
+          settle()
+        }
+      })()
+    },
+    [
+      code,
+      finishConnect,
+      methodsQuery,
+      queryClient,
+      result,
+      searchParams,
+      setSearchParams,
+    ]
+  )
 
   const connect = async (provider: string) => {
     setRefusal(null)
@@ -170,6 +186,7 @@ export function SignInMethodsSection() {
   return (
     <SettingsSection
       description="Every way you can sign in to this ChipIn account."
+      sectionRef={settleConnect}
       title="Sign-in methods"
     >
       {methodsQuery.isPending ? (

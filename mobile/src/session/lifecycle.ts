@@ -8,12 +8,14 @@ import { stopTelemetry } from "@/telemetry/client"
 
 import type { Discovery } from "./api"
 import { requestLogout } from "./api"
+import { registerExpiredSessionHandler } from "./expiry"
 import {
   adoptServer,
   clearPendingPushPath,
   clearServer,
   clearToken,
   getSession,
+  hydrateSession,
   markAccountDeleted,
   markNeedsSignIn,
   markReady,
@@ -122,4 +124,13 @@ export const endSession = async (reason: SessionEndReason): Promise<void> => {
       running = null
     }
   }
+}
+
+/**
+ * Wires the app's session runtime once at startup: the API's 401 path ends the
+ * session here, and the stored session hydrates before the first request.
+ */
+export const startSessionLifecycle = (): void => {
+  registerExpiredSessionHandler(() => endSession("expired"))
+  void hydrateSession()
 }

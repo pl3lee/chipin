@@ -3,7 +3,7 @@ import * as DocumentPicker from "expo-document-picker"
 import { File } from "expo-file-system"
 import { Image } from "expo-image"
 import * as ImagePicker from "expo-image-picker"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { AccessibilityInfo, Platform, Pressable, View } from "react-native"
 import { AppText } from "@/components/text"
 import { radii } from "@/theme/tokens"
@@ -17,6 +17,9 @@ export type EditorReceipt = {
   sizeBytes: number | null
   uri: string
 }
+
+const PREVIEW_ERROR =
+  "No preview is available for this receipt. Try a different file."
 
 const fromImagePicker = (
   asset: ImagePicker.ImagePickerAsset
@@ -48,20 +51,18 @@ export function ReceiptField({
   const [opening, setOpening] = useState(false)
   const [previewFailed, setPreviewFailed] = useState<EditorReceipt | null>(null)
   const previewError =
-    receipt && previewFailed === receipt
-      ? "No preview is available for this receipt. Try a different file."
-      : null
+    receipt && previewFailed === receipt ? PREVIEW_ERROR : null
   const message = error ?? previewError
-
-  useEffect(() => {
-    if (Platform.OS === "ios" && previewError) {
-      AccessibilityInfo.announceForAccessibility(previewError)
-    }
-  }, [previewError])
 
   const clearError = () => {
     setError(null)
     setPreviewFailed(null)
+  }
+  const failPreview = (failed: EditorReceipt) => {
+    setPreviewFailed(failed)
+    if (Platform.OS === "ios") {
+      AccessibilityInfo.announceForAccessibility(PREVIEW_ERROR)
+    }
   }
   const isImage = receipt?.mimeType.startsWith("image/") ?? false
   const isPdf = receipt?.mimeType === "application/pdf"
@@ -83,7 +84,7 @@ export function ReceiptField({
         title: receipt.name,
       })
     } catch {
-      setPreviewFailed(receipt)
+      failPreview(receipt)
     } finally {
       setOpening(false)
     }

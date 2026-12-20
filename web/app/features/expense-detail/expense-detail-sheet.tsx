@@ -1,4 +1,13 @@
 import { commentForActivity, describeActivity } from "@chipin/core/activity"
+import {
+  commentDraftAfterFailure,
+  isOptimisticComment,
+  listComments,
+  optimisticCommentAuthor,
+  optimisticCommentId,
+  sendExpenseComment,
+  updateCommentListBody,
+} from "@chipin/core/comments"
 import { localDateISO, shortDateLabel } from "@chipin/core/date"
 import { deleteExpenseMutationKey } from "@chipin/core/delete-expense"
 import { SPLIT_METHOD_SENTENCE } from "@chipin/core/expense-editor"
@@ -24,7 +33,14 @@ import {
   Send,
   Trash2,
 } from "lucide-react"
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
+import {
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { CategoryIcon } from "~/components/category-icon"
@@ -60,7 +76,9 @@ import { useOptionalSettleUp } from "~/features/settle-up/settle-up-context"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   getGetV1ActivityQueryKey,
+  getGetV1ExpensesByExpenseIdCommentsQueryKey,
   type getV1ActivityResponse,
+  type getV1ExpensesByExpenseIdCommentsResponse,
   useDeleteV1ExpensesByExpenseId,
   useDeleteV1ExpensesByExpenseIdCommentsByCommentId,
   useGetV1ExpensesByExpenseId,
@@ -97,7 +115,7 @@ export function ExpenseDetailSheetHost() {
     commentsRequested &&
     !inheritedTarget
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!inheritedTarget) {
       previousRoute.current = { expenseId, activityId, commentsRequested }
     }
@@ -274,6 +292,7 @@ export function ExpenseDetailSheet({
             isStillOpen={() => openExpenseRef.current === expense.id}
             key={expense.id}
             expense={expense}
+            me={me}
             meId={me?.id ?? ""}
             onClose={onClose}
           />
@@ -333,6 +352,7 @@ function ExpenseDetail({
   commentsTarget,
   expense,
   isStillOpen,
+  me,
   meId,
   onClose,
   readyToFocus,
@@ -340,6 +360,7 @@ function ExpenseDetail({
   commentsTarget: CommentsTarget | null
   expense: Expense
   isStillOpen: () => boolean
+  me: Person | null
   meId: string
   onClose: () => void
   readyToFocus: boolean
@@ -349,6 +370,9 @@ function ExpenseDetail({
   const settleUp = useOptionalSettleUp()
   const queryClient = useQueryClient()
   const [commentDraft, setCommentDraft] = useState("")
+  const [commentSending, setCommentSending] = useState(false)
+  const commentSendInFlight = useRef(false)
+  const commentSequence = useRef(0)
   const [reportTarget, setReportTarget] = useState<{
     id: string
     kind: "expense" | "comment"
@@ -359,9 +383,6 @@ function ExpenseDetail({
     null
   )
   const [showHistory, setShowHistory] = useState(false)
-  const [optimisticComments, setOptimisticComments] = useState<CommentBody[]>(
-    []
-  )
   const commentsQuery = useGetV1ExpensesByExpenseIdComments(expense.id)
   const historyQuery = useGetV1ExpensesByExpenseIdHistory(expense.id)
   const recurringQuery = useGetV1Recurring()
@@ -374,8 +395,9 @@ function ExpenseDetail({
     useIsMutating({ mutationKey: deleteExpenseMutationKey(expense.id) }) > 0
   const restoreExpense = usePostV1ExpensesByExpenseIdRestore()
 
-  const visibleComments = successData(commentsQuery.data?.data)?.comments
-  const comments = [...(visibleComments ?? []), ...optimisticComments]
+  const commentListBody = successData(commentsQuery.data?.data)
+  const visibleComments = commentListBody?.comments
+  const comments = listComments(commentListBody)
   const activityId = commentsTarget?.activityId ?? null
   const activity = useMemo(() => {
     if (!activityId) return undefined
@@ -415,7 +437,7 @@ function ExpenseDetail({
     visibleComments === undefined &&
     commentsQuery.isLoading
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!commentsRequested || !readyToFocus) {
       lastJump.current = undefined
       return
@@ -441,38 +463,65 @@ function ExpenseDetail({
 
   const effect = expenseEffect(expense, meId)
 
-  const submitComment = async () => {
+  const commentsKey = getGetV1ExpensesByExpenseIdCommentsQueryKey(expense.id)
+  const updateCachedComments = (
+    update: (comments: readonly CommentBody[]) => CommentBody[]
+  ) => {
+    queryClient.setQueryData<getV1ExpensesByExpenseIdCommentsResponse>(
+      commentsKey,
+      (current) => {
+        if (current !== undefined && current.status === 200) {
+          return {
+            ...current,
+            data: updateCommentListBody(current.data, update),
+          }
+        }
+        return {
+          data: updateCommentListBody({ comments: [] }, update),
+          headers: current?.headers ?? new Headers(),
+          status: 200,
+        }
+      }
+    )
+  }
+
+  const submitComment = async (body: string) => {
+    await sendExpenseComment({
+      author: optimisticCommentAuthor(me, meId),
+      body,
+      createdAt: new Date().toISOString(),
+      id: optimisticCommentId(commentSequence.current++),
+      cancelReads: () => {
+        void queryClient.cancelQueries({ queryKey: commentsKey })
+      },
+      updateComments: updateCachedComments,
+      post: async (draft) => {
+        const response = await addComment.mutateAsync({
+          data: { body: draft },
+          expenseId: expense.id,
+        })
+        return successData(response.data)
+      },
+      refresh: () => queryClient.invalidateQueries(),
+    })
+  }
+
+  const sendComment = async () => {
     const body = commentDraft.trim()
-    if (body === "") {
+    if (body === "" || commentSendInFlight.current) {
       return
     }
+    commentSendInFlight.current = true
+    setCommentSending(true)
     setCommentDraft("")
-    const temp: CommentBody = {
-      author: {
-        avatar_url: "",
-        email: null,
-        id: meId,
-        is_deleted: false,
-        is_placeholder: false,
-        name: "You",
-      },
-      body,
-      created_at: new Date().toISOString(),
-      id: `optimistic-${Date.now()}`,
-    }
-    setOptimisticComments((current) => [...current, temp])
     try {
-      await addComment.mutateAsync({ data: { body }, expenseId: expense.id })
-      await queryClient.invalidateQueries()
-      setOptimisticComments((current) =>
-        current.filter((comment) => comment.id !== temp.id)
-      )
+      await submitComment(body)
     } catch (error) {
-      setOptimisticComments((current) =>
-        current.filter((comment) => comment.id !== temp.id)
-      )
-      setCommentDraft(body)
+      setCommentDraft((current) => commentDraftAfterFailure(current, body))
       toast.error(errorMessage(error))
+    } finally {
+      commentSendInFlight.current = false
+      setCommentSending(false)
     }
   }
 
@@ -937,7 +986,7 @@ function ExpenseDetail({
                     </p>
                   </div>
                   {comment.author.id === meId &&
-                  !comment.id.startsWith("optimistic-") ? (
+                  !isOptimisticComment(comment) ? (
                     <Button
                       aria-label="Delete comment"
                       onClick={() =>
@@ -963,7 +1012,7 @@ function ExpenseDetail({
                     </Button>
                   ) : null}
                   {comment.author.id !== meId &&
-                  !comment.id.startsWith("optimistic-") ? (
+                  !isOptimisticComment(comment) ? (
                     <DropdownMenu>
                       <DropdownMenuTrigger
                         render={
@@ -1013,7 +1062,7 @@ function ExpenseDetail({
             className="flex items-center gap-2"
             onSubmit={(event) => {
               event.preventDefault()
-              void submitComment()
+              void sendComment()
             }}
           >
             <Input
@@ -1026,7 +1075,7 @@ function ExpenseDetail({
             <Button
               aria-label="Send comment"
               className="size-11 shrink-0 sm:size-9"
-              disabled={addComment.isPending || commentDraft.trim() === ""}
+              disabled={commentSending || commentDraft.trim() === ""}
               size="icon-sm"
               title={
                 commentDraft.trim() === ""
@@ -1035,11 +1084,7 @@ function ExpenseDetail({
               }
               type="submit"
             >
-              {addComment.isPending ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                <Send />
-              )}
+              {commentSending ? <Loader2 className="animate-spin" /> : <Send />}
             </Button>
           </form>
         </section>

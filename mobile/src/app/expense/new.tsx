@@ -6,7 +6,7 @@ import {
 import { DEFAULT_CURRENCY } from "@chipin/core/money"
 import { useQueryClient } from "@tanstack/react-query"
 import { Stack, useLocalSearchParams, useRouter } from "expo-router"
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { toEditorCategories } from "@/components/expense-editor/category-picker"
 import { ExpenseEditorForm } from "@/components/expense-editor/expense-editor-form"
 import { ExpenseEditorSkeleton } from "@/components/expense-editor/expense-editor-skeleton"
@@ -128,11 +128,9 @@ export default function NewExpenseScreen() {
     state: ExpenseEditorState<EditorReceipt>
     originalDate?: string
   } | null>(null)
-  useEffect(() => {
-    if (ready === null && seedState !== null) {
-      setReady({ state: seedState, originalDate: duplicate?.date })
-    }
-  }, [duplicate?.date, ready, seedState])
+  if (ready === null && seedState !== null) {
+    setReady({ state: seedState, originalDate: duplicate?.date })
+  }
 
   const me = meBody
     ? {

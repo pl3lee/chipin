@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect } from "react"
+import { type ReactNode, useCallback } from "react"
 import { useRouteLoaderData } from "react-router"
 import { toast } from "sonner"
 import { getV1Me } from "~/generated/api/client"
@@ -17,12 +17,15 @@ export function AccountToastContent({
   id: string
 }) {
   const current = useToastAccount()
-  useEffect(() => {
-    if (current !== account) {
-      toast.dismiss(id)
-    }
-  }, [account, current, id])
-  return current === account ? children : null
+  const dismiss = useCallback(
+    (node: HTMLSpanElement | null) => {
+      if (node !== null) {
+        toast.dismiss(id)
+      }
+    },
+    [id]
+  )
+  return current === account ? children : <span hidden ref={dismiss} />
 }
 
 export const isCurrentToastAccount = async (account: string) => {

@@ -161,7 +161,7 @@ export const setReplayConsent = async (consented: boolean): Promise<void> => {
   )
 }
 
-const subscribeConsent = (listener: () => void): (() => void) => {
+export const subscribeReplayConsent = (listener: () => void): (() => void) => {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
@@ -169,4 +169,4 @@ const subscribeConsent = (listener: () => void): (() => void) => {
 }
 
 export const useReplayConsent = (): ReplayConsent | null =>
-  useSyncExternalStore(subscribeConsent, getReplayConsent, () => null)
+  useSyncExternalStore(subscribeReplayConsent, getReplayConsent, () => null)

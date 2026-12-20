@@ -2,8 +2,8 @@ import { validateAvatarFile } from "@chipin/core/avatar"
 import type { Telemetry } from "@chipin/core/telemetry"
 import { useQueryClient } from "@tanstack/react-query"
 import { TriangleAlert } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
-import { useRevalidator } from "react-router"
+import { useCallback, useRef, useState } from "react"
+import { useBeforeUnload, useRevalidator } from "react-router"
 import { toast } from "sonner"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Alert, AlertDescription } from "~/components/ui/alert"
@@ -60,11 +60,18 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
   const [isPhotoRefreshing, setIsPhotoRefreshing] = useState(false)
   const isPhotoSaving = photoStatus?.kind === "saving"
   const photoRefreshError = photoStatus?.kind === "refresh-error"
-
-  useEffect(() => {
+  const [seenProfile, setSeenProfile] = useState({
+    currency: me.default_currency,
+    name: me.name,
+  })
+  if (
+    seenProfile.name !== me.name ||
+    seenProfile.currency !== me.default_currency
+  ) {
+    setSeenProfile({ currency: me.default_currency, name: me.name })
     setName(me.name)
     setCurrency(me.default_currency)
-  }, [me.default_currency, me.name])
+  }
 
   const isDirty = name.trim() !== me.name || currency !== me.default_currency
 
@@ -89,16 +96,16 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
     }
   )
 
-  useEffect(() => {
-    if (!isDirty) {
-      return undefined
-    }
-    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-    }
-    window.addEventListener("beforeunload", warnBeforeUnload)
-    return () => window.removeEventListener("beforeunload", warnBeforeUnload)
-  }, [isDirty])
+  useBeforeUnload(
+    useCallback(
+      (event: BeforeUnloadEvent) => {
+        if (isDirty) {
+          event.preventDefault()
+        }
+      },
+      [isDirty]
+    )
+  )
 
   const save = async () => {
     const error = validateName(name)

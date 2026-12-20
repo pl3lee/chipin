@@ -4,7 +4,7 @@ import {
   UNVERIFIED_CLIENT,
 } from "@chipin/core/agent-connection"
 import { useQueryClient } from "@tanstack/react-query"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Platform, View } from "react-native"
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
@@ -54,6 +54,7 @@ export function ApproveDeviceSheet({
   const [decisionError, setDecisionError] = useState<string | null>(null)
   const [codeError, setCodeError] = useState<string | null>(null)
   const [scanning, setScanning] = useState(false)
+  const [entry, setEntry] = useState({ initialCode, visible })
 
   const subscribed = useScreenSubscribed()
   const requestQuery = useGetV1OauthDeviceRequestsByUserCode(lookup ?? "", {
@@ -61,17 +62,18 @@ export function ApproveDeviceSheet({
   })
   const request = lookup === null ? null : successData(requestQuery.data?.data)
 
-  useEffect(() => {
+  if (entry.visible !== visible || entry.initialCode !== initialCode) {
+    setEntry({ initialCode, visible })
     if (!visible) {
       setScanning(false)
-      return
+    } else {
+      setCode(startCode(initialCode))
+      setLookup(startLookup(initialCode))
+      setResult(null)
+      setDecisionError(null)
+      setCodeError(null)
     }
-    setCode(startCode(initialCode))
-    setLookup(startLookup(initialCode))
-    setResult(null)
-    setDecisionError(null)
-    setCodeError(null)
-  }, [initialCode, visible])
+  }
 
   const editCode = (value: string) => {
     setCode(formatUserCode(value))

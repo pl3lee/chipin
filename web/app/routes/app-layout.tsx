@@ -449,14 +449,14 @@ function ShellFrame({
       ? { personIds: [personId] }
       : {}
 
-  useGotoHotkeys(() =>
+  const gotoHotkeysRef = useGotoHotkeys(() =>
     openSettleUp({
       groupId: pageContext.groupId,
       personId: pageContext.personIds?.[0],
     })
   )
 
-  useHotkeys({
+  const shellHotkeysRef = useHotkeys({
     "?": () => setShortcutsOpen(true),
     "/": () => {
       const search = document.querySelector<HTMLInputElement>(
@@ -469,7 +469,11 @@ function ShellFrame({
   })
 
   return (
-    <div className="min-h-svh bg-background text-foreground" data-app-shell>
+    <div
+      className="min-h-svh bg-background text-foreground"
+      data-app-shell
+      ref={shellHotkeysRef}
+    >
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] border-sidebar-border border-r bg-sidebar lg:block">
         <SidebarPanel shell={shell} />
       </aside>
@@ -479,6 +483,7 @@ function ShellFrame({
           <MobileHeader shell={shell} />
           <main
             className="min-w-0 flex-1 px-[16px] pb-[calc(var(--app-tab-bar-height)+16px)] sm:px-6 lg:px-0 lg:pt-2 lg:pb-12"
+            ref={gotoHotkeysRef}
             onFocus={(event) => {
               const target = event.target
               if (

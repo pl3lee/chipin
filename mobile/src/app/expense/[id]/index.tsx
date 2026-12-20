@@ -1,5 +1,12 @@
 import { commentForActivity } from "@chipin/core/activity"
 import type { ClaimChange } from "@chipin/core/claim-changes"
+import {
+  listComments,
+  optimisticCommentAuthor,
+  optimisticCommentId,
+  sendExpenseComment,
+  updateCommentListBody,
+} from "@chipin/core/comments"
 import { deleteExpenseMutationKey } from "@chipin/core/delete-expense"
 import type { CommentBody, Expense, Item } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
@@ -20,11 +27,17 @@ import {
 import {
   type ComponentRef,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react"
-import { AccessibilityInfo, Alert, ScrollView, View } from "react-native"
+import {
+  AccessibilityInfo,
+  Alert,
+  Platform,
+  ScrollView,
+  View,
+} from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
@@ -65,7 +78,12 @@ import {
 import { ActionSheet } from "@/components/groups/action-sheet"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
-import { useKeyboardHeight, useScrollToFocused } from "@/components/keyboard"
+import {
+  keyboardInsetMode,
+  keyboardViewportPadding,
+  useKeyboardHeight,
+  useScrollToFocused,
+} from "@/components/keyboard"
 import { ReportFormSheet } from "@/components/report-form-sheet"
 import { ContentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
@@ -73,11 +91,13 @@ import { useToast } from "@/components/toast"
 import { useBlockPerson } from "@/components/use-block-person"
 import type {
   getV1ActivityResponse,
+  getV1ExpensesByExpenseIdCommentsResponse,
   getV1ExpensesByExpenseIdResponse,
   getV1ExpensesByExpenseIdResponseSuccess,
 } from "@/generated/api/client"
 import {
   getGetV1ActivityQueryKey,
+  getGetV1ExpensesByExpenseIdCommentsQueryKey,
   getGetV1ExpensesByExpenseIdQueryKey,
   postV1ExpensesByExpenseIdRestore,
   useDeleteV1ExpensesByExpenseId,
@@ -120,8 +140,9 @@ export default function ExpenseDetailScreen() {
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const keyboardHeight = useKeyboardHeight()
+  const nativeKeyboardInsets = keyboardInsetMode(Platform.OS) === "native"
   const { releaseOnBlur, remember, revealOnFocus, scrollRef } =
-    useScrollToFocused(keyboardHeight)
+    useScrollToFocused(keyboardHeight, nativeKeyboardInsets)
   const params = useLocalSearchParams<{ activity?: string; id: string }>()
   const expenseId = typeof params.id === "string" ? params.id : ""
 
@@ -133,6 +154,8 @@ export default function ExpenseDetailScreen() {
   const commentsHeadingRef = useRef<ComponentRef<typeof View>>(null)
   const jumpCommentRef = useRef<ComponentRef<typeof View>>(null)
   const jumpedTo = useRef<string | null>(null)
+  const composerLayoutY = useRef<number | null>(null)
+  const transitionCleanup = useRef<(() => void) | null>(null)
   const [transitionComplete, setTransitionComplete] = useState(false)
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
@@ -154,22 +177,28 @@ export default function ExpenseDetailScreen() {
       NativeStackNavigationProp<{ "expense/[id]/index": { id: string } }>
     >()
 
-  useEffect(() => {
-    if (!activityId) {
-      return
-    }
-    const unsubscribe = navigation.addListener("transitionEnd", (event) => {
-      if (!event.data.closing) {
-        setTransitionComplete(true)
+  const bindTransition = useCallback(
+    (node: ComponentRef<typeof View> | null) => {
+      transitionCleanup.current?.()
+      transitionCleanup.current = null
+      if (node === null || !activityId) {
+        return
       }
-    })
-    // An initial route can mount without a native push transition.
-    const timer = setTimeout(() => setTransitionComplete(true), 500)
-    return () => {
-      unsubscribe()
-      clearTimeout(timer)
-    }
-  }, [activityId, navigation])
+      const complete = () => setTransitionComplete(true)
+      const unsubscribe = navigation.addListener("transitionEnd", (event) => {
+        if (!event.data.closing) {
+          complete()
+        }
+      })
+      // An initial route can mount without a native push transition.
+      const timer = setTimeout(complete, 500)
+      transitionCleanup.current = () => {
+        unsubscribe()
+        clearTimeout(timer)
+      }
+    },
+    [activityId, navigation]
+  )
 
   const jumpToComment = useCallback(() => {
     const scroll = scrollRef.current
@@ -227,7 +256,6 @@ export default function ExpenseDetailScreen() {
     name?: string
   } | null>(null)
   const { confirmBlock } = useBlockPerson()
-  const [pendingComments, setPendingComments] = useState<CommentBody[]>([])
   const [claimSheetItemId, setClaimSheetItemId] = useState<string | null>(null)
   const [claimSheetSession, setClaimSheetSession] = useState(0)
   const [pendingClaimItemId, setPendingClaimItemId] = useState<string | null>(
@@ -238,8 +266,8 @@ export default function ExpenseDetailScreen() {
   const meId = me?.id ?? ""
   const expense = successData(expenseQuery.data?.data)
   const payment = expense ? paymentDetails(expense, meId) : null
-  const serverComments = successData(commentsQuery.data?.data)?.comments ?? []
-  const comments = [...serverComments, ...pendingComments]
+  const comments = listComments(successData(commentsQuery.data?.data))
+  const serverComments = comments
   const cachePages = activityId
     ? queryClient
         .getQueriesData<InfiniteData<getV1ActivityResponse>>({
@@ -262,7 +290,7 @@ export default function ExpenseDetailScreen() {
       ? `${expense.id}:${activityId}`
       : null
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (
       !transitionComplete ||
       !subscribed ||
@@ -566,36 +594,49 @@ export default function ExpenseDetailScreen() {
     return true
   }
 
+  const commentSequence = useRef(0)
   const submitComment = async (body: string) => {
     if (!expense) {
       return
     }
-
-    const temp: CommentBody = {
-      author: {
-        avatar_url: "",
-        email: null,
-        id: meId,
-        is_deleted: false,
-        is_placeholder: false,
-        name: "You",
-      },
-      body,
-      created_at: new Date().toISOString(),
-      id: `optimistic-${Date.now()}`,
-    }
-    setPendingComments((current) => [...current, temp])
-
+    const commentsKey = getGetV1ExpensesByExpenseIdCommentsQueryKey(expense.id)
     try {
-      await addComment.mutateAsync({ data: { body }, expenseId: expense.id })
-      await queryClient.invalidateQueries()
-      setPendingComments((current) =>
-        current.filter((comment) => comment.id !== temp.id)
-      )
+      await sendExpenseComment({
+        author: optimisticCommentAuthor(me, meId),
+        body,
+        createdAt: new Date().toISOString(),
+        id: optimisticCommentId(commentSequence.current++),
+        cancelReads: () => {
+          void queryClient.cancelQueries({ queryKey: commentsKey })
+        },
+        updateComments: (update) => {
+          queryClient.setQueryData<getV1ExpensesByExpenseIdCommentsResponse>(
+            commentsKey,
+            (current) => {
+              if (current !== undefined && current.status === 200) {
+                return {
+                  ...current,
+                  data: updateCommentListBody(current.data, update),
+                }
+              }
+              return {
+                data: updateCommentListBody({ comments: [] }, update),
+                headers: current?.headers ?? new Headers(),
+                status: 200,
+              }
+            }
+          )
+        },
+        post: async (draft) => {
+          const response = await addComment.mutateAsync({
+            data: { body: draft },
+            expenseId: expense.id,
+          })
+          return successData(response.data)
+        },
+        refresh: () => queryClient.invalidateQueries(),
+      })
     } catch (caught) {
-      setPendingComments((current) =>
-        current.filter((comment) => comment.id !== temp.id)
-      )
       toast.show({ message: describeError(caught) })
       throw caught
     }
@@ -638,8 +679,16 @@ export default function ExpenseDetailScreen() {
       edges={["top", "left", "right"]}
       style={{ backgroundColor: colors.page, flex: 1 }}
     >
-      <ContentColumn style={{ flex: 1, paddingBottom: keyboardHeight }}>
-        <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
+      <ContentColumn
+        style={{
+          flex: 1,
+          paddingBottom: keyboardViewportPadding(Platform.OS, keyboardHeight),
+        }}
+      >
+        <View
+          ref={bindTransition}
+          style={{ paddingHorizontal: 20, paddingTop: 8 }}
+        >
           <ScreenHeader
             onBack={goBack}
             right={
@@ -667,6 +716,7 @@ export default function ExpenseDetailScreen() {
         </View>
 
         <ScrollView
+          automaticallyAdjustKeyboardInsets={nativeKeyboardInsets}
           contentContainerStyle={{
             gap: 24,
             // Clears the claim footer, so the last split row scrolls into view.
@@ -795,11 +845,16 @@ export default function ExpenseDetailScreen() {
                     }}
                     onComposerFocus={() => {
                       composerFocused.current = true
-                      revealOnFocus("composer")()
+                      if (!nativeKeyboardInsets) {
+                        revealOnFocus("composer")()
+                      }
                     }}
                     onComposerLayout={(event) => {
                       remember("composer", "comments")(event)
-                      if (composerFocused.current) {
+                      const y = event.nativeEvent.layout.y
+                      const moved = composerLayoutY.current !== y
+                      composerLayoutY.current = y
+                      if (composerFocused.current && moved) {
                         revealOnFocus("composer")()
                       }
                     }}

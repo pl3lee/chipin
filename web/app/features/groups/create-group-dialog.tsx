@@ -11,7 +11,7 @@ import {
   type GroupKind,
 } from "@chipin/core/group-kind"
 import { useQueryClient } from "@tanstack/react-query"
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -100,6 +100,7 @@ export function CreateGroupDialog({
   const [resetKey, setResetKey] = useState(0)
   const [discardOpen, setDiscardOpen] = useState(false)
   const [locked, setLocked] = useState(false)
+  const [seenOpen, setSeenOpen] = useState(open ?? false)
   const closingRef = useRef(false)
   const createdRef = useRef(false)
 
@@ -143,13 +144,14 @@ export function CreateGroupDialog({
     }
   )
 
-  useEffect(() => {
+  if (seenOpen !== (open ?? false)) {
+    setSeenOpen(open ?? false)
     if (open) {
       createdRef.current = false
       closingRef.current = false
       setLocked(false)
     }
-  }, [open])
+  }
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
