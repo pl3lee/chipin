@@ -1,3 +1,5 @@
+import { resetExpenseComments } from "@chipin/core/comments"
+
 import { queryClient } from "@/api/query-client"
 import { DELETED_ACCOUNT_NOTICE } from "@/lib/account-delete"
 import {
@@ -33,6 +35,11 @@ export type SessionServer = {
   origin: string
 }
 
+const clearSessionCache = (): void => {
+  queryClient.clear()
+  resetExpenseComments(queryClient)
+}
+
 /**
  * Starts a signed-in session. Pass the server when the token arrives for a
  * server the app has not adopted yet: the switch and the token then land in one
@@ -42,7 +49,7 @@ export const beginSession = async (
   token: string,
   onServer?: SessionServer
 ): Promise<void> => {
-  queryClient.clear()
+  clearSessionCache()
   if (onServer) {
     await adoptServer(onServer.origin, onServer.discovery, token)
     return
@@ -93,7 +100,7 @@ const tearDown = async (reason: SessionEndReason): Promise<void> => {
       throw new Error(`Unhandled session end reason: ${unhandled}`)
     }
   }
-  queryClient.clear()
+  clearSessionCache()
 }
 
 let running: Promise<void> | null = null

@@ -1,5 +1,6 @@
 import {
   optimisticCommentAuthor,
+  resetExpenseComments,
   sendExpenseComment,
 } from "@chipin/core/comments"
 import type { CommentBody, Person } from "@chipin/core/generated/model"
@@ -14,6 +15,7 @@ import {
 import {
   commentsFor,
   commentsQueryFn,
+  pruneCommentsByAuthor,
   updateCachedComments,
 } from "./comments-cache"
 
@@ -131,6 +133,68 @@ describe("web expense comment cache", () => {
 
     expect(refresh).toHaveBeenCalledTimes(1)
     expect(cachedIds(queryClient, expenseId)).toEqual(["c1", "c2", "c4"])
+  })
+
+  it("drops a delayed old-session post after the boundary closes the cache", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const expenseId = "expense-web-session"
+    const key = getGetV1ExpensesByExpenseIdCommentsQueryKey(expenseId)
+    queryClient.setQueryData(key, response([comment("c1", "One")]))
+    const post = deferred<CommentBody>()
+    const refresh = vi.fn(() =>
+      queryClient.invalidateQueries({ queryKey: key, refetchType: "all" })
+    )
+    const sending = sendExpenseComment({
+      author: optimisticCommentAuthor(me),
+      body: "Old session late",
+      cancelReads: () => queryClient.cancelQueries({ queryKey: key }),
+      comments: commentsFor(queryClient),
+      createdAt: "2026-11-26T10:32:00.000Z",
+      expenseId,
+      id: "optimistic-old",
+      post: () => post.promise,
+      refresh,
+      updateComments: (update) =>
+        updateCachedComments(queryClient, expenseId, update),
+    })
+
+    await until(() =>
+      cachedIds(queryClient, expenseId).includes("optimistic-old")
+    )
+    queryClient.clear()
+    resetExpenseComments(queryClient)
+    queryClient.setQueryData(
+      key,
+      response([comment("next-account", "Next account")])
+    )
+    post.resolve(comment("saved-old", "Old session late", me))
+    await sending
+
+    expect(cachedIds(queryClient, expenseId)).toEqual(["next-account"])
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it("prunes a blocked author from cached comments immediately and keeps the pending row", () => {
+    const queryClient = new QueryClient()
+    const expenseId = "expense-web-blocked"
+    const key = getGetV1ExpensesByExpenseIdCommentsQueryKey(expenseId)
+    queryClient.setQueryData(
+      key,
+      response([
+        comment("blocked", "Hidden", friend),
+        comment("kept", "Visible", me),
+        comment("optimistic-pending", "Waiting", me),
+      ])
+    )
+
+    pruneCommentsByAuthor(queryClient, friend.id)
+
+    expect(cachedIds(queryClient, expenseId)).toEqual([
+      "kept",
+      "optimistic-pending",
+    ])
   })
 
   it("leaves a missing first load untouched instead of fabricating an empty list", () => {

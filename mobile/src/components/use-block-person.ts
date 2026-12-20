@@ -1,5 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { Alert } from "react-native"
+import {
+  commentsFor,
+  pruneCommentsByAuthor,
+} from "@/components/expense-detail/comments-cache"
 import { useToast } from "@/components/toast"
 import {
   useDeleteV1BlocksPersonId,
@@ -9,6 +13,7 @@ import { describeError } from "@/lib/errors"
 
 export function useBlockPerson() {
   const queryClient = useQueryClient()
+  const writes = commentsFor(queryClient)
   const toast = useToast()
   const block = usePostV1Blocks()
   const unblock = useDeleteV1BlocksPersonId()
@@ -16,12 +21,23 @@ export function useBlockPerson() {
   const invalidate = () => queryClient.invalidateQueries()
 
   const unblockPerson = async (personId: string, name: string) => {
+    if (writes.closed) {
+      return
+    }
     try {
       await unblock.mutateAsync({ personId })
+      if (writes.closed) {
+        return
+      }
       await invalidate()
+      if (writes.closed) {
+        return
+      }
       toast.show({ message: `Unblocked ${name}.` })
     } catch (error) {
-      toast.show({ message: describeError(error) })
+      if (!writes.closed) {
+        toast.show({ message: describeError(error) })
+      }
     }
   }
 
@@ -35,10 +51,17 @@ export function useBlockPerson() {
           text: "Block",
           style: "destructive",
           onPress: () => {
+            if (writes.closed) {
+              return
+            }
             void block
               .mutateAsync({ data: { person_id: personId } })
-              .then(async () => {
-                await invalidate()
+              .then(() => {
+                if (writes.closed) {
+                  return
+                }
+                pruneCommentsByAuthor(queryClient, personId)
+                void invalidate().catch(() => undefined)
                 toast.show({
                   message: `Blocked ${name}.`,
                   actions: [
@@ -49,9 +72,11 @@ export function useBlockPerson() {
                   ],
                 })
               })
-              .catch((error: unknown) =>
-                toast.show({ message: describeError(error) })
-              )
+              .catch((error: unknown) => {
+                if (!writes.closed) {
+                  toast.show({ message: describeError(error) })
+                }
+              })
           },
         },
       ]

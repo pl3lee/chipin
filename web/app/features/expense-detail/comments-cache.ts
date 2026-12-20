@@ -1,6 +1,7 @@
 import {
   expenseCommentsFor,
   readCommentsWhenIdle,
+  removeCommentsByAuthor,
   updateCommentListBody,
 } from "@chipin/core/comments"
 import type { CommentBody } from "@chipin/core/generated/model"
@@ -28,6 +29,29 @@ export const commentsQueryFn =
     readCommentsWhenIdle(commentsFor(queryClient), expenseId, signal, () =>
       read(signal)
     )
+
+const isCommentsQuery = (queryKey: readonly unknown[]): boolean =>
+  typeof queryKey[0] === "string" && queryKey[0].endsWith("/comments")
+
+export const pruneCommentsByAuthor = (
+  queryClient: QueryClient,
+  authorId: string
+): void => {
+  queryClient.setQueriesData<getV1ExpensesByExpenseIdCommentsResponse>(
+    { predicate: (query) => isCommentsQuery(query.queryKey) },
+    (current) => {
+      if (current === undefined || current.status !== 200) {
+        return current
+      }
+      return {
+        ...current,
+        data: updateCommentListBody(current.data, (comments) =>
+          removeCommentsByAuthor(comments, authorId)
+        ),
+      }
+    }
+  )
+}
 
 export const updateCachedComments = (
   queryClient: QueryClient,

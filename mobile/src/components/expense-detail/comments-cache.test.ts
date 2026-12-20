@@ -8,6 +8,7 @@ vi.mock("@/generated/api/client", () => ({
 
 import {
   optimisticCommentAuthor,
+  resetExpenseComments,
   sendExpenseComment,
 } from "@chipin/core/comments"
 import type { CommentBody, Person } from "@chipin/core/generated/model"
@@ -21,6 +22,7 @@ import {
 import {
   commentsFor,
   commentsQueryFn,
+  pruneCommentsByAuthor,
   updateCachedComments,
 } from "./comments-cache"
 
@@ -261,17 +263,52 @@ describe("expense comment cache", () => {
     )
     currentOwner = 2
     queryClient.clear()
-    queryClient.setQueryData(
-      key,
+    resetExpenseComments(queryClient)
+    const readNext = vi.fn(async () =>
       response([comment("next-account", "Next account")])
     )
+    const nextFetch = queryClient.fetchQuery({
+      queryFn: commentsQueryFn(queryClient, expenseId, readNext),
+      queryKey: key,
+    })
+    let readFailure: unknown = null
+    try {
+      await until(() => readNext.mock.calls.length === 1)
+    } catch (error) {
+      readFailure = error
+    }
     post.resolve(comment("saved-old", "Old account late", me))
     await sending
+    await nextFetch
+    if (readFailure) {
+      throw readFailure
+    }
 
+    expect(readNext).toHaveBeenCalledTimes(1)
     expect(cachedComments(queryClient, expenseId).map((row) => row.id)).toEqual(
       ["next-account"]
     )
     expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it("prunes a blocked author from cached comments immediately and keeps the pending row", () => {
+    const queryClient = new QueryClient()
+    const expenseId = "expense-blocked"
+    const key = getGetV1ExpensesByExpenseIdCommentsQueryKey(expenseId)
+    queryClient.setQueryData(
+      key,
+      response([
+        comment("blocked", "Hidden", friend),
+        comment("kept", "Visible", me),
+        comment("optimistic-pending", "Waiting", me),
+      ])
+    )
+
+    pruneCommentsByAuthor(queryClient, friend.id)
+
+    expect(cachedComments(queryClient, expenseId).map((row) => row.id)).toEqual(
+      ["kept", "optimistic-pending"]
+    )
   })
 
   it("does not fabricate a successful empty list when the first load is missing or failed", async () => {

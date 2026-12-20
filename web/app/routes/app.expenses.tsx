@@ -106,9 +106,10 @@ const useIsPhone = () =>
 
 type OnFilterChange = (patch: Partial<ExpenseSearchFilters>) => void
 type DateRange = Pick<ExpenseSearchFilters, "dateFrom" | "dateTo">
-type DateDraft = {
+type ExpenseDateDraft = {
   dates: DateRange
   locationKey: string
+  nextUrlDates?: string
   urlDates: string
 }
 
@@ -267,7 +268,11 @@ export default function AllExpensesRoute() {
     () => parseExpensesSearch(searchParams),
     [searchParams]
   )
-  const [dateDraft, setDateDraft] = useState<DateDraft | null>(null)
+  const pendingFiltersRef = useRef<{
+    filters: ExpenseSearchFilters
+    locationKey: string
+  } | null>(null)
+  const [dateDraft, setDateDraft] = useState<ExpenseDateDraft | null>(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [filterShortcut, setFilterShortcut] = useState<
     "person" | "dates" | null
@@ -344,16 +349,24 @@ export default function AllExpensesRoute() {
   const chips = activeExpenseFilterChips(filters, names).filter(
     (chip) => !urlDateError || chip.key !== "dateRange"
   )
-  const filterFields =
-    dateDraft?.urlDates === urlDates
-      ? { ...filters, ...dateDraft.dates }
-      : filters
+  const draftMatchesUrl =
+    dateDraft !== null &&
+    (dateDraft.urlDates === urlDates || dateDraft.nextUrlDates === urlDates)
+  const filterFields = draftMatchesUrl
+    ? { ...filters, ...dateDraft?.dates }
+    : filters
   const dateError = expenseSearchDateError(filterFields)
+
+  const activeFilters = () => {
+    const pending = pendingFiltersRef.current
+    return pending?.locationKey === location.key ? pending.filters : filters
+  }
 
   const replaceFilters = (
     change: (current: ExpenseSearchFilters) => ExpenseSearchFilters
   ) => {
-    const next = change(filters)
+    const next = change(activeFilters())
+    pendingFiltersRef.current = { filters: next, locationKey: location.key }
     setSearchParams(expensesSearchParams(next, searchParams), {
       preventScrollReset: true,
       replace: true,
@@ -364,25 +377,26 @@ export default function AllExpensesRoute() {
     replaceFilters((current) => ({ ...current, ...patch }))
 
   const updateDates = (patch: Partial<DateRange>) => {
-    const { dateFrom, dateTo } = filters
-    const pendingUrlDates = `${dateFrom}/${dateTo}`
-    const dates = {
-      dateFrom,
-      dateTo,
-      ...(dateDraft?.urlDates === pendingUrlDates ? dateDraft.dates : null),
+    const current = activeFilters()
+    const dates: DateRange = {
+      dateFrom: current.dateFrom,
+      dateTo: current.dateTo,
+      ...(draftMatchesUrl ? dateDraft?.dates : null),
       ...patch,
     }
     if (expenseSearchDateError(dates)) {
+      const nextUrlDates = `${current.dateFrom}/${current.dateTo}`
       setDateDraft({
         dates,
         locationKey: location.key,
-        urlDates: pendingUrlDates,
+        urlDates,
+        ...(nextUrlDates === urlDates ? null : { nextUrlDates }),
       })
       toDateRef.current?.focus()
       return
     }
     setDateDraft(null)
-    update(dates)
+    replaceFilters((current) => ({ ...current, ...dates }))
   }
 
   const clearFilters = () => {

@@ -8,21 +8,15 @@ import {
   ExpenseComments,
   expenseCommentsFor,
   isOptimisticComment,
-  listComments,
   optimisticComment,
   optimisticCommentAuthor,
-  optimisticCommentId,
   readCommentsWhenIdle,
   reconcileComment,
   removeComment,
+  removeCommentsByAuthor,
   sendExpenseComment,
-  updateCommentListBody,
 } from "./comments"
-import type {
-  CommentBody,
-  ListCommentsResponseBody,
-  Person,
-} from "./generated/model"
+import type { CommentBody, Person } from "./generated/model"
 
 const me: Person = {
   avatar_url: "/v1/avatars/me",
@@ -52,10 +46,6 @@ const comment = (
   created_at: "2026-11-26T10:00:00.000Z",
   id,
 })
-
-const bodyWith = (
-  comments: readonly CommentBody[] | null
-): ListCommentsResponseBody => ({ comments: [...(comments ?? [])] })
 
 const sendComment = (input: CommentWriteInput & { expenseId?: string }) =>
   sendExpenseComment({
@@ -112,61 +102,22 @@ describe("expense comments", () => {
     ])
   })
 
-  it("reconciles an optimistic row with the POST result before refreshing", async () => {
-    const initial = [
-      comment("c1", "One"),
-      comment("c2", "Two"),
-      comment("c3", "Three"),
-    ]
-    let cached = [...initial]
-    let resolvePost: (value: CommentBody) => void = () => undefined
-    let refreshSnapshot: string[] | null = null
-    const post = new Promise<CommentBody>((resolve) => {
-      resolvePost = resolve
-    })
-    const listBody = bodyWith(initial)
-    const updateComments = (
-      update: (comments: readonly CommentBody[]) => CommentBody[]
-    ) => {
-      const next = updateCommentListBody(listBody, update)
-      listBody.comments = next.comments
-      cached = listComments(listBody)
-    }
-    const invalidate = vi.fn(() => {
-      refreshSnapshot = cached.map((row) => row.id)
-    })
-
-    const sending = sendComment({
-      author: optimisticCommentAuthor(me),
-      body: "Four",
+  it("prunes a blocked author without touching pending rows", () => {
+    const pending = optimisticComment({
+      author: me,
+      body: "Waiting",
       createdAt: "2026-11-26T10:30:00.000Z",
-      id: optimisticCommentId(1, 1000),
-      cancelReads: vi.fn(),
-      updateComments,
-      post: () => post,
-      refresh: invalidate,
+      id: "optimistic-pending",
     })
+    const comments = [
+      comment("blocked", "Hidden", person("blocked", "Blocked Person")),
+      pending,
+      comment("kept", "Visible", me),
+    ]
 
-    await Promise.resolve()
-    expect(cached.map((row) => row.id)).toEqual([
-      "c1",
-      "c2",
-      "c3",
-      "optimistic-1000-1",
-    ])
-    expect(cached[3]?.author).toEqual(me)
-    expect(avatarInitials(cached[3]?.author.name ?? "")).toBe(
-      avatarInitials(me.name)
-    )
-
-    const saved = comment("c4", "Four", me)
-    resolvePost(saved)
-    await sending
-
-    expect(cached.map((row) => row.id)).toEqual(["c1", "c2", "c3", "c4"])
-    expect(invalidate).toHaveBeenCalledTimes(1)
-    expect(refreshSnapshot).toEqual(["c1", "c2", "c3", "c4"])
-    expect(new Set(cached.map((row) => row.id)).size).toBe(4)
+    expect(
+      removeCommentsByAuthor(comments, "blocked").map((row) => row.id)
+    ).toEqual(["optimistic-pending", "kept"])
   })
 
   it("rolls back only the failed row, restores a rejected draft, and protects newer typing", async () => {

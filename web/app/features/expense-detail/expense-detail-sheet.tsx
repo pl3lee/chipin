@@ -493,6 +493,7 @@ function ExpenseDetail({
       createdAt: new Date().toISOString(),
       expenseId: expense.id,
       id: optimisticCommentId(commentSequence.current++),
+      isCurrent: () => !commentWrites.closed,
       post: async (draft) => {
         const response = await addComment.mutateAsync({
           data: { body: draft },
@@ -517,8 +518,10 @@ function ExpenseDetail({
     try {
       await submitComment(body)
     } catch (error) {
-      setCommentDraft((current) => commentDraftAfterFailure(current, body))
-      toast.error(errorMessage(error))
+      if (!commentWrites.closed) {
+        setCommentDraft((current) => commentDraftAfterFailure(current, body))
+        toast.error(errorMessage(error))
+      }
     } finally {
       commentSendInFlight.current = false
       setCommentSending(false)
@@ -1037,10 +1040,15 @@ function ExpenseDetail({
                             expenseId: expense.id,
                           },
                           {
-                            onError: (error) =>
-                              toast.error(errorMessage(error)),
+                            onError: (error) => {
+                              if (!commentWrites.closed) {
+                                toast.error(errorMessage(error))
+                              }
+                            },
                             onSuccess: async () => {
-                              await queryClient.invalidateQueries()
+                              if (!commentWrites.closed) {
+                                await queryClient.invalidateQueries()
+                              }
                             },
                           }
                         )

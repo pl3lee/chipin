@@ -81,6 +81,14 @@ export const removeComment = (
   id: string
 ): CommentBody[] => comments.filter((comment) => comment.id !== id)
 
+export const removeCommentsByAuthor = (
+  comments: readonly CommentBody[],
+  authorId: string
+): CommentBody[] =>
+  comments.filter(
+    (comment) => comment.author.id !== authorId || isOptimisticComment(comment)
+  )
+
 export const commentDraftAfterFailure = (
   currentDraft: string,
   rejectedBody: string
@@ -128,6 +136,19 @@ export type SendExpenseCommentInput = CommentWriteInput & {
  */
 export class ExpenseComments {
   readonly #pending = new Map<string, PendingComments>()
+  #closed = false
+
+  get closed(): boolean {
+    return this.#closed
+  }
+
+  reset(): void {
+    this.#closed = true
+    for (const pending of this.#pending.values()) {
+      pending.resolveIdle()
+    }
+    this.#pending.clear()
+  }
 
   #begin(expenseId: string): void {
     const current = this.#pending.get(expenseId)
@@ -174,7 +195,8 @@ export class ExpenseComments {
     if (input.canSend !== undefined && !input.canSend()) {
       return
     }
-    const isCurrent = input.isCurrent ?? (() => true)
+    const assertCurrent = input.isCurrent ?? (() => true)
+    const isCurrent = () => !this.#closed && assertCurrent()
     if (!isCurrent()) {
       return
     }
@@ -231,6 +253,14 @@ export const expenseCommentsFor = (owner: object): ExpenseComments => {
   const comments = new ExpenseComments()
   commentsByOwner.set(owner, comments)
   return comments
+}
+
+export const resetExpenseComments = (owner: object): void => {
+  const existing = commentsByOwner.get(owner)
+  if (existing) {
+    existing.reset()
+    commentsByOwner.delete(owner)
+  }
 }
 
 export const readCommentsWhenIdle = async <T>(
