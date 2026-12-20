@@ -253,7 +253,7 @@ tags: [groups]
     timeout: 20000
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "Settings"
+    visible: "Unarchive group"
     timeout: 20000
 
 # The list hides the archived group until it is asked for.

@@ -121,6 +121,6 @@ tags: [expenses]
     visible: "^Hardware store copy$"
     timeout: 30000
 - evalScript: '${output.yesterday = (function () { var months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]; var day = new Date(Date.now() - 86400000); return months[day.getMonth()] + " " + day.getDate() + ", " + day.getFullYear() })()}'
-- assertVisible: "${output.yesterday} · Maple Street"
+- assertVisible: "Expense date · ${output.yesterday} · Maple Street"
 - runFlow: ../subflows/back.yaml
 - assertVisible: "^Hardware store$"
