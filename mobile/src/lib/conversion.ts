@@ -2,6 +2,7 @@ import {
   balancesAlreadyInCurrency,
   type ConvertedAmount,
   canConvertBalances,
+  conversionPreviewRateFailure,
   isDefiniteConversionRejection,
 } from "@chipin/core/conversion"
 import type {
@@ -67,6 +68,11 @@ export const conversionWriteOutcome = (error: unknown) =>
     ? "unsaved"
     : "unknown"
 
+export const previewRateFailure = (error: unknown) =>
+  error instanceof ApiError
+    ? conversionPreviewRateFailure(error.status, error.data)
+    : null
+
 type ConversionSessionIdentity = {
   origin: string | null
   token: string | null
@@ -108,20 +114,11 @@ export async function refreshConversionPreview(
     try {
       await loadPreview()
     } catch (error) {
-      if (
-        allowAlternateTarget &&
-        error instanceof ApiError &&
-        isDefiniteConversionRejection(error.status, error.data) &&
-        typeof error.data === "object" &&
-        error.data !== null &&
-        "key" in error.data
-      ) {
-        if (error.status === 422 && error.data.key === "invalid_currency") {
-          return "target-unavailable"
-        }
-        if (error.status === 503 && error.data.key === "rates_unavailable") {
-          return "rates-unavailable"
-        }
+      const rateFailure = allowAlternateTarget
+        ? previewRateFailure(error)
+        : null
+      if (rateFailure) {
+        return rateFailure
       }
       throw error
     }

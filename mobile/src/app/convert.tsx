@@ -26,7 +26,6 @@ import {
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router"
 import { useLayoutEffect, useRef, useState } from "react"
 import { View } from "react-native"
-import { ApiError } from "@/api/api-error"
 import { Button } from "@/components/button"
 import {
   ConversionLegs,
@@ -57,6 +56,7 @@ import {
 import { successData } from "@/lib/api-response"
 import {
   conversionWriteOutcome,
+  previewRateFailure,
   refreshConversionPreview,
 } from "@/lib/conversion"
 import {
@@ -85,13 +85,6 @@ const forgetConsumedPreview = (
 
 const missingRateGuidance =
   "Choose another currency or go back to keep the current balances."
-
-const missingRate = (error: unknown) =>
-  error instanceof ApiError &&
-  typeof error.data === "object" &&
-  error.data !== null &&
-  "key" in error.data &&
-  error.data.key === "invalid_currency"
 
 type ConversionRecovery = {
   currency: string
@@ -396,7 +389,7 @@ export default function ConvertScreen() {
           recovery.kind === "unknown" || recovery.kind === "choose-target"
         )
         assertCurrentRequest()
-        if (result === "target-unavailable" || result === "rates-unavailable") {
+        if (result) {
           setRecovery({
             currency,
             kind: "choose-target",
@@ -432,7 +425,8 @@ export default function ConvertScreen() {
             scopeId,
             pending: false,
             error:
-              missingRate(caught) && recovery.kind !== "unknown"
+              previewRateFailure(caught) === "missing-rate" &&
+              recovery.kind !== "unknown"
                 ? `${message} ${missingRateGuidance}`
                 : message,
           })
@@ -696,7 +690,7 @@ export default function ConvertScreen() {
             retryLabel="Retry"
             tone="error"
           />
-          {missingRate(previewQuery.error) ? (
+          {previewRateFailure(previewQuery.error) === "missing-rate" ? (
             <AppText tone="muted" variant="small">
               {missingRateGuidance}
             </AppText>

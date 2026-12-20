@@ -330,7 +330,7 @@ describe("alternate target after ledger acknowledgement", () => {
         () => Promise.reject(unavailable),
         true
       )
-    ).resolves.toBe("target-unavailable")
+    ).resolves.toBe("missing-rate")
   })
 
   it("keeps a failed balance read or malformed preview response gated", async () => {
