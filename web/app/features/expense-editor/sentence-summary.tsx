@@ -3,6 +3,9 @@ import {
   type SplitMethod,
 } from "@chipin/core/expense-editor"
 
+import { ChevronDown } from "lucide-react"
+import { Button } from "~/components/ui/button"
+
 export type SentenceSummaryProps = {
   activePanel: "paid" | "split" | null
   onTogglePanel: (panel: "paid" | "split") => void
@@ -24,9 +27,6 @@ const nameList = (names: string[]) => {
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
 }
 
-const tokenClassName =
-  "font-medium text-foreground underline decoration-border decoration-dotted underline-offset-4 hover:decoration-foreground"
-
 export function SentenceSummary({
   activePanel,
   onTogglePanel,
@@ -34,26 +34,51 @@ export function SentenceSummary({
   splitMethod,
 }: SentenceSummaryProps) {
   return (
-    <p className="text-muted-foreground text-sm">
-      Paid by{" "}
-      <button
+    <div className="flex flex-wrap gap-2">
+      <Button
+        aria-controls={
+          activePanel === "paid" ? "expense-payer-panel" : undefined
+        }
+        aria-describedby="expense-paid-label"
         aria-expanded={activePanel === "paid"}
-        className={tokenClassName}
+        className="min-h-11 max-w-full whitespace-normal text-left"
         onClick={() => onTogglePanel("paid")}
+        size="sm"
         type="button"
+        variant="outline"
       >
+        <span
+          aria-hidden
+          className="text-muted-foreground"
+          id="expense-paid-label"
+        >
+          Paid by
+        </span>{" "}
         {nameList(payerNames)}
-      </button>
-      , split{" "}
-      <button
+        <ChevronDown aria-hidden />
+      </Button>
+      <Button
+        aria-controls={
+          activePanel === "split" ? "expense-split-panel" : undefined
+        }
+        aria-describedby="expense-split-label"
         aria-expanded={activePanel === "split"}
-        className={tokenClassName}
+        className="min-h-11 max-w-full whitespace-normal text-left"
         onClick={() => onTogglePanel("split")}
+        size="sm"
         type="button"
+        variant="outline"
       >
+        <span
+          aria-hidden
+          className="text-muted-foreground"
+          id="expense-split-label"
+        >
+          Split
+        </span>{" "}
         {SPLIT_METHOD_SENTENCE[splitMethod]}
-      </button>
-      .
-    </p>
+        <ChevronDown aria-hidden />
+      </Button>
+    </div>
   )
 }

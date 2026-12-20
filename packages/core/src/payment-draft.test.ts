@@ -14,6 +14,7 @@ import {
   paymentForm,
   paymentPartiesError,
   paymentPeople,
+  paymentProjection,
   paymentWarnings,
   pickedPerson,
   recordedForPayment,
@@ -1438,5 +1439,37 @@ describe("recordedForPayment", () => {
         groupId: "trip",
       })
     ).toEqual({ amount: null, prefix: "Recorded", suffix: "" })
+  })
+})
+
+describe("paymentProjection", () => {
+  const input = {
+    currency: "USD",
+    group: null,
+    groupId: null,
+    iPaid: true,
+    meId: "me",
+    otherId: "sam",
+    otherName: "Sam Rivera",
+    paymentMinor: 1500,
+    personal: true,
+    suggestions: [],
+  }
+
+  it("projects a manual payment in its own currency and scope", () => {
+    expect(paymentProjection(input)).toEqual({
+      amount: "$15.00",
+      prefix: "After recording, Sam Rivera will owe you ",
+      suffix: " USD.",
+    })
+    expect(paymentProjection({ ...input, iPaid: false })?.prefix).toBe(
+      "After recording, you will owe Sam Rivera "
+    )
+  })
+
+  it("omits projections when balance data or personal scope is unavailable", () => {
+    expect(paymentProjection({ ...input, suggestions: null })).toBeNull()
+    expect(paymentProjection({ ...input, groupId: "trip" })).toBeNull()
+    expect(paymentProjection({ ...input, personal: false })).toBeNull()
   })
 })

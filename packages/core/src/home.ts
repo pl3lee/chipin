@@ -436,9 +436,12 @@ export const homeConversionParts = (
   })
 }
 
+const datedConversionSuffix = (ratesDate: string): string =>
+  `, converted at rates from ${ratesDateLabel(ratesDate)}.`
+
 export const homeConversionSuffix = (figures: HomeFigures): string | null =>
   figures.converted && homeConversionParts(figures).length > 0
-    ? `, converted at rates from ${ratesDateLabel(figures.converted.ratesDate)}.`
+    ? datedConversionSuffix(figures.converted.ratesDate)
     : null
 
 export const homeNetEstimateSentence = (
@@ -459,10 +462,12 @@ export const homeNetEstimateSentence = (
   return `${prefix} ${direction} ${amount}.`
 }
 
-export const homeConversionLine = (figures: HomeFigures): string | null => {
+const conversionLine = (
+  figures: HomeFigures,
+  suffix: string
+): string | null => {
   const parts = homeConversionParts(figures)
-  const suffix = homeConversionSuffix(figures)
-  if (suffix === null) {
+  if (parts.length === 0) {
     return null
   }
   const listed = parts
@@ -475,6 +480,17 @@ export const homeConversionLine = (figures: HomeFigures): string | null => {
     .join("")
   return HOME_CONVERSION_PREFIX + listed + suffix
 }
+
+export const homeConversionLine = (figures: HomeFigures): string | null =>
+  conversionLine(figures, HOME_CONVERSION_SUFFIX)
+
+export const homeDatedConversionLine = (figures: HomeFigures): string | null =>
+  figures.converted
+    ? conversionLine(
+        figures,
+        datedConversionSuffix(figures.converted.ratesDate)
+      )
+    : null
 
 const magnitude = (entry: HomePerson) =>
   entry.balances.reduce(

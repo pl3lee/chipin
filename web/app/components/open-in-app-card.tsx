@@ -42,7 +42,14 @@ export function OpenInAppCard({ className, token }: OpenInAppCardProps) {
     <Card className={cn("gap-3 py-4", className)} size="sm">
       <CardContent className="flex flex-col gap-2">
         <p className="text-muted-foreground text-sm">Have the ChipIn app?</p>
-        <a className={buttonVariants({ className: "w-full" })} href={link.href}>
+        <a
+          className={buttonVariants({
+            className:
+              "h-auto min-h-11 w-full whitespace-normal py-2 text-center",
+            variant: "outline",
+          })}
+          href={link.href}
+        >
           Open in the ChipIn app
         </a>
         {link.platform === "ios" ? (

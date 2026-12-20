@@ -1,5 +1,6 @@
 import type { ActivityTarget } from "@chipin/core/activity"
-import type { ActivityBody } from "@chipin/core/generated/model"
+import type { ActivityBody, Person } from "@chipin/core/generated/model"
+import { displayName, midSentenceName } from "@chipin/core/person"
 
 export type ActivityDay = {
   activities: ActivityBody[]
@@ -95,12 +96,48 @@ export const activityTimeLabel = (value: string) => {
 export const unreadActivityIds = (activities: readonly ActivityBody[]) =>
   activities.filter((activity) => !activity.read).map((activity) => activity.id)
 
-export const targetPath = (target: ActivityTarget): string => {
+export const targetPath = (
+  target: ActivityTarget,
+  activity?: Pick<ActivityBody, "id" | "kind">
+): string => {
   if (target.kind === "group") {
     return `/app/groups/${target.id}`
   }
   if (target.kind === "friend") {
     return `/app/friends/${target.id}`
   }
-  return `?expense=${target.id}`
+  const params = new URLSearchParams({ expense: target.id })
+  if (activity?.kind === "comment_added" && target.kind === "expense") {
+    params.set("section", "comments")
+    params.set("activity", activity.id)
+  }
+  return `?${params}`
+}
+
+export const activityPaymentParties = (
+  payment: {
+    deleted_at: string | null
+    id: string
+    kind: string
+    payers: readonly { person: Person }[] | null
+    shares: readonly { person: Person }[] | null
+  },
+  meId: string,
+  activity: ActivityBody
+) => {
+  const payer = payment.payers?.[0]?.person
+  const recipient = payment.shares?.[0]?.person
+  if (
+    payment.kind !== "payment" ||
+    payment.id !== activity.expense_id ||
+    payment.deleted_at ||
+    !payer ||
+    !recipient
+  ) {
+    return null
+  }
+  return {
+    payer: displayName(payer, meId),
+    recipient: midSentenceName(recipient, meId),
+  }
 }

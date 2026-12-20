@@ -1,3 +1,5 @@
+import { formatSignInCodeCountdown } from "@chipin/core/email-sign-in"
+import { useEffect, useId, useRef } from "react"
 import { Button } from "~/components/ui/button"
 import { FieldSet } from "~/components/ui/field"
 import { cn } from "~/lib/utils"
@@ -16,6 +18,7 @@ type Props = {
   onResend: () => void
   onDifferentEmail: () => void
   className?: string
+  primary?: boolean
 }
 
 export function EmailCodeStep({
@@ -31,24 +34,53 @@ export function EmailCodeStep({
   onResend,
   onDifferentEmail,
   className,
+  primary = false,
 }: Props) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const errorId = useId()
+  useEffect(() => {
+    if (primary) heading.current?.focus()
+  }, [primary])
+
   return (
     <FieldSet className={cn(className)}>
-      <strong>Check your email</strong>
+      {primary ? (
+        <h1
+          className="font-heading font-semibold text-3xl tracking-tight"
+          ref={heading}
+          tabIndex={-1}
+        >
+          Check your email
+        </h1>
+      ) : (
+        <strong>Check your email</strong>
+      )}
       <p className="text-muted-foreground text-sm">
-        We sent a code to <b>{email}</b>. It expires in 10 minutes.
+        We sent a code to <b className="wrap-anywhere">{email}</b>. It expires
+        in 10 minutes.
       </p>
+      <button
+        className="min-h-11 self-start text-sm underline underline-offset-4 disabled:opacity-50"
+        disabled={busy}
+        onClick={onDifferentEmail}
+        type="button"
+      >
+        Change address
+      </button>
       <EmailCodeInput
+        errorId={error ? errorId : undefined}
         readOnly={busy}
         onChange={onCodeChange}
         onComplete={onSubmitCode}
         value={code}
       />
       {resent && (
-        <p className="text-muted-foreground text-sm">We sent a new code.</p>
+        <p className="text-muted-foreground text-sm" role="status">
+          We sent a new code.
+        </p>
       )}
       {error && (
-        <p className="text-destructive text-sm" role="alert">
+        <p className="text-destructive text-sm" id={errorId} role="alert">
           {error}
         </p>
       )}
@@ -60,26 +92,16 @@ export function EmailCodeStep({
       >
         {submitLabel}
       </Button>
-      <div className="flex justify-between text-sm">
-        <button
-          className="inline-flex min-h-11 items-center text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
-          disabled={busy || secondsLeft > 0}
-          onClick={onResend}
-          type="button"
-        >
-          {secondsLeft
-            ? `Send a new code in 0:${String(secondsLeft).padStart(2, "0")}`
-            : "Send a new code"}
-        </button>
-        <button
-          className="inline-flex min-h-11 items-center text-muted-foreground text-xs underline-offset-4 hover:text-foreground hover:underline"
-          disabled={busy}
-          onClick={onDifferentEmail}
-          type="button"
-        >
-          Use a different email
-        </button>
-      </div>
+      <button
+        className="min-h-11 self-start text-sm underline underline-offset-4 disabled:opacity-50"
+        disabled={busy || secondsLeft > 0}
+        onClick={onResend}
+        type="button"
+      >
+        {secondsLeft
+          ? `Resend in ${formatSignInCodeCountdown(secondsLeft)}`
+          : "Resend code"}
+      </button>
     </FieldSet>
   )
 }

@@ -161,16 +161,25 @@ export function ConversionDetail({
           ))}
         </div>
 
-        <p className="text-muted-foreground text-xs">
-          Rates of {ratesDateLabel(conversion.rates_date)}. Converted by{" "}
-          {midSentenceName(conversion.created_by, meId)} on{" "}
-          {convertedOnLabel(conversion.created_at)}.
-        </p>
+        <div className="space-y-1 text-sm">
+          <p className="font-medium">
+            Rates of{" "}
+            <time dateTime={conversion.rates_date}>
+              {ratesDateLabel(conversion.rates_date)}
+            </time>
+            .
+          </p>
+          <p className="text-muted-foreground">
+            Converted by {midSentenceName(conversion.created_by, meId)} on{" "}
+            {convertedOnLabel(conversion.created_at)}.
+          </p>
+        </div>
       </div>
 
       <div className="flex shrink-0 items-center justify-end gap-2 border-border border-t px-5 py-3">
         {deleted ? (
           <Button
+            className="min-h-11"
             disabled={restore.isPending}
             onClick={() => void keep()}
             size="sm"
@@ -180,6 +189,7 @@ export function ConversionDetail({
           </Button>
         ) : (
           <Button
+            className="min-h-11"
             disabled={remove.isPending}
             onClick={() => setConfirmOpen(true)}
             size="sm"

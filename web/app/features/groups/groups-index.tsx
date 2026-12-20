@@ -77,6 +77,7 @@ function GroupRow({
 }: {
   converted: ConvertedAmount | null
   group: {
+    archived_at: string | null
     id: string
     kind: string
     members: { id: string; is_placeholder: boolean; name: string }[] | null
@@ -99,6 +100,9 @@ function GroupRow({
         <span className="block whitespace-nowrap text-muted-foreground text-xs">
           {pluralize(members.length, "person", "people")}
         </span>
+        {group.archived_at ? (
+          <span className="block text-muted-foreground text-xs">Archived</span>
+        ) : null}
       </span>
       <GroupBalance converted={converted} totals={totals} />
     </Link>
@@ -206,6 +210,7 @@ export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
         {archived.length > 0 ? (
           <div className="mt-5">
             <button
+              aria-expanded={showArchived}
               className="text-muted-foreground text-sm underline-offset-4 hover:text-foreground hover:underline"
               onClick={() => setShowArchived((shown) => !shown)}
               type="button"

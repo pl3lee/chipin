@@ -5,12 +5,19 @@ import {
   describeActivity,
 } from "@chipin/core/activity"
 import type { ActivityBody } from "@chipin/core/generated/model"
+import { midSentenceName } from "@chipin/core/person"
 import {
   type InfiniteData,
   useInfiniteQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { Activity as ActivityIcon, ChevronRight, Sparkles } from "lucide-react"
+import {
+  Activity as ActivityIcon,
+  ChevronRight,
+  HandCoins,
+  ReceiptText,
+  Sparkles,
+} from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Link, useOutletContext } from "react-router"
 import { EmptyState } from "~/components/empty-state"
@@ -23,11 +30,13 @@ import type { getV1ActivityResponse } from "~/generated/api/client"
 import {
   getGetV1ActivityQueryKey,
   useGetV1ActivityUnreadCount,
+  useGetV1ExpensesByExpenseId,
 } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
 import { cn } from "~/lib/utils"
 import type { AppShellContext } from "~/routes/app-layout"
 import {
+  activityPaymentParties,
   activityTimeLabel,
   groupActivitiesByDay,
   targetPath,
@@ -74,8 +83,30 @@ function ActivityRow({
   defaultCurrency: string
   onOpen: (activity: ActivityBody, modified: boolean) => void
 }) {
+  const paymentEvent =
+    activity.kind === "payment_recorded" ||
+    activity.kind === "payment_updated" ||
+    activity.subject_expense?.kind === "payment"
+  const canReadParties =
+    activity.subject_expense?.kind === "payment" &&
+    (activity.kind === "payment_recorded" ||
+      activity.kind === "payment_updated" ||
+      activity.kind === "expense_restored")
+  const expenseEvent = activity.kind.startsWith("expense_")
+  const EventIcon = paymentEvent ? HandCoins : expenseEvent ? ReceiptText : null
+  const paymentQuery = useGetV1ExpensesByExpenseId(
+    canReadParties ? (activity.expense_id ?? "") : "",
+    { query: { enabled: false } }
+  )
+  const payment = canReadParties ? successData(paymentQuery.data?.data) : null
+  const parties = payment
+    ? activityPaymentParties(payment, meId, activity)
+    : null
   const segments = describeActivity(activity, meId)
   const label = activityAmountLabel(activity, defaultCurrency)
+  const paid = label?.word === "You paid"
+  const personalHeading =
+    paid || label?.word === "You received" ? label.word : null
   const target = activityTarget(activity, meId)
 
   const content = (
@@ -85,20 +116,65 @@ function ActivityRow({
           <span className="size-1.5 rounded-full bg-primary" />
         )}
       </span>
-      <ActorAvatar activity={activity} meId={meId} />
+      {EventIcon ? (
+        <span
+          className={cn(
+            "inline-flex size-8 shrink-0 items-center justify-center rounded-full",
+            paymentEvent
+              ? "bg-primary/10 text-primary"
+              : "bg-muted text-muted-foreground"
+          )}
+        >
+          <EventIcon aria-hidden className="size-4" />
+        </span>
+      ) : (
+        <ActorAvatar activity={activity} meId={meId} />
+      )}
       <div className="min-w-0 flex-1">
         <p className="text-sm leading-snug">
-          {segments.map((segment) =>
-            segment.emphasis ? (
-              <strong className="font-medium" key={segment.id}>
-                {segment.text}
-              </strong>
-            ) : (
-              <span key={segment.id}>{segment.text}</span>
+          {personalHeading ? (
+            <strong className="font-medium">{personalHeading}</strong>
+          ) : parties ? (
+            <>
+              <strong className="font-medium">{parties.payer}</strong> paid{" "}
+              <strong className="font-medium">{parties.recipient}</strong>
+            </>
+          ) : (
+            segments.map((segment) =>
+              segment.emphasis ? (
+                <strong className="font-medium" key={segment.id}>
+                  {segment.text}
+                </strong>
+              ) : (
+                <span key={segment.id}>{segment.text}</span>
+              )
             )
           )}
         </p>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-xs">
+          {paymentEvent ? (
+            <span>Payment</span>
+          ) : expenseEvent ? (
+            <span>Expense</span>
+          ) : null}
+          {personalHeading && parties ? (
+            <span>
+              {paid ? `To ${parties.recipient}` : `From ${parties.payer}`}
+            </span>
+          ) : null}
+          {personalHeading || parties ? (
+            <span>
+              {activity.kind === "payment_updated"
+                ? "Updated"
+                : activity.kind === "expense_restored"
+                  ? "Restored"
+                  : "Recorded"}{" "}
+              by {midSentenceName(activity.actor, meId, "someone")}
+            </span>
+          ) : null}
+          {activity.kind === "comment_added" && target?.kind === "expense" ? (
+            <span>View comments</span>
+          ) : null}
           {activity.group_name ? <span>{activity.group_name}</span> : null}
           {activity.group_name ? <span aria-hidden>·</span> : null}
           <time dateTime={activity.created_at}>
@@ -115,7 +191,7 @@ function ActivityRow({
       </div>
       {label && (
         <div className="flex shrink-0 flex-col items-end gap-0.5">
-          {label.word && (
+          {label.word && !personalHeading && (
             <span className={cn("text-[11px]", toneClassName[label.tone])}>
               {label.word}
             </span>
@@ -151,7 +227,7 @@ function ActivityRow({
             event.button !== 0
         )
       }
-      to={targetPath(target)}
+      to={targetPath(target, activity)}
     >
       {content}
     </Link>
@@ -290,13 +366,13 @@ export function ActivityView() {
 
   useEffect(() => {
     const node = loadMoreRef.current
-    if (!node || !query.hasNextPage) {
+    if (!node || !query.hasNextPage || query.isError || query.isFetching) {
       return
     }
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && !query.isFetchingNextPage) {
+        if (entries[0]?.isIntersecting) {
           void query.fetchNextPage()
         }
       },
@@ -305,7 +381,7 @@ export function ActivityView() {
 
     observer.observe(node)
     return () => observer.disconnect()
-  }, [query.hasNextPage, query.isFetchingNextPage, query.fetchNextPage])
+  }, [query.hasNextPage, query.isError, query.isFetching, query.fetchNextPage])
 
   const row = (activity: ActivityBody) => (
     <ActivityRow
@@ -346,6 +422,24 @@ export function ActivityView() {
         ) : null}
       </div>
 
+      {query.isError && !query.isFetchNextPageError ? (
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <p className="text-sm" role="alert">
+            {fromOthers
+              ? "Couldn’t load activity from others."
+              : "Couldn’t load activity."}
+          </p>
+          <Button
+            className="min-h-11"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+            variant="outline"
+          >
+            Retry
+          </Button>
+        </div>
+      ) : null}
+
       {query.isPending ? (
         <div className="mt-6 space-y-3">
           {[0, 1, 2, 3].map((rowIndex) => (
@@ -359,7 +453,7 @@ export function ActivityView() {
           ))}
         </div>
       ) : activities.length === 0 ? (
-        fromOthers ? (
+        !query.isSuccess ? null : fromOthers ? (
           <div className="mt-6">
             <EmptyState
               action={
@@ -421,16 +515,24 @@ export function ActivityView() {
             className="flex flex-col items-center gap-2 py-2"
             ref={loadMoreRef}
           >
+            {query.isFetchNextPageError ? (
+              <p className="text-sm" role="alert">
+                Older activity could not load.
+              </p>
+            ) : null}
             {query.hasNextPage ? (
               <Button
-                disabled={query.isFetchingNextPage}
+                className="min-h-11"
+                disabled={query.isFetching}
                 onClick={() => void query.fetchNextPage()}
                 size="sm"
                 variant="outline"
               >
                 {query.isFetchingNextPage
                   ? "Loading older activity..."
-                  : "Load older activity"}
+                  : query.isFetchNextPageError
+                    ? "Retry loading older activity"
+                    : "Load older activity"}
               </Button>
             ) : null}
           </div>

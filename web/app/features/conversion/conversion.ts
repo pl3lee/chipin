@@ -1,7 +1,12 @@
-import type { ConvertedAmount } from "@chipin/core/conversion"
+import {
+  balancesAlreadyInCurrency,
+  type ConvertedAmount,
+  canConvertBalances,
+} from "@chipin/core/conversion"
 import type {
   ConvertedExpense,
   GetV1ConversionsPreviewParams,
+  MoneyBody,
 } from "@chipin/core/generated/model"
 
 export type ConversionScope =
@@ -65,3 +70,26 @@ export const conversionScopeParams = (
   "personId" in scope
     ? { currency, person_id: scope.personId }
     : { currency, group_id: scope.groupId }
+
+export const conversionFailureOutcome = (status: number | undefined) =>
+  status !== undefined && [400, 401, 403, 404, 409, 422].includes(status)
+    ? "unsent"
+    : "unknown"
+
+export const refreshConversionRecovery = async (
+  currency: string,
+  refreshBalances: () => Promise<readonly MoneyBody[] | null>,
+  refreshPreview: () => Promise<boolean>
+) => {
+  const balances = await refreshBalances()
+  if (balances === null) {
+    return "failed"
+  }
+  if (
+    !canConvertBalances(balances) ||
+    balancesAlreadyInCurrency(balances, currency)
+  ) {
+    return "nothing-to-convert"
+  }
+  return (await refreshPreview()) ? "refreshed" : "failed"
+}

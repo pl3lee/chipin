@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   importButtonLabel,
+  importCorrection,
   importErrorParts,
   importedLabel,
   importMappingBody,
@@ -323,5 +324,30 @@ describe("importMappingTarget", () => {
         "me"
       )
     ).toBe("Choose a member")
+  })
+})
+
+describe("importCorrection", () => {
+  it("requires a corrected file after the API rejects the CSV", () => {
+    expect(
+      importCorrection(
+        422,
+        "Fix the file and choose it again. Nothing was imported."
+      )
+    ).toBe("file")
+  })
+
+  it("allows a different mapping after a mapping rejection", () => {
+    expect(
+      importCorrection(
+        422,
+        "Review the mapping and try again. Nothing was imported."
+      )
+    ).toBe("mapping")
+  })
+
+  it("leaves transient errors retryable", () => {
+    expect(importCorrection(503, "")).toBeNull()
+    expect(importCorrection(undefined, "")).toBeNull()
   })
 })

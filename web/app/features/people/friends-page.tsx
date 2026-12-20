@@ -152,6 +152,13 @@ export function FriendsPage() {
                 {group.rows.map(({ balanceLine: line, friend }) => {
                   const active = outstandingBalances(line?.balances)
                   const converted = toConvertedAmount(line?.converted)
+                  const groups =
+                    group.direction === "mixed"
+                      ? [
+                          active.filter((balance) => balance.amount_minor > 0),
+                          active.filter((balance) => balance.amount_minor < 0),
+                        ]
+                      : [active]
 
                   return (
                     <li className="py-0" key={friend.id}>
@@ -177,9 +184,15 @@ export function FriendsPage() {
                           </span>
                         </span>
                         <span className="flex flex-col items-start gap-0.5 pl-11 text-left">
-                          <FriendBalances balances={active} />
+                          {groups.map((balances) => (
+                            <FriendBalances
+                              balances={balances}
+                              key={balances[0]?.currency ?? "settled"}
+                            />
+                          ))}
                           <ApproxAmount
                             converted={converted}
+                            estimatedNet
                             direction={
                               converted && converted.amountMinor !== 0
                                 ? converted.amountMinor > 0

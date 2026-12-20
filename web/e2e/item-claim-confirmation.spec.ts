@@ -70,14 +70,12 @@ test("creates an item claim checklist and pins it until that person confirms", a
     const saladRow = samDetail
       .getByRole("listitem")
       .filter({ hasText: "Salad" })
-    const salad = saladRow.getByRole("checkbox", { name: "I had this" })
+    const salad = saladRow.getByRole("checkbox", { name: "I had this · Salad" })
     await expect(
       samDetail.getByText("Unclaimed", { exact: true })
     ).toBeVisible()
     await expect(salad).not.toBeChecked()
-    await samDetail
-      .getByRole("button", { name: "Claim options for Salad" })
-      .click()
+    await samDetail.getByRole("button", { name: "Claim for… · Salad" }).click()
     const claimFor = sam.page.getByRole("group", { name: "Claim for…" })
     const everyone = claimFor.getByRole("menuitem", {
       name: "Everyone",

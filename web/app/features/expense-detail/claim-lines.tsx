@@ -1,8 +1,8 @@
 import type { Expense, Item, Person } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
-import { MoreHorizontal, UsersRound } from "lucide-react"
-import { toast } from "sonner"
+import { ChevronDown, UsersRound } from "lucide-react"
+import { useLayoutEffect, useRef } from "react"
 import { AvatarStack } from "~/components/avatar-stack"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -28,6 +28,7 @@ import {
   usePostV1ExpensesByExpenseIdItemClaimsConfirm,
 } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
+import { cn } from "~/lib/utils"
 
 import { type ItemClaimChange, useItemClaim } from "./use-item-claim"
 
@@ -53,12 +54,52 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
   const queryClient = useQueryClient()
   const groupsQuery = useGetV1Groups({ include_archived: true })
   const { change, pending } = useItemClaim(expense.id)
+  const confirmButtonRef = useRef<HTMLButtonElement>(null)
+  const confirmedRef = useRef<HTMLParagraphElement>(null)
+  const confirmationInFlight = useRef(false)
+  const keptButtonFocus = useRef(false)
+  const focusConfirmation = useRef(false)
   const confirm = usePostV1ExpensesByExpenseIdItemClaimsConfirm({
     mutation: {
-      onSuccess: () => queryClient.invalidateQueries(),
-      onError: (error) => toast.error(errorMessage(error)),
+      onSuccess: async () => {
+        await queryClient.invalidateQueries()
+        const button = confirmButtonRef.current
+        focusConfirmation.current =
+          keptButtonFocus.current &&
+          button !== null &&
+          button.ownerDocument.activeElement === button
+      },
+      onSettled: () => {
+        confirmationInFlight.current = false
+      },
     },
   })
+  const confirmationDisabled = pending !== null || confirm.isPending
+
+  useLayoutEffect(() => {
+    if (!confirm.isSuccess || !focusConfirmation.current) return
+    focusConfirmation.current = false
+
+    const status = confirmedRef.current
+    const document = status?.ownerDocument
+    if (
+      status?.isConnected &&
+      document?.hasFocus() &&
+      document.activeElement === document.body &&
+      !status.closest('[data-slot="sheet-content"][data-closed]')
+    ) {
+      status.focus({ preventScroll: true })
+    }
+  }, [confirm.isSuccess])
+
+  const confirmClaims = () => {
+    if (confirmationDisabled || confirmationInFlight.current) return
+    const button = confirmButtonRef.current
+    keptButtonFocus.current =
+      button !== null && button.ownerDocument.activeElement === button
+    confirmationInFlight.current = true
+    confirm.mutate({ expenseId: expense.id })
+  }
 
   const group = (successData(groupsQuery.data?.data)?.groups ?? []).find(
     (candidate) => candidate.id === expense.group_id
@@ -112,8 +153,8 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
             meId={meId}
             members={members}
             onChange={(next) => void change(next)}
-            busy={pending !== null}
-            readOnly={readOnly || confirm.isPending}
+            busy={pending !== null || confirm.isPending}
+            readOnly={readOnly}
           />
         ))}
       </ul>
@@ -121,20 +162,67 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
         <p className="text-muted-foreground text-xs">{summary}</p>
       ) : null}
       {expense.let_people_claim_items && !readOnly ? (
-        expense.needs_item_claim_confirmation ? (
-          <Button
-            className="min-h-11 sm:h-8"
-            disabled={pending !== null || confirm.isPending}
-            onClick={() => confirm.mutate({ expenseId: expense.id })}
-            size="sm"
-            variant={iClaimed ? "default" : "outline"}
-          >
-            Done claiming
-          </Button>
+        expense.needs_item_claim_confirmation || confirm.isPending ? (
+          <div className="space-y-1">
+            <p
+              className="text-muted-foreground text-xs"
+              id="item-claim-confirmation-help"
+            >
+              Item choices save as you make them. Done claiming removes this
+              expense from your items to confirm.
+            </p>
+            <Button
+              aria-describedby={
+                confirm.isError
+                  ? "item-claim-confirmation-help item-claim-confirmation-error"
+                  : "item-claim-confirmation-help"
+              }
+              className="relative min-h-11"
+              disabled={confirmationDisabled}
+              focusableWhenDisabled
+              onBlur={() => {
+                keptButtonFocus.current = false
+              }}
+              onClick={confirmClaims}
+              ref={confirmButtonRef}
+              size="sm"
+              variant={iClaimed ? "default" : "outline"}
+            >
+              <span
+                aria-hidden={confirm.isPending}
+                className={cn(confirm.isPending && "invisible")}
+              >
+                Done claiming
+              </span>
+              {confirm.isPending ? (
+                <span className="absolute inset-0 grid place-items-center">
+                  Confirming…
+                </span>
+              ) : null}
+            </Button>
+            {confirm.isError ? (
+              <p
+                className="text-destructive text-xs"
+                id="item-claim-confirmation-error"
+                role="alert"
+              >
+                {errorMessage(confirm.error)}
+              </p>
+            ) : null}
+          </div>
         ) : (
-          <p className="text-muted-foreground text-xs">Claims confirmed</p>
+          <p
+            className="rounded-sm text-muted-foreground text-xs focus-visible:ring-2 focus-visible:ring-ring"
+            ref={confirmedRef}
+            tabIndex={-1}
+          >
+            Claims confirmed
+          </p>
         )
       ) : null}
+      <p className="sr-only" role="status">
+        {confirm.isPending ? "Confirming…" : ""}
+      </p>
       {expense.extras_minor > 0 ? (
         <div className="flex items-center justify-between border-border border-t pt-2 text-sm">
           <span className="text-muted-foreground">Tax, tip &amp; fees</span>
@@ -183,25 +271,41 @@ function ClaimLine({
   const mine = people.includes(meId)
 
   return (
-    <li className="flex min-h-11 items-center gap-2 text-sm sm:min-h-6">
+    <li
+      className={cn(
+        "items-center gap-x-2 text-sm",
+        readOnly
+          ? "flex min-h-11 sm:min-h-6"
+          : "grid grid-cols-[auto_minmax(0,1fr)_auto]"
+      )}
+    >
       {readOnly ? null : (
         <Checkbox
-          aria-label="I had this"
+          aria-label={`I had this · ${item.name}`}
           checked={mine}
-          className="size-5"
+          className="row-span-2 size-11 self-start border-transparent bg-transparent before:absolute before:size-5 before:rounded-sm before:border before:border-input before:bg-card data-checked:border-transparent data-checked:bg-transparent data-checked:before:border-primary data-checked:before:bg-primary [&_[data-slot=checkbox-indicator]]:relative"
           disabled={busy}
           onCheckedChange={() =>
             onChange({ claim: !mine, itemId: item.id, personId: meId })
           }
         />
       )}
-      <span className="min-w-0 flex-1 truncate">{item.name}</span>
+      <span
+        className={cn("col-start-2 min-w-0 break-words", readOnly && "flex-1")}
+      >
+        {item.name}
+      </span>
       <Money
         amountMinor={item.amount_minor}
         className="shrink-0 text-foreground"
         currency={currency}
       />
-      <span className="flex w-24 shrink-0 justify-end">
+      <span
+        className={cn(
+          "col-start-2 flex min-w-0 flex-wrap",
+          readOnly && "w-24 shrink-0 justify-end"
+        )}
+      >
         {claimants.length === 0 ? (
           <span className="text-muted-foreground text-xs">Unclaimed</span>
         ) : (
@@ -213,16 +317,17 @@ function ClaimLine({
           <DropdownMenuTrigger
             render={
               <Button
-                aria-label={`Claim options for ${item.name}`}
-                className="size-11 sm:size-7"
+                aria-label={`Claim for… · ${item.name}`}
+                className="min-h-11 justify-self-end"
                 disabled={busy}
-                size="icon-xs"
+                size="xs"
                 type="button"
                 variant="ghost"
               />
             }
           >
-            <MoreHorizontal />
+            Claim for…
+            <ChevronDown />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuGroup>

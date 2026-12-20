@@ -146,7 +146,9 @@ test.describe("conversions", () => {
       .getByRole("link")
       .click()
     await page.getByRole("button", { name: "More actions" }).click()
-    await page.getByRole("menuitem", { name: "Convert balances" }).click()
+    await page
+      .getByRole("menuitem", { name: "Convert direct balances" })
+      .click()
 
     const dialog = page.getByRole("dialog", { name: "Convert balances" })
     await dialog.getByRole("button", { name: "Preview" }).click()
@@ -168,7 +170,7 @@ test.describe("conversions", () => {
       .click()
     const detail = page.getByRole("dialog", { name: "Taberna do Mar dinner" })
     await expect(
-      detail.getByText(/converted at rates of 15 Jan 2026/)
+      detail.getByText("Rates of 15 Jan 2026", { exact: true })
     ).toBeVisible()
 
     await addForeignBalance()

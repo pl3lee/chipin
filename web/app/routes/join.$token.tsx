@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs } from "react-router"
-import { data, redirect, useLoaderData } from "react-router"
+import { data, redirect, useLoaderData, useParams } from "react-router"
 
 import { JoinGroup } from "~/features/groups/join-group"
 import { getOptionalUser } from "~/lib/auth.server"
@@ -35,5 +35,13 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 export default function JoinRoute() {
   const { signedInAs, signedInName } = useLoaderData<typeof loader>()
 
-  return <JoinGroup signedInAs={signedInAs} signedInName={signedInName} />
+  const { token = "" } = useParams()
+  return (
+    <JoinGroup
+      key={token}
+      signedInAs={signedInAs}
+      signedInName={signedInName}
+      token={token}
+    />
+  )
 }

@@ -27,7 +27,7 @@ import type {
   Input as ExpenseInput,
   PreviewShareBody,
 } from "@chipin/core/generated/model"
-import { fromMinor } from "@chipin/core/money"
+import { formatMoney, fromMinor } from "@chipin/core/money"
 import {
   displayName,
   type EditorPerson,
@@ -256,6 +256,7 @@ export function ExpenseEditorDialog({
             initialState={seedState}
             me={me}
             onClose={onClose}
+            originalDate={options.duplicateOfId ? expense?.date : undefined}
             previousExpense={options.expenseId ? (expense ?? null) : null}
             seedPeople={expense ? expensePeople(expense) : []}
           />
@@ -304,6 +305,7 @@ type ExpenseEditorFormProps = {
   initialState: ExpenseEditorState<File>
   me: EditorPerson
   onClose: () => void
+  originalDate?: string
   previousExpense: Expense | null
   seedPeople: EditorPerson[]
 }
@@ -313,6 +315,7 @@ function ExpenseEditorForm({
   initialState,
   me,
   onClose,
+  originalDate,
   previousExpense,
   seedPeople,
 }: ExpenseEditorFormProps) {
@@ -322,11 +325,17 @@ function ExpenseEditorForm({
   const [withQuery, setWithQuery] = useState("")
   const debouncedQuery = useDebouncedValue(withQuery, 180)
   const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
-  const [previewShares, setPreviewShares] = useState<PreviewShareBody[] | null>(
-    null
-  )
-  const [previewError, setPreviewError] = useState<string | null>(null)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [previewResult, setPreviewResult] = useState<{
+    key: string
+    expenseId: string | null
+    shares?: PreviewShareBody[]
+    error?: string
+  } | null>(null)
+  const [receiptPreview, setReceiptPreview] = useState<{
+    file: File
+    url: string
+  } | null>(null)
+  const [rateStatus, setRateStatus] = useState("")
   const [moreOpen, setMoreOpen] = useState(
     initialState.notes.trim() !== "" ||
       initialState.receiptUrl !== null ||
@@ -334,6 +343,13 @@ function ExpenseEditorForm({
       initialState.repeat !== "none"
   )
   const today = todayISO()
+  const yesterday = offsetDateISO(-1)
+  const sourceDate =
+    state.duplicateOfId && originalDate !== today ? originalDate : undefined
+  const customDate =
+    state.date !== today &&
+    state.date !== yesterday &&
+    state.date !== sourceDate
 
   const directoryQuery = useEditorDirectory(debouncedQuery)
   const directory = useMemo(() => {
@@ -373,12 +389,12 @@ function ExpenseEditorForm({
 
   useEffect(() => {
     if (!state.receipt) {
-      setPreviewUrl(null)
+      setReceiptPreview(null)
       return
     }
 
     const url = URL.createObjectURL(state.receipt)
-    setPreviewUrl(url)
+    setReceiptPreview({ file: state.receipt, url })
     return () => URL.revokeObjectURL(url)
   }, [state.receipt])
 
@@ -386,15 +402,18 @@ function ExpenseEditorForm({
   const previewable = canPreview(state)
   const previewKey = JSON.stringify(input)
   const editingExpenseId = state.expenseId
+  const matchingPreview =
+    previewable &&
+    previewResult?.key === previewKey &&
+    previewResult.expenseId === editingExpenseId
+      ? previewResult
+      : null
+  const previewError = matchingPreview?.error ?? null
+  const previewShares = matchingPreview?.shares
 
   useEffect(() => {
     let cancelled = false
-    setPreviewError(null)
-    if (!previewable) {
-      setPreviewShares(null)
-      setPreviewError(null)
-      return
-    }
+    if (!previewable) return
 
     const timer = setTimeout(async () => {
       try {
@@ -405,14 +424,22 @@ function ExpenseEditorForm({
             : {}),
         })
         const body = successData(response.data)
-        if (body && !cancelled) {
-          setPreviewShares(body.shares ?? [])
-          setPreviewError(null)
+        if (!cancelled) {
+          setPreviewResult({
+            key: previewKey,
+            expenseId: editingExpenseId,
+            ...(body
+              ? { shares: body.shares ?? [] }
+              : { error: "Couldn't preview this split." }),
+          })
         }
       } catch (error) {
         if (!cancelled) {
-          setPreviewShares(null)
-          setPreviewError(errorMessage(error))
+          setPreviewResult({
+            key: previewKey,
+            expenseId: editingExpenseId,
+            error: errorMessage(error),
+          })
         }
       }
     }, 150)
@@ -457,6 +484,9 @@ function ExpenseEditorForm({
     if (!rateHint) {
       return
     }
+    setRateStatus(
+      `Amount changed to ${formatMoney(rateHint.convertedMinor, rateHint.targetCurrency)} in ${rateHint.targetCurrency}.`
+    )
     dispatch({ type: "setCurrency", currency: rateHint.targetCurrency })
     dispatch({
       type: "setAmount",
@@ -550,7 +580,8 @@ function ExpenseEditorForm({
     onAddAnother: (notice) => {
       setSavedNotice(notice)
       setMoreOpen(false)
-      setPreviewShares(null)
+      setPreviewResult(null)
+      setRateStatus("")
       setWithQuery("")
       requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }))
     },
@@ -621,14 +652,13 @@ function ExpenseEditorForm({
     return () => cancelAnimationFrame(frame)
   }, [saveError, state.activePanel, moreOpen])
 
+  const draftErrors = validateExpenseEditorErrors(state)
   const fieldErrors: FieldError[] =
     saveError === null
       ? []
       : [
           saveError,
-          ...validateExpenseEditorErrors(state).filter(
-            (error) => error.field !== saveError.field
-          ),
+          ...draftErrors.filter((error) => error.field !== saveError.field),
         ]
 
   const errorFor = (field: FieldError["field"]) =>
@@ -815,12 +845,17 @@ function ExpenseEditorForm({
           error={errorFor("amount")}
           itemized={state.splitMethod === "itemized"}
           itemizedTotalMinor={itemizedTotal}
-          onAmountChange={(value) => dispatch({ type: "setAmount", value })}
-          onCurrencyChange={(currency) =>
+          onAmountChange={(value) => {
+            setRateStatus("")
+            dispatch({ type: "setAmount", value })
+          }}
+          onCurrencyChange={(currency) => {
+            setRateStatus("")
             dispatch({ type: "setCurrency", currency })
-          }
+          }}
           onUseRateHint={applyRateHint}
           rateHint={rateHint}
+          rateStatus={rateStatus}
         />
 
         <div className="space-y-2">
@@ -853,9 +888,7 @@ function ExpenseEditorForm({
               error={errorFor("split")}
               previewError={shownPreviewError}
               meId={me.id}
-              pending={
-                previewable && previewByPerson === null && previewError === null
-              }
+              pending={previewable && matchingPreview === null}
               preview={previewByPerson}
               state={state}
             />
@@ -878,47 +911,51 @@ function ExpenseEditorForm({
           className="flex flex-wrap items-center gap-1.5 sm:gap-2"
           id="expense-date"
         >
-          <Button
-            className={cn(
-              "min-h-11 rounded-md border px-2.5 text-sm sm:min-h-9 sm:px-3",
-              state.date === today
-                ? "border-primary/40 bg-secondary text-secondary-foreground"
-                : "border-input bg-card text-foreground hover:bg-muted"
-            )}
-            onClick={() => dispatch({ type: "setDate", value: today })}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            Today
-          </Button>
-          <Button
-            className={cn(
-              "min-h-11 rounded-md border px-2.5 text-sm sm:min-h-9 sm:px-3",
-              state.date === offsetDateISO(-1)
-                ? "border-primary/40 bg-secondary text-secondary-foreground"
-                : "border-input bg-card text-foreground hover:bg-muted"
-            )}
-            onClick={() =>
-              dispatch({ type: "setDate", value: offsetDateISO(-1) })
-            }
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            Yesterday
-          </Button>
+          {[
+            { value: today, label: "Today" },
+            ...(sourceDate === yesterday
+              ? []
+              : [{ value: yesterday, label: "Yesterday" }]),
+            ...(sourceDate
+              ? [
+                  {
+                    value: sourceDate,
+                    label: `Original date · ${shortDateLabel(sourceDate)}`,
+                  },
+                ]
+              : []),
+          ].map(({ value, label }) => (
+            <Button
+              aria-describedby={
+                value === today && state.duplicateOfId
+                  ? "expense-copy-date"
+                  : undefined
+              }
+              aria-pressed={state.date === value}
+              className={cn(
+                "min-h-11 rounded-md border px-2.5 text-sm sm:min-h-9 sm:px-3",
+                state.date === value
+                  ? "border-primary/40 bg-secondary text-secondary-foreground"
+                  : "border-input bg-card text-foreground hover:bg-muted"
+              )}
+              key={value}
+              onClick={() => dispatch({ type: "setDate", value })}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              {label}
+            </Button>
+          ))}
           <label
             className={cn(
-              "relative inline-flex min-h-11 cursor-pointer items-center rounded-md border px-2.5 text-sm transition-colors sm:min-h-9 sm:px-3",
-              state.date !== today && state.date !== offsetDateISO(-1)
+              "relative inline-flex min-h-11 cursor-pointer items-center rounded-md border px-2.5 text-sm transition-colors focus-within:ring-2 focus-within:ring-ring/40 sm:min-h-9 sm:px-3",
+              customDate
                 ? "border-primary/40 bg-secondary text-secondary-foreground"
                 : "border-input bg-card text-foreground hover:bg-muted"
             )}
           >
-            {state.date !== today && state.date !== offsetDateISO(-1)
-              ? shortDateLabel(state.date)
-              : "Pick a date"}
+            {customDate ? shortDateLabel(state.date) : "Pick a date"}
             <input
               aria-describedby={
                 errorFor("date") ? "expense-date-error" : undefined
@@ -931,11 +968,7 @@ function ExpenseEditorForm({
                 dispatch({ type: "setDate", value: event.target.value })
               }
               type="date"
-              value={
-                state.date !== today && state.date !== offsetDateISO(-1)
-                  ? state.date
-                  : ""
-              }
+              value={customDate ? state.date : ""}
             />
           </label>
           <Button
@@ -954,6 +987,14 @@ function ExpenseEditorForm({
               )}
             />
           </Button>
+          {state.duplicateOfId ? (
+            <p
+              className="basis-full text-muted-foreground text-xs"
+              id="expense-copy-date"
+            >
+              Copies start with today’s date.
+            </p>
+          ) : null}
           {errorFor("date") ? (
             <p
               className="flex w-full items-center gap-1.5 text-destructive text-xs"
@@ -1018,7 +1059,11 @@ function ExpenseEditorForm({
               file={state.receipt}
               onFile={acceptFile}
               onRemove={removeReceipt}
-              previewUrl={previewUrl}
+              previewUrl={
+                receiptPreview?.file === state.receipt
+                  ? receiptPreview.url
+                  : null
+              }
               receiptUrl={state.receiptUrl}
               removeReceipt={state.removeReceipt}
             />
@@ -1069,6 +1114,9 @@ function ExpenseEditorForm({
       <EditorFooter
         addPersonPending={createFriend.isPending}
         editing={state.expenseId !== null}
+        allocationErrors={draftErrors.filter(
+          ({ field }) => field === "payer" || field === "split"
+        )}
         onSave={(mode) => void save(mode)}
         saving={saving}
       />

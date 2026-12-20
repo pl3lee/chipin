@@ -25,6 +25,7 @@ import type {
 import {
   Download,
   MoreHorizontal,
+  Plus,
   Search,
   SlidersHorizontal,
   X,
@@ -36,7 +37,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
-import { useSearchParams } from "react-router"
+import { useLocation, useNavigationType, useSearchParams } from "react-router"
 
 import { ExpenseList } from "~/components/expense-list"
 import { Button } from "~/components/ui/button"
@@ -61,10 +62,13 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTitle,
+  SheetTrigger,
 } from "~/components/ui/sheet"
+import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import {
   activeExpenseFilterChips,
   csvExportHref,
+  type ExpenseFilterKey,
   type ExpenseFilterNames,
   expenseListFilters,
   expensesSearchParams,
@@ -107,6 +111,14 @@ const useIsPhone = () =>
   useSyncExternalStore(subscribePhone, phoneSnapshot, () => false)
 
 type OnFilterChange = (patch: Partial<ExpenseSearchFilters>) => void
+type DateRange = Pick<ExpenseSearchFilters, "dateFrom" | "dateTo">
+type DateDraft = {
+  dates: DateRange
+  locationKey: string
+  urlDates: string
+}
+
+const dateErrorId = "expense-search-date-error"
 
 function FilterFields({
   categories,
@@ -116,6 +128,8 @@ function FilterFields({
   groups,
   me,
   personSelectRef,
+  toDateRef,
+  updateDates,
   stacked,
   update,
 }: {
@@ -127,6 +141,8 @@ function FilterFields({
   me: MeResponseBody | null | undefined
   personSelectRef: React.RefObject<HTMLSelectElement | null>
   stacked: boolean
+  toDateRef: React.RefObject<HTMLInputElement | null>
+  updateDates: (patch: Partial<DateRange>) => void
   update: OnFilterChange
 }) {
   return (
@@ -209,7 +225,7 @@ function FilterFields({
           <input
             aria-label="From date"
             className={nativeControlClassName}
-            onChange={(event) => update({ dateFrom: event.target.value })}
+            onChange={(event) => updateDates({ dateFrom: event.target.value })}
             type="date"
             value={filters.dateFrom}
           />
@@ -217,16 +233,19 @@ function FilterFields({
         <label className="block space-y-1">
           <span className={filterLabelClassName}>To</span>
           <input
+            aria-describedby={dateError ? dateErrorId : undefined}
+            aria-invalid={Boolean(dateError)}
             aria-label="To date"
             className={nativeControlClassName}
-            onChange={(event) => update({ dateTo: event.target.value })}
+            onChange={(event) => updateDates({ dateTo: event.target.value })}
+            ref={toDateRef}
             type="date"
             value={filters.dateTo}
           />
         </label>
       </div>
       {dateError ? (
-        <p className="text-destructive text-sm" role="alert">
+        <p className="text-destructive text-sm" id={dateErrorId} role="alert">
           {dateError}
         </p>
       ) : null}
@@ -246,6 +265,9 @@ function FilterFields({
 }
 
 export default function AllExpensesRoute() {
+  const { openExpenseEditor } = useExpenseEditor()
+  const location = useLocation()
+  const navigationType = useNavigationType()
   const [searchParams, setSearchParams] = useSearchParams()
   const filters = useMemo(
     () => parseExpensesSearch(searchParams),
@@ -255,22 +277,41 @@ export default function AllExpensesRoute() {
   useEffect(() => {
     filtersRef.current = filters
   }, [filters])
+  const [dateDraft, setDateDraft] = useState<DateDraft | null>(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [personShortcut, setPersonShortcut] = useState(false)
+  const [filterShortcut, setFilterShortcut] = useState<
+    "person" | "dates" | null
+  >(null)
   const personSelectRef = useRef<HTMLSelectElement | null>(null)
+  const toDateRef = useRef<HTMLInputElement | null>(null)
+  const datesShortcutRef = useRef<HTMLButtonElement | null>(null)
+  const peopleShortcutRef = useRef<HTMLButtonElement | null>(null)
+  const filtersTriggerRef = useRef<HTMLButtonElement | null>(null)
   const isPhone = useIsPhone()
+  const urlDates = `${filters.dateFrom}/${filters.dateTo}`
 
-  const onFiltersOpenChange = (open: boolean) => {
-    setFiltersOpen(open)
-    if (!open) {
-      setPersonShortcut(false)
+  useEffect(() => {
+    if (navigationType === "POP") {
+      setDateDraft((draft) =>
+        draft?.locationKey === location.key ? draft : null
+      )
     }
-  }
+  }, [location.key, navigationType])
 
-  const openFilters = (fromPeopleHint: boolean) => {
-    setPersonShortcut(fromPeopleHint)
+  const openFilters = (shortcut: "person" | "dates") => {
+    setFilterShortcut(shortcut)
     setFiltersOpen(true)
   }
+  const initialFocus =
+    filterShortcut === "person"
+      ? personSelectRef
+      : filterShortcut === "dates"
+        ? toDateRef
+        : undefined
+  const finalFocus = () =>
+    (filterShortcut === "person" && peopleShortcutRef.current) ||
+    (filterShortcut === "dates" && datesShortcutRef.current) ||
+    filtersTriggerRef.current
 
   const groupsQuery = useGetV1Groups({ include_archived: false })
   const friendsQuery = useGetV1Friends()
@@ -302,15 +343,22 @@ export default function AllExpensesRoute() {
       people,
     }
   }, [categories, friends, groups, me])
-  const chips = activeExpenseFilterChips(filters, names)
-  const dateError = expenseSearchDateError(filters)
+  const urlDateError = expenseSearchDateError(filters)
+  const chips = activeExpenseFilterChips(filters, names).filter(
+    (chip) => !urlDateError || chip.key !== "dateRange"
+  )
+  const filterFields =
+    dateDraft?.urlDates === urlDates
+      ? { ...filters, ...dateDraft.dates }
+      : filters
+  const dateError = expenseSearchDateError(filterFields)
 
   const replaceFilters = (
     change: (current: ExpenseSearchFilters) => ExpenseSearchFilters
   ) => {
     const next = change(filtersRef.current)
     filtersRef.current = next
-    setSearchParams(expensesSearchParams(next), {
+    setSearchParams(expensesSearchParams(next, searchParams), {
       preventScrollReset: true,
       replace: true,
     })
@@ -319,11 +367,42 @@ export default function AllExpensesRoute() {
   const update = (patch: Partial<ExpenseSearchFilters>) =>
     replaceFilters((current) => ({ ...current, ...patch }))
 
-  const clearFilters = () => replaceFilters(clearExpenseSearchFilters)
+  const updateDates = (patch: Partial<DateRange>) => {
+    const { dateFrom, dateTo } = filtersRef.current
+    const pendingUrlDates = `${dateFrom}/${dateTo}`
+    const dates = {
+      dateFrom,
+      dateTo,
+      ...(dateDraft?.urlDates === pendingUrlDates ? dateDraft.dates : null),
+      ...patch,
+    }
+    if (expenseSearchDateError(dates)) {
+      setDateDraft({
+        dates,
+        locationKey: location.key,
+        urlDates: pendingUrlDates,
+      })
+      toDateRef.current?.focus()
+      return
+    }
+    setDateDraft(null)
+    update(dates)
+  }
+
+  const clearFilters = () => {
+    setDateDraft(null)
+    replaceFilters(clearExpenseSearchFilters)
+  }
+  const removeFilter = (key: ExpenseFilterKey) => {
+    if (key === "dateRange") {
+      setDateDraft(null)
+    }
+    replaceFilters((current) => removeExpenseFilter(current, key))
+  }
   const emptyActions = expenseSearchEmptyActions(filters)
 
   return (
-    <div className="space-y-4 pt-6 pb-16 lg:pb-0">
+    <div className="space-y-4 pt-6">
       <h1 className="font-heading font-semibold text-3xl tracking-tight">
         All expenses
       </h1>
@@ -347,15 +426,27 @@ export default function AllExpensesRoute() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <fieldset
+          aria-label="Search actions"
+          className="flex min-w-0 flex-wrap items-center gap-2"
+        >
           {isPhone ? (
-            <Sheet onOpenChange={onFiltersOpenChange} open={filtersOpen}>
-              <Button
-                aria-expanded={filtersOpen}
-                className="h-11 flex-1"
-                onClick={() => openFilters(false)}
-                type="button"
-                variant="outline"
+            <Sheet
+              onOpenChange={(open) => {
+                if (open) setFilterShortcut(null)
+                setFiltersOpen(open)
+              }}
+              open={filtersOpen}
+            >
+              <SheetTrigger
+                render={
+                  <Button
+                    className="h-auto min-h-[44px] gap-[6px] px-[10px] [&_svg]:size-[16px]"
+                    ref={filtersTriggerRef}
+                    type="button"
+                    variant="outline"
+                  />
+                }
               >
                 <SlidersHorizontal />
                 Filters
@@ -364,10 +455,11 @@ export default function AllExpensesRoute() {
                     {chips.length}
                   </span>
                 ) : null}
-              </Button>
+              </SheetTrigger>
               <SheetContent
                 className="max-h-[85svh]"
-                initialFocus={personShortcut ? personSelectRef : undefined}
+                finalFocus={finalFocus}
+                initialFocus={initialFocus}
                 side="bottom"
               >
                 <SheetHeader className="shrink-0">
@@ -377,19 +469,21 @@ export default function AllExpensesRoute() {
                   <FilterFields
                     categories={categories}
                     dateError={dateError}
-                    filters={filters}
+                    filters={filterFields}
                     friends={friends}
                     groups={groups}
                     me={me}
                     personSelectRef={personSelectRef}
+                    toDateRef={toDateRef}
+                    updateDates={updateDates}
                     stacked
                     update={update}
                   />
                 </SheetBody>
-                <SheetFooter className="flex-row gap-2 border-border border-t px-6">
+                <SheetFooter className="flex-row flex-wrap gap-2 border-border border-t px-6">
                   <Button
                     className="flex-1 text-foreground"
-                    disabled={!expenseSearchHasFilters(filters)}
+                    disabled={!expenseSearchHasFilters(filterFields)}
                     onClick={clearFilters}
                     type="button"
                     variant="ghost"
@@ -398,7 +492,13 @@ export default function AllExpensesRoute() {
                   </Button>
                   <Button
                     className="flex-1"
-                    onClick={() => onFiltersOpenChange(false)}
+                    onClick={() => {
+                      if (dateError) {
+                        toDateRef.current?.focus()
+                      } else {
+                        setFiltersOpen(false)
+                      }
+                    }}
                     type="button"
                   >
                     Show results
@@ -407,12 +507,18 @@ export default function AllExpensesRoute() {
               </SheetContent>
             </Sheet>
           ) : (
-            <Popover onOpenChange={onFiltersOpenChange} open={filtersOpen}>
+            <Popover
+              onOpenChange={(open) => {
+                if (open) setFilterShortcut(null)
+                setFiltersOpen(open)
+              }}
+              open={filtersOpen}
+            >
               <PopoverTrigger
                 render={
                   <Button
-                    aria-expanded={filtersOpen}
                     className="h-11"
+                    ref={filtersTriggerRef}
                     type="button"
                     variant="outline"
                   />
@@ -428,24 +534,27 @@ export default function AllExpensesRoute() {
               </PopoverTrigger>
               <PopoverContent
                 align="end"
-                className="w-80"
-                initialFocus={personShortcut ? personSelectRef : undefined}
+                className="max-h-(--available-height) w-80 max-w-(--available-width) overflow-y-auto"
+                finalFocus={filterShortcut ? finalFocus : undefined}
+                initialFocus={initialFocus}
               >
                 <FilterFields
                   categories={categories}
                   dateError={dateError}
-                  filters={filters}
+                  filters={filterFields}
                   friends={friends}
                   groups={groups}
                   me={me}
                   personSelectRef={personSelectRef}
+                  toDateRef={toDateRef}
+                  updateDates={updateDates}
                   stacked={false}
                   update={update}
                 />
                 <div className="mt-2 border-border border-t pt-2">
                   <Button
                     className="w-full text-foreground"
-                    disabled={!expenseSearchHasFilters(filters)}
+                    disabled={!expenseSearchHasFilters(filterFields)}
                     onClick={clearFilters}
                     size="sm"
                     type="button"
@@ -458,12 +567,20 @@ export default function AllExpensesRoute() {
             </Popover>
           )}
 
+          <Button
+            className="h-auto min-h-[44px] gap-[6px] px-[10px] lg:hidden [&_svg]:size-[16px]"
+            onClick={() => openExpenseEditor()}
+            type="button"
+          >
+            <Plus />
+            Add expense
+          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
                 <Button
                   aria-label="More actions"
-                  className="h-11"
+                  className="size-[44px] min-h-0 min-w-0"
                   size="icon"
                   type="button"
                   variant="outline"
@@ -490,34 +607,31 @@ export default function AllExpensesRoute() {
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
+        </fieldset>
       </div>
       <p className="text-muted-foreground text-xs" id="expense-search-hint">
         {expenseSearchPeopleHint}{" "}
         <button
           className="font-medium text-primary underline underline-offset-2 hover:opacity-80"
-          onClick={() => openFilters(true)}
+          onClick={() => openFilters("person")}
+          ref={peopleShortcutRef}
           type="button"
         >
           {expenseSearchPeopleFilterLabel}
         </button>
       </p>
-      {chips.length > 0 ? (
+      {chips.length > 0 || urlDateError ? (
         <div className="flex flex-wrap items-center gap-1.5">
           {chips.map((chip) => (
             <span
-              className="inline-flex min-h-11 items-center gap-1 rounded-full bg-secondary py-0 pr-1 pl-2.5 text-secondary-foreground text-xs sm:min-h-7"
+              className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-full bg-secondary py-0 pr-1 pl-2.5 text-secondary-foreground text-xs sm:min-h-7"
               key={chip.key}
             >
-              {chip.label}
+              <span className="wrap-anywhere min-w-0">{chip.label}</span>
               <button
                 aria-label={`Remove ${chip.label} filter`}
-                className="flex size-9 items-center justify-center rounded-full hover:bg-background/60 sm:size-5"
-                onClick={() =>
-                  replaceFilters((current) =>
-                    removeExpenseFilter(current, chip.key)
-                  )
-                }
+                className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-background/60 sm:size-5"
+                onClick={() => removeFilter(chip.key)}
                 type="button"
               >
                 <X className="size-3" />
@@ -536,13 +650,24 @@ export default function AllExpensesRoute() {
         </div>
       ) : null}
 
-      {dateError ? (
-        !filtersOpen && (
+      {dateError && !filtersOpen ? (
+        <div className="flex flex-wrap items-center gap-2">
           <p className="text-destructive text-sm" role="alert">
             {dateError}
           </p>
-        )
-      ) : (
+          <Button
+            onClick={() => openFilters("dates")}
+            ref={datesShortcutRef}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            Edit dates
+          </Button>
+        </div>
+      ) : null}
+
+      {!urlDateError ? (
         <div>
           <ExpenseList
             filtered={expenseSearchIsFiltered(filters)}
@@ -563,11 +688,21 @@ export default function AllExpensesRoute() {
                 ) : null}
               </div>
             }
+            emptyAction={
+              <Button
+                className="hidden lg:inline-flex"
+                onClick={() => openExpenseEditor()}
+                size="sm"
+              >
+                <Plus />
+                Add expense
+              </Button>
+            }
             filters={listFilters}
             showGroup
           />
         </div>
-      )}
+      ) : null}
     </div>
   )
 }

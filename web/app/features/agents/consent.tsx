@@ -3,6 +3,7 @@ import {
   scopeAccessLines,
   UNVERIFIED_CLIENT,
 } from "@chipin/core/agent-connection"
+import { ShieldAlert } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link } from "react-router"
 import { BrandLogo } from "~/components/brand-mark"
@@ -31,10 +32,12 @@ export function AgentPage({ children }: { children: ReactNode }) {
 export function ConsentCard({
   actions,
   email,
+  deviceCode = false,
   request,
 }: {
   actions: ReactNode
   email?: string
+  deviceCode?: boolean
   request: AgentRequest
 }) {
   const host = clientHost(request.client)
@@ -43,19 +46,28 @@ export function ConsentCard({
   return (
     <Card>
       <CardHeader>
-        <h1 className="font-heading font-semibold text-2xl tracking-tight">
+        <h1 className="wrap-anywhere font-heading font-semibold text-2xl tracking-tight">
           {request.client.name} wants to use your ChipIn account
         </h1>
-        <CardDescription>
-          {host ? (
-            <span className="block truncate text-muted-foreground text-xs">
-              {host}
-            </span>
-          ) : null}
-          <span className="mt-0.5 block text-xs">{UNVERIFIED_CLIENT}</span>
-        </CardDescription>
+        {host ? (
+          <CardDescription className="wrap-anywhere">{host}</CardDescription>
+        ) : null}
       </CardHeader>
       <CardContent className="space-y-5">
+        <div className="flex items-start gap-2 rounded-md border border-owe/30 bg-owe/5 p-3 text-sm">
+          <ShieldAlert
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0 text-owe"
+          />
+          <div>
+            <p className="font-semibold">{UNVERIFIED_CLIENT}</p>
+            {deviceCode ? (
+              <p className="mt-1">
+                Only approve a code you requested from this agent.
+              </p>
+            ) : null}
+          </div>
+        </div>
         <div>
           {access.length > 0 ? (
             <>

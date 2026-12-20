@@ -30,7 +30,12 @@ import { toast } from "sonner"
 
 import { BrandLogo } from "~/components/brand-mark"
 import { Button, buttonVariants } from "~/components/ui/button"
-import { Field, FieldLabel } from "~/components/ui/field"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import {
   ABOUT_SAVED_PARAM,
@@ -271,19 +276,25 @@ function AboutStep({
           <Field data-invalid={Boolean(nameError)}>
             <FieldLabel htmlFor="welcome-name">Name</FieldLabel>
             <Input
+              aria-describedby={
+                nameError ? "welcome-name-error" : "welcome-name-hint"
+              }
               aria-invalid={Boolean(nameError)}
               autoComplete="name"
               id="welcome-name"
               maxLength={80}
               name="name"
               onChange={(event) => setName(event.target.value)}
+              placeholder="Your name"
               value={name}
             />
             {nameError ? (
-              <p className="text-destructive text-sm" role="alert">
-                {nameError}
-              </p>
-            ) : null}
+              <FieldError id="welcome-name-error">{nameError}</FieldError>
+            ) : (
+              <FieldDescription id="welcome-name-hint">
+                Enter your name to continue, or skip this step.
+              </FieldDescription>
+            )}
           </Field>
 
           <Field>

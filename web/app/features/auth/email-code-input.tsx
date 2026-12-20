@@ -18,6 +18,7 @@ type Props = {
   onChange: (value: string) => void
   onComplete: (value: string) => void
   readOnly?: boolean
+  errorId?: string
 }
 
 export function EmailCodeInput({
@@ -25,6 +26,7 @@ export function EmailCodeInput({
   onChange,
   onComplete,
   readOnly,
+  errorId,
 }: Props) {
   const clean = (next: string) => {
     const digits = cleanSignInCode(next)
@@ -33,9 +35,11 @@ export function EmailCodeInput({
   }
 
   return (
-    <Field>
+    <Field data-invalid={Boolean(errorId)}>
       <FieldLabel htmlFor="email-code">Code</FieldLabel>
       <Input
+        aria-describedby={errorId}
+        aria-invalid={Boolean(errorId)}
         autoComplete="one-time-code"
         readOnly={readOnly}
         id="email-code"
@@ -44,7 +48,7 @@ export function EmailCodeInput({
         onChange={(event) => clean(event.target.value)}
         onPaste={(event) => {
           event.preventDefault()
-          clean(event.clipboardData.getData("text"))
+          if (!readOnly) clean(event.clipboardData.getData("text"))
         }}
         value={value}
       />

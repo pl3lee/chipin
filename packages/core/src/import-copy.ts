@@ -46,6 +46,23 @@ export const importErrorParts = (
   return { headline, recovery }
 }
 
+export const importCorrection = (
+  status: number | undefined,
+  recovery: string
+) => {
+  if (status !== 422) {
+    return null
+  }
+  switch (recovery) {
+    case "Fix the file and choose it again. Nothing was imported.":
+      return "file"
+    case "Review the mapping and try again. Nothing was imported.":
+      return "mapping"
+    default:
+      return null
+  }
+}
+
 export type ImportMappingPerson = {
   column: string
   mode: "person" | "placeholder"

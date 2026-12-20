@@ -338,15 +338,20 @@ export type RecordedPayment = {
   suffix: string
 }
 
+const paymentAfter = ({
+  balance,
+  iPaid,
+  paymentMinor,
+}: RecordedPaymentInput): number | null =>
+  balance === null ? null : balance + (iPaid ? paymentMinor : -paymentMinor)
+
 export const recordedPayment = (
   input: RecordedPaymentInput
 ): RecordedPayment => {
-  if (input.balance === null) {
+  const after = paymentAfter(input)
+  if (after === null) {
     return { amount: null, prefix: "Recorded", suffix: "" }
   }
-  const after = input.iPaid
-    ? input.balance + input.paymentMinor
-    : input.balance - input.paymentMinor
   const where =
     input.scope.groupName === null ? "" : ` in ${input.scope.groupName}`
 
@@ -831,18 +836,9 @@ export type RecordedForPaymentInput = {
   suggestions: readonly SuggestionBody[] | null
 }
 
-export const recordedForPayment = (
+const personalProjectionInput = (
   input: RecordedForPaymentInput
-): RecordedPayment => {
-  if (!input.personal) {
-    return (
-      recordedThirdPartyPayment(input.savedPayment) ?? {
-        amount: null,
-        prefix: "Recorded",
-        suffix: "",
-      }
-    )
-  }
+): RecordedPaymentInput => {
   const simplified = input.group?.simplified === true
   const scope: RecordedPaymentScope =
     input.group === null
@@ -851,7 +847,7 @@ export const recordedForPayment = (
         ? { groupName: input.group.name, kind: "group" }
         : { groupName: input.group.name, kind: "pair" }
 
-  return recordedPayment({
+  return {
     balance:
       input.otherId !== "" &&
       input.suggestions !== null &&
@@ -870,5 +866,61 @@ export const recordedForPayment = (
     otherName: input.otherName,
     paymentMinor: input.paymentMinor,
     scope,
-  })
+  }
+}
+
+export const recordedForPayment = (
+  input: RecordedForPaymentInput
+): RecordedPayment => {
+  if (!input.personal) {
+    return (
+      recordedThirdPartyPayment(input.savedPayment) ?? {
+        amount: null,
+        prefix: "Recorded",
+        suffix: "",
+      }
+    )
+  }
+  return recordedPayment(personalProjectionInput(input))
+}
+
+export const paymentProjection = (
+  input: RecordedForPaymentInput
+): RecordedPayment | null => {
+  if (!input.personal || !input.meId || !input.otherName) {
+    return null
+  }
+
+  const projection = personalProjectionInput(input)
+  const after = paymentAfter(projection)
+  if (after === null) {
+    return null
+  }
+
+  const { scope } = projection
+  const where = scope.groupName === null ? "" : ` in ${scope.groupName}`
+  const group = scope.kind === "group"
+  if (after === 0) {
+    const subject = group ? "you" : `you and ${input.otherName}`
+    return {
+      amount: null,
+      prefix: `After recording, ${subject} will be settled up in ${input.currency}${where}.`,
+      suffix: "",
+    }
+  }
+
+  const direction =
+    after > 0
+      ? group
+        ? "you will be owed"
+        : `${input.otherName} will owe you`
+      : group
+        ? "you will owe"
+        : `you will owe ${input.otherName}`
+
+  return {
+    amount: formatMoney(Math.abs(after), input.currency),
+    prefix: `After recording, ${direction} `,
+    suffix: ` ${input.currency}${where}.`,
+  }
 }

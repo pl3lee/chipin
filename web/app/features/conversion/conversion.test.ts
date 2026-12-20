@@ -1,12 +1,14 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
+  conversionFailureOutcome,
   conversionScopeParams,
   conversionTitle,
   convertedAtRates,
   convertedOnLabel,
   expenseConvertedAmount,
   ratesDateLabel,
+  refreshConversionRecovery,
 } from "./conversion"
 
 describe("ratesDateLabel", () => {
@@ -61,5 +63,58 @@ describe("expenseConvertedAmount", () => {
       })
     ).toEqual({ amountMinor: 4210, currency: "CAD", ratesDate: "2026-11-27" })
     expect(expenseConvertedAmount(undefined)).toBeNull()
+  })
+})
+
+describe("conversion write failure", () => {
+  it("only permits a fresh confirmation following a definitive rejection", () => {
+    expect(conversionFailureOutcome(422)).toBe("unsent")
+    expect(conversionFailureOutcome(503)).toBe("unknown")
+    expect(conversionFailureOutcome(408)).toBe("unknown")
+    expect(conversionFailureOutcome(undefined)).toBe("unknown")
+  })
+})
+
+describe("conversion recovery after checking the ledger", () => {
+  it("refreshes the balances before requesting a new preview", async () => {
+    const calls: string[] = []
+    const refreshBalances = async () => {
+      calls.push("balances")
+      return [{ amount_minor: 100, currency: "CAD" }]
+    }
+    const refreshPreview = async () => {
+      calls.push("preview")
+      return true
+    }
+
+    await expect(
+      refreshConversionRecovery("USD", refreshBalances, refreshPreview)
+    ).resolves.toBe("refreshed")
+    expect(calls).toEqual(["balances", "preview"])
+  })
+
+  it("skips preview when the balance settled or is already in the target", async () => {
+    const refreshPreview = vi.fn(async () => true)
+    for (const balances of [[], [{ amount_minor: 100, currency: "USD" }]]) {
+      await expect(
+        refreshConversionRecovery("USD", async () => balances, refreshPreview)
+      ).resolves.toBe("nothing-to-convert")
+    }
+    expect(refreshPreview).not.toHaveBeenCalled()
+  })
+
+  it("keeps recovery gated if balances or preview cannot be refreshed", async () => {
+    const refreshPreview = vi.fn(async () => false)
+    await expect(
+      refreshConversionRecovery("USD", async () => null, refreshPreview)
+    ).resolves.toBe("failed")
+    expect(refreshPreview).not.toHaveBeenCalled()
+    await expect(
+      refreshConversionRecovery(
+        "USD",
+        async () => [{ amount_minor: 100, currency: "CAD" }],
+        refreshPreview
+      )
+    ).resolves.toBe("failed")
   })
 })

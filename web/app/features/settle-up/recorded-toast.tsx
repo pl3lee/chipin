@@ -2,11 +2,10 @@ import type { RecordedPayment } from "@chipin/core/payment-draft"
 import { Check } from "lucide-react"
 import { toast } from "sonner"
 
-/**
- * The inverse success toast a recorded payment closes with: it names the balance the payment
- * leaves behind, so the check and the colours stay out of the dialog's save path.
- */
-export const showRecordedToast = (line: RecordedPayment | null) => {
+export const showRecordedToast = (
+  line: RecordedPayment | null,
+  onViewPayment?: () => void
+) => {
   toast.success(
     <>
       {line ? line.prefix : "Payment updated"}
@@ -16,6 +15,9 @@ export const showRecordedToast = (line: RecordedPayment | null) => {
       {line?.suffix ?? ""}
     </>,
     {
+      action: onViewPayment
+        ? { label: "View payment", onClick: onViewPayment }
+        : undefined,
       closeButton: false,
       icon: <Check className="size-4 text-on-inverse-owed" />,
       style: {

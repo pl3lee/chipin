@@ -15,8 +15,8 @@ import {
 } from "@chipin/core/group-invite"
 import { useQueryClient } from "@tanstack/react-query"
 import { Info, TriangleAlert, UserPlus } from "lucide-react"
-import { useState } from "react"
-import { Link, useNavigate, useParams } from "react-router"
+import { useEffect, useRef, useState } from "react"
+import { Link, useNavigate } from "react-router"
 import { toast } from "sonner"
 import { BrandLogo } from "~/components/brand-mark"
 import { EmptyState } from "~/components/empty-state"
@@ -32,6 +32,7 @@ import {
   useGetV1InvitesByToken,
   usePostV1InvitesByTokenAccept,
 } from "~/generated/api/client"
+import { detectAppPlatform } from "~/lib/open-in-app"
 import { pluralize } from "~/lib/plural"
 import { cn } from "~/lib/utils"
 
@@ -40,33 +41,56 @@ import { GroupKindIcon } from "./group-kind-icon"
 export type JoinGroupProps = {
   signedInAs: string | null
   signedInName: string | null
+  token: string
 }
 
-export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
-  const { token = "" } = useParams()
+export function JoinGroup({ signedInAs, signedInName, token }: JoinGroupProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const inviteQuery = useGetV1InvitesByToken(token, {
     query: { enabled: token.length > 0, retry: false },
   })
-  const groupsQuery = useGetV1Groups({ include_archived: true })
+  const groupsQuery = useGetV1Groups(
+    { include_archived: true },
+    { query: { refetchOnMount: "always" } }
+  )
   const accept = usePostV1InvitesByTokenAccept()
-  const [selection, setSelection] = useState<{
-    token: string
-    id: string
-  } | null>(null)
+  const [selection, setSelection] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const joinedHeading = useRef<HTMLHeadingElement>(null)
+  const [joined, setJoined] = useState<{
+    groupId: string
+    message: string
+    openLabel: string
+    hasAppHandoff: boolean
+  } | null>(null)
+
+  useEffect(() => {
+    if (!joined) return
+
+    joinedHeading.current?.focus()
+    let active = true
+    void queryClient.invalidateQueries().then(() => {
+      if (active && !joined.hasAppHandoff) {
+        toast.success(joined.message)
+        void navigate(`/app/groups/${joined.groupId}`)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [joined, navigate, queryClient])
 
   const invite = inviteQuery.data?.status === 200 ? inviteQuery.data.data : null
   const group = invite?.group ?? null
   const claimable = invite?.claimable ?? []
   const { choice, matchedPersonId } = inviteChoice(
     claimable,
-    selection?.token === token ? selection.id : null,
+    selection,
     signedInName
   )
   const selectedPerson = choice.kind === "claim" ? choice.person : null
-  const select = (id: string) => setSelection({ id, token })
   const myGroups =
     groupsQuery.data?.status === 200 ? (groupsQuery.data.data.groups ?? []) : []
   const alreadyMember = group
@@ -75,7 +99,12 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
   const claimLayout = claimable.length > 0 && !alreadyMember
 
   const join = async () => {
-    if (choice.kind === "pending" || accept.isPending) {
+    if (
+      choice.kind === "pending" ||
+      accept.isPending ||
+      alreadyMember ||
+      joined
+    ) {
       return
     }
     setError(null)
@@ -89,20 +118,55 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
         throw new Error("Could not join this group.")
       }
 
-      await queryClient.invalidateQueries()
-      toast.success(
-        inviteJoinedMessage(
+      const hasAppHandoff = Boolean(
+        detectAppPlatform(navigator.userAgent, navigator.maxTouchPoints)
+      )
+      setJoined({
+        groupId: response.data.id,
+        hasAppHandoff,
+        message: inviteJoinedMessage(
           response.data.name,
           choice.kind === "claim" ? choice.person.name : null
-        )
-      )
-      navigate(`/app/groups/${response.data.id}`)
+        ),
+        openLabel: hasAppHandoff
+          ? `Open ${response.data.name} in browser`
+          : `Open ${response.data.name}`,
+      })
     } catch (joinError) {
       setError(errorMessage(joinError, "Could not join this group."))
     }
   }
 
-  if (inviteQuery.isLoading || groupsQuery.isLoading) {
+  if (joined) {
+    return (
+      <main className="min-h-svh bg-background">
+        <div className="mx-auto flex min-h-svh w-full max-w-lg flex-col justify-center px-4 py-10 sm:py-12">
+          <BrandLogo className="mb-8" />
+          <h1
+            className="font-heading font-semibold text-3xl tracking-tight"
+            ref={joinedHeading}
+            tabIndex={-1}
+          >
+            {joined.message}
+          </h1>
+          <Button
+            className="mt-5 h-auto min-h-11 w-full whitespace-normal py-2 text-center"
+            nativeButton={false}
+            render={<Link to={`/app/groups/${joined.groupId}`} />}
+          >
+            {joined.openLabel}
+          </Button>
+          <OpenInAppCard className="mt-5" token={token} />
+        </div>
+      </main>
+    )
+  }
+
+  if (
+    inviteQuery.isLoading ||
+    groupsQuery.isLoading ||
+    (groupsQuery.isFetching && !groupsQuery.isFetchedAfterMount)
+  ) {
     return (
       <main className="min-h-svh bg-background">
         <div className="mx-auto flex min-h-svh w-full max-w-lg flex-col justify-center px-4 py-12">
@@ -156,7 +220,7 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
         checked={selectedPerson?.id === person.id}
         className="size-4 accent-[var(--primary)]"
         name="claim-person"
-        onChange={() => select(person.id)}
+        onChange={() => setSelection(person.id)}
         type="radio"
         value={person.id}
       />
@@ -237,8 +301,6 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
           </div>
         )}
 
-        <OpenInAppCard className="mt-5" token={token} />
-
         {claimLayout ? (
           <div className="mt-5 grid gap-4">
             <fieldset>
@@ -255,7 +317,7 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
                     checked={choice.kind === "new"}
                     className="size-4 accent-[var(--primary)]"
                     name="claim-person"
-                    onChange={() => select(NEW_INVITE_MEMBER)}
+                    onChange={() => setSelection(NEW_INVITE_MEMBER)}
                     type="radio"
                     value={NEW_INVITE_MEMBER}
                   />
@@ -288,7 +350,8 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
                     {INVITE_CLAIM_INFO_TITLE}
                   </p>
                   <p className="mt-1 text-muted-foreground text-sm">
-                    {inviteClaimInfoBody(selectedPerson.name)}
+                    {inviteClaimInfoBody(selectedPerson.name)} That includes
+                    what they owe and what others owe them.
                   </p>
                 </div>
               </div>
@@ -325,6 +388,8 @@ export function JoinGroup({ signedInAs, signedInName }: JoinGroupProps) {
             ) : null}
           </Card>
         )}
+
+        <OpenInAppCard className="mt-5" token={token} />
 
         <div className="mt-5 flex flex-col items-center gap-1 text-center text-muted-foreground text-xs">
           {alreadyMember ? (

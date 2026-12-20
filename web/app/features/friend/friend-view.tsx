@@ -8,6 +8,7 @@ import {
   friendRemindLabelParts,
   friendSeeAllExpensesLabel,
   friendShortName,
+  outstandingBalances,
 } from "@chipin/core/friend"
 import { canRemind } from "@chipin/core/person"
 import { useQueryClient } from "@tanstack/react-query"
@@ -226,6 +227,17 @@ export function FriendView() {
   const lines = friendBalanceLines(body)
   const converted = toConvertedAmount(body.converted)
   const firstName = friendShortName(person)
+  const mixed =
+    claims.some((claim) => claim.direction === "owe") &&
+    claims.some((claim) => claim.direction === "owed")
+  const original = outstandingBalances(body.balances)
+  const balanceGroups = mixed
+    ? [
+        original.filter((balance) => balance.amount_minor > 0),
+        original.filter((balance) => balance.amount_minor < 0),
+      ]
+    : [original]
+  const reminderScope = mixed ? " they owe you" : ""
   const remindParts = canRemind(person)
     ? friendRemindLabelParts(firstName, body.balances)
     : []
@@ -281,15 +293,19 @@ export function FriendView() {
                 balance stay, and you can still record a payment to settle up.
               </p>
             ) : null}
-            <BalanceSentence
-              balances={body.balances}
-              fullName={person.name}
-              name={firstName}
-              settled={claims.length === 0}
-            />
+            {balanceGroups.map((balances) => (
+              <BalanceSentence
+                balances={balances}
+                fullName={person.name}
+                key={balances[0]?.currency ?? "settled"}
+                name={firstName}
+                settled={claims.length === 0}
+              />
+            ))}
             <ApproxAmount
               className="mt-1 block"
               converted={converted}
+              estimatedNet
               direction={
                 converted && converted.amountMinor !== 0
                   ? converted.amountMinor > 0
@@ -302,7 +318,7 @@ export function FriendView() {
           </div>
         </div>
 
-        <div className="flex flex-nowrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {claims.length > 0 ? (
             <Button
               className="min-h-11"
@@ -339,7 +355,7 @@ export function FriendView() {
               {canConvertBalances(body.direct) ? (
                 <DropdownMenuItem onClick={() => setConvertOpen(true)}>
                   <ArrowLeftRight />
-                  Convert balances
+                  Convert direct balances
                 </DropdownMenuItem>
               ) : null}
               {!person.is_placeholder &&
@@ -388,8 +404,8 @@ export function FriendView() {
 
       {remindParts.length > 0 ? (
         <button
-          aria-label={friendRemindLabel(firstName, body.balances) ?? undefined}
-          className="mt-2 inline-flex min-h-11 w-full items-center gap-2 px-1 text-left text-primary text-sm transition-opacity hover:opacity-80 disabled:opacity-60"
+          aria-label={`${friendRemindLabel(firstName, body.balances)}${reminderScope}`}
+          className="mt-2 inline-flex min-h-11 w-full items-center gap-2 rounded-md px-1 text-left text-primary text-sm transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           disabled={remindMutation.isPending}
           onClick={() => void remind()}
           type="button"
@@ -411,6 +427,7 @@ export function FriendView() {
                     />
                   )
                 )}
+            {remindMutation.isPending ? null : reminderScope}
           </span>
         </button>
       ) : null}
