@@ -211,7 +211,7 @@ export function GroupsIndex({ createOnLoad = false, me }: GroupsIndexProps) {
           <div className="mt-5">
             <button
               aria-expanded={showArchived}
-              className="text-muted-foreground text-sm underline-offset-4 hover:text-foreground hover:underline"
+              className="inline-flex min-h-11 min-w-11 items-center text-muted-foreground text-sm underline-offset-4 hover:text-foreground hover:underline"
               onClick={() => setShowArchived((shown) => !shown)}
               type="button"
             >

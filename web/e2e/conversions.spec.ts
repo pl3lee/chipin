@@ -87,7 +87,7 @@ test.describe("conversions", () => {
     try {
       await dialog.getByRole("button", { name: "Convert to USD" }).click()
       await expect.poll(() => heldBalances).toBeGreaterThan(0)
-      await expectToast(page, "Group balances converted to USD.")
+      await expectToast(page, "Balances in Maple Street converted to USD.")
     } finally {
       releaseBalances()
       await expect.poll(() => continuedBalances).toBeGreaterThan(0)

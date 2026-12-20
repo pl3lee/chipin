@@ -14,7 +14,7 @@ import {
 } from "@chipin/core/import-copy"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowDownToLine, FileSpreadsheet } from "lucide-react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -44,7 +44,7 @@ const wrappingSelectTrigger =
 const wrappingSelectValue = "wrap-anywhere line-clamp-none! min-w-0"
 const wrappingSelectContent = "max-w-(--available-width) min-w-0"
 const wrappingSelectItem =
-  "[&>div]:wrap-anywhere [&>div]:min-w-0 [&>div]:shrink [&>div]:whitespace-normal"
+  "min-h-11 [&>div]:wrap-anywhere [&>div]:min-w-0 [&>div]:shrink [&>div]:whitespace-normal"
 
 const memberOptions = (
   members: { id: string; name: string; is_placeholder: boolean }[]
@@ -77,6 +77,7 @@ export function ImportExportTab() {
   } | null>(null)
   const [exportGroupId, setExportGroupId] = useState("")
   const fileInput = useRef<HTMLInputElement | null>(null)
+  const correctedFileButton = useRef<HTMLButtonElement>(null)
   const previewToken = useRef(0)
 
   const selectedGroup = groups.find((group) => group.id === groupId) ?? null
@@ -95,6 +96,12 @@ export function ImportExportTab() {
   const submissionRejected =
     rejected === "file" || rejected?.mapping === mappingKey
 
+  useEffect(() => {
+    if (needsCorrectedFile && busy === null) {
+      correctedFileButton.current?.focus()
+    }
+  }, [busy, needsCorrectedFile])
+
   const resetFile = () => {
     previewToken.current += 1
     setFile(null)
@@ -109,7 +116,11 @@ export function ImportExportTab() {
   }
 
   const selectGroup = (value: string) => {
+    if (value === groupId) {
+      return
+    }
     setGroupId(value)
+    setReceipt(null)
     resetFile()
   }
 
@@ -282,13 +293,18 @@ export function ImportExportTab() {
                 className="h-auto min-h-11 max-w-full whitespace-normal"
                 disabled={!groupId || busy !== null}
                 onClick={() => fileInput.current?.click()}
+                ref={
+                  needsCorrectedFile && !preview
+                    ? correctedFileButton
+                    : undefined
+                }
                 size="sm"
                 type="button"
-                variant={needsCorrectedFile ? "default" : "outline"}
+                variant={needsCorrectedFile && !preview ? "default" : "outline"}
               >
                 <FileSpreadsheet />
                 <span className="min-w-0">
-                  {needsCorrectedFile
+                  {needsCorrectedFile && !preview
                     ? "Choose corrected CSV"
                     : file
                       ? "Choose another CSV"
@@ -329,7 +345,7 @@ export function ImportExportTab() {
             </div>
           </div>
 
-          {!preview || needsCorrectedFile ? errorNotice : null}
+          {!preview ? errorNotice : null}
           {file && error && !preview && !needsCorrectedFile ? (
             <Button
               className="h-auto min-h-11 max-w-full whitespace-normal"
@@ -472,7 +488,7 @@ export function ImportExportTab() {
                     {draft.mode === "placeholder" && (
                       <Input
                         aria-label={`Placeholder name for ${draft.column}`}
-                        className="w-full sm:w-48"
+                        className="min-h-11 w-full sm:w-48"
                         disabled={busy === "import"}
                         onChange={(event) =>
                           updateDraft(index, {
@@ -496,8 +512,20 @@ export function ImportExportTab() {
               {issue ? (
                 <p className="text-destructive text-xs">{issue}</p>
               ) : null}
-              {!needsCorrectedFile ? errorNotice : null}
+              {errorNotice}
               <div className="flex flex-wrap items-center justify-end gap-2">
+                {needsCorrectedFile ? (
+                  <Button
+                    className="h-auto min-h-11 max-w-full whitespace-normal"
+                    onClick={() => fileInput.current?.click()}
+                    ref={correctedFileButton}
+                    size="sm"
+                    type="button"
+                  >
+                    <FileSpreadsheet />
+                    <span className="min-w-0">Choose corrected CSV</span>
+                  </Button>
+                ) : null}
                 <Button
                   className="h-auto min-h-11 max-w-full whitespace-normal"
                   disabled={
@@ -505,6 +533,7 @@ export function ImportExportTab() {
                   }
                   onClick={() => void runImport()}
                   size="sm"
+                  variant={needsCorrectedFile ? "outline" : "default"}
                 >
                   <ArrowDownToLine />
                   {busy === "import"

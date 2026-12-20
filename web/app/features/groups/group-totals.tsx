@@ -491,7 +491,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
               )}
               {quietMonths.length > 0 ? (
                 <details className="mt-3 text-muted-foreground text-sm">
-                  <summary className="cursor-pointer py-2">
+                  <summary className="min-h-11 cursor-pointer py-3">
                     Show months with zero share and zero paid
                   </summary>
                   <ul className="grid gap-1 pl-5">

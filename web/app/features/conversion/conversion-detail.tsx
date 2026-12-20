@@ -116,7 +116,7 @@ export function ConversionDetail({
   const legScope: ConversionLegScope =
     conversion.group_id === null
       ? { friendName: other ? displayName(other, meId) : "", kind: "direct" }
-      : { kind: "group" }
+      : { groupName: groupName ?? undefined, kind: "group" }
   const scopeLabel = conversion.group_id
     ? (groupName ?? "Group")
     : other

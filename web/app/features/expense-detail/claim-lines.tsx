@@ -335,6 +335,7 @@ function ClaimLine({
                 Claim for…
               </DropdownMenuLabel>
               <DropdownMenuItem
+                className="max-sm:min-h-11"
                 disabled={!canSplitAmongEveryone || busy}
                 onClick={() => onChange({ itemId: item.id, everyone: true })}
               >
@@ -349,6 +350,7 @@ function ClaimLine({
               {members.map((member) => (
                 <DropdownMenuCheckboxItem
                   checked={people.includes(member.id)}
+                  className="max-sm:min-h-11"
                   disabled={busy}
                   key={member.id}
                   onCheckedChange={() =>

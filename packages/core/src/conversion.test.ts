@@ -514,6 +514,19 @@ describe("scoped conversion history", () => {
     expect(conversionUndoDescription(group)).toContain("this group")
   })
 
+  it("identifies the group in conversion success and undo copy", () => {
+    const named = { ...group, groupName: "  Maple Street  " }
+    expect(conversionToastMessage("USD", named)).toBe(
+      "Balances in Maple Street converted to USD."
+    )
+    expect(conversionUndoDescription(named)).toContain(
+      "the balances in Maple Street"
+    )
+    expect(conversionToastMessage("USD", { ...group, groupName: " " })).toBe(
+      "Group balances converted to USD."
+    )
+  })
+
   it("labels an undone leg as a record of original and converted amounts", () => {
     const text = conversionLegText(
       leg(me, [money("CAD", 100)], money("USD", 80)),

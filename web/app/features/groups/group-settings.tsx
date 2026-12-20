@@ -347,7 +347,7 @@ function SimplifyDebtsCard({
         {changeLine ? <>{changeLine} </> : null}
         <button
           aria-haspopup="dialog"
-          className="text-foreground underline underline-offset-4 hover:text-accent-foreground"
+          className="inline-flex min-h-11 min-w-11 items-center text-foreground underline underline-offset-4 hover:text-accent-foreground"
           onClick={openPreview}
           type="button"
         >

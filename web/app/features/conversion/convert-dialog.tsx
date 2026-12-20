@@ -17,7 +17,7 @@ import type { MoneyBody } from "@chipin/core/generated/model"
 import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { Info, Loader2 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { useLocation, useNavigate } from "react-router"
+import { useLocation, useNavigate, useRouteLoaderData } from "react-router"
 import { toast } from "sonner"
 import { Button } from "~/components/ui/button"
 import {
@@ -38,6 +38,7 @@ import {
   getGetV1GroupsByGroupIdBalancesQueryKey,
   getV1FriendsByPersonIdBalance,
   getV1GroupsByGroupIdBalances,
+  getV1Me,
   useGetV1ConversionsPreview,
   usePostV1Conversions,
 } from "~/generated/api/client"
@@ -80,6 +81,33 @@ const storageMessage =
 
 const unresolvedConversions = new Map<string, string>()
 const pendingConversions = new Set<string>()
+
+const isMissingRate = (error: unknown) =>
+  error instanceof ApiError &&
+  error.status === 422 &&
+  isErrorModel(error.data) &&
+  error.data.key === "invalid_currency" &&
+  isDefiniteConversionRejection(error.status, error.data)
+
+function ConversionToastMessage({
+  id,
+  meId,
+  text,
+}: {
+  id: string
+  meId: string
+  text: string
+}) {
+  const account = useRouteLoaderData<{ me: { id: string } }>(
+    "routes/app-layout"
+  )?.me.id
+  useEffect(() => {
+    if (account !== meId) {
+      toast.dismiss(id)
+    }
+  }, [account, id, meId])
+  return account === meId ? text : null
+}
 
 const forgetConsumedPreview = (
   queryClient: QueryClient,
@@ -182,15 +210,11 @@ export function ConvertDialog({
   })
   const previewBody = successData(preview.data?.data)
   const previewError = preview.isError ? errorMessage(preview.error) : null
-  const missingRate =
-    preview.error instanceof ApiError &&
-    preview.error.status === 422 &&
-    isErrorModel(preview.error.data) &&
-    preview.error.data.key === "invalid_currency"
+  const missingRate = isMissingRate(preview.error)
   const legScope: ConversionLegScope =
     "personId" in scope
       ? { friendName: scope.name, kind: "direct" }
-      : { kind: "group" }
+      : { groupName: scope.name, kind: "group" }
   const rateLines = previewBody
     ? (previewBody.rates ?? []).flatMap((rate) => {
         const line = conversionRateLine(rate, target)
@@ -272,6 +296,9 @@ export function ConvertDialog({
             queryKey: getGetV1ConversionsPreviewQueryKey(previewParams),
           })
           const result = await preview.refetch()
+          if (isMissingRate(result.error)) {
+            return "missing-rate"
+          }
           return result.isSuccess && !!successData(result.data?.data)
         }
       )
@@ -286,7 +313,7 @@ export function ConvertDialog({
         return
       }
       setTarget(currency)
-      setStep(outcome === "refreshed" ? "recovered" : "currency")
+      setStep(outcome === "nothing-to-convert" ? "currency" : "recovered")
       setFailure(null)
     } catch (caught) {
       setRecoveryError(`Couldn’t refresh the balances. ${errorMessage(caught)}`)
@@ -352,22 +379,46 @@ export function ConvertDialog({
         conversionScopeParams(scope, target)
       )[0]
       forgetConsumedPreview(queryClient, previewPrefix)
-      toast.success(conversionToastMessage(created.currency, legScope), {
-        className:
-          "data-[removed=true]:data-[swipe-out=false]:[transform:var(--y)]! data-[removed=true]:data-[swipe-out=false]:pointer-events-auto!",
-        closeButton: true,
-        duration: Number.POSITIVE_INFINITY,
-        action: {
-          label: "Undo",
-          onClick: () => {
-            void undo(created.id)
+      const toastId = `conversion:${created.id}`
+      let used = false
+      const runToastAction = async (action: () => void) => {
+        if (used) {
+          return
+        }
+        used = true
+        try {
+          const response = await getV1Me({ cache: "no-store" })
+          if (successData(response.data)?.id === meId) {
+            action()
+          }
+        } catch {
+          toast.dismiss(toastId)
+        }
+      }
+      toast.success(
+        <ConversionToastMessage
+          id={toastId}
+          meId={meId}
+          text={conversionToastMessage(created.currency, legScope)}
+        />,
+        {
+          className:
+            "data-[removed=true]:data-[swipe-out=false]:[transform:var(--y)]! data-[removed=true]:data-[swipe-out=false]:pointer-events-auto!",
+          closeButton: true,
+          duration: Number.POSITIVE_INFINITY,
+          id: toastId,
+          action: {
+            label: "Undo",
+            onClick: () => {
+              void runToastAction(() => void undo(created.id))
+            },
           },
-        },
-        cancel: {
-          label: "View",
-          onClick: () => view(created.id),
-        },
-      })
+          cancel: {
+            label: "View",
+            onClick: () => void runToastAction(() => view(created.id)),
+          },
+        }
+      )
     } catch (caught) {
       if (
         caught instanceof ApiError &&

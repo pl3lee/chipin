@@ -72,7 +72,7 @@ export function CurrencyCombobox({
       ) : (
         <ComboboxInput
           aria-label={label}
-          className="w-full"
+          className="min-h-11 w-full [&_[data-slot=input-group-button]]:min-h-11 [&_[data-slot=input-group-button]]:min-w-11 [&_[data-slot=input-group-control]]:min-h-11"
           id={id}
           placeholder="Currency"
         />
@@ -88,7 +88,7 @@ export function CurrencyCombobox({
         {searchInPopup ? (
           <ComboboxInput
             aria-label="Search currencies"
-            className="w-auto"
+            className="w-auto [&_[data-slot=input-group-control]]:min-h-11"
             placeholder="Search currencies"
             showTrigger={false}
           />
@@ -100,7 +100,7 @@ export function CurrencyCombobox({
             <ComboboxCollection>
               {(option: CurrencyOption) => (
                 <ComboboxItem
-                  className={searchInPopup ? "min-h-11 flex-wrap" : undefined}
+                  className="min-h-11 flex-wrap"
                   key={option.code}
                   value={option}
                 >

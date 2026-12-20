@@ -85,7 +85,7 @@ export const readConversionRecovery = (storage: Storage, key: string) => {
 export const refreshConversionRecovery = async (
   currency: string,
   refreshBalances: () => Promise<readonly MoneyBody[] | null>,
-  refreshPreview: () => Promise<boolean>
+  refreshPreview: () => Promise<boolean | "missing-rate">
 ) => {
   const balances = await refreshBalances()
   if (balances === null) {
@@ -97,5 +97,6 @@ export const refreshConversionRecovery = async (
   ) {
     return "nothing-to-convert"
   }
-  return (await refreshPreview()) ? "refreshed" : "failed"
+  const result = await refreshPreview()
+  return result === "missing-rate" ? result : result ? "refreshed" : "failed"
 }

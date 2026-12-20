@@ -93,6 +93,16 @@ describe("conversion recovery after checking the ledger", () => {
     expect(refreshPreview).not.toHaveBeenCalled()
   })
 
+  it("allows a target change after refreshed balances and a missing quote", async () => {
+    await expect(
+      refreshConversionRecovery(
+        "USD",
+        async () => [{ amount_minor: 100, currency: "CAD" }],
+        async () => "missing-rate" as const
+      )
+    ).resolves.toBe("missing-rate")
+  })
+
   it("keeps recovery gated if balances or preview cannot be refreshed", async () => {
     const refreshPreview = vi.fn(async () => false)
     await expect(

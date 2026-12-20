@@ -129,7 +129,7 @@ export type ConvertedAmount = {
 }
 
 export type ConversionLegScope =
-  | { kind: "group" }
+  | { kind: "group"; groupName?: string }
   | { kind: "direct"; friendName: string }
 
 export const conversionHeading = (
@@ -181,7 +181,8 @@ export const conversionToastMessage = (
     return `Balances are in ${currency}.`
   }
   if (scope.kind === "group") {
-    return `Group balances converted to ${currency}.`
+    const group = scope.groupName?.trim()
+    return `${group ? `Balances in ${group}` : "Group balances"} converted to ${currency}.`
   }
   const friend = scope.friendName.trim()
   return `Direct balance${friend ? ` with ${friend}` : ""} converted to ${currency}.`
@@ -191,9 +192,10 @@ export const conversionUndoDescription = (
   scope: ConversionLegScope
 ): string => {
   const friend = scope.kind === "direct" ? scope.friendName.trim() : ""
+  const group = scope.kind === "group" ? scope.groupName?.trim() : ""
   const balance =
     scope.kind === "group"
-      ? "the balances in this group"
+      ? `the balances in ${group || "this group"}`
       : friend
         ? `your direct balance with ${friend}`
         : "this direct balance"

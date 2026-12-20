@@ -39,7 +39,6 @@ export function SentenceSummary({
         aria-controls={
           activePanel === "paid" ? "expense-payer-panel" : undefined
         }
-        aria-describedby="expense-paid-label"
         aria-expanded={activePanel === "paid"}
         className="min-h-11 max-w-full whitespace-normal text-left"
         onClick={() => onTogglePanel("paid")}
@@ -47,13 +46,7 @@ export function SentenceSummary({
         type="button"
         variant="outline"
       >
-        <span
-          aria-hidden
-          className="text-muted-foreground"
-          id="expense-paid-label"
-        >
-          Paid by
-        </span>{" "}
+        <span className="text-muted-foreground">Paid by</span>{" "}
         {nameList(payerNames)}
         <ChevronDown aria-hidden />
       </Button>
@@ -61,7 +54,6 @@ export function SentenceSummary({
         aria-controls={
           activePanel === "split" ? "expense-split-panel" : undefined
         }
-        aria-describedby="expense-split-label"
         aria-expanded={activePanel === "split"}
         className="min-h-11 max-w-full whitespace-normal text-left"
         onClick={() => onTogglePanel("split")}
@@ -69,13 +61,7 @@ export function SentenceSummary({
         type="button"
         variant="outline"
       >
-        <span
-          aria-hidden
-          className="text-muted-foreground"
-          id="expense-split-label"
-        >
-          Split
-        </span>{" "}
+        <span className="text-muted-foreground">Split</span>{" "}
         {SPLIT_METHOD_SENTENCE[splitMethod]}
         <ChevronDown aria-hidden />
       </Button>
