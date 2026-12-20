@@ -23,8 +23,12 @@ export function TermsOfUse() {
       <LegalSection title="Your account">
         <LegalList>
           <li>
-            You need a Google or Apple account to sign in, and one ChipIn
-            account per person.
+            Sign in by email, Google or Apple, depending on which options your
+            server offers. Use one ChipIn account per person.{" "}
+            <Link className={legalLinkClassName} to="/#sign-in-options">
+              View sign-in options
+            </Link>
+            .
           </li>
           <li>
             You are responsible for what happens through your account and the

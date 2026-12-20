@@ -108,7 +108,7 @@ function Restore({ target }: { target: RestoreTarget }) {
 }
 
 const rowClassName =
-  "flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-muted/60"
+  "flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 max-sm:gap-[8px] max-sm:px-[8px] py-2.5 transition-colors hover:bg-muted/60"
 
 export function ExpenseRow({
   expense,
@@ -155,9 +155,11 @@ export function ExpenseRow({
           <span className="block truncate font-medium text-sm">
             {expense.description}
           </span>
-          <span className="block text-muted-foreground text-xs">{context}</span>
+          <span className="wrap-anywhere block text-muted-foreground text-xs">
+            {context}
+          </span>
         </span>
-        <span className="shrink-0 text-right">
+        <span className="max-sm:wrap-anywhere shrink-0 text-right max-sm:max-w-[60%]">
           <span className="block text-muted-foreground text-xs">Converted</span>
           <Money
             amountMinor={
@@ -187,7 +189,7 @@ export function ExpenseRow({
           <Restore target={{ expenseId: expense.id, kind: "expense" }} />
         }
       >
-        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-muted text-muted-foreground">
+        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-muted text-muted-foreground max-sm:size-[32px]">
           <HandCoins className="size-4" />
         </span>
         <span className="min-w-0 flex-1">
@@ -200,9 +202,11 @@ export function ExpenseRow({
               {midSentenceName(receiver?.person ?? to?.person, meId)}
             </span>
           </span>
-          <span className="block text-muted-foreground text-xs">{context}</span>
+          <span className="wrap-anywhere block text-muted-foreground text-xs">
+            {context}
+          </span>
         </span>
-        <span className="shrink-0 text-right">
+        <span className="max-sm:wrap-anywhere shrink-0 text-right max-sm:max-w-[60%]">
           <span className="block text-muted-foreground text-xs">
             {paymentEffect?.label ?? "Paid"}
           </span>
@@ -232,10 +236,13 @@ export function ExpenseRow({
       href={href}
       restore={<Restore target={{ expenseId: expense.id, kind: "expense" }} />}
     >
-      <CategoryIcon category={expense.category} />
+      <CategoryIcon
+        category={expense.category}
+        className="max-sm:size-[32px]"
+      />
       <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1.5 font-medium text-sm">
-          <span className="truncate">{expense.description}</span>
+        <span className="flex min-w-0 items-center gap-1.5 font-medium text-sm max-sm:flex-wrap">
+          <span className="min-w-0 truncate">{expense.description}</span>
           {highlightKind === "new" ? (
             <Badge className="shrink-0 text-[10px]">New</Badge>
           ) : null}
@@ -246,12 +253,16 @@ export function ExpenseRow({
             />
           ) : null}
           {claimCount > 0 ? (
-            <Badge className="text-[10px]">{claimPillLabel(claimCount)}</Badge>
+            <Badge className="h-auto min-w-0 whitespace-normal text-[10px]">
+              {claimPillLabel(claimCount)}
+            </Badge>
           ) : expense.needs_item_claim_confirmation ? (
-            <Badge className="text-[10px]">Confirm items</Badge>
+            <Badge className="h-auto min-w-0 whitespace-normal text-[10px]">
+              Confirm items
+            </Badge>
           ) : null}
         </span>
-        <span className="block min-w-0 text-muted-foreground text-xs">
+        <span className="wrap-anywhere block min-w-0 text-muted-foreground text-xs">
           {payerNames(expense, meId)} paid{" "}
           <Money
             amountMinor={expense.total_minor}
@@ -267,11 +278,11 @@ export function ExpenseRow({
         </span>
       </span>
       {effect === null ? null : effect.tone === "muted" ? (
-        <span className="shrink-0 text-muted-foreground text-xs">
+        <span className="max-sm:wrap-anywhere shrink-0 text-muted-foreground text-xs max-sm:max-w-[60%]">
           {effect.label}
         </span>
       ) : (
-        <span className="shrink-0 text-right">
+        <span className="max-sm:wrap-anywhere shrink-0 text-right max-sm:max-w-[60%]">
           <span className="block text-muted-foreground text-xs">
             {effect.label}
           </span>

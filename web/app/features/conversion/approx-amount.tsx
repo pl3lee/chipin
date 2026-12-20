@@ -13,6 +13,7 @@ export type ApproxAmountProps = {
   converted: ConvertedAmount | null
   direction?: "owe" | "owed" | null
   directionWords?: string
+  estimatedNet?: boolean
 }
 
 const lowerFirst = (text: string) =>
@@ -23,8 +24,9 @@ export function ApproxAmount({
   converted,
   direction = null,
   directionWords,
+  estimatedNet = false,
 }: ApproxAmountProps) {
-  if (!converted || converted.amountMinor === 0) {
+  if (!converted || (!estimatedNet && converted.amountMinor === 0)) {
     return null
   }
 
@@ -33,8 +35,14 @@ export function ApproxAmount({
       className={cn("text-muted-foreground text-xs", className)}
       title={convertedAtRates(converted.ratesDate)}
     >
-      <span aria-hidden>≈ </span>
-      <span className="sr-only">approximately </span>
+      {estimatedNet ? (
+        <span>Estimated net · </span>
+      ) : (
+        <>
+          <span aria-hidden>≈ </span>
+          <span className="sr-only">approximately </span>
+        </>
+      )}
       {directionWords ? (
         <span>{lowerFirst(directionWords)} </span>
       ) : direction ? (
@@ -51,7 +59,7 @@ export function ApproxAmount({
         currency={converted.currency}
         tone="muted"
       />
-      <span className="sr-only">
+      <span className={estimatedNet ? undefined : "sr-only"}>
         {" "}
         converted at rates of {ratesDateLabel(converted.ratesDate)}
       </span>

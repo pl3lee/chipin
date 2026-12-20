@@ -1,4 +1,5 @@
 import { type ConvertedAmount, toConvertedAmount } from "./conversion"
+import { ratesDateLabel } from "./date"
 import {
   BALANCE_SUMMARY_YOU_ARE_OWED,
   BALANCE_SUMMARY_YOU_OWE,
@@ -435,7 +436,36 @@ export const homeConversionParts = (
   })
 }
 
-export const homeConversionLine = (figures: HomeFigures): string | null => {
+const datedConversionSuffix = (ratesDate: string): string =>
+  `, converted at rates from ${ratesDateLabel(ratesDate)}.`
+
+export const homeConversionSuffix = (figures: HomeFigures): string | null =>
+  figures.converted && homeConversionParts(figures).length > 0
+    ? datedConversionSuffix(figures.converted.ratesDate)
+    : null
+
+export const homeNetEstimateSentence = (
+  figures: HomeFigures
+): string | null => {
+  const converted = figures.converted
+  if (!converted || homeConversionParts(figures).length === 0) {
+    return null
+  }
+
+  const prefix = `Estimated total in ${converted.currency}.`
+  if (converted.netMinor === 0) {
+    return `${prefix} Overall, you are even.`
+  }
+
+  const amount = formatMoney(Math.abs(converted.netMinor), converted.currency)
+  const direction = converted.netMinor > 0 ? "You are owed" : "You owe"
+  return `${prefix} ${direction} ${amount}.`
+}
+
+const conversionLine = (
+  figures: HomeFigures,
+  suffix: string
+): string | null => {
   const parts = homeConversionParts(figures)
   if (parts.length === 0) {
     return null
@@ -448,8 +478,19 @@ export const homeConversionLine = (figures: HomeFigures): string | null => {
         homeConversionPartSuffix(part, parts)
     )
     .join("")
-  return HOME_CONVERSION_PREFIX + listed + HOME_CONVERSION_SUFFIX
+  return HOME_CONVERSION_PREFIX + listed + suffix
 }
+
+export const homeConversionLine = (figures: HomeFigures): string | null =>
+  conversionLine(figures, HOME_CONVERSION_SUFFIX)
+
+export const homeDatedConversionLine = (figures: HomeFigures): string | null =>
+  figures.converted
+    ? conversionLine(
+        figures,
+        datedConversionSuffix(figures.converted.ratesDate)
+      )
+    : null
 
 const magnitude = (entry: HomePerson) =>
   entry.balances.reduce(

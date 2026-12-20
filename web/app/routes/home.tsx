@@ -1,4 +1,5 @@
 import { Server, ShieldCheck, Sparkles, TriangleAlert } from "lucide-react"
+import { useState } from "react"
 import type { LoaderFunctionArgs } from "react-router"
 import { data, redirect, useLoaderData } from "react-router"
 
@@ -99,6 +100,10 @@ const receiptRows = [
   { amountMinor: 9620, label: "Sunday suppers" },
 ]
 
+const sampleOwed = 41210
+const sampleOwe = 23850
+const sampleNet = sampleOwed - sampleOwe
+
 const barcodeLines = [
   { id: "line-1", width: 3 },
   { id: "line-2", width: 7 },
@@ -122,6 +127,7 @@ export default function Home() {
     returnTo,
     emailEnabled,
   } = useLoaderData<typeof loader>()
+  const [codeStep, setCodeStep] = useState(false)
   const appInvite = isInviteToken(invite) ? invite : null
 
   return (
@@ -136,38 +142,42 @@ export default function Home() {
 
         <section className="grid flex-1 content-start gap-12 py-12 md:grid-cols-[minmax(0,1fr)_18rem] md:items-start md:gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-16 lg:py-20">
           <div>
-            <p className="font-medium text-ink-accent text-sm">
-              Receipts, without the awkward maths
-            </p>
-            <h1 className="mt-4 max-w-2xl text-balance font-heading font-semibold text-[2.6rem] leading-[1.02] tracking-tight sm:text-5xl lg:text-6xl">
-              Split costs with the people you live and travel with.
-            </h1>
-            <p className="mt-5 max-w-lg text-pretty text-lg text-muted-foreground leading-relaxed">
-              Groups, expenses, payments and balances that always agree. Add it
-              from the web, or let your agent do it over MCP.
-            </p>
+            <div hidden={codeStep}>
+              <p className="font-medium text-ink-accent text-sm">
+                Receipts, without the awkward maths
+              </p>
+              <h1 className="mt-4 max-w-2xl text-balance font-heading font-semibold text-[2.6rem] leading-[1.02] tracking-tight sm:text-5xl lg:text-6xl">
+                Split costs with the people you live and travel with.
+              </h1>
+              <p className="mt-5 max-w-lg text-pretty text-lg text-muted-foreground leading-relaxed">
+                Groups, expenses, payments and balances that always agree. Add
+                it from the web, or let your agent do it over MCP.
+              </p>
 
-            {authError && (
-              <Alert className="mt-6" variant="destructive">
-                <TriangleAlert />
-                <AlertDescription>
-                  {signInErrorMessages[authError]}
-                </AlertDescription>
-              </Alert>
-            )}
+              {authError && (
+                <Alert className="mt-6" variant="destructive">
+                  <TriangleAlert />
+                  <AlertDescription>
+                    {signInErrorMessages[authError]}
+                  </AlertDescription>
+                </Alert>
+              )}
 
-            {appInvite ? (
-              <div className="mt-8">
-                <OpenInAppCard token={appInvite} />
-              </div>
-            ) : null}
+              {appInvite ? (
+                <div className="mt-8">
+                  <OpenInAppCard token={appInvite} />
+                </div>
+              ) : null}
+            </div>
             <div
+              id="sign-in-options"
+              tabIndex={-1}
               className={cn(
                 "flex w-full max-w-xs flex-col gap-3",
-                appInvite ? "mt-3" : "mt-8"
+                !codeStep && (appInvite ? "mt-3" : "mt-8")
               )}
             >
-              {googleEnabled && (
+              {!codeStep && googleEnabled && (
                 <a
                   className={buttonVariants({
                     className: "relative w-full",
@@ -178,7 +188,7 @@ export default function Home() {
                   Continue with Google
                 </a>
               )}
-              {appleEnabled && (
+              {!codeStep && appleEnabled && (
                 <AppleSignInButton
                   className="w-full"
                   invite={invite}
@@ -187,6 +197,8 @@ export default function Home() {
               )}
               {emailEnabled && (
                 <EmailSignIn
+                  codeStep={codeStep}
+                  onCodeStepChange={setCodeStep}
                   invite={invite}
                   returnTo={returnTo ?? undefined}
                   showOr={googleEnabled || appleEnabled}
@@ -194,87 +206,101 @@ export default function Home() {
               )}
             </div>
 
-            <ul className="mt-12 grid gap-6 sm:grid-cols-3">
-              {proofPoints.map((point) => (
-                <li key={point.title}>
-                  <point.icon className="size-5 text-ink-accent" />
-                  <p className="mt-2.5 font-medium text-sm">{point.title}</p>
-                  <p className="mt-1 text-muted-foreground text-sm leading-relaxed">
-                    {point.body}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            {!codeStep && (
+              <ul className="mt-12 grid gap-6 sm:grid-cols-3">
+                {proofPoints.map((point) => (
+                  <li key={point.title}>
+                    <point.icon className="size-5 text-ink-accent" />
+                    <p className="mt-2.5 font-medium text-sm">{point.title}</p>
+                    <p className="mt-1 text-muted-foreground text-sm leading-relaxed">
+                      {point.body}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
-          <div className="relative mx-auto w-full max-w-sm md:mx-0 md:max-w-xs lg:mx-auto lg:max-w-md">
-            <div className="absolute -inset-6 rounded-[2rem] bg-primary/5 blur-2xl" />
-            <div className="-rotate-2 rounded-[12px] border border-border bg-card p-6 shadow-[0_1px_0_0_var(--border),0_28px_60px_-36px_oklch(0.22_0.01_75/0.45)] sm:p-7">
-              <div className="flex items-baseline justify-between border-border border-b border-dashed pb-4 font-mono text-[10px] text-muted-foreground uppercase tracking-[0.18em]">
-                <span>ChipIn shared ledger</span>
-                <span>#0042</span>
-              </div>
+          {!codeStep && (
+            <div className="relative mx-auto w-full max-w-sm md:mx-0 md:max-w-xs lg:mx-auto lg:max-w-md">
+              <div className="absolute -inset-6 rounded-[2rem] bg-primary/5 blur-2xl" />
+              <section
+                aria-label="Sample balance receipt"
+                className="-rotate-2 rounded-[12px] border border-border bg-card p-6 shadow-[0_1px_0_0_var(--border),0_28px_60px_-36px_oklch(0.22_0.01_75/0.45)] sm:p-7"
+              >
+                <div className="flex items-baseline justify-between border-border border-b border-dashed pb-4 font-mono text-[10px] text-muted-foreground uppercase tracking-[0.18em]">
+                  <span>ChipIn shared ledger</span>
+                  <span>#0042</span>
+                </div>
 
-              <dl className="space-y-3 py-5 font-mono text-sm">
-                {receiptRows.map((row) => (
-                  <div
-                    className="flex items-baseline justify-between gap-4"
-                    key={row.label}
-                  >
-                    <dt className="truncate text-muted-foreground">
-                      {row.label}
-                    </dt>
+                <dl className="space-y-3 py-5 font-mono text-sm">
+                  {receiptRows.map((row) => (
+                    <div
+                      className="flex items-baseline justify-between gap-4"
+                      key={row.label}
+                    >
+                      <dt className="truncate text-muted-foreground">
+                        {row.label}
+                      </dt>
+                      <dd>
+                        <Money
+                          amountMinor={row.amountMinor}
+                          currency="USD"
+                          tone="muted"
+                        />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+
+                <dl className="space-y-2 border-border border-y border-dashed py-4 font-mono text-sm">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="text-muted-foreground">You are owed</dt>
                     <dd>
                       <Money
-                        amountMinor={row.amountMinor}
+                        amountMinor={sampleOwed}
                         currency="USD"
-                        tone="muted"
+                        tone="owed"
                       />
                     </dd>
                   </div>
-                ))}
-              </dl>
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="text-muted-foreground">You owe</dt>
+                    <dd>
+                      <Money
+                        amountMinor={sampleOwe}
+                        currency="USD"
+                        tone="owe"
+                      />
+                    </dd>
+                  </div>
+                </dl>
 
-              <div className="space-y-2 border-border border-y border-dashed py-4 font-mono text-sm">
-                <div className="flex items-baseline justify-between gap-4">
-                  <dt className="text-muted-foreground">You are owed</dt>
-                  <dd>
-                    <Money amountMinor={41210} currency="USD" />
-                  </dd>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pt-4">
+                  <p className="font-heading font-semibold text-lg">
+                    Overall, you are owed
+                  </p>
+                  <Money
+                    amountMinor={sampleNet}
+                    className="font-heading font-semibold text-xl"
+                    currency="USD"
+                  />
                 </div>
-                <div className="flex items-baseline justify-between gap-4">
-                  <dt className="text-muted-foreground">You owe</dt>
-                  <dd>
-                    <Money amountMinor={23850} currency="USD" />
-                  </dd>
-                </div>
-              </div>
 
-              <div className="flex items-baseline justify-between gap-4 pt-4">
-                <p className="font-heading font-semibold text-lg">Net</p>
-                <Money
-                  amountMinor={17360}
-                  className="font-heading font-semibold text-xl"
-                  currency="USD"
-                />
-              </div>
-
-              <div className="mt-6 flex items-center justify-between">
-                <div className="flex gap-1">
-                  {barcodeLines.map((line) => (
-                    <span
-                      className="h-6 rounded-[1px] bg-foreground/15"
-                      key={line.id}
-                      style={{ width: line.width }}
-                    />
-                  ))}
+                <div className="mt-6 flex items-center justify-between">
+                  <div className="flex gap-1">
+                    {barcodeLines.map((line) => (
+                      <span
+                        className="h-6 rounded-[1px] bg-foreground/15"
+                        key={line.id}
+                        style={{ width: line.width }}
+                      />
+                    ))}
+                  </div>
                 </div>
-                <span className="rotate-[-6deg] rounded-sm border border-primary/40 px-2 py-0.5 font-medium text-[10px] text-primary uppercase tracking-[0.18em]">
-                  Settled up
-                </span>
-              </div>
+              </section>
             </div>
-          </div>
+          )}
         </section>
 
         <PublicFooter />

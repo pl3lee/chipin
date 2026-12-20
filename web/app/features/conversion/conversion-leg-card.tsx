@@ -38,7 +38,7 @@ export function ConversionLegCard({
   meId: string
   scope: ConversionLegScope
 }) {
-  const text = conversionLegText(leg, meId, scope)
+  const text = conversionLegText(leg, meId, scope, detail)
   const mine = leg.person.id === meId
 
   return (
@@ -55,7 +55,7 @@ export function ConversionLegCard({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1 space-y-1">
           <span className="block text-muted-foreground text-xs">
-            {detail ? "Before" : "Now"}
+            {detail ? "Original amounts" : "Now"}
           </span>
           <span className="block space-y-0.5 text-sm">
             {text.now.map((part) => (
@@ -74,7 +74,7 @@ export function ConversionLegCard({
         <ArrowRight className="hidden size-4 shrink-0 self-center text-muted-foreground sm:block" />
         <div className="min-w-0 flex-1 space-y-1">
           <span className="block text-muted-foreground text-xs">
-            {detail ? "After" : "After converting"}
+            {detail ? "Converted amount" : "After converting"}
           </span>
           <span className="block text-sm [overflow-wrap:anywhere]">
             <LegAmount mine={mine} part={text.after} />

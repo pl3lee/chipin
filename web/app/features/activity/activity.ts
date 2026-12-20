@@ -95,12 +95,20 @@ export const activityTimeLabel = (value: string) => {
 export const unreadActivityIds = (activities: readonly ActivityBody[]) =>
   activities.filter((activity) => !activity.read).map((activity) => activity.id)
 
-export const targetPath = (target: ActivityTarget): string => {
+export const targetPath = (
+  target: ActivityTarget,
+  activity?: Pick<ActivityBody, "id" | "kind">
+): string => {
   if (target.kind === "group") {
     return `/app/groups/${target.id}`
   }
   if (target.kind === "friend") {
     return `/app/friends/${target.id}`
   }
-  return `?expense=${target.id}`
+  const params = new URLSearchParams({ expense: target.id })
+  if (activity?.kind === "comment_added" && target.kind === "expense") {
+    params.set("section", "comments")
+    params.set("activity", activity.id)
+  }
+  return `?${params}`
 }

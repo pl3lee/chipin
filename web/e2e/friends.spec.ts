@@ -27,15 +27,15 @@ test.describe("friends", () => {
     await expect(alex).toContainText("You are owed")
     await expect(alex).toContainText("CA$200.00")
     await expect(alex).toContainText("€127.73")
-    await expect(alex).toContainText("you owe")
+    await expect(alex).toContainText("You owe")
     await expect(alex).toContainText("$780.31")
     await expect(friendRow(page, "Grandma")).toContainText("Settled up")
-    const owesYouSection = page.locator("section").filter({
-      has: page.getByRole("heading", { level: 2, name: "Owes you" }),
+    const mixedSection = page.locator("section").filter({
+      has: page.getByRole("heading", { level: 2, name: "Mixed balances" }),
     })
-    await expect(owesYouSection).toBeVisible()
+    await expect(mixedSection).toBeVisible()
     await expect(
-      owesYouSection.getByRole("link", { name: /Alex Chen/ })
+      mixedSection.getByRole("link", { name: /Alex Chen/ })
     ).toBeVisible()
     await expect(
       page.getByRole("heading", { level: 2, name: "You owe" })
@@ -54,7 +54,7 @@ test.describe("friends", () => {
       page.getByRole("heading", { level: 1, name: "Alex Chen" })
     ).toBeVisible()
     await expect(page.getByText(/Alex owes you CA\$200\.00/)).toBeVisible()
-    await expect(page.getByText(/you owe Alex \$780\.31/)).toBeVisible()
+    await expect(page.getByText(/You owe Alex \$780\.31/)).toBeVisible()
     await expect(page.getByText("Maple Street: you owe $780.31")).toBeVisible()
     await expect(page.getByText("Direct: owes you CA$200.00")).toBeVisible()
     await expect(

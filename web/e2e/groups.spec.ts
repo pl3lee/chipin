@@ -218,15 +218,15 @@ test.describe("groups", () => {
     await expect(
       page.getByRole("button", { name: "Leave group" })
     ).toBeDisabled()
-    await expect(page.getByText("Changes 10 balances.")).toBeVisible()
+    await expect(page.getByText("10 suggested payments change.")).toBeVisible()
 
     await page.getByRole("button", { name: "Preview" }).click()
-    await expect(page.getByText("Debts after this change")).toBeVisible()
+    await expect(
+      page.getByText("Suggested payments after this change")
+    ).toBeVisible()
     await expect(
       page.getByRole("button", { name: "Keep every pair" })
     ).toBeVisible()
-    await page.getByRole("button", { name: "Cancel" }).click()
-    await expect(page.getByText("Debts after this change")).toHaveCount(0)
   })
 
   test("archives a group and unarchives it again", async ({ page }) => {

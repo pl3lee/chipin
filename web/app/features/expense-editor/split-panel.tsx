@@ -20,7 +20,6 @@ import { PersonAvatar } from "~/components/person-avatar"
 import { Button } from "~/components/ui/button"
 import { Checkbox } from "~/components/ui/checkbox"
 import { Input } from "~/components/ui/input"
-import { Skeleton } from "~/components/ui/skeleton"
 import { pluralize } from "~/lib/plural"
 import { cn } from "~/lib/utils"
 
@@ -197,6 +196,18 @@ export function SplitPanel({
 
       {claimsAfterSave ? null : (
         <div className="space-y-1">
+          <p className="sr-only" role="status">
+            {pending ? "Updating split…" : ""}
+          </p>
+          {state.splitMethod === "adjustment" ? (
+            <p
+              className="text-muted-foreground text-xs"
+              id="expense-adjustment-help"
+            >
+              Enter an adjustment for each person. The computed share includes
+              their part of the base amount.
+            </p>
+          ) : null}
           {state.peopleIds.map((personId) => {
             const person = directory[personId]
             const participant = methodValue(state, personId)
@@ -230,45 +241,69 @@ export function SplitPanel({
                 {isIncluded &&
                 state.splitMethod !== "equal" &&
                 state.splitMethod !== "itemized" ? (
-                  <span className="flex items-center gap-1">
-                    <Input
-                      aria-describedby={
-                        error ? "expense-split-error" : undefined
-                      }
-                      aria-invalid={error ? true : undefined}
-                      aria-label={`${displayName(person, meId, "Person")} split value`}
-                      className={cn(
-                        "h-8 w-24 text-right font-mono text-sm",
-                        error && "border-destructive"
-                      )}
-                      inputMode="decimal"
-                      onChange={(event) =>
-                        dispatch({
-                          type: "setParticipantValue",
-                          personId,
-                          value: event.target.value,
-                        })
-                      }
-                      placeholder={
-                        state.splitMethod === "percent" ? "0" : "0.00"
-                      }
-                      value={participant?.value ?? ""}
-                    />
-                    {state.splitMethod === "percent" ? (
-                      <span className="text-muted-foreground text-xs">%</span>
+                  <span className="flex flex-col gap-1">
+                    {state.splitMethod === "adjustment" ? (
+                      <span
+                        aria-hidden
+                        className="text-[11px] text-muted-foreground"
+                      >
+                        Adjustment
+                      </span>
                     ) : null}
+                    <span className="flex items-center gap-1">
+                      <Input
+                        aria-describedby={
+                          [
+                            state.splitMethod === "adjustment"
+                              ? "expense-adjustment-help"
+                              : null,
+                            error ? "expense-split-error" : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" ") || undefined
+                        }
+                        aria-invalid={error ? true : undefined}
+                        aria-label={`${displayName(person, meId, "Person")} split value`}
+                        className={cn(
+                          "h-8 w-16 text-right font-mono text-sm sm:w-24",
+                          error && "border-destructive"
+                        )}
+                        inputMode="decimal"
+                        onChange={(event) =>
+                          dispatch({
+                            type: "setParticipantValue",
+                            personId,
+                            value: event.target.value,
+                          })
+                        }
+                        placeholder={
+                          state.splitMethod === "percent" ? "0" : "0.00"
+                        }
+                        value={participant?.value ?? ""}
+                      />
+                      {state.splitMethod === "percent" ? (
+                        <span className="text-muted-foreground text-xs">%</span>
+                      ) : null}
+                    </span>
                   </span>
                 ) : null}
                 <span
                   className={cn(
-                    "w-20 shrink-0 text-right",
+                    "flex min-h-5 w-20 shrink-0 flex-col items-end justify-center text-right",
                     !isIncluded && "text-muted-foreground"
                   )}
                 >
+                  {isIncluded && state.splitMethod === "adjustment" ? (
+                    <span className="text-[11px] text-muted-foreground">
+                      Share
+                    </span>
+                  ) : null}
                   {!isIncluded ? (
                     <span className="text-[11px]">excluded</span>
                   ) : pending ? (
-                    <Skeleton className="ml-auto h-3 w-14" />
+                    <span aria-hidden className="text-muted-foreground text-xs">
+                      Updating…
+                    </span>
                   ) : share === undefined ? (
                     <span className="font-mono text-muted-foreground text-xs">
                       —

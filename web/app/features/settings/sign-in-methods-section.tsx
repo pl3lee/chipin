@@ -53,7 +53,11 @@ export function SignInMethodsSection() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [pendingProvider, setPendingProvider] = useState<string | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState<SignInMethod | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [confirming, setConfirming] = useState<{
+    method: SignInMethod
+    connectedCount: number
+  } | null>(null)
   const [emailDialogOpen, setEmailDialogOpen] = useState(false)
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({})
   const settledCode = useRef<string | null>(null)
@@ -146,7 +150,7 @@ export function SignInMethodsSection() {
   const disconnect = async (method: SignInMethod) => {
     setRefusal(null)
     setPendingProvider(method.provider)
-    setConfirming(null)
+    setConfirmOpen(false)
 
     try {
       await disconnectProvider.mutateAsync({ provider: method.provider })
@@ -172,16 +176,16 @@ export function SignInMethodsSection() {
         <div className="space-y-2">
           {[0, 1].map((row) => (
             <div className="flex items-center gap-3" key={row}>
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-3 w-44" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-4 w-24 max-w-full" />
+                <Skeleton className="h-3 w-44 max-w-full" />
               </div>
               <Skeleton className="h-8 w-24" />
             </div>
           ))}
         </div>
       ) : methodsQuery.isError ? (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-muted-foreground text-sm">
             {errorMessage(methodsQuery.error)}
           </p>
@@ -196,6 +200,7 @@ export function SignInMethodsSection() {
       ) : (
         <ul className="divide-y divide-border border-border border-t">
           {methods.map((method) => {
+            const providerLabel = signInProviderLabel(method.provider)
             const soleConnected = method.connected && connectedCount === 1
             const rowError = method.connected
               ? undefined
@@ -203,14 +208,12 @@ export function SignInMethodsSection() {
 
             return (
               <li
-                className="flex items-center gap-3 py-4"
+                className="flex flex-col items-start gap-3 py-4 sm:flex-row sm:items-center"
                 key={method.provider}
               >
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-sm">
-                    {signInProviderLabel(method.provider)}
-                  </p>
-                  <p className="truncate text-muted-foreground text-sm">
+                  <p className="font-medium text-sm">{providerLabel}</p>
+                  <p className="wrap-anywhere text-muted-foreground text-sm">
                     {methodAddress(method)}
                   </p>
                   {rowError ? (
@@ -220,7 +223,9 @@ export function SignInMethodsSection() {
                   ) : null}
                   {soleConnected ? (
                     <>
-                      <Badge className="mt-2">{ONLY_SIGN_IN_METHOD_PILL}</Badge>
+                      <Badge className="mt-2 h-auto max-w-full whitespace-normal">
+                        {ONLY_SIGN_IN_METHOD_PILL}
+                      </Badge>
                       <p className="mt-3 border-border border-t pt-3 text-muted-foreground text-xs">
                         {onlySignInMethodReason(method.provider)}
                       </p>
@@ -230,16 +235,21 @@ export function SignInMethodsSection() {
                 {method.connected ? (
                   soleConnected ? null : (
                     <Button
+                      className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
                       disabled={pendingProvider === method.provider}
-                      onClick={() => setConfirming(method)}
+                      onClick={() => {
+                        setConfirming({ method, connectedCount })
+                        setConfirmOpen(true)
+                      }}
                       type="button"
                       variant="outline"
                     >
-                      Disconnect
+                      Disconnect {providerLabel}
                     </Button>
                   )
                 ) : (
                   <Button
+                    className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-center"
                     disabled={pendingProvider === method.provider}
                     onClick={() =>
                       method.provider === "email"
@@ -249,7 +259,7 @@ export function SignInMethodsSection() {
                     type="button"
                     variant="outline"
                   >
-                    Connect
+                    Connect {providerLabel}
                   </Button>
                 )}
               </li>
@@ -275,43 +285,47 @@ export function SignInMethodsSection() {
       />
 
       <Dialog
-        onOpenChange={(open) => {
+        onOpenChange={setConfirmOpen}
+        onOpenChangeComplete={(open) => {
           if (!open) {
             setConfirming(null)
           }
         }}
-        open={confirming !== null}
+        open={confirmOpen}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
+        <DialogContent className="overflow-y-auto max-sm:w-[calc(100%-24px)] max-sm:[&>[data-slot=dialog-close]]:top-[8px] max-sm:[&>[data-slot=dialog-close]]:right-[8px] max-sm:[&>[data-slot=dialog-close]]:size-[44px] max-sm:[&>[data-slot=dialog-close]]:min-h-0 max-sm:[&>[data-slot=dialog-close]]:min-w-0">
+          <DialogHeader className="max-sm:p-[12px] max-sm:pr-[12px]">
+            <DialogTitle className="max-sm:min-h-[44px] max-sm:pr-[52px]">
               {confirming
-                ? disconnectSignInMethodTitle(confirming.provider)
+                ? disconnectSignInMethodTitle(confirming.method.provider)
                 : "Disconnect?"}
             </DialogTitle>
             <DialogDescription>
-              {disconnectSignInMethodDescription(connectedCount)}
+              {disconnectSignInMethodDescription(
+                confirming?.connectedCount ?? 0
+              )}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
+          <DialogFooter className="max-sm:p-[12px]">
             <Button
-              onClick={() => setConfirming(null)}
+              onClick={() => setConfirmOpen(false)}
               type="button"
               variant="ghost"
             >
               Cancel
             </Button>
             <Button
+              className="h-auto min-h-11 whitespace-normal py-2 max-sm:px-[12px]"
               onClick={() => {
                 if (confirming) {
-                  void disconnect(confirming)
+                  void disconnect(confirming.method)
                 }
               }}
               type="button"
               variant="destructive"
             >
               {confirming
-                ? `Disconnect ${signInProviderLabel(confirming.provider)}`
+                ? `Disconnect ${signInProviderLabel(confirming.method.provider)}`
                 : "Disconnect"}
             </Button>
           </DialogFooter>

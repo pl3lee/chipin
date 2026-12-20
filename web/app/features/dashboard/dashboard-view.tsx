@@ -6,17 +6,18 @@ import {
 } from "@chipin/core/first-run"
 import {
   HOME_CONVERSION_PREFIX,
-  HOME_CONVERSION_SUFFIX,
   HOME_SUMMARY_LABELS,
   type HomeConversionPart,
   type HomeFigures,
   type HomePerson,
   type HomeStanding,
-  homeConversionLine,
   homeConversionPartSeparator,
   homeConversionPartSuffix,
   homeConversionParts,
+  homeConversionSuffix,
+  homeDatedConversionLine,
   homeFigures,
+  homeNetEstimateSentence,
   homePeople,
   homePersonBalanceParts,
   homePersonCanSettle,
@@ -104,7 +105,7 @@ function ConversionPartRow({
 function ConversionLine({ figures }: { figures: HomeFigures }) {
   const parts = homeConversionParts(figures)
   const converted = figures.converted
-  const line = homeConversionLine(figures)
+  const line = homeDatedConversionLine(figures)
   if (parts.length === 0 || converted === null || line === null) {
     return null
   }
@@ -129,15 +130,14 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
                 {homeConversionPartSuffix(part, parts)}
               </span>
             ))}
-            {HOME_CONVERSION_SUFFIX}
+            {homeConversionSuffix(figures)}
           </span>
         </PopoverTrigger>
       </div>
       <PopoverContent align="start" className="w-72">
         <p className="font-medium">Converted to {converted.currency}</p>
         <p className="text-muted-foreground text-xs">
-          At today&apos;s rate · rates dated{" "}
-          {ratesDateLabel(converted.ratesDate)}
+          Rates dated {ratesDateLabel(converted.ratesDate)}
         </p>
         <p className="mt-2 font-medium text-muted-foreground text-xs">
           In original currencies
@@ -154,7 +154,7 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
         </ul>
         <div className="border-border border-t pt-2">
           <p className="font-medium text-muted-foreground text-xs">
-            Total in {converted.currency}
+            Estimated totals in {converted.currency}
           </p>
           <ul className="mt-1 space-y-1">
             {homeSummaryGroups(figures).map((group) => (
@@ -343,6 +343,7 @@ function PersonRow({ entry }: { entry: HomePerson }) {
           <ApproxAmount
             className="mt-0.5 block"
             converted={entry.converted}
+            estimatedNet
             direction={
               entry.converted && entry.converted.amountMinor !== 0
                 ? entry.converted.amountMinor > 0
@@ -373,10 +374,9 @@ function PersonRow({ entry }: { entry: HomePerson }) {
       </Link>
       {homePersonCanSettle(entry) ? (
         <Button
-          className="ml-11 min-h-11 shrink-0 self-start sm:ml-0 sm:min-h-8 sm:self-center"
+          className="ml-11 min-h-11 shrink-0 self-start sm:ml-0 sm:self-center"
           onClick={() => open({ personId: entry.person.id })}
           size="sm"
-          variant="outline"
         >
           Settle up
         </Button>
@@ -575,6 +575,7 @@ export function Home({ shell }: { shell: ShellData }) {
   }
 
   const figures = homeFigures(balances)
+  const estimate = homeNetEstimateSentence(figures)
   const people = homePeople(balances?.friends)
   const standing = homeStanding(figures, people)
 
@@ -582,7 +583,15 @@ export function Home({ shell }: { shell: ShellData }) {
     <div className="py-5 lg:py-8">
       {finishSetupCard}
       <header>
-        <h1 className="font-heading font-semibold text-2xl tracking-tight sm:text-3xl">
+        <h1
+          aria-label={estimate ?? undefined}
+          className="font-heading font-semibold text-2xl tracking-tight sm:text-3xl"
+        >
+          {estimate ? (
+            <span className="mb-1 block font-medium font-sans text-muted-foreground text-sm">
+              Estimated total in {figures.converted?.currency}
+            </span>
+          ) : null}
           <Headline figures={figures} standing={standing} />
         </h1>
         <Summary figures={figures} />

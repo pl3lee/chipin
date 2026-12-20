@@ -17,6 +17,7 @@ import {
   paymentParties,
   paymentPartiesError,
   paymentPeople,
+  paymentProjection,
   pickedPerson,
   recordedForPayment,
   suggestionDraft,
@@ -35,7 +36,15 @@ import {
   Plus,
   TriangleAlert,
 } from "lucide-react"
-import { type ReactNode, useMemo, useState } from "react"
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
+import { useLocation, useNavigate } from "react-router"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
 import {
@@ -61,6 +70,15 @@ import { Input } from "~/components/ui/input"
 import { nativeControlClassName } from "~/components/ui/native-field"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
+import {
+  isCurrentToastAccount,
+  useToastAccount,
+} from "~/features/shell/account-toast"
+import {
+  DISCARD_PAYMENT_DESCRIPTION,
+  DISCARD_PAYMENT_TITLE,
+  useDraftNavigationGuard,
+} from "~/features/shell/draft-navigation"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   useGetV1Friends,
@@ -162,12 +180,125 @@ function PersonSelect({
   )
 }
 
+function PaymentDraftGuard({
+  onClose,
+  onDismiss,
+  pending,
+  saving,
+}: {
+  onClose: () => void
+  onDismiss: () => void
+  pending: (() => void) | null
+  saving: boolean
+}) {
+  useDraftNavigationGuard(
+    "payment",
+    () => (saving ? "locked" : "discard"),
+    onClose
+  )
+
+  useEffect(() => {
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+    }
+    window.addEventListener("beforeunload", warnBeforeUnload)
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload)
+  }, [])
+
+  return (
+    <AlertDialog
+      onOpenChange={(next) => {
+        if (!next) {
+          onDismiss()
+        }
+      }}
+      open={!saving && pending !== null}
+    >
+      <AlertDialogContent onKeyDown={stopHotkeyPropagation}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{DISCARD_PAYMENT_TITLE}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {DISCARD_PAYMENT_DESCRIPTION}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep editing</AlertDialogCancel>
+          <AlertDialogAction
+            className="bg-destructive text-white hover:bg-destructive/90"
+            onClick={() => {
+              onDismiss()
+              pending?.()
+            }}
+          >
+            Discard
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
 export function SettleUpDialog({
   onClose,
   open,
   options,
 }: SettleUpDialogProps) {
+  const [dialog, setDialog] = useState<HTMLDivElement | null>(null)
+  const headerRef = useRef<HTMLDivElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const footerRef = useRef<HTMLDivElement>(null)
+  const [keepFooterVisible, setKeepFooterVisible] = useState(false)
+
+  useLayoutEffect(() => {
+    const header = headerRef.current
+    const body = bodyRef.current
+    const footer = footerRef.current
+    if (!dialog || !header || !body || !footer) {
+      return
+    }
+
+    const updateLayout = () => {
+      const available =
+        dialog.clientHeight - header.offsetHeight - footer.offsetHeight
+      const minimumBodyHeight = Math.min(
+        body.scrollHeight,
+        10 * Number.parseFloat(getComputedStyle(dialog).fontSize)
+      )
+      setKeepFooterVisible(available >= minimumBodyHeight)
+    }
+
+    const observer = new ResizeObserver(updateLayout)
+    observer.observe(dialog)
+    observer.observe(header)
+    observer.observe(body)
+    observer.observe(footer)
+    updateLayout()
+    return () => observer.disconnect()
+  }, [dialog])
+
+  useLayoutEffect(() => {
+    const scrollRegion = keepFooterVisible ? bodyRef.current : dialog
+    const focused = document.activeElement
+    if (
+      focused &&
+      focused !== scrollRegion &&
+      scrollRegion?.contains(focused)
+    ) {
+      focused.scrollIntoView({ block: "nearest" })
+    }
+  }, [dialog, keepFooterVisible])
+
   const queryClient = useQueryClient()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const account = useToastAccount()
+  const receiptOwner = useRef<{ account: string } | null>(null)
+  useLayoutEffect(() => {
+    receiptOwner.current = account ? { account } : null
+    return () => {
+      receiptOwner.current = null
+    }
+  }, [account])
   const meQuery = useGetV1Me({ query: { enabled: open } })
   const friendsQuery = useGetV1Friends({ query: { enabled: open } })
   const groupsQuery = useGetV1Groups(
@@ -202,7 +333,6 @@ export function SettleUpDialog({
   )
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [discardOpen, setDiscardOpen] = useState(false)
   const [pending, setPending] = useState<(() => void) | null>(null)
   const { draft, groupId: paymentGroupId } = state
   const setDraft = (patch: Partial<PaymentDraft>) =>
@@ -221,6 +351,11 @@ export function SettleUpDialog({
         simplified: contextGroup.simplify_debts === true,
       }
     : null
+  const groupName =
+    contextGroup?.name ??
+    (editing && paymentGroupId !== null && editing.group_id === paymentGroupId
+      ? editing.group_name || undefined
+      : undefined)
   const participantsQuery = paymentGroupId === null ? friendsQuery : groupsQuery
   const manualPeople = useMemo(
     () =>
@@ -362,29 +497,18 @@ export function SettleUpDialog({
 
   const dirty = isDraftDirty(state.baseline, draft, paymentGroupId)
 
-  const attemptClose = () => {
-    if (saving) {
-      return
-    }
-    if (dirty) {
-      setPending(() => onClose)
-      setDiscardOpen(true)
-      return
-    }
-    onClose()
-  }
-
   const runOrAsk = (action: () => void) => {
     if (saving) {
       return
     }
     if (dirty) {
       setPending(() => action)
-      setDiscardOpen(true)
       return
     }
     action()
   }
+
+  const attemptClose = () => runOrAsk(onClose)
 
   const isSelected = (suggestion: SuggestionBody) =>
     selected !== null &&
@@ -469,6 +593,45 @@ export function SettleUpDialog({
       : null
   const canSubmit = formVisible && check.ok
 
+  const projectionInput = {
+    currency,
+    group,
+    groupId: paymentGroupId,
+    iPaid,
+    meId,
+    otherId,
+    otherName: otherName ?? "",
+    personal: meInvolved,
+    suggestions: suggestionsQuery.isSuccess ? suggestions : null,
+  }
+  const projection =
+    manual &&
+    !editing &&
+    !thirdPartyMode &&
+    check.ok &&
+    successData(suggestionsQuery.data?.data) &&
+    (paymentGroupId === null || groupsQuery.isSuccess)
+      ? paymentProjection({
+          ...projectionInput,
+          paymentMinor: check.body.amount_minor,
+        })
+      : null
+
+  const participantName = (personId: string) => {
+    if (personId === meId) {
+      return "You"
+    }
+    const person =
+      manualPeople.find((entry) => entry.id === personId) ??
+      [selected?.from, selected?.to, otherPerson].find(
+        (entry) => entry?.id === personId
+      )
+    return person ? displayName(person, meId) : null
+  }
+  const payerName = participantName(fromId)
+  const recipientName = participantName(toId)
+  const showConfirmation = formVisible && check.ok && payerName && recipientName
+
   const save = async () => {
     if (!check.ok) {
       setError(check.message)
@@ -478,6 +641,7 @@ export function SettleUpDialog({
     setSaving(true)
     setError(null)
     const body = check.body
+    const owner = receiptOwner.current
 
     try {
       const response = editing
@@ -486,32 +650,44 @@ export function SettleUpDialog({
             expenseId: editing.id,
           })
         : await createPayment.mutateAsync({ data: body })
-      if (!successData(response.data)) {
+      const savedPayment = successData(response.data)
+      if (!savedPayment) {
         throw new Error("ChipIn couldn't record that payment.")
       }
+      if (!owner || receiptOwner.current !== owner) {
+        return
+      }
 
+      const current =
+        owner.account === meId && (await isCurrentToastAccount(owner.account))
+      if (receiptOwner.current !== owner) {
+        return
+      }
       void queryClient.invalidateQueries()
-      const paidGroup = groups.find((group) => group.id === paymentGroupId)
+      if (!current) {
+        onClose()
+        return
+      }
       showRecordedToast(
+        owner.account,
+        savedPayment.id,
         editing
           ? null
           : recordedForPayment({
-              currency: body.currency,
-              group: paidGroup
-                ? {
-                    name: paidGroup.name,
-                    simplified: paidGroup.simplify_debts === true,
-                  }
-                : null,
-              groupId: paymentGroupId,
-              iPaid,
-              meId,
-              otherId,
-              otherName: otherName ?? "",
+              ...projectionInput,
               paymentMinor: body.amount_minor,
-              personal: meInvolved,
-              suggestions: suggestionsQuery.isSuccess ? suggestions : null,
-            })
+              savedPayment,
+            }),
+        !editing && !meInvolved && savedPayment.id
+          ? () => {
+              const params = new URLSearchParams(location.search)
+              params.delete("conversion")
+              params.set("expense", savedPayment.id)
+              navigate(`${location.pathname}?${params.toString()}`, {
+                preventScrollReset: true,
+              })
+            }
+          : undefined
       )
       onClose()
     } catch (caught) {
@@ -532,19 +708,34 @@ export function SettleUpDialog({
         open={open}
       >
         <DialogContent
-          className="ph-no-capture flex max-h-[min(92svh,760px)] w-[calc(100vw-2rem)] max-w-lg flex-col gap-0 overflow-hidden p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-h-[85svh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0"
+          className={cn(
+            "ph-no-capture flex max-h-[min(92svh,760px)] w-[calc(100vw-2rem)] max-w-lg flex-col gap-0 p-0 max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-h-[85svh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0",
+            keepFooterVisible
+              ? "overflow-hidden"
+              : "overflow-y-auto overscroll-contain"
+          )}
           onKeyDown={stopHotkeyPropagation}
+          ref={setDialog}
         >
-          <DialogHeader className="shrink-0 border-border border-b px-5 py-4">
+          <DialogHeader
+            className="shrink-0 border-border border-b px-5 py-4"
+            ref={headerRef}
+          >
             <DialogTitle>{editing ? "Edit payment" : "Settle up"}</DialogTitle>
-            {contextGroup ? (
+            {groupName ? (
               <DialogDescription className="truncate">
-                {contextGroup.name}
+                {groupName}
               </DialogDescription>
             ) : null}
           </DialogHeader>
 
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <div
+            className={cn(
+              "min-h-0 space-y-4 px-5 py-4",
+              keepFooterVisible ? "flex-1 overflow-y-auto" : "flex-none"
+            )}
+            ref={bodyRef}
+          >
             {!editing && !formVisible ? (
               <div className="space-y-2">
                 {setupError ? (
@@ -707,13 +898,13 @@ export function SettleUpDialog({
                       value={[iPaid ? "paid" : "paidMe"]}
                     >
                       <ToggleGroupItem
-                        className="h-9 flex-1 px-2 font-normal"
+                        className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal px-2 py-1 text-center font-normal"
                         value="paid"
                       >
                         I paid {otherName ?? "them"}
                       </ToggleGroupItem>
                       <ToggleGroupItem
-                        className="h-9 flex-1 px-2 font-normal"
+                        className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal px-2 py-1 text-center font-normal"
                         value="paidMe"
                       >
                         {otherName ?? "They"} paid me
@@ -765,7 +956,7 @@ export function SettleUpDialog({
                           currency === balanceDebt.currency
                         ) ? (
                           <button
-                            className="inline-flex min-h-11 shrink-0 items-center text-primary text-sm underline underline-offset-2 hover:text-foreground"
+                            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-primary text-sm underline underline-offset-2 hover:text-foreground"
                             disabled={saving}
                             onClick={() =>
                               setAmount(
@@ -777,7 +968,7 @@ export function SettleUpDialog({
                             }
                             type="button"
                           >
-                            Use{" "}
+                            Use
                             <span className="font-mono">
                               {formatMoney(
                                 balanceDebt.amount_minor,
@@ -937,7 +1128,33 @@ export function SettleUpDialog({
             ) : null}
           </div>
 
-          <DialogFooter className="shrink-0 flex-col items-stretch gap-2 border-border border-t px-5 py-3 sm:flex-row sm:flex-wrap sm:justify-end">
+          <DialogFooter
+            className="shrink-0 flex-col items-stretch gap-2 border-border border-t px-5 py-3 sm:flex-row sm:flex-wrap sm:justify-end"
+            ref={footerRef}
+          >
+            {showConfirmation ? (
+              <div
+                className="w-full space-y-1 text-left text-sm [overflow-wrap:anywhere]"
+                id="settle-up-confirmation"
+              >
+                <p>
+                  {groupName ??
+                    (paymentGroupId === null ? "Direct payment" : "Group")}
+                  {" · "}
+                  From {payerName} to {recipientName}
+                  {editing ? (
+                    <> · {formatMoney(check.body.amount_minor, currency)}</>
+                  ) : null}
+                </p>
+                {projection ? (
+                  <p className="text-muted-foreground">
+                    {projection.prefix}
+                    {projection.amount}
+                    {projection.suffix}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             {formVisible && !check.ok && amountCheckMessage === null ? (
               <p
                 className="w-full text-left text-muted-foreground text-sm"
@@ -947,7 +1164,7 @@ export function SettleUpDialog({
                 {check.message}
               </p>
             ) : null}
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <Button
                 disabled={saving}
                 onClick={attemptClose}
@@ -959,8 +1176,13 @@ export function SettleUpDialog({
               {formVisible ? (
                 <Button
                   aria-describedby={
-                    check.ok ? undefined : "settle-up-validation"
+                    check.ok
+                      ? showConfirmation
+                        ? "settle-up-confirmation"
+                        : undefined
+                      : "settle-up-validation"
                   }
+                  className="h-auto min-h-11 max-w-full flex-wrap gap-x-1 gap-y-0 whitespace-normal py-2"
                   disabled={saving || !canSubmit || identityBlocked}
                   onClick={save}
                   type="button"
@@ -985,32 +1207,14 @@ export function SettleUpDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <AlertDialog onOpenChange={setDiscardOpen} open={discardOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard this payment?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The amount and note you entered will not be saved.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setPending(null)}>
-              Keep editing
-            </AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
-              onClick={() => {
-                const action = pending
-                setDiscardOpen(false)
-                setPending(null)
-                action?.()
-              }}
-            >
-              Discard
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {open && (dirty || saving) ? (
+        <PaymentDraftGuard
+          onClose={onClose}
+          onDismiss={() => setPending(null)}
+          pending={pending}
+          saving={saving}
+        />
+      ) : null}
     </>
   )
 }

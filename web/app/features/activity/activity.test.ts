@@ -98,6 +98,17 @@ describe("targetPath", () => {
     expect(targetPath({ id: "e1", kind: "expense" })).toBe("?expense=e1")
   })
 
+  it("passes a comments destination without using the comment text", () => {
+    const comment = activity("comment_added", {
+      id: "a1",
+      expense_id: "e1",
+      payload: { comment_body: "A private comment" },
+    })
+    expect(targetPath({ id: "e1", kind: "expense" }, comment)).toBe(
+      "?expense=e1&section=comments&activity=a1"
+    )
+  })
+
   it("routes a conversion target to the expense sheet", () => {
     expect(targetPath({ id: "e1", kind: "conversion" })).toBe("?expense=e1")
   })

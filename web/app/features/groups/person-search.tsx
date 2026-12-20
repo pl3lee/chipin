@@ -126,11 +126,13 @@ export function PersonSearch({
             <span className="inline-flex size-6 items-center justify-center rounded-full border border-border border-dashed text-muted-foreground">
               <Plus className="size-3.5" />
             </span>
-            <span className="min-w-0 flex-1 truncate">
-              Add <span className="font-medium">{typed}</span>
-            </span>
-            <span className="text-muted-foreground text-xs">
-              new placeholder
+            <span className="min-w-0 flex-1 break-words">
+              <span className="block font-medium">
+                Add {typed} as a placeholder
+              </span>
+              <span className="block text-muted-foreground text-xs">
+                They can join later.
+              </span>
             </span>
           </button>
 
