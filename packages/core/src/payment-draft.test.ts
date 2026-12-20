@@ -1385,15 +1385,41 @@ describe("recordedForPayment", () => {
     })
   })
 
-  it("says a plain recorded for a payment that is not mine", () => {
-    expect(
-      recordedForPayment({
-        ...base,
-        group: { name: "Trip", simplified: true },
-        groupId: "trip",
-        personal: false,
-      })
-    ).toEqual({ amount: null, prefix: "Recorded", suffix: "" })
+  it("uses the saved third-party sender, recipient, amount and currency", () => {
+    const savedPayment = {
+      currency: "JPY",
+      payers: [{ paid_minor: 321, person: person("alex", "Alex Chen") }],
+      shares: [
+        {
+          owed_minor: 321,
+          person: person("audit", "Registered Audit"),
+          value: "",
+        },
+      ],
+      total_minor: 321,
+    }
+    const input = { ...base, personal: false, suggestions: null, savedPayment }
+
+    expect(recordedForPayment(input)).toEqual({
+      amount: "¥321",
+      prefix: "Recorded · Alex Chen paid Registered Audit ",
+      suffix: "",
+    })
+  })
+
+  it("falls back to plain recorded for an incomplete third-party payment", () => {
+    const input = { ...base, personal: false }
+    const fallback = { amount: null, prefix: "Recorded", suffix: "" }
+
+    expect(recordedForPayment(input)).toEqual(fallback)
+    const savedPayment = {
+      currency: "JPY",
+      total_minor: 321,
+      payers: [{ paid_minor: 321, person: person("alex", "Alex Chen") }],
+      shares: null,
+    }
+    const incomplete = { ...input, savedPayment }
+    expect(recordedForPayment(incomplete)).toEqual(fallback)
   })
 
   it("says a plain recorded while the rows are unknown", () => {

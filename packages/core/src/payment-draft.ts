@@ -1,6 +1,11 @@
 import { evaluateAmountExpression } from "./amount-expression"
 import { CURRENCY_OPTIONS } from "./currencies"
-import type { PaymentBody, Person, SuggestionBody } from "./generated/model"
+import type {
+  Expense,
+  PaymentBody,
+  Person,
+  SuggestionBody,
+} from "./generated/model"
 import {
   DEFAULT_CURRENCY,
   formatMoney,
@@ -775,6 +780,40 @@ export const paymentForm = (input: PaymentFormInput): PaymentForm => {
   }
 }
 
+type SavedPayment = Pick<
+  Expense,
+  "currency" | "payers" | "shares" | "total_minor"
+>
+
+const recordedThirdPartyPayment = (
+  payment: SavedPayment | null | undefined
+): RecordedPayment | null => {
+  if (
+    !payment ||
+    payment.payers?.length !== 1 ||
+    payment.shares?.length !== 1 ||
+    !Number.isSafeInteger(payment.total_minor) ||
+    payment.total_minor <= 0 ||
+    !payment.currency.trim()
+  ) {
+    return null
+  }
+
+  const payer = payment.payers[0]?.person
+  const recipient = payment.shares[0]?.person
+  const payerName = payer?.name.trim()
+  const recipientName = recipient?.name.trim()
+  if (!payerName || !recipientName || payer?.id === recipient?.id) {
+    return null
+  }
+
+  return {
+    amount: formatMoney(payment.total_minor, payment.currency),
+    prefix: `Recorded · ${payerName} paid ${recipientName} `,
+    suffix: "",
+  }
+}
+
 export type RecordedForPaymentInput = {
   currency: string
   group: { name: string; simplified: boolean } | null
@@ -786,6 +825,7 @@ export type RecordedForPaymentInput = {
   paymentMinor: number
   /** False for a third-party payment, which has no balance of mine to project. */
   personal: boolean
+  savedPayment?: SavedPayment | null
   /** Every row of the group and currency, never filtered to one person, so a
    * simplified group projects my net; null only when the lookup failed. */
   suggestions: readonly SuggestionBody[] | null
@@ -794,6 +834,15 @@ export type RecordedForPaymentInput = {
 export const recordedForPayment = (
   input: RecordedForPaymentInput
 ): RecordedPayment => {
+  if (!input.personal) {
+    return (
+      recordedThirdPartyPayment(input.savedPayment) ?? {
+        amount: null,
+        prefix: "Recorded",
+        suffix: "",
+      }
+    )
+  }
   const simplified = input.group?.simplified === true
   const scope: RecordedPaymentScope =
     input.group === null
@@ -804,7 +853,6 @@ export const recordedForPayment = (
 
   return recordedPayment({
     balance:
-      input.personal &&
       input.otherId !== "" &&
       input.suggestions !== null &&
       (input.groupId === null || input.group !== null)

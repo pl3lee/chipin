@@ -1,4 +1,5 @@
 import { type ConvertedAmount, toConvertedAmount } from "./conversion"
+import { ratesDateLabel } from "./date"
 import {
   BALANCE_SUMMARY_YOU_ARE_OWED,
   BALANCE_SUMMARY_YOU_OWE,
@@ -435,9 +436,33 @@ export const homeConversionParts = (
   })
 }
 
+export const homeConversionSuffix = (figures: HomeFigures): string | null =>
+  figures.converted && homeConversionParts(figures).length > 0
+    ? `, converted at rates from ${ratesDateLabel(figures.converted.ratesDate)}.`
+    : null
+
+export const homeNetEstimateSentence = (
+  figures: HomeFigures
+): string | null => {
+  const converted = figures.converted
+  if (!converted || homeConversionParts(figures).length === 0) {
+    return null
+  }
+
+  const prefix = `Estimated total in ${converted.currency}.`
+  if (converted.netMinor === 0) {
+    return `${prefix} Overall, you are even.`
+  }
+
+  const amount = formatMoney(Math.abs(converted.netMinor), converted.currency)
+  const direction = converted.netMinor > 0 ? "You are owed" : "You owe"
+  return `${prefix} ${direction} ${amount}.`
+}
+
 export const homeConversionLine = (figures: HomeFigures): string | null => {
   const parts = homeConversionParts(figures)
-  if (parts.length === 0) {
+  const suffix = homeConversionSuffix(figures)
+  if (suffix === null) {
     return null
   }
   const listed = parts
@@ -448,7 +473,7 @@ export const homeConversionLine = (figures: HomeFigures): string | null => {
         homeConversionPartSuffix(part, parts)
     )
     .join("")
-  return HOME_CONVERSION_PREFIX + listed + HOME_CONVERSION_SUFFIX
+  return HOME_CONVERSION_PREFIX + listed + suffix
 }
 
 const magnitude = (entry: HomePerson) =>

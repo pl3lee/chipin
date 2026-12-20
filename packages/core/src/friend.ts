@@ -68,6 +68,7 @@ export type BalanceSentencePart =
 export const BALANCE_OWES_YOU = "Owes you"
 export const BALANCE_YOU_OWE = "You owe"
 export const BALANCE_SETTLED = "Settled"
+export const BALANCE_MIXED = "Mixed balances"
 export const BALANCE_STATUS_YOU_ARE_OWED = "You are owed"
 export const BALANCE_STATUS_YOU_OWE = "You owe"
 export const BALANCE_STATUS_SETTLED_UP = "Settled up"
@@ -310,8 +311,10 @@ export type FriendSectionRow<Friend> = {
   friend: Friend
 }
 
+export type FriendSectionDirection = FriendBalanceDirection | "mixed"
+
 export type FriendSection<Friend> = {
-  direction: FriendBalanceDirection
+  direction: FriendSectionDirection
   rows: FriendSectionRow<Friend>[]
   title: string
 }
@@ -325,29 +328,31 @@ export const friendSections = <Friend extends { id: string }>(
     balances.map((line) => [line.person.id, line])
   )
   const sections: ReadonlyArray<{
-    direction: FriendBalanceDirection
+    direction: FriendSectionDirection
     title: string
   }> = [
     { direction: "owed", title: BALANCE_OWES_YOU },
     { direction: "owe", title: BALANCE_YOU_OWE },
+    { direction: "mixed", title: BALANCE_MIXED },
     { direction: "settled", title: BALANCE_SETTLED },
   ]
+  const rows: Record<FriendSectionDirection, FriendSectionRow<Friend>[]> = {
+    mixed: [],
+    owe: [],
+    owed: [],
+    settled: [],
+  }
+  for (const friend of friends) {
+    const balanceLine = balancesByPerson.get(friend.id)
+    const balances = balanceLine?.balances
+    const direction = friendBalanceDirection(balances)
+    const mixed =
+      direction === "owed" &&
+      balances?.some((balance) => balance.amount_minor < 0)
+    rows[mixed ? "mixed" : direction].push({ balanceLine, friend })
+  }
   return sections
-    .map(({ direction, title }) => ({
-      direction,
-      rows: friends
-        .filter(
-          (friend) =>
-            friendBalanceDirection(
-              balancesByPerson.get(friend.id)?.balances
-            ) === direction
-        )
-        .map((friend) => ({
-          balanceLine: balancesByPerson.get(friend.id),
-          friend,
-        })),
-      title,
-    }))
+    .map((section) => ({ ...section, rows: rows[section.direction] }))
     .filter((section) => section.rows.length > 0)
 }
 
