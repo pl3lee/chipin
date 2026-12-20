@@ -1,5 +1,4 @@
 import { type ConvertedAmount, toConvertedAmount } from "./conversion"
-import { ratesDateLabel } from "./date"
 import {
   BALANCE_SUMMARY_YOU_ARE_OWED,
   BALANCE_SUMMARY_YOU_OWE,
@@ -135,9 +134,6 @@ const groupAmounts = (
   return [...groups].map(([direction, amounts]) => ({ amounts, direction }))
 }
 
-export const homeSummaryGroups = (figures: HomeFigures): HomeAmountGroup[] =>
-  groupAmounts(homeSummary(figures))
-
 export const homeNetGroups = (figures: HomeFigures): HomeAmountGroup[] => {
   const sources = figures.converted ? [figures.converted] : figures.rows
   const entries = sources.flatMap((row) =>
@@ -205,21 +201,7 @@ export const homeConversionBreakdown = (
   }
 }
 
-export const HOME_CONVERSION_PREFIX = "Includes "
 export const HOME_CONVERSION_SEPARATOR = ", "
-
-export const homeConversionPartSeparator = (
-  index: number,
-  count: number
-): string => {
-  if (index <= 0 || count <= 1) {
-    return ""
-  }
-  if (index < count - 1) {
-    return ", "
-  }
-  return count === 2 ? " and " : ", and "
-}
 
 export type HomeConversionPart = HomeMoney & {
   direction: "owe" | "owed"
@@ -275,14 +257,6 @@ export const homeConversionParts = (
   })
 }
 
-const datedConversionSuffix = (ratesDate: string): string =>
-  `, converted at rates from ${ratesDateLabel(ratesDate)}.`
-
-export const homeConversionSuffix = (figures: HomeFigures): string | null =>
-  figures.converted && homeConversionParts(figures).length > 0
-    ? datedConversionSuffix(figures.converted.ratesDate)
-    : null
-
 export const homeNetEstimateSentence = (
   figures: HomeFigures
 ): string | null => {
@@ -299,28 +273,6 @@ export const homeNetEstimateSentence = (
   const amount = formatMoney(Math.abs(converted.netMinor), converted.currency)
   const direction = converted.netMinor > 0 ? "You are owed" : "You owe"
   return `${prefix} ${direction} ${amount}.`
-}
-
-export const homeDatedConversionLine = (
-  figures: HomeFigures
-): string | null => {
-  const parts = homeConversionParts(figures)
-  if (!figures.converted || parts.length === 0) {
-    return null
-  }
-  const listed = parts
-    .map(
-      (part, index) =>
-        homeConversionPartSeparator(index, parts.length) +
-        formatMoney(part.amountMinor, part.currency) +
-        homeConversionPartSuffix(part, parts)
-    )
-    .join("")
-  return (
-    HOME_CONVERSION_PREFIX +
-    listed +
-    datedConversionSuffix(figures.converted.ratesDate)
-  )
 }
 
 const homeSortKey = (

@@ -1,4 +1,3 @@
-import { shortDateLabel } from "@chipin/core/date"
 import type {
   ActivityBody,
   Expense,
@@ -110,14 +109,25 @@ describe("formatDetailTime", () => {
 })
 
 describe("expenseSubtitle", () => {
-  it("shows the group before a short expense date", () => {
-    const date = expense().date
-    expect(expenseSubtitle(expense())).toBe(
-      `Maple Street · ${shortDateLabel(date)}`
-    )
-    expect(expenseSubtitle(expense({ group_name: "" }))).toBe(
-      `Direct · ${shortDateLabel(date)}`
-    )
+  it("shows Today, Yesterday, and earlier calendar dates", () => {
+    inZone("UTC", () => {
+      const now = new Date(2026, 2, 20, 12)
+      expect(expenseSubtitle(expense({ date: "2026-03-20" }), now)).toBe(
+        "Maple Street · Today"
+      )
+      expect(expenseSubtitle(expense({ date: "2026-03-19" }), now)).toBe(
+        "Maple Street · Yesterday"
+      )
+      expect(expenseSubtitle(expense({ date: "2026-03-15" }), now)).toBe(
+        "Maple Street · Mar 15"
+      )
+      expect(expenseSubtitle(expense({ date: "2025-03-15" }), now)).toBe(
+        "Maple Street · Mar 15, 2025"
+      )
+      expect(
+        expenseSubtitle(expense({ date: "2026-03-19", group_name: "" }), now)
+      ).toBe("Direct · Yesterday")
+    })
   })
 })
 

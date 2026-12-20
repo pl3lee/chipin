@@ -12,15 +12,12 @@ import {
   homeConversionBreakdown,
   homeConversionParts,
   homeConversionSourceCurrencies,
-  homeConversionSuffix,
-  homeDatedConversionLine,
   homeFigures,
   homeNetEstimateSentence,
   homeNetGroups,
   homePeople,
   homeStanding,
   homeSummary,
-  homeSummaryGroups,
 } from "./home"
 
 const person = (id: string, name: string): Person => ({
@@ -404,7 +401,7 @@ describe("homePeople with two people called Noor Haddad", () => {
   })
 })
 
-describe("homeDatedConversionLine", () => {
+describe("homeConversionParts and homeNetEstimateSentence", () => {
   it("names the converted part in its original currency", () => {
     const figures = homeFigures(
       balances({
@@ -422,30 +419,8 @@ describe("homeDatedConversionLine", () => {
     expect(homeConversionParts(figures)).toEqual([
       { amountMinor: 4821, currency: "EUR", direction: "owed" },
     ])
-    expect(homeDatedConversionLine(figures)).toBe(
-      "Includes €48.21, converted at rates from November 26, 2026."
-    )
-    expect(homeConversionSuffix(figures)).toBe(
-      ", converted at rates from November 26, 2026."
-    )
     expect(homeNetEstimateSentence(figures)).toBe(
       "Estimated total in USD. You owe $951.79."
-    )
-  })
-
-  it("joins several converted currencies with commas, a final and and the rate clause", () => {
-    const figures = homeFigures(
-      balances({
-        totals: [
-          total("USD", 0, 1000, -1000),
-          total("EUR", 4000, 0, 4000),
-          total("GBP", 0, 1000, -1000),
-        ],
-      })
-    )
-
-    expect(homeDatedConversionLine(figures)).toBe(
-      "Includes €40.00 and £10.00, converted at rates from November 26, 2026."
     )
   })
 
@@ -460,26 +435,6 @@ describe("homeDatedConversionLine", () => {
       { amountMinor: 4000, currency: "EUR", direction: "owed" },
       { amountMinor: 4000, currency: "EUR", direction: "owe" },
     ])
-    expect(homeDatedConversionLine(figures)).toBe(
-      "Includes €40.00 owed to you and €40.00 you owe, converted at rates from November 26, 2026."
-    )
-  })
-
-  it("joins three or more currencies with an Oxford comma", () => {
-    const figures = homeFigures(
-      balances({
-        totals: [
-          total("USD", 0, 1000, -1000),
-          total("CAD", 20000, 0, 20000),
-          total("EUR", 12773, 0, 12773),
-          total("JPY", 2400, 0, 2400),
-        ],
-      })
-    )
-
-    expect(homeDatedConversionLine(figures)).toBe(
-      "Includes CA$200.00, €127.73, and ¥2,400, converted at rates from November 26, 2026."
-    )
   })
 
   it("is absent when nothing was converted", () => {
@@ -493,9 +448,6 @@ describe("homeDatedConversionLine", () => {
       })
     )
 
-    expect(homeDatedConversionLine(onlyTarget)).toBeNull()
-    expect(homeDatedConversionLine(notConverted)).toBeNull()
-    expect(homeConversionSuffix(onlyTarget)).toBeNull()
     expect(homeNetEstimateSentence(onlyTarget)).toBeNull()
     expect(homeNetEstimateSentence(notConverted)).toBeNull()
   })
@@ -510,7 +462,7 @@ describe("HOME_SUMMARY_LABELS", () => {
   })
 })
 
-describe("homeSummaryGroups and homeNetGroups", () => {
+describe("homeNetGroups", () => {
   it("groups amounts by direction so a direction is named once", () => {
     const figures = homeFigures(
       balances({
@@ -522,19 +474,6 @@ describe("homeSummaryGroups and homeNetGroups", () => {
         ],
       })
     )
-    expect(homeSummaryGroups(figures)).toEqual([
-      {
-        amounts: [
-          { amountMinor: 500, currency: "USD" },
-          { amountMinor: 400, currency: "EUR" },
-        ],
-        direction: "owe",
-      },
-      {
-        amounts: [{ amountMinor: 900, currency: "CAD" }],
-        direction: "owed",
-      },
-    ])
     expect(homeNetGroups(figures)).toEqual([
       {
         amounts: [

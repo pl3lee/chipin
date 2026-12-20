@@ -1,4 +1,4 @@
-import { localDateISO, shortDateLabel } from "@chipin/core/date"
+import { localDateISO } from "@chipin/core/date"
 import {
   isSplitMethod,
   SPLIT_METHOD_SENTENCE,
@@ -10,7 +10,7 @@ import type {
   Person,
 } from "@chipin/core/generated/model"
 import { midSentenceName } from "@chipin/core/person"
-import { formatLongISODate, formatShortDateTime } from "./date"
+import { formatDayLabel, formatLongISODate, formatShortDateTime } from "./date"
 import { pluralize } from "./plural"
 
 export const splitMethodLabel = (method: string): string =>
@@ -32,8 +32,11 @@ export const formatDetailDate = (value: string): string =>
 export const formatDetailTime = (value: string): string =>
   formatShortDateTime(value) ?? value
 
-export const expenseSubtitle = (expense: Expense): string =>
-  `${expense.group_name || "Direct"} · ${shortDateLabel(expense.date)}`
+export const expenseSubtitle = (
+  expense: Expense,
+  now: Date = new Date()
+): string =>
+  `${expense.group_name || "Direct"} · ${formatDayLabel(expense.date, now)}`
 
 const itemPeople = (item: Item): readonly string[] => item.person_ids ?? []
 
