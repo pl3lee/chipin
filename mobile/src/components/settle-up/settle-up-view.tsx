@@ -888,6 +888,7 @@ function SettleUpForm({
                                   </AppText>
                                 </View>
                                 <Ionicons
+                                  aria-hidden
                                   color={colors.muted}
                                   name="chevron-forward"
                                   size={SUGGESTION_CHEVRON_SIZE}
@@ -900,6 +901,7 @@ function SettleUpForm({
                     </View>
 
                     <Pressable
+                      accessibilityLabel="Other payment"
                       accessibilityRole="button"
                       accessibilityState={{
                         disabled: !setupReady || saving,
