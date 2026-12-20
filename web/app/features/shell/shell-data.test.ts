@@ -45,6 +45,7 @@ describe("buildShellData", () => {
       "Maple Street",
     ])
     expect(shell.me.name).toBe("Dev User")
+    expect(shell.me.avatarUrl).toBe("/people/me/avatar")
     expect(shell.unreadCount).toBe(3)
   })
 })

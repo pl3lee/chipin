@@ -18,6 +18,7 @@
 - Leave server choice to mobile. The web app already has a serving origin.
 - Keep push on mobile. Web already shows unread activity and would need a service worker and browser permission flow to deliver pushes.
 - Publish a deletion request URL for the stores and keep signed-in account deletion in native Settings.
+- Use native iOS tabs with SF Symbols and system glass; Android keeps the JS tab navigator. Both show the member's circular Account photo with a person fallback; iPhone follows the platform tab bar while Android already has an equivalent tab navigator.
 
 ## Store listing
 

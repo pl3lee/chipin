@@ -32,6 +32,7 @@ import type { PullToRefresh } from "@/lib/use-pull-to-refresh"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
+import { ProfilePhotoEditor } from "./profile-photo"
 import { SettingsBlock, SettingsGroup } from "./rows"
 
 export function ProfileForm({
@@ -175,6 +176,8 @@ export function ProfileForm({
 
       <SettingsGroup>
         <SettingsBlock>
+          <ProfilePhotoEditor me={me} />
+
           <TextField
             autoCapitalize="words"
             error={nameError}

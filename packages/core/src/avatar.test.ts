@@ -5,6 +5,9 @@ import {
   avatarColorIndex,
   avatarInitials,
   avatarPalette,
+  isLocalAvatarUrl,
+  MAX_AVATAR_BYTES,
+  validateAvatarFile,
 } from "./avatar"
 
 describe("avatarColorIndex", () => {
@@ -49,5 +52,44 @@ describe("avatarPalette", () => {
     expect(avatarPalette("dev-user", "dark").background).not.toBe(
       avatarPalette("dev-user", "light").background
     )
+  })
+})
+
+const AVATAR_ID = "0195df03-b401-7000-8000-00000000a001"
+
+describe("isLocalAvatarUrl", () => {
+  it("accepts only a canonical local avatar UUID path", () => {
+    expect(isLocalAvatarUrl(`/v1/avatars/${AVATAR_ID}`)).toBe(true)
+    for (const value of [
+      "",
+      "/v1/avatars/photo.png",
+      `/v1/avatars/${AVATAR_ID}/`,
+      `/v1/avatars/${AVATAR_ID}?v=1`,
+      `/v1/avatars/../${AVATAR_ID}`,
+      `/v1/avatars/${AVATAR_ID.toUpperCase()}`,
+      "/v1/avatars/00000000-0000-0000-0000-000000000000",
+      `//chipin.example.test/v1/avatars/${AVATAR_ID}`,
+      `https://chipin.example.test/v1/avatars/${AVATAR_ID}`,
+    ]) {
+      expect(isLocalAvatarUrl(value)).toBe(false)
+    }
+  })
+})
+
+describe("validateAvatarFile", () => {
+  it("caps a profile photo at five mebibytes", () => {
+    expect(MAX_AVATAR_BYTES).toBe(5 * 1024 * 1024)
+  })
+
+  it("accepts a non-empty JPEG or PNG up to the cap", () => {
+    expect(validateAvatarFile("image/jpeg", 1)).toBeNull()
+    expect(validateAvatarFile("image/png", MAX_AVATAR_BYTES)).toBeNull()
+  })
+
+  it("rejects another media type, an empty file or an oversized image", () => {
+    expect(validateAvatarFile("image/gif", 100)).not.toBeNull()
+    expect(validateAvatarFile("image/webp", 100)).not.toBeNull()
+    expect(validateAvatarFile("image/jpeg", 0)).not.toBeNull()
+    expect(validateAvatarFile("image/png", MAX_AVATAR_BYTES + 1)).not.toBeNull()
   })
 })

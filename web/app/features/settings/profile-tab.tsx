@@ -1,3 +1,4 @@
+import { validateAvatarFile } from "@chipin/core/avatar"
 import {
   DISCARD_PROFILE_CONFIRM,
   DISCARD_PROFILE_DESCRIPTION,
@@ -5,10 +6,12 @@ import {
   DISCARD_PROFILE_TITLE,
 } from "@chipin/core/profile-discard"
 import type { Telemetry } from "@chipin/core/telemetry"
+import { useQueryClient } from "@tanstack/react-query"
 import { TriangleAlert } from "lucide-react"
-import { useEffect, useState } from "react"
-import { useBlocker } from "react-router"
+import { useEffect, useRef, useState } from "react"
+import { useBlocker, useRevalidator } from "react-router"
 import { toast } from "sonner"
+import { PersonAvatar } from "~/components/person-avatar"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import {
   AlertDialog,
@@ -24,6 +27,10 @@ import { Button } from "~/components/ui/button"
 import { Field, FieldError, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
+import {
+  removeProfilePhoto,
+  uploadProfilePhoto,
+} from "~/features/settings/profile-photo"
 import { ReplayConsentSection } from "~/features/settings/replay-consent-section"
 import { SettingsSection } from "~/features/settings/settings-section"
 import { errorMessage } from "~/features/shell/error-message"
@@ -50,11 +57,16 @@ const validateName = (name: string) => {
 
 export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
   const updateCurrentPerson = useUpdateCurrentPerson()
+  const queryClient = useQueryClient()
+  const revalidator = useRevalidator()
+  const photoInputRef = useRef<HTMLInputElement>(null)
   const [name, setName] = useState(me.name)
   const [currency, setCurrency] = useState(me.default_currency)
   const [nameError, setNameError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [photoError, setPhotoError] = useState<string | null>(null)
+  const [isPhotoSaving, setIsPhotoSaving] = useState(false)
   const [discardOpen, setDiscardOpen] = useState(false)
 
   useEffect(() => {
@@ -116,9 +128,111 @@ export function ProfileTab({ me, telemetry = null }: ProfileTabProps) {
     }
   }
 
+  const savePhoto = async (file: File) => {
+    const error = validateAvatarFile(file.type, file.size)
+    if (error) {
+      setPhotoError(error)
+      return
+    }
+
+    setPhotoError(null)
+    setIsPhotoSaving(true)
+    try {
+      await uploadProfilePhoto(file, {
+        queryClient,
+        revalidate: () => revalidator.revalidate(),
+      })
+      toast.success("Photo updated.")
+    } catch (saveError) {
+      setPhotoError(errorMessage(saveError))
+    } finally {
+      setIsPhotoSaving(false)
+    }
+  }
+
+  const removePhoto = async () => {
+    setPhotoError(null)
+    setIsPhotoSaving(true)
+    try {
+      await removeProfilePhoto({
+        queryClient,
+        revalidate: () => revalidator.revalidate(),
+      })
+      toast.success("Photo removed.")
+    } catch (saveError) {
+      setPhotoError(errorMessage(saveError))
+    } finally {
+      setIsPhotoSaving(false)
+    }
+  }
+
+  const hasPhoto = me.avatar_url.length > 0
+
   return (
     <>
       <SettingsSection>
+        <div className="mb-6 flex max-w-md flex-col gap-3 border-border border-b pb-6">
+          <div className="flex items-center gap-4">
+            <PersonAvatar
+              avatarUrl={me.avatar_url}
+              className="size-16 text-lg"
+              id={me.id}
+              name={me.name}
+              size="lg"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  accept="image/jpeg,image/png"
+                  aria-label="Profile photo file"
+                  className="hidden"
+                  onChange={(event) => {
+                    const picked = event.target.files?.[0]
+                    event.target.value = ""
+                    if (picked) {
+                      void savePhoto(picked)
+                    }
+                  }}
+                  ref={photoInputRef}
+                  type="file"
+                />
+                <Button
+                  disabled={isPhotoSaving}
+                  onClick={() => photoInputRef.current?.click()}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  {hasPhoto ? "Replace photo" : "Choose photo"}
+                </Button>
+                {hasPhoto ? (
+                  <Button
+                    disabled={isPhotoSaving}
+                    onClick={() => void removePhoto()}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                  >
+                    Remove photo
+                  </Button>
+                ) : null}
+              </div>
+              <p className="text-muted-foreground text-xs">
+                JPEG or PNG up to 5 MB.
+              </p>
+            </div>
+          </div>
+          {isPhotoSaving ? (
+            <p className="text-muted-foreground text-sm" role="status">
+              Updating photo...
+            </p>
+          ) : null}
+          {photoError ? (
+            <p className="text-destructive text-sm" role="alert">
+              {photoError}
+            </p>
+          ) : null}
+        </div>
         <form
           className="flex max-w-md flex-col gap-5"
           onSubmit={(event) => {
