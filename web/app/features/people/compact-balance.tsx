@@ -59,7 +59,7 @@ function AmountList({
   direction,
   muted = false,
 }: {
-  align?: "left" | "right"
+  align?: "right" | "responsive"
   amounts: readonly CompactBalanceAmount[]
   direction: "owe" | "owed"
   muted?: boolean
@@ -70,7 +70,7 @@ function AmountList({
         "inline-flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1 gap-y-0.5",
         align === "right"
           ? "ml-auto justify-end text-right"
-          : "justify-start text-left"
+          : "@min-[24rem]:ml-0 ml-auto @min-[24rem]:justify-start justify-end @min-[24rem]:text-left text-right"
       )}
     >
       {amounts.map((amount, index) => (
@@ -95,6 +95,30 @@ function AmountList({
         </span>
       ))}
     </span>
+  )
+}
+
+function OriginalAmounts({
+  align,
+  amounts,
+  direction,
+}: {
+  align: "right" | "responsive"
+  amounts: readonly CompactBalanceAmount[]
+  direction: "owe" | "owed"
+}) {
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 flex-wrap items-baseline gap-x-1 gap-y-0.5 text-muted-foreground text-xs",
+        align === "right"
+          ? "justify-end text-right"
+          : "col-span-full @min-[24rem]:justify-start justify-end @min-[24rem]:text-left text-right"
+      )}
+    >
+      <span className="sr-only">Original amounts: </span>
+      <AmountList align={align} amounts={amounts} direction={direction} muted />
+    </div>
   )
 }
 
@@ -257,29 +281,12 @@ export function CompactBalance({
   ) : (
     <AmountList amounts={originals} direction={direction} />
   )
-  const originalsBlock = estimate ? (
-    <div
-      className={cn(
-        "flex min-w-0 flex-wrap items-baseline gap-x-1 gap-y-0.5 text-muted-foreground text-xs",
-        title && !stacked ? "justify-start text-left" : "justify-end text-right"
-      )}
-    >
-      <span className="sr-only">Original amounts: </span>
-      <AmountList
-        align={title && !stacked ? "left" : "right"}
-        amounts={originals}
-        direction={direction}
-        muted
-      />
-    </div>
-  ) : null
-
   if (title && !stacked) {
     return (
-      <div className={cn("flex min-w-0 flex-col gap-1", className)}>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className={cn("@container min-w-0", className)}>
+        <div className="grid min-w-0 @min-[24rem]:grid-cols-[minmax(8rem,1fr)_minmax(0,auto)] grid-cols-1 @min-[24rem]:items-baseline gap-x-3 gap-y-1">
           <div className="min-w-0 max-w-full">{title}</div>
-          <span className="ml-auto inline-flex max-w-full flex-wrap items-baseline justify-end gap-x-1.5 gap-y-0.5 text-right">
+          <span className="ml-auto inline-flex min-w-0 max-w-full flex-wrap items-baseline justify-end gap-x-1.5 gap-y-0.5 text-right">
             {showSingleLabel ? (
               <span className="text-sm">{label}</span>
             ) : (
@@ -287,8 +294,14 @@ export function CompactBalance({
             )}
             {amount}
           </span>
+          {estimate ? (
+            <OriginalAmounts
+              align="responsive"
+              amounts={originals}
+              direction={direction}
+            />
+          ) : null}
         </div>
-        {originalsBlock}
       </div>
     )
   }
@@ -305,7 +318,13 @@ export function CompactBalance({
           {amount}
         </span>
       </div>
-      {originalsBlock}
+      {estimate ? (
+        <OriginalAmounts
+          align="right"
+          amounts={originals}
+          direction={direction}
+        />
+      ) : null}
     </div>
   )
 }

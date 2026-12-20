@@ -96,6 +96,7 @@ function ConversionPartRow({
         {rate ? (
           <span className="inline-flex min-w-0 max-w-full flex-wrap items-baseline justify-end gap-x-1 text-muted-foreground">
             <span aria-hidden="true">≈</span>
+            <span className="sr-only">approximately </span>
             <Money
               amountMinor={rate.convertedMinor}
               className="min-w-0 [overflow-wrap:anywhere]"
