@@ -1,45 +1,44 @@
-import { toConvertedAmount } from "@chipin/core/conversion"
-import { BALANCE_STATUS_SETTLED_UP } from "@chipin/core/friend"
 import type {
   ConvertedBalancesBody,
   MoneyBody,
   Person,
 } from "@chipin/core/generated/model"
+import { personAccessibleName } from "@chipin/core/person"
+import { Ionicons } from "@expo/vector-icons"
+import { useState } from "react"
 import type { ViewStyle } from "react-native"
-import { Pressable, useWindowDimensions, View } from "react-native"
+import { Platform, Pressable, View } from "react-native"
 import { Avatar } from "@/components/avatar"
-import { ConvertedAmount } from "@/components/conversion/converted-amount"
-import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
+import { SkeletonCircle } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+import { useStackedRows } from "@/theme/layout"
+import { useTheme } from "@/theme/use-theme"
 
-import { BalanceLabelSkeleton } from "./balance-label"
-import { OriginalBalanceGroups } from "./original-balance-groups"
+import {
+  CompactBalance,
+  CompactBalanceSkeleton,
+  compactBalanceFor,
+} from "./compact-balance"
 
 const AVATAR_SIZE = 40
 const TEXT_GAP = 3
-const AMOUNTS_GAP = 2
-const STACKED_WIDTH = 600
-const LARGE_FONT_SCALE = 1.15
-
-function useFriendRowStacked(): boolean {
-  const { fontScale, width } = useWindowDimensions()
-  return width < STACKED_WIDTH || fontScale > LARGE_FONT_SCALE
-}
+const TOUCH_TARGET = Platform.OS === "android" ? 48 : 44
 
 const rowFrame: ViewStyle = {
   alignItems: "flex-start",
   flexDirection: "row",
-  gap: 12,
+  gap: 4,
   paddingHorizontal: 14,
   paddingVertical: 12,
 }
 
-const amountsFrame = (stacked: boolean): ViewStyle => ({
-  alignItems: stacked ? "flex-start" : "flex-end",
-  flexShrink: 1,
-  gap: AMOUNTS_GAP,
-  maxWidth: stacked ? "100%" : "52%",
-})
+const personFrame: ViewStyle = {
+  alignItems: "flex-start",
+  flex: 1,
+  flexDirection: "row",
+  gap: 12,
+  minWidth: 0,
+}
 
 export function PersonRow({
   balances,
@@ -47,80 +46,101 @@ export function PersonRow({
   email,
   onPress,
   person,
+  sharedRatesDate = null,
+  showEmail = false,
 }: {
   balances: readonly MoneyBody[]
   converted?: ConvertedBalancesBody | null
   email: string | null
   onPress: () => void
   person: Person
+  sharedRatesDate?: string | null
+  showEmail?: boolean
 }) {
-  const stacked = useFriendRowStacked()
-
-  const amounts = (
-    <View style={amountsFrame(stacked)}>
-      {balances.length === 0 ? (
-        <AppText numberOfLines={1} tone="muted" variant="small">
-          {BALANCE_STATUS_SETTLED_UP}
-        </AppText>
-      ) : (
-        <OriginalBalanceGroups balances={balances} />
-      )}
-      <ConvertedAmount converted={toConvertedAmount(converted)} estimatedNet />
-    </View>
-  )
+  const { colors } = useTheme()
+  const stacked = useStackedRows()
+  const [emailOpen, setEmailOpen] = useState(false)
+  const balance = compactBalanceFor(balances, converted)
+  const name = person.name.trim() || "Someone"
+  const address = email?.trim() ?? ""
+  const emailVisible = address !== "" && (showEmail || emailOpen)
+  const emailButton =
+    address === "" || showEmail ? null : (
+      <Pressable
+        accessibilityLabel={
+          emailOpen ? `Hide email for ${name}` : `Show email for ${name}`
+        }
+        accessibilityRole="button"
+        accessibilityState={{ expanded: emailOpen }}
+        onPress={() => setEmailOpen((open) => !open)}
+        style={({ pressed }) => ({
+          alignItems: "center",
+          justifyContent: "center",
+          minHeight: TOUCH_TARGET,
+          minWidth: TOUCH_TARGET,
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        <Ionicons
+          color={colors.muted}
+          name={emailOpen ? "mail-open-outline" : "mail-outline"}
+          size={20}
+        />
+      </Pressable>
+    )
 
   return (
-    <Pressable
-      accessibilityHint="Opens this person"
-      collapsable={false}
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => ({
-        ...rowFrame,
-        opacity: pressed ? 0.65 : 1,
-      })}
-      testID="friend-row"
-    >
-      <Avatar
-        id={person.id}
-        isPlaceholder={person.is_placeholder}
-        name={person.name}
-        size={AVATAR_SIZE}
-      />
-      <View style={{ flex: 1, gap: TEXT_GAP }}>
-        <AppText numberOfLines={stacked ? 2 : 1} variant="heading">
-          {person.name.trim() || "Someone"}
-        </AppText>
-        {email ? (
-          <AppText numberOfLines={1} tone="muted" variant="caption">
-            {email}
-          </AppText>
-        ) : null}
-        {stacked ? <View style={{ paddingTop: 2 }}>{amounts}</View> : null}
-      </View>
-      {stacked ? null : amounts}
-    </Pressable>
+    <View style={rowFrame}>
+      <Pressable
+        accessibilityHint="Opens this person"
+        collapsable={false}
+        accessibilityRole="button"
+        onPress={onPress}
+        style={({ pressed }) => ({
+          ...personFrame,
+          opacity: pressed ? 0.65 : 1,
+        })}
+        testID="friend-row"
+      >
+        <Avatar
+          id={person.id}
+          isPlaceholder={person.is_placeholder}
+          name={person.name}
+          size={AVATAR_SIZE}
+        />
+        <View style={{ flex: 1, gap: TEXT_GAP, minWidth: 0 }}>
+          <CompactBalance
+            balance={balance}
+            sharedRatesDate={sharedRatesDate}
+            stacked={stacked}
+            title={name}
+            titleAccessibilityLabel={personAccessibleName(person)}
+          />
+          {emailVisible ? (
+            <AppText
+              accessibilityLabel={`Email ${address}`}
+              tone="muted"
+              variant="caption"
+            >
+              {address}
+            </AppText>
+          ) : null}
+        </View>
+      </Pressable>
+      {emailButton}
+    </View>
   )
 }
 
 export function PersonRowSkeleton() {
-  const stacked = useFriendRowStacked()
-
-  const amounts = (
-    <View style={amountsFrame(stacked)}>
-      <BalanceLabelSkeleton />
-    </View>
-  )
-
   return (
     <View style={rowFrame}>
-      <SkeletonCircle size={AVATAR_SIZE} />
-      <View style={{ flex: 1, gap: TEXT_GAP }}>
-        <SkeletonText variant="heading" width="45%" />
-        <SkeletonText variant="caption" width="35%" />
-        {stacked ? <View style={{ paddingTop: 2 }}>{amounts}</View> : null}
+      <View style={personFrame}>
+        <SkeletonCircle size={AVATAR_SIZE} />
+        <View style={{ flex: 1 }}>
+          <CompactBalanceSkeleton title />
+        </View>
       </View>
-      {stacked ? null : amounts}
     </View>
   )
 }

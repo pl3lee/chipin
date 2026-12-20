@@ -1,13 +1,7 @@
 import { type ConvertedAmount, toConvertedAmount } from "./conversion"
-import { ratesDateLabel } from "./date"
 import {
   BALANCE_SUMMARY_YOU_ARE_OWED,
   BALANCE_SUMMARY_YOU_OWE,
-  type BalanceSentencePart,
-  friendBalanceApproxParts,
-  friendBalanceApproxSentence,
-  friendBalanceRow,
-  friendBalanceRowParts,
   outstandingBalances,
 } from "./friend"
 import type {
@@ -16,7 +10,7 @@ import type {
   FriendBalanceBody,
   Person,
 } from "./generated/model"
-import { formatMoney } from "./money"
+import { formatMoney, normalizeCurrency } from "./money"
 import { convertMinorUnits } from "./rate-hint"
 
 export type HomeFigure = {
@@ -42,25 +36,6 @@ export type HomePerson = {
   balances: HomeMoney[]
   converted: ConvertedAmount | null
   person: Person
-  sources: HomePersonSource[]
-}
-
-export type HomePersonSource = {
-  amountMinor: number
-  currency: string
-  groupId: string | null
-  label: string
-}
-
-type HomeSourceAmount = {
-  amountMinor: number
-  currency: string
-  direction: "owe" | "owed"
-}
-
-type HomeSourceGroup = {
-  label: string
-  amounts: HomeSourceAmount[]
 }
 
 export type HomeMoney = {
@@ -159,9 +134,6 @@ const groupAmounts = (
   return [...groups].map(([direction, amounts]) => ({ amounts, direction }))
 }
 
-export const homeSummaryGroups = (figures: HomeFigures): HomeAmountGroup[] =>
-  groupAmounts(homeSummary(figures))
-
 export const homeNetGroups = (figures: HomeFigures): HomeAmountGroup[] => {
   const sources = figures.converted ? [figures.converted] : figures.rows
   const entries = sources.flatMap((row) =>
@@ -177,28 +149,6 @@ export const homeNetGroups = (figures: HomeFigures): HomeAmountGroup[] => {
   )
   return groupAmounts(entries)
 }
-
-const rowBalances = (entry: HomePerson) =>
-  entry.balances.map((balance) => ({
-    amount_minor: balance.amountMinor,
-    currency: balance.currency,
-  }))
-
-export const homePersonBalanceParts = (
-  entry: HomePerson
-): BalanceSentencePart[] =>
-  friendBalanceRowParts(rowBalances(entry), "fragment")
-
-export const homePersonBalanceLine = (entry: HomePerson): string =>
-  friendBalanceRow(rowBalances(entry), "fragment")
-
-export const homePersonApproxParts = (
-  entry: HomePerson
-): BalanceSentencePart[] =>
-  friendBalanceApproxParts(entry.converted, "fragment")
-
-export const homePersonApproxLine = (entry: HomePerson): string =>
-  friendBalanceApproxSentence(entry.converted, "fragment")
 
 export type HomeConversionRateLookup = (
   sourceCurrency: string,
@@ -251,135 +201,7 @@ export const homeConversionBreakdown = (
   }
 }
 
-export const HOME_SOURCES_SEPARATOR = " · "
-
-export const HOME_CONVERSION_PREFIX = "Includes "
 export const HOME_CONVERSION_SEPARATOR = ", "
-
-export const homeConversionPartSeparator = (
-  index: number,
-  count: number
-): string => {
-  if (index <= 0 || count <= 1) {
-    return ""
-  }
-  if (index < count - 1) {
-    return ", "
-  }
-  return count === 2 ? " and " : ", and "
-}
-
-export const DIRECT_SOURCE_LABEL = "Direct"
-
-const sourcesFor = (friend: FriendBalanceBody): HomePersonSource[] => {
-  const sources: HomePersonSource[] = []
-  for (const group of friend.groups ?? []) {
-    for (const balance of group.balances ?? []) {
-      if (balance.amount_minor === 0) {
-        continue
-      }
-      sources.push({
-        amountMinor: balance.amount_minor,
-        currency: balance.currency,
-        groupId: group.group_id,
-        label: group.group_name?.trim() ? group.group_name : "Group",
-      })
-    }
-  }
-  for (const balance of friend.direct ?? []) {
-    if (balance.amount_minor === 0) {
-      continue
-    }
-    sources.push({
-      amountMinor: balance.amount_minor,
-      currency: balance.currency,
-      groupId: null,
-      label: DIRECT_SOURCE_LABEL,
-    })
-  }
-  return sources.sort((left, right) => {
-    const byAmount = Math.abs(right.amountMinor) - Math.abs(left.amountMinor)
-    if (byAmount !== 0) {
-      return byAmount
-    }
-    const byLabel = left.label.localeCompare(right.label)
-    if (byLabel !== 0) {
-      return byLabel
-    }
-    const byCurrency = left.currency.localeCompare(right.currency)
-    if (byCurrency !== 0) {
-      return byCurrency
-    }
-    return (left.groupId ?? "").localeCompare(right.groupId ?? "")
-  })
-}
-
-const SOURCE_DIRECTION_OWED = "owes you"
-const SOURCE_DIRECTION_OWE = "you owe"
-
-const homePersonSourcesMixed = (entry: HomePerson): boolean =>
-  entry.sources.some((source) => source.amountMinor > 0) &&
-  entry.sources.some((source) => source.amountMinor < 0)
-
-const homePersonSourceGroups = (entry: HomePerson): HomeSourceGroup[] => {
-  const groups = new Map<string | null, HomeSourceGroup>()
-  for (const source of entry.sources) {
-    const group = groups.get(source.groupId) ?? {
-      label: source.label,
-      amounts: [],
-    }
-    group.amounts.push({
-      amountMinor: Math.abs(source.amountMinor),
-      currency: source.currency,
-      direction: source.amountMinor > 0 ? "owed" : "owe",
-    })
-    groups.set(source.groupId, group)
-  }
-  return [...groups.values()]
-}
-
-export const homePersonSourceParts = (
-  entry: HomePerson
-): BalanceSentencePart[] => {
-  const mixed = homePersonSourcesMixed(entry)
-  return homePersonSourceGroups(entry).flatMap(
-    ({ label, amounts }, groupIndex) => [
-      ...(groupIndex > 0
-        ? [{ kind: "text" as const, text: HOME_SOURCES_SEPARATOR }]
-        : []),
-      { kind: "text" as const, text: `${label}${mixed ? ", " : " "}` },
-      ...amounts.flatMap((amount, amountIndex) => [
-        ...(amountIndex > 0 ? [{ kind: "text" as const, text: " and " }] : []),
-        ...(mixed
-          ? [
-              {
-                kind: "text" as const,
-                text: `${amount.direction === "owed" ? SOURCE_DIRECTION_OWED : SOURCE_DIRECTION_OWE} `,
-              },
-            ]
-          : []),
-        {
-          kind: "money" as const,
-          amountMinor: amount.amountMinor,
-          currency: amount.currency,
-          direction: amount.direction,
-        },
-      ]),
-    ]
-  )
-}
-
-export const homePersonSourcesLine = (entry: HomePerson): string =>
-  homePersonSourceParts(entry)
-    .map((part) =>
-      part.kind === "text"
-        ? part.text
-        : formatMoney(part.amountMinor, part.currency)
-    )
-    .join("")
-
-export const homePersonCanSettle = (entry: HomePerson): boolean =>
-  entry.balances.some((balance) => balance.amountMinor < 0)
 
 export type HomeConversionPart = HomeMoney & {
   direction: "owe" | "owed"
@@ -435,14 +257,6 @@ export const homeConversionParts = (
   })
 }
 
-const datedConversionSuffix = (ratesDate: string): string =>
-  `, converted at rates from ${ratesDateLabel(ratesDate)}.`
-
-export const homeConversionSuffix = (figures: HomeFigures): string | null =>
-  figures.converted && homeConversionParts(figures).length > 0
-    ? datedConversionSuffix(figures.converted.ratesDate)
-    : null
-
 export const homeNetEstimateSentence = (
   figures: HomeFigures
 ): string | null => {
@@ -461,33 +275,27 @@ export const homeNetEstimateSentence = (
   return `${prefix} ${direction} ${amount}.`
 }
 
-export const homeDatedConversionLine = (
-  figures: HomeFigures
-): string | null => {
-  const parts = homeConversionParts(figures)
-  if (!figures.converted || parts.length === 0) {
+const homeSortKey = (
+  entry: HomePerson
+): { amountMinor: number; currency: string } | null => {
+  if (entry.converted) {
+    return {
+      amountMinor: Math.abs(entry.converted.amountMinor),
+      currency: normalizeCurrency(entry.converted.currency),
+    }
+  }
+  if (entry.balances.length !== 1) {
     return null
   }
-  const listed = parts
-    .map(
-      (part, index) =>
-        homeConversionPartSeparator(index, parts.length) +
-        formatMoney(part.amountMinor, part.currency) +
-        homeConversionPartSuffix(part, parts)
-    )
-    .join("")
-  return (
-    HOME_CONVERSION_PREFIX +
-    listed +
-    datedConversionSuffix(figures.converted.ratesDate)
-  )
+  const balance = entry.balances[0]
+  if (!balance) {
+    return null
+  }
+  return {
+    amountMinor: Math.abs(balance.amountMinor),
+    currency: normalizeCurrency(balance.currency),
+  }
 }
-
-const magnitude = (entry: HomePerson) =>
-  entry.balances.reduce(
-    (sum, balance) => sum + Math.abs(balance.amountMinor),
-    0
-  )
 
 export const homePeople = (
   friends: readonly FriendBalanceBody[] | null | undefined
@@ -508,12 +316,29 @@ export const homePeople = (
       balances,
       converted: toConvertedAmount(friend.converted),
       person: friend.person,
-      sources: sourcesFor(friend),
     })
   }
 
+  active.sort((left, right) => {
+    const leftKey = homeSortKey(left)
+    const rightKey = homeSortKey(right)
+    if (!leftKey && !rightKey) {
+      return 0
+    }
+    if (!leftKey) {
+      return 1
+    }
+    if (!rightKey) {
+      return -1
+    }
+    if (leftKey.currency !== rightKey.currency) {
+      return leftKey.currency.localeCompare(rightKey.currency)
+    }
+    return rightKey.amountMinor - leftKey.amountMinor
+  })
+
   return {
-    active: active.sort((left, right) => magnitude(right) - magnitude(left)),
+    active,
     settled: settled.sort((left, right) => left.name.localeCompare(right.name)),
   }
 }

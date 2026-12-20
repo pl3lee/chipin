@@ -1,30 +1,27 @@
 import {
+  compactBalance,
+  compactSectionTitle,
+  homeBalanceSections,
+} from "@chipin/core/compact-balance"
+import {
   FINISH_SETUP_BODY,
   FINISH_SETUP_BUTTON,
   FINISH_SETUP_DISMISS_LABEL,
   FINISH_SETUP_TITLE,
 } from "@chipin/core/first-run"
 import {
-  HOME_CONVERSION_PREFIX,
   HOME_SUMMARY_LABELS,
   type HomeConversionPart,
   type HomeFigures,
   type HomePerson,
   type HomeStanding,
-  homeConversionPartSeparator,
   homeConversionPartSuffix,
   homeConversionParts,
-  homeConversionSuffix,
-  homeDatedConversionLine,
   homeFigures,
   homeNetEstimateSentence,
   homePeople,
-  homePersonBalanceParts,
-  homePersonCanSettle,
-  homePersonSourceParts,
   homeStanding,
   homeSummary,
-  homeSummaryGroups,
 } from "@chipin/core/home"
 import { ChevronDown, ChevronUp, Info, Plus, UsersRound, X } from "lucide-react"
 import { useEffect, useState } from "react"
@@ -41,7 +38,6 @@ import {
   PopoverTrigger,
 } from "~/components/ui/popover"
 import { Skeleton } from "~/components/ui/skeleton"
-import { ApproxAmount } from "~/features/conversion/approx-amount"
 import { ratesDateLabel } from "~/features/conversion/conversion"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import { useRateHint } from "~/features/expense-editor/use-rate-hint"
@@ -54,7 +50,12 @@ import {
   setupSkippedStorageKey,
   shouldShowFinishSetupCard,
 } from "~/features/onboarding/welcome"
-import { useSettleUp } from "~/features/settle-up/settle-up-context"
+import {
+  CompactBalance,
+  CompactRatesNote,
+  type CompactRatesSummary,
+  compactRatesSummary,
+} from "~/features/people/compact-balance"
 import type { ShellData } from "~/features/shell/shell-data"
 import { useGetV1Balances } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
@@ -75,23 +76,30 @@ function ConversionPartRow({
     targetCurrency,
   })
 
+  const suffix = homeConversionPartSuffix(part, parts)
+
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
-      <span className="text-muted-foreground">
+    <li className="flex min-w-0 max-w-full flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-sm">
+      <span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
         {part.direction === "owed" ? "Owed to you" : "You owe"}
       </span>
-      <span>
+      <span className="flex min-w-0 max-w-full flex-wrap items-baseline justify-end gap-x-1 gap-y-0.5 text-right">
         <Money
           amountMinor={part.amountMinor}
+          className="min-w-0 [overflow-wrap:anywhere]"
           currency={part.currency}
           tone={part.direction === "owed" ? "owed" : "owe"}
         />
-        {homeConversionPartSuffix(part, parts)}
+        {suffix ? (
+          <span className="min-w-0 [overflow-wrap:anywhere]">{suffix}</span>
+        ) : null}
         {rate ? (
-          <span className="text-muted-foreground">
-            {" ≈ "}
+          <span className="inline-flex min-w-0 max-w-full flex-wrap items-baseline justify-end gap-x-1 text-muted-foreground">
+            <span aria-hidden="true">≈</span>
+            <span className="sr-only">approximately </span>
             <Money
               amountMinor={rate.convertedMinor}
+              className="min-w-0 [overflow-wrap:anywhere]"
               currency={rate.targetCurrency}
               tone="muted"
             />
@@ -102,47 +110,47 @@ function ConversionPartRow({
   )
 }
 
-function ConversionLine({ figures }: { figures: HomeFigures }) {
+function ConversionLine({
+  figures,
+  rates,
+}: {
+  figures: HomeFigures
+  rates: CompactRatesSummary | null
+}) {
   const parts = homeConversionParts(figures)
   const converted = figures.converted
-  const line = homeDatedConversionLine(figures)
-  if (parts.length === 0 || converted === null || line === null) {
+  if (parts.length === 0 || converted === null) {
     return null
   }
   return (
     <Popover>
       <div className="mt-2 rounded-[10px] bg-primary/10">
         <PopoverTrigger
-          aria-label={line}
+          aria-label={
+            rates
+              ? `${rates.label}. Show rate details`
+              : `Rate details for ${converted.currency}`
+          }
           className="flex min-h-11 w-full items-start gap-1.5 px-3 py-2.5 text-left text-muted-foreground text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         >
           <Info className="mt-0.5 size-4 shrink-0" />
-          <span>
-            {HOME_CONVERSION_PREFIX}
-            {parts.map((part, index) => (
-              <span key={`${part.currency}-${part.direction}`}>
-                {homeConversionPartSeparator(index, parts.length)}
-                <Money
-                  amountMinor={part.amountMinor}
-                  currency={part.currency}
-                  tone={part.direction === "owed" ? "owed" : "owe"}
-                />
-                {homeConversionPartSuffix(part, parts)}
-              </span>
-            ))}
-            {homeConversionSuffix(figures)}
-          </span>
+          <span>{rates ? rates.label : "Rate details"}</span>
         </PopoverTrigger>
       </div>
-      <PopoverContent align="start" className="w-72">
-        <p className="font-medium">Converted to {converted.currency}</p>
-        <p className="text-muted-foreground text-xs">
+      <PopoverContent
+        align="start"
+        className="max-h-(--available-height) max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain"
+      >
+        <p className="min-w-0 font-medium [overflow-wrap:anywhere]">
+          Converted to {converted.currency}
+        </p>
+        <p className="min-w-0 text-muted-foreground text-xs [overflow-wrap:anywhere]">
           Rates dated {ratesDateLabel(converted.ratesDate)}
         </p>
-        <p className="mt-2 font-medium text-muted-foreground text-xs">
+        <p className="mt-2 min-w-0 font-medium text-muted-foreground text-xs [overflow-wrap:anywhere]">
           In original currencies
         </p>
-        <ul className="space-y-1">
+        <ul className="min-w-0 space-y-1">
           {parts.map((part) => (
             <ConversionPartRow
               key={`${part.currency}-${part.direction}`}
@@ -152,35 +160,6 @@ function ConversionLine({ figures }: { figures: HomeFigures }) {
             />
           ))}
         </ul>
-        <div className="border-border border-t pt-2">
-          <p className="font-medium text-muted-foreground text-xs">
-            Estimated totals in {converted.currency}
-          </p>
-          <ul className="mt-1 space-y-1">
-            {homeSummaryGroups(figures).map((group) => (
-              <li
-                className="flex items-baseline justify-between gap-2 text-sm"
-                key={group.direction}
-              >
-                <span className="text-muted-foreground">
-                  {group.direction === "owe" ? "You owe" : "You are owed"}
-                </span>
-                <span>
-                  {group.amounts.map((amount, index) => (
-                    <span className="whitespace-nowrap" key={amount.currency}>
-                      {index > 0 ? " and " : ""}
-                      <Money
-                        amountMinor={amount.amountMinor}
-                        currency={amount.currency}
-                        tone={group.direction}
-                      />
-                    </span>
-                  ))}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
       </PopoverContent>
     </Popover>
   )
@@ -220,9 +199,11 @@ function FinishSetupCard({ onDismiss }: { onDismiss: () => void }) {
 function Headline({
   figures,
   standing,
+  estimated,
 }: {
   figures: HomeFigures
   standing: HomeStanding
+  estimated: boolean
 }) {
   if (standing === "settled") {
     return <>You are all settled up</>
@@ -232,15 +213,16 @@ function Headline({
     return <>Overall, you&apos;re even</>
   }
 
-  const converted = figures.converted
+  const converted = estimated ? figures.converted : null
 
   if (converted) {
     return (
       <>
         Overall, {converted.netMinor > 0 ? "you are owed" : "you owe"}{" "}
+        <span aria-hidden="true">≈ </span>
         <Money
           amountMinor={Math.abs(converted.netMinor)}
-          className="font-heading"
+          className="font-heading [overflow-wrap:anywhere]"
           currency={converted.currency}
           tone={converted.netMinor > 0 ? "owed" : "owe"}
         />
@@ -271,28 +253,31 @@ function Headline({
 
 function Summary({ figures }: { figures: HomeFigures }) {
   const entries = homeSummary(figures)
-  if (entries.length === 0) {
+  const hasOwe = entries.some((entry) => entry.direction === "owe")
+  const hasOwed = entries.some((entry) => entry.direction === "owed")
+  if (!hasOwe || !hasOwed) {
     return null
   }
 
   return (
-    <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-sm">
+    <p className="mt-2 flex min-w-0 max-w-full flex-wrap items-start gap-x-2 gap-y-1 text-muted-foreground text-sm">
       {entries.map((entry, index) => {
         const label = HOME_SUMMARY_LABELS[entry.direction]
 
         return (
           <span
-            className="inline-flex items-center gap-1.5"
+            className="inline-flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1.5 gap-y-0.5"
             key={`${entry.currency}-${entry.direction}`}
           >
             {index > 0 ? <span aria-hidden>·</span> : null}
-            <span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">
               {index === 0
                 ? `${label.charAt(0).toUpperCase()}${label.slice(1)}`
                 : label}
             </span>
             <Money
               amountMinor={entry.amountMinor}
+              className="min-w-0 [overflow-wrap:anywhere]"
               currency={entry.currency}
               tone={entry.direction}
             />
@@ -303,14 +288,17 @@ function Summary({ figures }: { figures: HomeFigures }) {
   )
 }
 
-function PersonRow({ entry }: { entry: HomePerson }) {
-  const { open } = useSettleUp()
-  const balanceParts = homePersonBalanceParts(entry)
-
+function PersonRow({
+  entry,
+  sharedRatesDate,
+}: {
+  entry: HomePerson
+  sharedRatesDate: string | null
+}) {
   return (
-    <li className="group flex flex-col gap-2 border-border/70 border-b py-3 sm:flex-row sm:items-center sm:gap-3">
+    <li className="border-border/70 border-b py-3">
       <Link
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        className="flex min-w-0 items-start gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         to={`/app/friends/${entry.person.id}`}
       >
         <PersonAvatar
@@ -318,80 +306,51 @@ function PersonRow({ entry }: { entry: HomePerson }) {
           isPlaceholder={entry.person.is_placeholder}
           name={entry.person.name}
         />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-sm">
-            <PersonName person={entry.person} />
-          </span>
-          <span className="mt-0.5 block text-sm">
-            {balanceParts.map((part, index) =>
-              part.kind === "text" ? (
-                // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
-                <span className="text-muted-foreground" key={index}>
-                  {part.text}
-                </span>
-              ) : (
-                <span className="whitespace-nowrap" key={part.currency}>
-                  <Money
-                    amountMinor={part.amountMinor}
-                    currency={part.currency}
-                    tone={part.direction}
-                  />
-                </span>
-              )
-            )}
-          </span>
-          <ApproxAmount
-            className="mt-0.5 block"
-            converted={entry.converted}
-            estimatedNet
-            direction={
-              entry.converted && entry.converted.amountMinor !== 0
-                ? entry.converted.amountMinor > 0
-                  ? "owed"
-                  : "owe"
-                : null
-            }
-          />
-          {entry.sources.length > 0 ? (
-            <span className="mt-0.5 block text-muted-foreground text-xs">
-              {homePersonSourceParts(entry).map((part, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: source sentence parts are in a fixed order
-                <span key={index}>
-                  {part.kind === "text" ? (
-                    part.text
-                  ) : (
-                    <Money
-                      amountMinor={part.amountMinor}
-                      currency={part.currency}
-                      tone={part.direction}
-                    />
-                  )}
-                </span>
-              ))}
+        <CompactBalance
+          balances={entry.balances}
+          className="min-w-0 flex-1"
+          converted={entry.converted}
+          sharedRatesDate={sharedRatesDate}
+          showSingleLabel={false}
+          title={
+            <span className="block font-medium text-sm [overflow-wrap:anywhere]">
+              <PersonName person={entry.person} />
             </span>
-          ) : null}
-        </span>
+          }
+        />
       </Link>
-      {homePersonCanSettle(entry) ? (
-        <Button
-          className="ml-11 min-h-11 shrink-0 self-start sm:ml-0 sm:self-center"
-          onClick={() => open({ personId: entry.person.id })}
-          size="sm"
-        >
-          Settle up
-        </Button>
-      ) : null}
     </li>
   )
 }
 
-function PeopleList({ people }: { people: HomePerson[] }) {
+function PeopleList({
+  people,
+  sharedRatesDate,
+}: {
+  people: HomePerson[]
+  sharedRatesDate: string | null
+}) {
+  const sections = homeBalanceSections(people)
+
   return (
-    <ul className="mt-6 border-border border-t">
-      {people.map((entry) => (
-        <PersonRow entry={entry} key={entry.person.id} />
+    <>
+      {sections.map((section) => (
+        <section className="mt-6" key={section.direction}>
+          <h2 className="mb-2 font-medium text-muted-foreground text-sm">
+            {compactSectionTitle(section.direction)}
+          </h2>
+          <ul className="border-border border-t">
+            {section.people.map((entry) => (
+              <PersonRow
+                entry={entry}
+                key={entry.person.id}
+                sharedRatesDate={sharedRatesDate}
+              />
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </>
   )
 }
 
@@ -402,7 +361,7 @@ function SettledPeople({ people }: { people: HomePerson["person"][] }) {
     <div className="mt-3">
       <button
         aria-expanded={open}
-        className="min-h-11 text-primary text-sm underline-offset-4 transition-colors hover:underline"
+        className="min-h-11 text-primary text-sm underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         onClick={() => setOpen((value) => !value)}
         type="button"
       >
@@ -420,7 +379,7 @@ function SettledPeople({ people }: { people: HomePerson["person"][] }) {
           {people.map((person) => (
             <li key={person.id}>
               <Link
-                className="flex items-center gap-2.5 rounded-md py-1 text-muted-foreground text-sm transition-colors hover:text-foreground"
+                className="flex min-h-11 items-center gap-2.5 rounded-md py-1 text-muted-foreground text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 to={`/app/friends/${person.id}`}
               >
                 <PersonAvatar
@@ -429,7 +388,7 @@ function SettledPeople({ people }: { people: HomePerson["person"][] }) {
                   name={person.name}
                   size="sm"
                 />
-                {person.name}
+                <PersonName person={person} />
               </Link>
             </li>
           ))}
@@ -578,6 +537,27 @@ export function Home({ shell }: { shell: ShellData }) {
   const estimate = homeNetEstimateSentence(figures)
   const people = homePeople(balances?.friends)
   const standing = homeStanding(figures, people)
+  const headlineEstimate =
+    estimate && figures.converted
+      ? {
+          amountMinor: figures.converted.netMinor,
+          currency: figures.converted.currency,
+          ratesDate: figures.converted.ratesDate,
+        }
+      : null
+  const activeEstimates = people.active.map(
+    (entry) => compactBalance(entry.balances, entry.converted).estimate
+  )
+  const headlineRates = compactRatesSummary(
+    headlineEstimate ? [headlineEstimate] : []
+  )
+  const rowRates = compactRatesSummary(activeEstimates)
+  const distinctRowRates =
+    rowRates !== null &&
+    (estimate === null || rowRates.date !== headlineRates?.date)
+      ? rowRates
+      : null
+  const sharedRatesDate = rowRates?.date ?? null
 
   return (
     <div className="py-5 lg:py-8">
@@ -587,18 +567,32 @@ export function Home({ shell }: { shell: ShellData }) {
           aria-label={estimate ?? undefined}
           className="font-heading font-semibold text-2xl tracking-tight sm:text-3xl"
         >
-          {estimate ? (
+          {estimate &&
+          figures.converted &&
+          (headlineRates === null || standing === "even") ? (
             <span className="mb-1 block font-medium font-sans text-muted-foreground text-sm">
-              Estimated total in {figures.converted?.currency}
+              Estimated total in {figures.converted.currency}
+              {headlineRates === null
+                ? ` · rates dated ${ratesDateLabel(figures.converted.ratesDate)}`
+                : null}
             </span>
           ) : null}
-          <Headline figures={figures} standing={standing} />
+          <Headline
+            estimated={estimate !== null}
+            figures={figures}
+            standing={standing}
+          />
         </h1>
         <Summary figures={figures} />
-        <ConversionLine figures={figures} />
+        <ConversionLine figures={figures} rates={headlineRates} />
+        {distinctRowRates ? (
+          <CompactRatesNote className="mt-2" summary={distinctRowRates} />
+        ) : null}
       </header>
 
-      {people.active.length > 0 ? <PeopleList people={people.active} /> : null}
+      {people.active.length > 0 ? (
+        <PeopleList people={people.active} sharedRatesDate={sharedRatesDate} />
+      ) : null}
 
       {people.settled.length > 0 ? (
         <SettledPeople people={people.settled} />

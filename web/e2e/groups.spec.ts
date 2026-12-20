@@ -23,20 +23,29 @@ test.describe("groups", () => {
       page.getByRole("heading", { level: 1, name: "Groups" })
     ).toBeVisible()
     await expect(
+      page.getByText("Estimated in USD · Rates dated 15 Jan 2026")
+    ).toBeVisible()
+    await expect(
       page.getByRole("link", {
-        name: /Household Maple Street 2 people You owe \$780\.31/,
+        name: /Household.*Maple Street.*2 people.*You owe.*\$780\.31/,
       })
     ).toBeVisible()
     await expect(
       page.getByRole("link", {
-        name: /Other Sunday suppers 5 people You owe \$386\.21/,
+        name: /Other.*Sunday suppers.*5 people.*You owe.*\$386\.21/,
       })
     ).toBeVisible()
-    await expect(
-      page.getByRole("link", {
-        name: /Trip Lisbon trip 5 people You are owed €127\.73/,
-      })
-    ).toBeVisible()
+    const lisbon = page.getByRole("link", {
+      name: /Trip.*Lisbon trip.*5 people/,
+    })
+    await expect(lisbon).toBeVisible()
+    await expect(lisbon).toHaveAccessibleName(
+      /Trip.*Lisbon trip.*5 people.*You are owed.*approximately.*\$159\.66.*Original amounts:.*€127\.73/
+    )
+    await expect(lisbon).toContainText("You are owed")
+    await expect(lisbon).toContainText("$159.66")
+    await expect(lisbon).toContainText("Original amounts:")
+    await expect(lisbon).toContainText("€127.73")
   })
 
   test("creates a group with a name, kind, currency and a new person", async ({

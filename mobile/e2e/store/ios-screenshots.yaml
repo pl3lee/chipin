@@ -85,13 +85,17 @@ tags: [store]
 - extendedWaitUntil:
     visible: '(.*, )?(Overall, you are owed|Estimated total in USD[\s.,]+(Overall, you are owed|You are owed)) [$]684[.]63[.]?(, .*)?'
     timeout: 60000
-- scrollUntilVisible:
-    element:
-      text: "Settle up with Noor Haddad"
-    direction: DOWN
-    speed: 60
-    timeout: 30000
-- tapOn: "Settle up with Noor Haddad"
+- runFlow:
+    file: ../subflows/open-row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Noor Haddad"
+      VALUE: ".*366[.]96.*"
+- extendedWaitUntil:
+    visible: "Settle up"
+    timeout: 45000
+- waitForAnimationToEnd
+- tapOn: "Settle up"
 - extendedWaitUntil:
     visible: "(.*, )?Other payment(, .*)?"
     timeout: 45000

@@ -29,9 +29,13 @@ test.describe("mobile", () => {
     ).toBeVisible()
 
     await tabs.getByRole("link", { name: "Home" }).click()
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "Overall, you owe $741.86"
+    const headline = page.getByRole("heading", { level: 1 })
+    await expect(headline).toHaveAccessibleName(
+      "Estimated total in USD. You owe $741.86."
     )
+    await expect(headline).toContainText(/Overall, you owe/)
+    await expect(headline).toContainText("≈")
+    await expect(headline).toContainText("$741.86")
   })
 
   test("@mobile records a settle-up payment from a group", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { commentForActivity, describeActivity } from "@chipin/core/activity"
-import { localDateISO } from "@chipin/core/date"
+import { localDateISO, shortDateLabel } from "@chipin/core/date"
 import { deleteExpenseMutationKey } from "@chipin/core/delete-expense"
 import { SPLIT_METHOD_SENTENCE } from "@chipin/core/expense-editor"
 import { expenseEffect } from "@chipin/core/expense-effect"
@@ -532,99 +532,116 @@ function ExpenseDetail({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <SheetHeader className="shrink-0 gap-3 border-border border-b px-5 py-4">
-        <div className="flex items-start gap-3 pr-8">
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2 pr-9">
           <CategoryIcon category={expense.category} size="md" />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start gap-2">
-              <SheetTitle className="line-clamp-2 min-w-0 flex-1 break-words text-xl">
-                {payment ? payment.title : expense.description}
-              </SheetTitle>
-              <div className="flex shrink-0 items-center gap-1">
-                {!deleted ? (
+          <div className="min-w-[88px] flex-1 basis-0">
+            <SheetTitle className="line-clamp-2 break-words text-xl">
+              {payment ? payment.title : expense.description}
+            </SheetTitle>
+            <SheetDescription className="mt-1 break-words">
+              {isPayment ? (
+                <>
+                  Payment date{" "}
+                  <time dateTime={expense.date}>
+                    {formatDate(expense.date)}
+                  </time>
+                  {expense.group_name
+                    ? ` · ${expense.group_name}`
+                    : " · Direct"}
+                </>
+              ) : (
+                <>
+                  {expense.group_name || "Direct"} ·{" "}
+                  <span className="sr-only">Expense date </span>
+                  <time dateTime={expense.date}>
+                    <span aria-hidden="true">
+                      {shortDateLabel(expense.date)}
+                    </span>
+                    <span className="sr-only">{formatDate(expense.date)}</span>
+                  </time>
+                </>
+              )}
+            </SheetDescription>
+          </div>
+          <div className="flex max-w-full flex-wrap items-center gap-1">
+            {!deleted ? (
+              <Button
+                className="min-h-11 px-2 sm:h-8"
+                disabled={!editor || menuLocked}
+                onClick={openEdit}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                <Pencil />
+                <span className="hidden sm:inline">Edit</span>
+                <span className="sr-only sm:hidden">Edit</span>
+              </Button>
+            ) : null}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
                   <Button
-                    className="min-h-11 px-2 sm:h-8"
-                    disabled={!editor || menuLocked}
-                    onClick={openEdit}
-                    size="sm"
+                    aria-label="More actions"
+                    className="size-11 sm:size-8"
+                    disabled={menuLocked}
+                    size="icon-sm"
                     type="button"
                     variant="ghost"
+                  />
+                }
+              >
+                <MoreHorizontal />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {!deleted && !isPayment ? (
+                  <DropdownMenuItem
+                    disabled={!editor}
+                    onClick={() => {
+                      // Keeps the source in the URL so browser Back returns to it.
+                      editor?.open({ duplicateOfId: expense.id })
+                    }}
                   >
-                    <Pencil />
-                    <span className="hidden sm:inline">Edit</span>
-                    <span className="sr-only sm:hidden">Edit</span>
-                  </Button>
+                    <Copy />
+                    Duplicate
+                  </DropdownMenuItem>
                 ) : null}
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        aria-label="More actions"
-                        className="size-11 sm:size-8"
-                        disabled={menuLocked}
-                        size="icon-sm"
-                        type="button"
-                        variant="ghost"
-                      />
-                    }
+                {!deleted ? (
+                  <DropdownMenuItem
+                    className="text-destructive"
+                    onClick={() => void deleteExpenseWithUndo()}
                   >
-                    <MoreHorizontal />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {!deleted && !isPayment ? (
-                      <DropdownMenuItem
-                        disabled={!editor}
-                        onClick={() => {
-                          // Keeps the source in the URL so browser Back returns to it.
-                          editor?.open({ duplicateOfId: expense.id })
-                        }}
-                      >
-                        <Copy />
-                        Duplicate
-                      </DropdownMenuItem>
-                    ) : null}
-                    {!deleted ? (
-                      <DropdownMenuItem
-                        className="text-destructive"
-                        onClick={() => void deleteExpenseWithUndo()}
-                      >
-                        <Trash2 />
-                        Delete
-                      </DropdownMenuItem>
-                    ) : null}
-                    {!deleted ? <DropdownMenuSeparator /> : null}
-                    <DropdownMenuItem
-                      onClick={() =>
-                        setReportTarget({
-                          id: expense.id,
-                          kind: "expense",
-                          title: "Report expense",
-                        })
-                      }
-                    >
-                      Report
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </div>
-            <SheetDescription className="mt-1 break-words">
-              {isPayment ? "Payment date" : "Expense date"}{" "}
-              <time dateTime={expense.date}>{formatDate(expense.date)}</time>
-              {expense.group_name ? ` · ${expense.group_name}` : " · Direct"}
-            </SheetDescription>
+                    <Trash2 />
+                    Delete
+                  </DropdownMenuItem>
+                ) : null}
+                {!deleted ? <DropdownMenuSeparator /> : null}
+                <DropdownMenuItem
+                  onClick={() =>
+                    setReportTarget({
+                      id: expense.id,
+                      kind: "expense",
+                      title: "Report expense",
+                    })
+                  }
+                >
+                  Report
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <Money
             amountMinor={expense.total_minor}
-            className="font-heading font-semibold text-3xl tracking-tight"
+            className="wrap-anywhere min-w-0 max-w-full font-heading font-semibold text-3xl tracking-tight"
             currency={expense.currency}
             tone={deleted ? "muted" : "ink"}
           />
           {effect && effect.tone !== "muted" ? (
             <span
               className={cn(
-                "flex items-baseline gap-1 pb-1 text-sm",
+                "flex min-w-0 max-w-full flex-wrap items-baseline gap-1 pb-1 text-sm",
                 deleted
                   ? "text-muted-foreground"
                   : effect.tone === "owed"
@@ -635,7 +652,7 @@ function ExpenseDetail({
               {effect.label}
               <Money
                 amountMinor={effect.amountMinor}
-                className="font-medium"
+                className="wrap-anywhere min-w-0 max-w-full font-medium"
                 currency={expense.currency}
                 tone={deleted ? "muted" : effect.tone}
               />
@@ -654,24 +671,29 @@ function ExpenseDetail({
           </Button>
         ) : null}
         {!isPayment && expense.converted ? (
-          <div className="space-y-1 rounded-md border border-border bg-muted/40 px-3 py-2">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-              <p className="flex flex-wrap items-baseline gap-x-1.5">
-                <span className="text-muted-foreground">Estimated total</span>
-                <Money
-                  amountMinor={expense.converted.total_minor}
-                  currency={expense.converted.currency}
-                />
-              </p>
-              <p className="flex flex-wrap items-baseline gap-x-1.5">
-                <span className="text-muted-foreground">
-                  Your estimated share
-                </span>
+          <div className="@container w-full space-y-2 rounded-md border border-border bg-muted/40 px-3 py-2">
+            <p className="text-muted-foreground text-xs">
+              Estimated in {expense.converted.currency}
+            </p>
+            <div className="grid @min-[18rem]:grid-cols-2 grid-cols-1 gap-x-3 gap-y-2">
+              <div className="min-w-0">
+                <p className="text-muted-foreground text-xs">Your share</p>
                 <Money
                   amountMinor={expense.converted.my_share_minor}
+                  className="wrap-anywhere block text-base"
                   currency={expense.converted.currency}
+                  tone="ink"
                 />
-              </p>
+              </div>
+              <div className="min-w-0 border-border border-t @min-[18rem]:border-t-0 @min-[18rem]:border-l @min-[18rem]:pt-0 pt-2 @min-[18rem]:pl-3">
+                <p className="text-muted-foreground text-xs">Expense total</p>
+                <Money
+                  amountMinor={expense.converted.total_minor}
+                  className="wrap-anywhere block text-base"
+                  currency={expense.converted.currency}
+                  tone="ink"
+                />
+              </div>
             </div>
             <p className="text-muted-foreground text-xs">
               Rates of{" "}

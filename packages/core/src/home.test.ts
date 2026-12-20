@@ -12,21 +12,12 @@ import {
   homeConversionBreakdown,
   homeConversionParts,
   homeConversionSourceCurrencies,
-  homeConversionSuffix,
-  homeDatedConversionLine,
   homeFigures,
   homeNetEstimateSentence,
   homeNetGroups,
   homePeople,
-  homePersonApproxLine,
-  homePersonApproxParts,
-  homePersonBalanceLine,
-  homePersonBalanceParts,
-  homePersonCanSettle,
-  homePersonSourcesLine,
   homeStanding,
   homeSummary,
-  homeSummaryGroups,
 } from "./home"
 
 const person = (id: string, name: string): Person => ({
@@ -179,6 +170,11 @@ describe("homePeople", () => {
   const friends: FriendBalanceBody[] = [
     {
       balances: [{ amount_minor: 4210, currency: "USD" }],
+      converted: {
+        amount_minor: 4210,
+        currency: "USD",
+        rates_date: "2026-11-26",
+      },
       groups: [
         {
           balances: [{ amount_minor: 4210, currency: "USD" }],
@@ -193,6 +189,11 @@ describe("homePeople", () => {
         { amount_minor: 12773, currency: "EUR" },
         { amount_minor: -78031, currency: "USD" },
       ],
+      converted: {
+        amount_minor: 95179,
+        currency: "USD",
+        rates_date: "2026-11-26",
+      },
       groups: [
         {
           balances: [{ amount_minor: 12773, currency: "EUR" }],
@@ -210,6 +211,11 @@ describe("homePeople", () => {
     friend("f3", "Priya Nair", [{ amount_minor: 0, currency: "USD" }]),
     {
       balances: [{ amount_minor: 1299, currency: "USD" }],
+      converted: {
+        amount_minor: 1299,
+        currency: "USD",
+        rates_date: "2026-11-26",
+      },
       direct: [{ amount_minor: 1299, currency: "USD" }],
       person: person("f4", "Jordan Blake"),
     },
@@ -235,150 +241,115 @@ describe("homePeople", () => {
     ])
   })
 
-  it("builds sources from the breakdown, keyed by group id, signed, largest first", () => {
-    const people = homePeople(friends)
-    const alex = people.active[0]
-    if (!alex) {
-      throw new Error("Alex Chen row missing")
-    }
-
-    expect(alex.sources).toEqual([
-      {
-        amountMinor: -78031,
-        currency: "USD",
-        groupId: "g2",
-        label: "Maple Street",
-      },
-      {
-        amountMinor: 12773,
-        currency: "EUR",
-        groupId: "g1",
-        label: "Lisbon trip",
-      },
-    ])
-    expect(homePersonSourcesLine(alex)).toBe(
-      "Maple Street, you owe $780.31 · Lisbon trip, owes you €127.73"
-    )
-    expect(people.active[2]?.sources).toEqual([
-      { amountMinor: 1299, currency: "USD", groupId: null, label: "Direct" },
-    ])
-  })
-
-  it("keeps two groups that share a label as separate sources", () => {
-    const people = homePeople([
-      {
-        balances: [{ amount_minor: 3000, currency: "USD" }],
-        groups: [
-          {
-            balances: [{ amount_minor: 1000, currency: "USD" }],
-            group_id: "w1",
-            group_name: "Weekend",
-          },
-          {
-            balances: [{ amount_minor: 2000, currency: "USD" }],
-            group_id: "w2",
-            group_name: "Weekend",
-          },
-        ],
-        person: person("f9", "Sam Rivera"),
-      },
-    ])
-
-    expect(people.active[0]?.sources).toEqual([
-      {
-        amountMinor: 2000,
-        currency: "USD",
-        groupId: "w2",
-        label: "Weekend",
-      },
-      {
-        amountMinor: 1000,
-        currency: "USD",
-        groupId: "w1",
-        label: "Weekend",
-      },
-    ])
-    expect(people.active[0] && homePersonSourcesLine(people.active[0])).toBe(
-      "Weekend $20.00 · Weekend $10.00"
-    )
-  })
-
-  it("joins both directions from one source with and", () => {
+  it("sorts comparable rows by absolute server estimate, including exact same-currency single", () => {
     const people = homePeople([
       {
         balances: [
-          { amount_minor: -27699, currency: "JPY" },
-          { amount_minor: 1767, currency: "CAD" },
+          { amount_minor: 240000, currency: "JPY" },
+          { amount_minor: 48000, currency: "TWD" },
         ],
-        groups: [
-          {
-            balances: [
-              { amount_minor: -27699, currency: "JPY" },
-              { amount_minor: 1767, currency: "CAD" },
-            ],
-            group_id: "g1",
-            group_name: "Kyoto trip",
-          },
-        ],
-        person: person("f10", "Sam Rivera"),
+        converted: {
+          amount_minor: 3000,
+          currency: "USD",
+          rates_date: "2026-01-15",
+        },
+        person: person("priya", "Priya"),
       },
-    ])
-    expect(people.active[0] && homePersonSourcesLine(people.active[0])).toBe(
-      "Kyoto trip, you owe ¥27,699 and owes you CA$17.67"
-    )
-  })
-
-  it("keeps same-name sources separate in two currencies", () => {
-    const row = homePeople([
       {
-        balances: [
-          { amount_minor: 3000, currency: "USD" },
-          { amount_minor: 500, currency: "EUR" },
-        ],
-        groups: [
-          {
-            balances: [
-              { amount_minor: 1000, currency: "USD" },
-              { amount_minor: 500, currency: "EUR" },
-            ],
-            group_id: "same-name-a",
-            group_name: "Weekend",
-          },
-          {
-            balances: [{ amount_minor: 2000, currency: "USD" }],
-            group_id: "same-name-b",
-            group_name: "Weekend",
-          },
-        ],
-        person: person("f11", "Lee"),
+        balances: [{ amount_minor: 6000, currency: "USD" }],
+        converted: {
+          amount_minor: 6000,
+          currency: "USD",
+          rates_date: "2026-01-15",
+        },
+        person: person("jordan", "Jordan"),
       },
-    ]).active[0]
-    expect(row).toBeDefined()
-    if (!row) throw new Error("Expected friend row")
-    expect(homePersonSourcesLine(row)).toBe(
-      "Weekend $20.00 · Weekend $10.00 and €5.00"
-    )
-  })
-
-  it("allows settling only when a balance is owed by me", () => {
-    const people = homePeople([
-      friend("f1", "Alex", [{ amount_minor: -500, currency: "USD" }]),
-      friend("f2", "Sam", [{ amount_minor: 500, currency: "USD" }]),
-    ])
-    const [owes, owed] = people.active
-    expect(owes).toBeDefined()
-    expect(owed).toBeDefined()
-    if (!owes || !owed) throw new Error("Expected two active friends")
-    expect(homePersonCanSettle(owes)).toBe(true)
-    expect(homePersonCanSettle(owed)).toBe(false)
-  })
-
-  it("has no sources without a breakdown", () => {
-    const people = homePeople([
-      friend("f1", "Sam Rivera", [{ amount_minor: 500, currency: "USD" }]),
+      {
+        balances: [{ amount_minor: -10000, currency: "USD" }],
+        converted: {
+          amount_minor: -10000,
+          currency: "USD",
+          rates_date: "2026-01-15",
+        },
+        person: person("sam", "Sam"),
+      },
+      {
+        balances: [{ amount_minor: 7000, currency: "USD" }],
+        converted: {
+          amount_minor: 7000,
+          currency: "USD",
+          rates_date: "2026-01-15",
+        },
+        person: person("exact", "Exact"),
+      },
     ])
 
-    expect(people.active[0]?.sources).toEqual([])
+    expect(people.active.map((entry) => entry.person.name)).toEqual([
+      "Sam",
+      "Exact",
+      "Jordan",
+      "Priya",
+    ])
+  })
+
+  it("groups unquoted single-currency rows by currency and sorts each group largest first", () => {
+    const people = homePeople([
+      friend("usd-small", "USD Small", [
+        { amount_minor: 100, currency: "USD" },
+      ]),
+      friend("eur", "EUR", [{ amount_minor: 500, currency: "EUR" }]),
+      friend("usd-big", "USD Big", [{ amount_minor: 900, currency: "USD" }]),
+    ])
+
+    expect(people.active.map((entry) => entry.person.name)).toEqual([
+      "EUR",
+      "USD Big",
+      "USD Small",
+    ])
+  })
+
+  it("keeps unquoted multi-currency rows in stable fallback order", () => {
+    const people = homePeople([
+      friend("multi-a", "Multi A", [
+        { amount_minor: 500, currency: "USD" },
+        { amount_minor: 900, currency: "EUR" },
+      ]),
+      friend("multi-b", "Multi B", [
+        { amount_minor: 1, currency: "USD" },
+        { amount_minor: 999999, currency: "JPY" },
+      ]),
+    ])
+
+    expect(people.active.map((entry) => entry.person.name)).toEqual([
+      "Multi A",
+      "Multi B",
+    ])
+  })
+
+  it("sorts comparable rows around unquoted multi rows and keeps their relative tail order", () => {
+    const people = homePeople([
+      friend("multi-a", "Multi A", [
+        { amount_minor: 500, currency: "USD" },
+        { amount_minor: 900, currency: "EUR" },
+      ]),
+      friend("usd-small", "USD Small", [
+        { amount_minor: 3000, currency: "USD" },
+      ]),
+      friend("multi-b", "Multi B", [
+        { amount_minor: 1, currency: "USD" },
+        { amount_minor: 999999, currency: "JPY" },
+      ]),
+      friend("usd-large", "USD Large", [
+        { amount_minor: 6000, currency: "USD" },
+      ]),
+    ])
+
+    expect(people.active.map((entry) => entry.person.name)).toEqual([
+      "USD Large",
+      "USD Small",
+      "Multi A",
+      "Multi B",
+    ])
   })
 
   it("is empty with no friends", () => {
@@ -427,12 +398,10 @@ describe("homePeople with two people called Noor Haddad", () => {
       "placeholder-noor",
     ])
     expect(nameOnly.person.is_placeholder).toBe(true)
-    expect(homePersonSourcesLine(signedUp)).toBe("Sunset apartment $60.00")
-    expect(homePersonSourcesLine(nameOnly)).toBe("Direct $40.00")
   })
 })
 
-describe("homeDatedConversionLine", () => {
+describe("homeConversionParts and homeNetEstimateSentence", () => {
   it("names the converted part in its original currency", () => {
     const figures = homeFigures(
       balances({
@@ -450,30 +419,8 @@ describe("homeDatedConversionLine", () => {
     expect(homeConversionParts(figures)).toEqual([
       { amountMinor: 4821, currency: "EUR", direction: "owed" },
     ])
-    expect(homeDatedConversionLine(figures)).toBe(
-      "Includes €48.21, converted at rates from November 26, 2026."
-    )
-    expect(homeConversionSuffix(figures)).toBe(
-      ", converted at rates from November 26, 2026."
-    )
     expect(homeNetEstimateSentence(figures)).toBe(
       "Estimated total in USD. You owe $951.79."
-    )
-  })
-
-  it("joins several converted currencies with commas, a final and and the rate clause", () => {
-    const figures = homeFigures(
-      balances({
-        totals: [
-          total("USD", 0, 1000, -1000),
-          total("EUR", 4000, 0, 4000),
-          total("GBP", 0, 1000, -1000),
-        ],
-      })
-    )
-
-    expect(homeDatedConversionLine(figures)).toBe(
-      "Includes €40.00 and £10.00, converted at rates from November 26, 2026."
     )
   })
 
@@ -488,26 +435,6 @@ describe("homeDatedConversionLine", () => {
       { amountMinor: 4000, currency: "EUR", direction: "owed" },
       { amountMinor: 4000, currency: "EUR", direction: "owe" },
     ])
-    expect(homeDatedConversionLine(figures)).toBe(
-      "Includes €40.00 owed to you and €40.00 you owe, converted at rates from November 26, 2026."
-    )
-  })
-
-  it("joins three or more currencies with an Oxford comma", () => {
-    const figures = homeFigures(
-      balances({
-        totals: [
-          total("USD", 0, 1000, -1000),
-          total("CAD", 20000, 0, 20000),
-          total("EUR", 12773, 0, 12773),
-          total("JPY", 2400, 0, 2400),
-        ],
-      })
-    )
-
-    expect(homeDatedConversionLine(figures)).toBe(
-      "Includes CA$200.00, €127.73, and ¥2,400, converted at rates from November 26, 2026."
-    )
   })
 
   it("is absent when nothing was converted", () => {
@@ -521,40 +448,8 @@ describe("homeDatedConversionLine", () => {
       })
     )
 
-    expect(homeDatedConversionLine(onlyTarget)).toBeNull()
-    expect(homeDatedConversionLine(notConverted)).toBeNull()
-    expect(homeConversionSuffix(onlyTarget)).toBeNull()
     expect(homeNetEstimateSentence(onlyTarget)).toBeNull()
     expect(homeNetEstimateSentence(notConverted)).toBeNull()
-  })
-})
-
-describe("homePersonBalance", () => {
-  it("merges same-direction currencies in the row phrase", () => {
-    const alex = homePeople([
-      {
-        balances: [
-          { amount_minor: 20000, currency: "CAD" },
-          { amount_minor: 60000, currency: "THB" },
-          { amount_minor: -78031, currency: "USD" },
-        ],
-        person: person("f1", "Alex Chen"),
-      },
-    ]).active[0]
-    if (!alex) {
-      throw new Error("Alex row missing")
-    }
-    expect(homePersonBalanceLine(alex)).toBe(
-      "owes you CA$200.00 and ฿600.00, and you owe $780.31"
-    )
-    expect(homePersonBalanceParts(alex)).toEqual([
-      { kind: "text", text: "owes you " },
-      { amountMinor: 20000, currency: "CAD", direction: "owed", kind: "money" },
-      { kind: "text", text: " and " },
-      { amountMinor: 60000, currency: "THB", direction: "owed", kind: "money" },
-      { kind: "text", text: ", and you owe " },
-      { amountMinor: 78031, currency: "USD", direction: "owe", kind: "money" },
-    ])
   })
 })
 
@@ -567,7 +462,7 @@ describe("HOME_SUMMARY_LABELS", () => {
   })
 })
 
-describe("homeSummaryGroups and homeNetGroups", () => {
+describe("homeNetGroups", () => {
   it("groups amounts by direction so a direction is named once", () => {
     const figures = homeFigures(
       balances({
@@ -579,19 +474,6 @@ describe("homeSummaryGroups and homeNetGroups", () => {
         ],
       })
     )
-    expect(homeSummaryGroups(figures)).toEqual([
-      {
-        amounts: [
-          { amountMinor: 500, currency: "USD" },
-          { amountMinor: 400, currency: "EUR" },
-        ],
-        direction: "owe",
-      },
-      {
-        amounts: [{ amountMinor: 900, currency: "CAD" }],
-        direction: "owed",
-      },
-    ])
     expect(homeNetGroups(figures)).toEqual([
       {
         amounts: [
@@ -604,33 +486,6 @@ describe("homeSummaryGroups and homeNetGroups", () => {
         amounts: [{ amountMinor: 900, currency: "CAD" }],
         direction: "owed",
       },
-    ])
-  })
-})
-
-describe("homePersonApprox", () => {
-  it("keeps the direction words on the approximate net", () => {
-    const alex = homePeople([
-      {
-        balances: [
-          { amount_minor: 20000, currency: "CAD" },
-          { amount_minor: -78031, currency: "USD" },
-        ],
-        converted: {
-          amount_minor: -46065,
-          currency: "USD",
-          rates_date: "2026-01-15",
-        },
-        person: person("f1", "Alex Chen"),
-      },
-    ]).active[0]
-    if (!alex) {
-      throw new Error("Alex row missing")
-    }
-    expect(homePersonApproxLine(alex)).toBe("≈ you owe $460.65")
-    expect(homePersonApproxParts(alex)).toEqual([
-      { kind: "text", text: "≈ you owe " },
-      { amountMinor: 46065, currency: "USD", direction: "owe", kind: "money" },
     ])
   })
 })

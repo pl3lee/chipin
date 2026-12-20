@@ -1,32 +1,28 @@
 import {
+  type CompactBalance as CompactBalanceValue,
+  commonRatesDate,
+  compactBalance,
+  compactSectionTitle,
+  homeBalanceSections,
+} from "@chipin/core/compact-balance"
+import {
   FINISH_SETUP_BODY,
   FINISH_SETUP_BUTTON,
   FINISH_SETUP_DISMISS_LABEL,
   FINISH_SETUP_TITLE,
 } from "@chipin/core/first-run"
 import {
-  HOME_CONVERSION_PREFIX,
   HOME_CONVERSION_SEPARATOR,
-  HOME_SOURCES_SEPARATOR,
   HOME_SUMMARY_LABELS,
-  type HomeAmountGroup,
   type HomeFigures,
   type HomePerson,
   type HomeStanding,
-  homeConversionPartSeparator,
-  homeConversionPartSuffix,
-  homeConversionParts,
-  homeConversionSuffix,
-  homeDatedConversionLine,
   homeFigures,
   homeNetEstimateSentence,
   homeNetGroups,
   homePeople,
-  homePersonCanSettle,
-  homePersonSourceParts,
-  homePersonSourcesLine,
   homeStanding,
-  homeSummaryGroups,
+  homeSummary,
 } from "@chipin/core/home"
 import { personAccessibleName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
@@ -36,16 +32,20 @@ import type { ViewStyle } from "react-native"
 import { Platform, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Avatar } from "@/components/avatar"
-import { BUTTON_HEIGHT, Button } from "@/components/button"
-import { ConvertedAmount } from "@/components/conversion/converted-amount"
+import { Button } from "@/components/button"
 import { FxBreakdownSheet } from "@/components/conversion/fx-breakdown-sheet"
 import { Divider } from "@/components/divider"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { Money } from "@/components/money"
-import { OriginalBalanceGroups } from "@/components/people/original-balance-groups"
+import {
+  CompactBalance,
+  CompactBalanceSkeleton,
+  CompactRatesNote,
+} from "@/components/people/compact-balance"
 import { contentColumn, Screen } from "@/components/screen"
+import { SectionLabel } from "@/components/section-label"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 import { TextLink } from "@/components/text-link"
@@ -62,78 +62,73 @@ import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { clearSetupSkippedFor } from "@/session/store"
 import { useSession } from "@/session/use-session"
-import { useLargeText, useStackedRows } from "@/theme/layout"
-import { radii, type ThemeColors } from "@/theme/tokens"
+import { useStackedRows } from "@/theme/layout"
+import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 const SKELETON_ROWS = [0, 1, 2, 3] as const
 const AVATAR_SIZE = 40
 const AVATAR_GAP = 12
-const SETTLE_LABEL_WIDTH = 58
 const TEXT_GAP = 3
 
-const personRowFrame: ViewStyle = { gap: 10, paddingVertical: 10 }
-
-const personLineFrame: ViewStyle = {
-  alignItems: "flex-start",
-  flexDirection: "row",
-  gap: 10,
-}
+const personRowFrame: ViewStyle = { paddingVertical: 10 }
 
 const personContentFrame: ViewStyle = {
   alignItems: "flex-start",
-  flex: 1,
   flexDirection: "row",
   gap: AVATAR_GAP,
+  minWidth: 0,
 }
 
-const settleFrame = (colors: ThemeColors): ViewStyle => ({
-  alignSelf: "flex-start",
-  borderColor: colors.border,
-  borderRadius: radii.pill,
-  borderWidth: 1,
-  justifyContent: "center",
-  minHeight: BUTTON_HEIGHT,
-  paddingHorizontal: 12,
-})
-
-const settleIndent: ViewStyle = { paddingLeft: AVATAR_SIZE + AVATAR_GAP }
-
-const capitalise = (value: string) =>
-  `${value.charAt(0).toUpperCase()}${value.slice(1)}`
-
 function Headline({
+  estimate,
   figures,
   standing,
 }: {
+  estimate: string | null
   figures: HomeFigures
   standing: HomeStanding
 }) {
   if (standing === "settled") {
-    return <AppText variant="title">You&apos;re all settled up</AppText>
+    return (
+      <AppText accessibilityLabel={estimate ?? undefined} variant="title">
+        You&apos;re all settled up
+      </AppText>
+    )
   }
 
   const converted = figures.converted
-  const estimate = homeNetEstimateSentence(figures)
   if (converted && estimate) {
-    return (
-      <AppText accessibilityLabel={estimate} variant="title">
-        <AppText tone="muted" variant="small">
-          {`Estimated total in ${converted.currency}\n`}
-        </AppText>
-        {standing === "even" ? (
-          "Overall, you're even"
-        ) : (
-          <>
-            Overall, {converted.netMinor > 0 ? "you are owed" : "you owe"}{" "}
+    if (standing === "even") {
+      return (
+        <AppText accessibilityLabel={estimate} variant="title">
+          {`Overall, you're even\n`}
+          <AppText tone="muted" variant="title">
+            {"≈ "}
             <Money
-              amountMinor={Math.abs(converted.netMinor)}
+              amountMinor={0}
               currency={converted.currency}
-              tone={converted.netMinor > 0 ? "owed" : "owe"}
+              tone="muted"
               variant="title"
             />
-          </>
-        )}
+          </AppText>
+        </AppText>
+      )
+    }
+    const owed = converted.netMinor > 0
+    const tone = owed ? "owed" : "owe"
+    return (
+      <AppText accessibilityLabel={estimate} variant="title">
+        {`Overall, ${owed ? "you are owed" : "you owe"}\n`}
+        <AppText tone={tone} variant="title">
+          {"≈ "}
+          <Money
+            amountMinor={Math.abs(converted.netMinor)}
+            currency={converted.currency}
+            tone={tone}
+            variant="title"
+          />
+        </AppText>
       </AppText>
     )
   }
@@ -167,100 +162,38 @@ function Headline({
   )
 }
 
-function Summary({ groups }: { groups: HomeAmountGroup[] }) {
-  if (groups.length === 0) {
+function Summary({ figures }: { figures: HomeFigures }) {
+  const entries = homeSummary(figures)
+  const hasOwe = entries.some((entry) => entry.direction === "owe")
+  const hasOwed = entries.some((entry) => entry.direction === "owed")
+  if (!hasOwe || !hasOwed) {
     return null
   }
 
   return (
-    <AppText tone="muted" variant="small">
-      {groups.map((group, groupIndex) => (
-        <AppText key={group.direction} tone="muted" variant="small">
-          {groupIndex > 0 ? HOME_SOURCES_SEPARATOR : ""}
-          {groupIndex === 0
-            ? capitalise(HOME_SUMMARY_LABELS[group.direction])
-            : HOME_SUMMARY_LABELS[group.direction]}{" "}
-          {group.amounts.map((amount, index) => (
-            <AppText key={amount.currency} tone="muted" variant="small">
-              {index > 0 ? HOME_CONVERSION_SEPARATOR : ""}
-              <Money
-                amountMinor={amount.amountMinor}
-                currency={amount.currency}
-                tone={group.direction}
-              />
-            </AppText>
-          ))}
-        </AppText>
-      ))}
-    </AppText>
-  )
-}
-
-function ConversionLine({
-  figures,
-  onOpen,
-}: {
-  figures: HomeFigures
-  onOpen: () => void
-}) {
-  const { colors } = useTheme()
-  const parts = homeConversionParts(figures)
-  const line = homeDatedConversionLine(figures)
-  if (line === null) {
-    return null
-  }
-  return (
-    <View
-      style={{
-        backgroundColor: colors.accentSoft,
-        borderRadius: radii.card,
-      }}
-    >
-      <Pressable
-        accessibilityLabel={line}
-        accessibilityRole="button"
-        onPress={onOpen}
-        style={({ pressed }) => ({
-          alignItems: "flex-start",
-          flexDirection: "row",
-          gap: 6,
-          minHeight: 44,
-          opacity: pressed ? 0.65 : 1,
-          paddingHorizontal: 12,
-          paddingVertical: 12,
-        })}
-      >
-        <Ionicons
-          color={colors.muted}
-          name="information-circle-outline"
-          size={18}
-        />
-        <AppText
-          numberOfLines={undefined}
-          style={{ flex: 1, flexShrink: 1 }}
-          tone="muted"
-          variant="small"
-        >
-          {HOME_CONVERSION_PREFIX}
-          {parts.map((part, index) => (
-            <AppText
-              key={`${part.currency}-${part.direction}`}
-              tone="muted"
+    <AppText style={{ flexWrap: "wrap" }} tone="muted" variant="small">
+      {entries.map((entry, index) => {
+        const label = HOME_SUMMARY_LABELS[entry.direction]
+        return (
+          <AppText
+            key={`${entry.currency}-${entry.direction}`}
+            tone="muted"
+            variant="small"
+          >
+            {index > 0 ? " · " : ""}
+            {index === 0
+              ? label.charAt(0).toUpperCase() + label.slice(1)
+              : label}{" "}
+            <Money
+              amountMinor={entry.amountMinor}
+              currency={entry.currency}
+              tone={entry.direction}
               variant="small"
-            >
-              {homeConversionPartSeparator(index, parts.length)}
-              <Money
-                amountMinor={part.amountMinor}
-                currency={part.currency}
-                tone={part.direction === "owed" ? "owed" : "owe"}
-              />
-              {homeConversionPartSuffix(part, parts)}
-            </AppText>
-          ))}
-          {homeConversionSuffix(figures)}
-        </AppText>
-      </Pressable>
-    </View>
+            />
+          </AppText>
+        )
+      })}
+    </AppText>
   )
 }
 
@@ -312,131 +245,61 @@ function FinishSetupCard({
 }
 
 function PersonRow({
+  balance,
   entry,
   onOpen,
-  onSettle,
+  sharedRatesDate,
 }: {
+  balance: CompactBalanceValue
   entry: HomePerson
   onOpen: () => void
-  onSettle: () => void
+  sharedRatesDate: string | null
 }) {
-  const { colors } = useTheme()
-  // A long name, or big text, leaves no room beside it for the pill: the row
-  // stacks the way the friends list does.
   const stacked = useStackedRows()
   const name = entry.person.name.trim() || "Someone"
 
-  const settleUp = homePersonCanSettle(entry) ? (
-    <Pressable
-      accessibilityLabel={`Settle up with ${name}`}
-      accessibilityRole="button"
-      onPress={onSettle}
-      style={({ pressed }) => ({
-        ...settleFrame(colors),
-        opacity: pressed ? 0.65 : 1,
-      })}
-    >
-      <AppText tone="accent" variant="small">
-        Settle up
-      </AppText>
-    </Pressable>
-  ) : null
-
   return (
     <View style={personRowFrame}>
-      <View style={personLineFrame}>
-        <Pressable
-          accessibilityHint="Opens this person"
-          collapsable={false}
-          accessibilityRole="button"
-          onPress={onOpen}
-          style={({ pressed }) => ({
-            ...personContentFrame,
-            opacity: pressed ? 0.65 : 1,
-          })}
-          testID="balance-row"
-        >
-          <Avatar
-            id={entry.person.id}
-            isPlaceholder={entry.person.is_placeholder}
-            name={entry.person.name}
-            size={AVATAR_SIZE}
+      <Pressable
+        accessibilityHint="Opens this person"
+        collapsable={false}
+        accessibilityRole="button"
+        onPress={onOpen}
+        style={({ pressed }) => ({
+          ...personContentFrame,
+          opacity: pressed ? 0.65 : 1,
+        })}
+        testID="balance-row"
+      >
+        <Avatar
+          id={entry.person.id}
+          isPlaceholder={entry.person.is_placeholder}
+          name={entry.person.name}
+          size={AVATAR_SIZE}
+        />
+        <View style={{ flex: 1, gap: TEXT_GAP, minWidth: 0 }}>
+          <CompactBalance
+            balance={balance}
+            sharedRatesDate={sharedRatesDate}
+            stacked={stacked}
+            title={name}
+            titleAccessibilityLabel={personAccessibleName(entry.person)}
           />
-          <View style={{ flex: 1, gap: TEXT_GAP }}>
-            <AppText
-              accessibilityLabel={personAccessibleName(entry.person)}
-              numberOfLines={stacked ? 2 : 1}
-              variant="heading"
-            >
-              {name}
-            </AppText>
-            <OriginalBalanceGroups
-              balances={entry.balances.map((balance) => ({
-                amount_minor: balance.amountMinor,
-                currency: balance.currency,
-              }))}
-            />
-            <ConvertedAmount converted={entry.converted} estimatedNet />
-            {entry.sources.length > 0 ? (
-              <AppText
-                accessibilityLabel={homePersonSourcesLine(entry)}
-                tone="muted"
-                variant="caption"
-              >
-                {homePersonSourceParts(entry).map((part, index) =>
-                  part.kind === "text" ? (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
-                    <AppText key={index} tone="muted" variant="caption">
-                      {part.text}
-                    </AppText>
-                  ) : (
-                    <Money
-                      // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
-                      key={index}
-                      amountMinor={part.amountMinor}
-                      currency={part.currency}
-                      tone={part.direction}
-                      variant="caption"
-                    />
-                  )
-                )}
-              </AppText>
-            ) : null}
-          </View>
-        </Pressable>
-        {stacked ? null : settleUp}
-      </View>
-      {stacked && settleUp ? (
-        <View style={settleIndent}>{settleUp}</View>
-      ) : null}
+        </View>
+      </Pressable>
     </View>
   )
 }
 
 function PersonRowSkeleton() {
-  const { colors } = useTheme()
-  const stacked = useStackedRows()
-
-  const settle = (
-    <View style={settleFrame(colors)}>
-      <SkeletonText variant="small" width={SETTLE_LABEL_WIDTH} />
-    </View>
-  )
-
   return (
     <View style={personRowFrame}>
-      <View style={personLineFrame}>
-        <View style={personContentFrame}>
-          <SkeletonCircle size={AVATAR_SIZE} />
-          <View style={{ flex: 1, gap: TEXT_GAP }}>
-            <SkeletonText variant="heading" width="45%" />
-            <SkeletonText variant="small" width="55%" />
-            <SkeletonText variant="caption" width="50%" />
-          </View>
+      <View style={personContentFrame}>
+        <SkeletonCircle size={AVATAR_SIZE} />
+        <View style={{ flex: 1 }}>
+          <CompactBalanceSkeleton title />
         </View>
-        {stacked ? null : settle}
       </View>
-      {stacked ? <View style={settleIndent}>{settle}</View> : null}
     </View>
   )
 }
@@ -462,7 +325,6 @@ function HomeSkeleton() {
 
 export default function HomeScreen() {
   const { colors } = useTheme()
-  const largeText = useLargeText()
   const insets = useSafeAreaInsets()
   const session = useSession()
   const router = useRouter()
@@ -486,7 +348,42 @@ export default function HomeScreen() {
   const figures = homeFigures(balances)
   const people = homePeople(friends)
   const standing = homeStanding(figures, people)
-  const summary = homeSummaryGroups(figures)
+  const estimate = homeNetEstimateSentence(figures)
+  const headlineEstimate =
+    estimate !== null && figures.converted !== null
+      ? {
+          amountMinor: figures.converted.netMinor,
+          currency: figures.converted.currency,
+          ratesDate: figures.converted.ratesDate,
+        }
+      : null
+  const activeBalances = new Map(
+    people.active.map((entry) => [
+      entry.person.id,
+      compactBalance(entry.balances, entry.converted),
+    ])
+  )
+  const rowEstimates = [...activeBalances.values()].map(
+    (balance) => balance.estimate
+  )
+  const rowSharedRatesDate = commonRatesDate(rowEstimates)
+  const headlineRatesDate = headlineEstimate?.ratesDate.trim() || null
+  const sharedHeadlineRatesDate =
+    headlineRatesDate !== null &&
+    rowSharedRatesDate !== null &&
+    headlineRatesDate === rowSharedRatesDate
+  const headlineRateNoteEstimates =
+    headlineEstimate === null
+      ? []
+      : sharedHeadlineRatesDate
+        ? [...rowEstimates, headlineEstimate]
+        : [headlineEstimate]
+  const showRowRatesNote =
+    rowSharedRatesDate !== null && !sharedHeadlineRatesDate
+  const sections = homeBalanceSections(people.active)
+  const balanceFor = (entry: HomePerson) =>
+    activeBalances.get(entry.person.id) ??
+    compactBalance(entry.balances, entry.converted)
   const loading =
     balancesQuery.isLoading || groupsQuery.isLoading || meQuery.isLoading
   const isEmpty = groups.length === 0 && friends.length === 0
@@ -508,9 +405,10 @@ export default function HomeScreen() {
       pointerEvents="box-none"
       style={[
         contentColumn,
-        { alignItems: "flex-end", paddingHorizontal: 20 },
-        largeText && {
+        {
+          alignItems: "flex-end",
           paddingBottom: 12 + (Platform.OS === "ios" ? insets.bottom : 0),
+          paddingHorizontal: 20,
           paddingTop: 12,
         },
       ]}
@@ -546,11 +444,7 @@ export default function HomeScreen() {
   )
 
   return (
-    <Screen
-      floatingFooter={largeText ? undefined : addExpense}
-      footer={largeText ? addExpense : undefined}
-      refresh={refresh}
-    >
+    <Screen footer={addExpense} refresh={refresh}>
       <ScreenHeader
         right={
           <HeaderAction
@@ -602,28 +496,41 @@ export default function HomeScreen() {
       ) : null}
 
       {!loading && !isEmpty ? (
-        <View style={{ gap: 6 }}>
-          <Headline figures={figures} standing={standing} />
-          <Summary groups={summary} />
-          <ConversionLine figures={figures} onOpen={() => setFxOpen(true)} />
+        <View style={{ gap: 8 }}>
+          <Headline estimate={estimate} figures={figures} standing={standing} />
+          <Summary figures={figures} />
+          <CompactRatesNote
+            estimates={headlineRateNoteEstimates}
+            onPress={
+              figures.converted && estimate ? () => setFxOpen(true) : undefined
+            }
+          />
+          {showRowRatesNote ? (
+            <CompactRatesNote estimates={rowEstimates} />
+          ) : null}
         </View>
       ) : null}
 
-      {!loading && !isEmpty && people.active.length > 0 ? (
-        <View>
-          {people.active.map((entry, index) => (
-            <View key={entry.person.id}>
-              {index > 0 ? <Divider /> : null}
-              <PersonRow
-                entry={entry}
-                onOpen={() => router.push(`/friend/${entry.person.id}`)}
-                onSettle={() =>
-                  router.push({
-                    pathname: "/settle-up",
-                    params: { personId: entry.person.id },
-                  })
-                }
-              />
+      {!loading && !isEmpty && sections.length > 0 ? (
+        <View style={{ gap: 18 }}>
+          {sections.map((section) => (
+            <View key={section.direction}>
+              <SectionLabel>
+                {compactSectionTitle(section.direction)}
+              </SectionLabel>
+              <View>
+                {section.people.map((entry, index) => (
+                  <View key={entry.person.id}>
+                    {index > 0 ? <Divider /> : null}
+                    <PersonRow
+                      balance={balanceFor(entry)}
+                      entry={entry}
+                      onOpen={() => router.push(`/friend/${entry.person.id}`)}
+                      sharedRatesDate={rowSharedRatesDate}
+                    />
+                  </View>
+                ))}
+              </View>
             </View>
           ))}
         </View>
@@ -662,12 +569,12 @@ export default function HomeScreen() {
                     name={person.name}
                   />
                   <AppText
-                    numberOfLines={1}
+                    accessibilityLabel={personAccessibleName(person)}
                     style={{ flex: 1 }}
                     tone="muted"
                     variant="heading"
                   >
-                    {person.name}
+                    {person.name.trim() || "Someone"}
                   </AppText>
                 </Pressable>
               ))

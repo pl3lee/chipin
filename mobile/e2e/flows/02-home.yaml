@@ -8,30 +8,29 @@ tags: [home]
 # what lets the headline show one total instead of a sentence per currency.
 - assertVisible: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
 - assertVisible: "Add expense"
+- assertNotVisible: "Settle up"
 - assertVisible: "You owe [$]1,166[.]52 · you are owed [$]424[.]66"
-- assertVisible: "Includes CA[$]200[.]00, €127[.]73, ¥2,400, (฿|THB.)600[.]00, and NT[$]480[.]00, converted at rates from January 15, 2026[.]"
-# The conversion strip opens its rates alert.
-- tapOn: "Includes CA[$]200[.]00, €127[.]73, ¥2,400, (฿|THB.)600[.]00, and NT[$]480[.]00, converted at rates from January 15, 2026[.]"
+- assertVisible: "Mixed balances"
+- assertVisible:
+    text: "Alex Chen"
+    below: "Mixed balances"
+# The shared rate note opens the rates sheet.
+- assertVisible: "Estimated in USD · Rates of January 15, 2026"
+- tapOn: "Estimated in USD · Rates of January 15, 2026"
 - assertVisible: "Converted to USD"
 - assertVisible: "Rates of January 15, 2026"
 - assertVisible: "CA[$]200[.]00"
 - assertVisible: "NT[$]480[.]00"
 - tapOn: "Close"
 
-# Every friend with a balance, in each currency they hold and the groups it
-# came from.
+# Every friend with a balance, grouped by direction and ordered by size within
+# each section. Home leaves the source breakdown on friend detail.
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "balance-row"
       NAME: "Alex Chen"
-      VALUE: ".*You are owed CA[$]200[.]00.*"
-- runFlow:
-    file: ../subflows/row.yaml
-    env:
-      ROW: "balance-row"
-      NAME: "Alex Chen"
-      VALUE: ".*€127[.]73.*"
+      VALUE: ".*You are owed CA[$]200[.]00 [+] €127[.]73.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -43,7 +42,7 @@ tags: [home]
     env:
       ROW: "balance-row"
       NAME: "Alex Chen"
-      VALUE: "Maple Street, you owe [$]780[.]31 · Direct, owes you CA[$]200[.]00 · Lisbon trip, owes you €127[.]73"
+      VALUE: ".*Estimated net in USD: You owe ≈ [$].*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
@@ -57,6 +56,13 @@ tags: [home]
       NAME: "Sam Rivera"
       VALUE: ".*You owe [$]386[.]21.*"
 - runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "They owe you"
+- assertVisible:
+    text: "Jordan Blake"
+    below: "They owe you"
+- runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "balance-row"
@@ -67,20 +73,37 @@ tags: [home]
     env:
       ROW: "balance-row"
       NAME: "Priya Nair"
-      VALUE: ".*You are owed ¥2,400.*"
+      VALUE: ".*Estimated: You are owed ≈ [$].*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "balance-row"
       NAME: "Priya Nair"
-      VALUE: ".*NT[$]480[.]00.*"
+      VALUE: ".*Original amounts ¥2,400 [+] NT[$]480[.]00[.]"
 
-# The settle-up suggestion on a row opens that friend's suggestion.
+# A row opens the person behind it, where the source breakdown and Settle up stay.
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "Settle up with Alex Chen"
-- tapOn: "Settle up with Alex Chen"
+      TARGET: "Mixed balances"
+- runFlow:
+    file: ../subflows/open-row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Alex Chen"
+      VALUE: ".*You owe [$]780[.]31.*"
+- extendedWaitUntil:
+    visible: "You are owed CA[$]200[.]00 and €127[.]73"
+    timeout: 20000
+- assertVisible: "You owe [$]780[.]31"
+- assertVisible: "Estimated net in USD[.] you owe .*[.] Rates of January 15, 2026[.]"
+- assertVisible: "Direct: owes you CA[$]200[.]00"
+- assertVisible: "Lisbon trip: owes you €127[.]73"
+- assertVisible: "Maple Street: you owe [$]780[.]31"
+
+# Settle up belongs on friend detail, with the original suggestions and exclusions.
+- assertVisible: "Settle up"
+- tapOn: "Settle up"
 - extendedWaitUntil:
     visible: "Other payment"
     timeout: 20000
@@ -99,24 +122,12 @@ tags: [home]
     env:
       ROW: "suggestion-row"
       NAME: "You owe Sam Rivera [$]386[.]21"
-- runFlow: ../subflows/back.yaml
-- runFlow:
-    file: ../subflows/top.yaml
-    env:
-      TARGET: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
 
-# A row opens the person behind it.
-- runFlow:
-    file: ../subflows/open-row.yaml
-    env:
-      ROW: "balance-row"
-      NAME: "Alex Chen"
-      VALUE: ".*You owe [$]780[.]31.*"
+# Back to Alex detail, then back to Home.
+- runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: "You are owed CA[$]200[.]00 and €127[.]73"
+    visible: "Maple Street: you owe [$]780[.]31"
     timeout: 20000
-- assertVisible: "You owe [$]780[.]31"
-- assertVisible: "Estimated net in USD.*January 15, 2026.*"
 - runFlow: ../subflows/back.yaml
 - runFlow:
     file: ../subflows/top.yaml
