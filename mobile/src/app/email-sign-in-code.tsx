@@ -10,6 +10,7 @@ import { Screen } from "@/components/screen"
 import { useCountdown } from "@/lib/use-countdown"
 import { useSessionActions } from "@/session/provider"
 
+const CODE_LENGTH = 6
 const INVALID_CODE_MESSAGE = emailSignInMessage("invalid_code")
 
 export default function EmailSignInCodeScreen() {
@@ -47,7 +48,7 @@ export default function EmailSignInCodeScreen() {
     if (
       visit === null ||
       requestActive.current ||
-      value.length !== 6 ||
+      value.length !== CODE_LENGTH ||
       value !== submittedDraft.code
     ) {
       return
@@ -101,6 +102,7 @@ export default function EmailSignInCodeScreen() {
       footer={
         <FormFooter>
           <Button
+            disabled={code.length !== CODE_LENGTH}
             label="Sign in"
             loading={busy}
             onPress={() => void submit(code)}
