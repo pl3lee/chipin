@@ -138,8 +138,8 @@ export const conversionHeading = (
 ): string => {
   if (scope.kind === "direct") {
     return scope.friendName.trim() === ""
-      ? `After converting, your balance is in ${currency}`
-      : `After converting, your balance with ${scope.friendName} is in ${currency}`
+      ? `After converting, your direct balance is in ${currency}`
+      : `After converting, your direct balance with ${scope.friendName} is in ${currency}`
   }
   return `After converting, this group holds ${currency}`
 }
@@ -191,11 +191,8 @@ export const conversionPreviewRateFailure = (status: number, data: unknown) => {
 
 export const conversionToastMessage = (
   currency: string,
-  scope?: ConversionLegScope
+  scope: ConversionLegScope
 ): string => {
-  if (!scope) {
-    return `Balances are in ${currency}.`
-  }
   if (scope.kind === "group") {
     const group = scope.groupName?.trim()
     return `${group ? `Balances in ${group}` : "Group balances"} converted to ${currency}.`

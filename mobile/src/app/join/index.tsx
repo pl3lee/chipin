@@ -37,10 +37,10 @@ export default function JoinGroupScreen() {
   const { colors } = useTheme()
   const subscribed = useScreenSubscribed()
   const [value, setValue] = useState(pasted ?? "")
+  const [committed, setCommitted] = useState(pasted ?? null)
   const [pasteError, setPasteError] = useState<string | null>(null)
   const debouncedValue = useDebouncedValue(value, 300)
-  const invite = pastedInvite(value)
-  const debouncedInvite = pastedInvite(debouncedValue)
+  const invite = pastedInvite(value, { draft: committed !== value })
   const typed = value.trim().length > 0
   const keyboardHeight = useKeyboardHeight()
   const { releaseOnBlur, remember, revealOnFocus, scrollRef } =
@@ -59,53 +59,40 @@ export default function JoinGroupScreen() {
   const inviteOrigin = invite?.origin ?? session.origin
   const inviteHost = inviteOrigin ? serverHost(inviteOrigin) : ""
 
-  const debouncedTarget = debouncedInvite?.origin
-    ? { origin: debouncedInvite.origin, token: debouncedInvite.token }
-    : null
-  const debouncedAnotherServer =
-    debouncedTarget !== null &&
-    decideInviteLink(debouncedTarget, session).kind === "confirm"
-
-  const inviteQuery = useGetV1InvitesByToken(debouncedInvite?.token ?? "", {
+  const readyToPreview = invite !== null && debouncedValue === value
+  const inviteQuery = useGetV1InvitesByToken(invite?.token ?? "", {
     query: {
-      enabled:
-        debouncedInvite !== null &&
-        !debouncedAnotherServer &&
-        session.origin !== null &&
-        session.token !== null,
+      enabled: readyToPreview && signedInSameServer,
       retry: false,
       subscribed,
     },
   })
-  const sameInvite =
-    invite !== null &&
-    debouncedInvite !== null &&
-    debouncedInvite.origin === invite.origin &&
-    debouncedInvite.token === invite.token
-  const invitedGroup = sameInvite
+  const invitedGroup = readyToPreview
     ? successData(inviteQuery.data?.data)?.group
     : undefined
   const lookupPending =
     signedInSameServer &&
-    (!sameInvite || (inviteQuery.isFetching && inviteQuery.data === undefined))
+    (!readyToPreview ||
+      (inviteQuery.isFetching && inviteQuery.data === undefined))
   const lookupSettled =
-    signedInSameServer && sameInvite && !inviteQuery.isFetching
+    signedInSameServer && readyToPreview && !inviteQuery.isFetching
   const invalidLink =
     lookupSettled &&
     (inviteQuery.data?.status === 404 || isNotFoundError(inviteQuery.error))
   const lookupError = lookupSettled && !invalidLink ? inviteQuery.error : null
   const lookupSuccess =
     signedInSameServer &&
-    sameInvite &&
+    readyToPreview &&
     inviteQuery.isSuccess &&
     invitedGroup !== undefined
-  const continueDisabled =
-    invite === null || (signedInSameServer && !lookupSuccess)
+  const continueDisabled = !typed || (signedInSameServer && !lookupSuccess)
 
   const proceed = () => {
-    if (!invite || continueDisabled) {
+    if (!invite) {
+      if (typed) setCommitted(value)
       return
     }
+    if (continueDisabled) return
     if (target !== null && decision?.kind === "confirm") {
       undismissInviteLink(target.origin, target.token)
       router.push(inviteServerHref(target, value.trim()))
@@ -124,7 +111,9 @@ export default function JoinGroupScreen() {
 
   const paste = async () => {
     try {
-      setValue(await Clipboard.getStringAsync())
+      const text = await Clipboard.getStringAsync()
+      setValue(text)
+      setCommitted(text)
       setPasteError(null)
     } catch {
       setPasteError("Could not read the clipboard. Enter the invite link here.")
@@ -141,7 +130,9 @@ export default function JoinGroupScreen() {
 
   const fieldError =
     pasteError ??
-    (typed && !invite ? "That is not an invite link or token." : null)
+    (typed && committed === value && !invite
+      ? "That is not an invite link or token."
+      : null)
 
   return (
     <Screen
@@ -184,6 +175,7 @@ export default function JoinGroupScreen() {
             onBlur={releaseOnBlur("invite")}
             onChangeText={(text) => {
               setValue(text)
+              setCommitted(null)
               setPasteError(null)
             }}
             onFocus={revealOnFocus("invite")}

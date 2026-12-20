@@ -1,8 +1,5 @@
 import { toConvertedAmount } from "@chipin/core/conversion"
-import {
-  BALANCE_STATUS_SETTLED_UP,
-  friendBalanceRowParts,
-} from "@chipin/core/friend"
+import { BALANCE_STATUS_SETTLED_UP } from "@chipin/core/friend"
 import type {
   ConvertedBalancesBody,
   MoneyBody,
@@ -12,11 +9,11 @@ import type { ViewStyle } from "react-native"
 import { Pressable, useWindowDimensions, View } from "react-native"
 import { Avatar } from "@/components/avatar"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
-import { Money } from "@/components/money"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
 
 import { BalanceLabelSkeleton } from "./balance-label"
+import { OriginalBalanceGroups } from "./original-balance-groups"
 
 const AVATAR_SIZE = 40
 const TEXT_GAP = 3
@@ -59,8 +56,6 @@ export function PersonRow({
 }) {
   const stacked = useFriendRowStacked()
 
-  const parts = friendBalanceRowParts(balances, "sentence")
-
   const amounts = (
     <View style={amountsFrame(stacked)}>
       {balances.length === 0 ? (
@@ -68,30 +63,9 @@ export function PersonRow({
           {BALANCE_STATUS_SETTLED_UP}
         </AppText>
       ) : (
-        <AppText variant="small">
-          {parts.map((part, index) =>
-            part.kind === "text" ? (
-              // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
-              <AppText key={index} tone="muted" variant="small">
-                {part.text}
-              </AppText>
-            ) : (
-              <Money
-                // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
-                key={index}
-                amountMinor={part.amountMinor}
-                currency={part.currency}
-                tone={part.direction}
-                variant="small"
-              />
-            )
-          )}
-        </AppText>
+        <OriginalBalanceGroups balances={balances} />
       )}
-      <ConvertedAmount
-        converted={toConvertedAmount(converted)}
-        direction="fragment"
-      />
+      <ConvertedAmount converted={toConvertedAmount(converted)} estimatedNet />
     </View>
   )
 

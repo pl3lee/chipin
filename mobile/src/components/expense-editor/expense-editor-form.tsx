@@ -25,7 +25,7 @@ import {
 } from "@chipin/core/expense-editor"
 import { setExpenseHighlight } from "@chipin/core/expense-highlight"
 import type { Expense, PreviewShareBody } from "@chipin/core/generated/model"
-import { fromMinor } from "@chipin/core/money"
+import { formatMoney, fromMinor } from "@chipin/core/money"
 import {
   displayName,
   type EditorPerson,
@@ -49,6 +49,7 @@ import {
   Alert,
   BackHandler,
   Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -132,6 +133,7 @@ export function ExpenseEditorForm({
   me,
   onClose,
   onSaved,
+  originalDate,
   previousExpense,
   seedPeople = [],
   title,
@@ -141,6 +143,7 @@ export function ExpenseEditorForm({
   me: EditorPerson
   onClose: () => void
   onSaved?: (saved: Expense) => void
+  originalDate?: string
   previousExpense: Expense | null
   seedPeople?: EditorPerson[]
   title?: string
@@ -171,10 +174,12 @@ export function ExpenseEditorForm({
   stateRef.current = state
   const mountedRef = useRef(true)
   const [footerHeight, setFooterHeight] = useState(0)
-  const [previewShares, setPreviewShares] = useState<PreviewShareBody[] | null>(
-    null
-  )
-  const [previewError, setPreviewError] = useState<string | null>(null)
+  const [previewResult, setPreviewResult] = useState<{
+    key: string
+    expenseId: string | null
+    shares?: PreviewShareBody[]
+    error?: string
+  } | null>(null)
   const [errorScroll, setErrorScroll] = useState<{ key: string } | null>(null)
   const [moreOpen, setMoreOpen] = useState(
     initialState.notes.trim() !== "" ||
@@ -266,45 +271,57 @@ export function ExpenseEditorForm({
       type: "setAmount",
       value: fromMinor(rateHint.convertedMinor, rateHint.targetCurrency),
     })
+    AccessibilityInfo.announceForAccessibility(
+      `Amount changed to ${formatMoney(rateHint.convertedMinor, rateHint.targetCurrency)} in ${rateHint.targetCurrency}.`
+    )
   }
 
   const previewable = canPreview(state)
+  const previewKey = JSON.stringify(buildExpenseInput(state))
+  const editingExpenseId = state.expenseId
+  const matchingPreview =
+    previewable &&
+    previewResult?.key === previewKey &&
+    previewResult.expenseId === editingExpenseId
+      ? previewResult
+      : null
+  const previewShares = matchingPreview?.shares
+  const previewError = matchingPreview?.error ?? null
 
   useEffect(() => {
-    let cancelled = false
-    setPreviewError(null)
     if (!previewable) {
-      setPreviewShares(null)
-      setPreviewError(null)
       return
     }
 
-    const timer = setTimeout(() => {
-      void (async () => {
-        try {
-          const response = await postV1ExpensesPreview(
-            buildExpenseInput(state),
-            state.expenseId ? { expense_id: state.expenseId } : undefined
-          )
-          const body = successData(response.data)
-          if (body && !cancelled) {
-            setPreviewShares(body.shares ?? [])
-            setPreviewError(null)
-          }
-        } catch (error) {
-          if (!cancelled) {
-            setPreviewShares(null)
-            setPreviewError(describeError(error))
-          }
+    let cancelled = false
+    const identity = { key: previewKey, expenseId: editingExpenseId }
+    const timer = setTimeout(async () => {
+      try {
+        const response = await postV1ExpensesPreview(
+          JSON.parse(previewKey) as ReturnType<typeof buildExpenseInput>,
+          editingExpenseId ? { expense_id: editingExpenseId } : undefined
+        )
+        const body = successData(response.data)
+        if (!cancelled) {
+          setPreviewResult({
+            ...identity,
+            ...(body
+              ? { shares: body.shares ?? [] }
+              : { error: "Couldn't preview this split." }),
+          })
         }
-      })()
+      } catch (error) {
+        if (!cancelled) {
+          setPreviewResult({ ...identity, error: describeError(error) })
+        }
+      }
     }, 150)
 
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [previewable, state])
+  }, [previewable, previewKey, editingExpenseId])
 
   const previewByPerson = useMemo(() => {
     if (!previewShares) {
@@ -339,6 +356,27 @@ export function ExpenseEditorForm({
             ),
       ]
 
+  const localErrors = useMemo(() => validateExpenseEditorErrors(state), [state])
+  const allocationErrors = localErrors.filter(
+    (error) => error.field === "payer" || error.field === "split"
+  )
+  const allocationAnnouncement = allocationErrors
+    .map((error) => error.message)
+    .join(" ")
+  useEffect(() => {
+    if (Platform.OS !== "ios" || !allocationAnnouncement || saving) {
+      return
+    }
+    const timer = setTimeout(() => {
+      AccessibilityInfo.announceForAccessibilityWithOptions(
+        allocationAnnouncement,
+        { queue: true }
+      )
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [allocationAnnouncement, saving])
+
+  const allocationBlocked = allocationErrors.length > 0
   const fieldErrors = useMemo(() => {
     if (saveError === null) {
       return []
@@ -346,11 +384,13 @@ export function ExpenseEditorForm({
     if (saveError.field === "general") {
       return [saveError]
     }
-    const errors = validateExpenseEditorErrors(state)
-    return errors.some((error) => error.field === saveError.field)
-      ? errors
-      : [saveError, ...errors]
-  }, [saveError, state])
+    const otherErrors = localErrors.filter(
+      (error) => error.field !== "payer" && error.field !== "split"
+    )
+    return localErrors.some((error) => error.field === saveError.field)
+      ? otherErrors
+      : [saveError, ...otherErrors]
+  }, [saveError, localErrors])
 
   const errorFor = (field: FieldError["field"]) =>
     fieldErrors.find((error) => error.field === field)?.message ?? null
@@ -358,7 +398,7 @@ export function ExpenseEditorForm({
   // The preview's refusal is guidance until submitting shows the same sentence
   // at its own control; saying it twice on one screen is a duplicate.
   const shownPreviewError =
-    previewError !== null && previewError === saveError?.message
+    allocationBlocked || previewError === saveError?.message
       ? null
       : previewError
 
@@ -603,7 +643,7 @@ export function ExpenseEditorForm({
         })
         setSavedNotice(notice)
         setMoreOpen(false)
-        setPreviewShares(null)
+        setPreviewResult(null)
         setWithQuery("")
         scrollRef.current?.scrollTo({ animated: false, y: 0 })
       } else {
@@ -924,17 +964,29 @@ export function ExpenseEditorForm({
                     type: "setPanel",
                   })
                 }
+                activePanel={state.activePanel}
                 payerNames={payerNames}
                 splitMethod={state.splitMethod}
               />
               {state.activePanel === "paid" ? (
                 <View onLayout={remember("paid-panel", "sentence")}>
                   <PaidByPanel
-                    currency={state.currency}
                     onErrorLayout={remember("payer-error", "paid-panel")}
                     directory={directory}
                     dispatch={dispatch}
                     error={errorFor("payer")}
+                    showAllocation={
+                      !allocationErrors.some((error) => error.field === "payer")
+                    }
+                    rememberFields={remember("paid-fields", "paid-panel")}
+                    fieldFocus={(personId) => {
+                      const key = `paid-${personId}`
+                      return {
+                        onBlur: releaseOnBlur(key),
+                        onFocus: revealOnFocus(key),
+                        onLayout: remember(key, "paid-fields"),
+                      }
+                    }}
                     meId={me.id}
                     state={state}
                   />
@@ -949,6 +1001,18 @@ export function ExpenseEditorForm({
                     directory={directory}
                     dispatch={dispatch}
                     error={errorFor("split")}
+                    showAllocation={
+                      !allocationErrors.some((error) => error.field === "split")
+                    }
+                    rememberFields={remember("split-fields", "split-panel")}
+                    fieldFocus={(personId) => {
+                      const key = `split-${personId}`
+                      return {
+                        onBlur: releaseOnBlur(key),
+                        onFocus: revealOnFocus(key),
+                        onLayout: remember(key, "split-fields"),
+                      }
+                    }}
                     previewError={shownPreviewError}
                     meId={me.id}
                     pending={
@@ -972,6 +1036,7 @@ export function ExpenseEditorForm({
             <View onLayout={remember("date")} style={{ gap: 10 }}>
               <DateRow
                 date={state.date}
+                originalDate={originalDate}
                 onChange={(date) => dispatch({ type: "setDate", value: date })}
                 trailing={
                   <Pressable
@@ -1073,25 +1138,54 @@ export function ExpenseEditorForm({
             }
           >
             <FormFooter>
+              {saving
+                ? null
+                : allocationErrors.map((error) => (
+                    <Pressable
+                      accessibilityHint="Shows the fields to correct"
+                      accessibilityLiveRegion="polite"
+                      accessibilityRole="button"
+                      key={error.field}
+                      onPress={() => {
+                        const panel = error.field === "payer" ? "paid" : "split"
+                        dispatchRaw({ type: "setPanel", panel })
+                        setErrorScroll({ key: `${panel}-panel` })
+                      }}
+                      style={({ pressed }) => ({
+                        justifyContent: "center",
+                        minHeight: 44,
+                        opacity: pressed ? 0.6 : 1,
+                      })}
+                    >
+                      <AppText tone="owe" variant="small">
+                        {error.message}
+                      </AppText>
+                    </Pressable>
+                  ))}
               <View style={{ flexDirection: "row", gap: 10 }}>
                 {state.mode === "create" ? (
                   <Button
                     accessibilityLabel={SAVE_AND_ADD_LABEL}
-                    disabled={saving || createFriend.isPending}
+                    disabled={
+                      saving || createFriend.isPending || allocationBlocked
+                    }
                     label="Save & new"
                     onPress={() => void save("another")}
-                    style={{ opacity: previewable ? undefined : 0.6 }}
+                    style={{
+                      opacity:
+                        previewable || allocationBlocked ? undefined : 0.6,
+                    }}
                     variant="ghost"
                   />
                 ) : null}
                 <Button
-                  disabled={createFriend.isPending}
+                  disabled={createFriend.isPending || allocationBlocked}
                   label="Save"
                   loading={saving}
                   onPress={() => void save("close")}
                   style={{
                     flex: 1,
-                    opacity: previewable ? undefined : 0.6,
+                    opacity: previewable || allocationBlocked ? undefined : 0.6,
                   }}
                 />
               </View>

@@ -6,9 +6,10 @@ import { CategoryIcon } from "@/components/category-icon"
 import { Money } from "@/components/money"
 import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { convertedExpenseLine, formatRatesDate } from "@/lib/conversion"
+import { formatRatesDate } from "@/lib/conversion"
 import { addedByLine, expenseSubtitle } from "@/lib/expense-detail"
 import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
 
 import { DeletedBanner } from "./deleted-banner"
 
@@ -41,6 +42,7 @@ export function ExpenseSummary({
   restoring: boolean
   viaAgent: boolean
 }) {
+  const { colors } = useTheme()
   const deleted = expense.deleted_at !== null
   const effect = expenseEffect(expense, meId)
   const effectTone = deleted ? "muted" : effect?.tone
@@ -58,6 +60,7 @@ export function ExpenseSummary({
                 : expense.description}
           </AppText>
           <AppText tone="muted" variant="small">
+            {payment ? "Payment date" : "Expense date"} ·{" "}
             {expenseSubtitle(expense)}
           </AppText>
         </View>
@@ -95,29 +98,37 @@ export function ExpenseSummary({
       </View>
 
       {!payment && expense.converted ? (
-        <View style={{ gap: 2 }}>
-          <AppText
-            accessibilityLabel={convertedExpenseLine(expense.converted)}
-            tone="muted"
-            variant="caption"
-          >
-            {"≈ "}
+        <View
+          style={{
+            alignSelf: "flex-start",
+            backgroundColor: colors.cardAlt,
+            borderColor: colors.border,
+            borderRadius: radii.card,
+            borderWidth: 1,
+            gap: 4,
+            padding: 12,
+          }}
+        >
+          <AppText variant="small">
+            Estimated share · {expense.converted.currency}
+          </AppText>
+          <Money
+            amountMinor={expense.converted.my_share_minor}
+            currency={expense.converted.currency}
+            tone="ink"
+            variant="heading"
+          />
+          <AppText variant="small">
+            Estimated total{" "}
             <Money
               amountMinor={expense.converted.total_minor}
               currency={expense.converted.currency}
-              tone="muted"
-              variant="caption"
-            />
-            {" · your share ≈ "}
-            <Money
-              amountMinor={expense.converted.my_share_minor}
-              currency={expense.converted.currency}
-              tone="muted"
-              variant="caption"
+              tone="ink"
+              variant="small"
             />
           </AppText>
-          <AppText tone="muted" variant="caption">
-            {`Rates of ${formatRatesDate(expense.converted.rates_date)}`}
+          <AppText tone="muted" variant="small">
+            {`Rate from ${formatRatesDate(expense.converted.rates_date)}`}
           </AppText>
         </View>
       ) : null}

@@ -32,6 +32,7 @@ import {
   GroupPosition,
   GroupPositionSkeleton,
 } from "@/components/groups/group-position"
+import { shareGroupInvite } from "@/components/groups/share-group-invite"
 import { useGroupArchive } from "@/components/groups/use-group-archive"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
@@ -150,9 +151,7 @@ export default function GroupDetailScreen() {
     }
 
     try {
-      const result = await Share.share({
-        message: inviteUrl,
-      })
+      const result = await shareGroupInvite(group.name, inviteUrl)
       if (result.action === Share.sharedAction) {
         router.setParams({ invite: undefined })
       }

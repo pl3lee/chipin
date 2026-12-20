@@ -1,7 +1,7 @@
 import { emailSignInMessage } from "@chipin/core/email-sign-in"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { View } from "react-native"
 import { Button } from "@/components/button"
 import { EmailCodeStep } from "@/components/email-code-step"
@@ -27,60 +27,57 @@ export default function EmailConnectScreen() {
   const [notice, setNotice] = useState<string | null>(null)
   const { seconds, reset } = useCountdown(0)
   const [error, setError] = useState<string | null>(null)
+  const requestActive = useRef(false)
   const [busy, setBusy] = useState(false)
-  const run = async (
-    action: (value?: string) => Promise<unknown>,
-    value?: string
-  ): Promise<{ ok: boolean; key: string | null }> => {
+  const run = async (action: () => Promise<void>) => {
+    if (requestActive.current) return
+    requestActive.current = true
     setBusy(true)
     setError(null)
     try {
-      await action(value)
-      return { ok: true, key: null }
+      await action()
     } catch (caught) {
       const key = errorKey(caught)
-      setError(emailSignInMessage(key))
-      return { ok: false, key }
+      if (key === "already_connected") {
+        await queryClient.invalidateQueries()
+        router.back()
+      } else {
+        setError(emailSignInMessage(key))
+      }
     } finally {
+      requestActive.current = false
       setBusy(false)
     }
   }
-  const send = async (isResend = false) => {
-    const result = await run(() =>
-      start.mutateAsync({ data: { email: email.trim() } })
-    )
-    if (result.key === "already_connected") {
-      await queryClient.invalidateQueries()
-      router.back()
-    } else if (result.ok) {
+  const send = (isResend = false) => {
+    if (isResend && seconds > 0) return
+    return run(async () => {
+      setNotice(null)
+      await start.mutateAsync({ data: { email: email.trim() } })
       setSent(true)
       setCode("")
       setNotice(isResend ? "We sent a new code." : null)
       reset(60)
-    }
+    })
   }
-  const connect = async (value = code) => {
-    if (busy || value.length !== 6) return
-    const result = await run(() =>
-      verify.mutateAsync({ data: { email: email.trim(), code: value } })
-    )
-    if (!result.ok) {
-      if (result.key === "already_connected") {
-        await queryClient.invalidateQueries()
-        router.back()
-      }
-      return
-    }
-    await queryClient.invalidateQueries()
-    router.replace({
-      pathname: "/settings/sign-in-methods",
-      params: { email_connected: "1" },
+  const connect = (value = code) => {
+    if (value.length !== 6) return
+    return run(async () => {
+      await verify.mutateAsync({ data: { email: email.trim(), code: value } })
+      await queryClient.invalidateQueries()
+      router.replace({
+        pathname: "/settings/sign-in-methods",
+        params: { email_connected: "1" },
+      })
     })
   }
   return (
     <Screen
       header={
-        <ScreenHeader onBack={() => router.back()} title="Connect email" />
+        <ScreenHeader
+          onBack={() => router.back()}
+          title={sent ? undefined : "Connect email"}
+        />
       }
       footer={
         <FormFooter>
@@ -115,10 +112,14 @@ export default function EmailConnectScreen() {
           <TextField
             autoComplete="email"
             autoFocus
+            editable={!busy}
             error={error}
             keyboardType="email-address"
             label="Email"
-            onChangeText={setEmail}
+            onChangeText={(value) => {
+              setEmail(value)
+              setError(null)
+            }}
             onSubmitEditing={() => void send()}
             placeholder="you@example.com"
             returnKeyType="go"

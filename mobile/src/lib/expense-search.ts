@@ -1,6 +1,7 @@
 import {
   type ExpenseKind,
   type ExpenseSearchFilters,
+  expenseSearchDateError,
   isExpenseKind,
 } from "@chipin/core/expense-search"
 import type {
@@ -15,6 +16,40 @@ export type ExpenseSearchRouteParams = Record<
   string,
   string | string[] | undefined
 >
+
+export type ExpenseSearchDateField = "dateFrom" | "dateTo"
+
+type ExpenseSearchDates = Pick<ExpenseSearchFilters, ExpenseSearchDateField>
+
+type ExpenseSearchState = {
+  applied: ExpenseSearchFilters
+  invalidDates: (ExpenseSearchDates & { field: ExpenseSearchDateField }) | null
+}
+
+export const updateExpenseSearchDates = (
+  state: ExpenseSearchState,
+  field: ExpenseSearchDateField,
+  value: string
+): ExpenseSearchState => {
+  const { applied, invalidDates } = state
+  const { dateFrom, dateTo } = invalidDates ?? applied
+  const dates = { dateFrom, dateTo, [field]: value }
+
+  return expenseSearchDateError(dates)
+    ? { applied, invalidDates: { ...dates, field } }
+    : { applied: { ...applied, ...dates }, invalidDates: null }
+}
+
+export const initialExpenseSearchState = (
+  params: ExpenseSearchRouteParams
+): ExpenseSearchState => {
+  const filters = parseExpenseSearchParams(params)
+  return updateExpenseSearchDates(
+    { applied: { ...filters, dateTo: "" }, invalidDates: null },
+    "dateTo",
+    filters.dateTo
+  )
+}
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 

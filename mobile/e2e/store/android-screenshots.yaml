@@ -17,16 +17,16 @@ tags: [store]
     commands:
       - tapOn: "Continue"
 - extendedWaitUntil:
-    visible: "(.*, )?Overall, you are owed [$]684[.]63( *≈)?(, .*)?"
+    visible: '(.*, )?(Overall, you are owed|Estimated total in USD[\s.,]+(Overall, you are owed|You are owed)) [$]684[.]63[.]?(, .*)?'
     timeout: 45000
 - tapOn: "([\\uE000-\\uF8FF], Activity(, .*)?|Activity, tab.*)"
 - extendedWaitUntil:
-    visible: "Today"
+    visible: "(New since your last visit|Today|Yesterday)"
     timeout: 45000
 - waitForAnimationToEnd
 - tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
-    visible: "(.*, )?Overall, you are owed [$]684[.]63( *≈)?(, .*)?"
+    visible: '(.*, )?(Overall, you are owed|Estimated total in USD[\s.,]+(Overall, you are owed|You are owed)) [$]684[.]63[.]?(, .*)?'
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 01-home
@@ -35,12 +35,27 @@ tags: [store]
     env:
       NAME: "Sunset apartment"
       VALUE: "[$]831[.]59"
+- tapOn: "More (group )?actions"
+- tapOn: "Balances & totals"
+- scrollUntilVisible:
+    element:
+      text: "All time"
+    direction: DOWN
+    speed: 60
+    timeout: 30000
 - tapOn: "All time"
+- scrollUntilVisible:
+    element:
+      text: "Spent .*"
+    direction: DOWN
+    speed: 60
+    timeout: 45000
 - extendedWaitUntil:
     visible: "Spent .*"
     timeout: 45000
 - waitForAnimationToEnd
 - takeScreenshot: 02-group
+- runFlow: ../subflows/back.yaml
 - runFlow:
     file: ../subflows/start-expense.yaml
     env:
@@ -66,17 +81,38 @@ tags: [store]
     env:
       NAME: "Kyoto trip"
       VALUE: "[$]173[.]34"
+- tapOn: "More (group )?actions"
+- tapOn: "Balances & totals"
+- scrollUntilVisible:
+    element:
+      text: "All time"
+    direction: DOWN
+    speed: 60
+    timeout: 30000
 - tapOn: "All time"
+- scrollUntilVisible:
+    element:
+      text: "Spent .*"
+    direction: DOWN
+    speed: 60
+    timeout: 45000
 - extendedWaitUntil:
     visible: "Spent .*"
     timeout: 45000
 - waitForAnimationToEnd
 - takeScreenshot: 04-currency
 - runFlow: ../subflows/back.yaml
+- runFlow: ../subflows/back.yaml
 - tapOn: "([\\uE000-\\uF8FF], Home(, .*)?|Home, tab.*)"
 - extendedWaitUntil:
-    visible: "(.*, )?Overall, you are owed [$]684[.]63( *≈)?(, .*)?"
+    visible: '(.*, )?(Overall, you are owed|Estimated total in USD[\s.,]+(Overall, you are owed|You are owed)) [$]684[.]63[.]?(, .*)?'
     timeout: 60000
+- scrollUntilVisible:
+    element:
+      text: "Settle up with Noor Haddad"
+    direction: DOWN
+    speed: 60
+    timeout: 30000
 - tapOn: "Settle up with Noor Haddad"
 - extendedWaitUntil:
     visible: "Other payment"

@@ -7,21 +7,21 @@ import {
 import {
   HOME_CONVERSION_PREFIX,
   HOME_CONVERSION_SEPARATOR,
-  HOME_CONVERSION_SUFFIX,
   HOME_SOURCES_SEPARATOR,
   HOME_SUMMARY_LABELS,
   type HomeAmountGroup,
   type HomeFigures,
   type HomePerson,
   type HomeStanding,
-  homeConversionLine,
   homeConversionPartSeparator,
   homeConversionPartSuffix,
   homeConversionParts,
+  homeConversionSuffix,
+  homeDatedConversionLine,
   homeFigures,
+  homeNetEstimateSentence,
   homeNetGroups,
   homePeople,
-  homePersonBalanceParts,
   homePersonCanSettle,
   homePersonSourceParts,
   homePersonSourcesLine,
@@ -33,9 +33,10 @@ import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
 import { useState } from "react"
 import type { ViewStyle } from "react-native"
-import { Pressable, View } from "react-native"
+import { Platform, Pressable, View } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Avatar } from "@/components/avatar"
-import { Button } from "@/components/button"
+import { BUTTON_HEIGHT, Button } from "@/components/button"
 import { ConvertedAmount } from "@/components/conversion/converted-amount"
 import { FxBreakdownSheet } from "@/components/conversion/fx-breakdown-sheet"
 import { Divider } from "@/components/divider"
@@ -43,6 +44,7 @@ import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { Money } from "@/components/money"
+import { OriginalBalanceGroups } from "@/components/people/original-balance-groups"
 import { contentColumn, Screen } from "@/components/screen"
 import { SkeletonCircle, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
@@ -60,7 +62,7 @@ import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { clearSetupSkippedFor } from "@/session/store"
 import { useSession } from "@/session/use-session"
-import { useStackedRows } from "@/theme/layout"
+import { useLargeText, useStackedRows } from "@/theme/layout"
 import { radii, type ThemeColors } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -91,7 +93,7 @@ const settleFrame = (colors: ThemeColors): ViewStyle => ({
   borderRadius: radii.pill,
   borderWidth: 1,
   justifyContent: "center",
-  minHeight: 44,
+  minHeight: BUTTON_HEIGHT,
   paddingHorizontal: 12,
 })
 
@@ -111,23 +113,33 @@ function Headline({
     return <AppText variant="title">You&apos;re all settled up</AppText>
   }
 
-  if (standing === "even") {
-    return <AppText variant="title">Overall, you&apos;re even</AppText>
-  }
-
   const converted = figures.converted
-  if (converted) {
+  const estimate = homeNetEstimateSentence(figures)
+  if (converted && estimate) {
     return (
-      <AppText variant="title">
-        Overall, {converted.netMinor > 0 ? "you are owed" : "you owe"}{" "}
-        <Money
-          amountMinor={Math.abs(converted.netMinor)}
-          currency={converted.currency}
-          tone={converted.netMinor > 0 ? "owed" : "owe"}
-          variant="title"
-        />
+      <AppText accessibilityLabel={estimate} variant="title">
+        <AppText tone="muted" variant="small">
+          {`Estimated total in ${converted.currency}\n`}
+        </AppText>
+        {standing === "even" ? (
+          "Overall, you're even"
+        ) : (
+          <>
+            Overall, {converted.netMinor > 0 ? "you are owed" : "you owe"}{" "}
+            <Money
+              amountMinor={Math.abs(converted.netMinor)}
+              currency={converted.currency}
+              tone={converted.netMinor > 0 ? "owed" : "owe"}
+              variant="title"
+            />
+          </>
+        )}
       </AppText>
     )
+  }
+
+  if (standing === "even") {
+    return <AppText variant="title">Overall, you&apos;re even</AppText>
   }
 
   const groups = homeNetGroups(figures)
@@ -193,9 +205,8 @@ function ConversionLine({
 }) {
   const { colors } = useTheme()
   const parts = homeConversionParts(figures)
-  const converted = figures.converted
-  const line = homeConversionLine(figures)
-  if (parts.length === 0 || converted === null || line === null) {
+  const line = homeDatedConversionLine(figures)
+  if (line === null) {
     return null
   }
   return (
@@ -246,7 +257,7 @@ function ConversionLine({
               {homeConversionPartSuffix(part, parts)}
             </AppText>
           ))}
-          {HOME_CONVERSION_SUFFIX}
+          {homeConversionSuffix(figures)}
         </AppText>
       </Pressable>
     </View>
@@ -314,7 +325,6 @@ function PersonRow({
   // stacks the way the friends list does.
   const stacked = useStackedRows()
   const name = entry.person.name.trim() || "Someone"
-  const balanceParts = homePersonBalanceParts(entry)
 
   const settleUp = homePersonCanSettle(entry) ? (
     <Pressable
@@ -360,25 +370,13 @@ function PersonRow({
             >
               {name}
             </AppText>
-            <AppText variant="small">
-              {balanceParts.map((part, index) =>
-                part.kind === "text" ? (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
-                  <AppText key={index} tone="muted" variant="small">
-                    {part.text}
-                  </AppText>
-                ) : (
-                  <Money
-                    // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
-                    key={index}
-                    amountMinor={part.amountMinor}
-                    currency={part.currency}
-                    tone={part.direction}
-                  />
-                )
-              )}
-            </AppText>
-            <ConvertedAmount converted={entry.converted} direction="fragment" />
+            <OriginalBalanceGroups
+              balances={entry.balances.map((balance) => ({
+                amount_minor: balance.amountMinor,
+                currency: balance.currency,
+              }))}
+            />
+            <ConvertedAmount converted={entry.converted} estimatedNet />
             {entry.sources.length > 0 ? (
               <AppText
                 accessibilityLabel={homePersonSourcesLine(entry)}
@@ -464,6 +462,8 @@ function HomeSkeleton() {
 
 export default function HomeScreen() {
   const { colors } = useTheme()
+  const largeText = useLargeText()
+  const insets = useSafeAreaInsets()
   const session = useSession()
   const router = useRouter()
   const [settledOpen, setSettledOpen] = useState(false)
@@ -503,44 +503,52 @@ export default function HomeScreen() {
     meQuery.refetch,
   ])
 
+  const addExpense = (
+    <View
+      pointerEvents="box-none"
+      style={[
+        contentColumn,
+        { alignItems: "flex-end", paddingHorizontal: 20 },
+        largeText && {
+          paddingBottom: 12 + (Platform.OS === "ios" ? insets.bottom : 0),
+          paddingTop: 12,
+        },
+      ]}
+    >
+      <Pressable
+        accessibilityLabel="Add expense"
+        accessibilityRole="button"
+        onPress={() => router.push("/expense/new")}
+        style={({ pressed }) => ({
+          alignItems: "center",
+          backgroundColor: colors.accent,
+          borderRadius: radii.pill,
+          elevation: 6,
+          shadowColor: "#000",
+          shadowOpacity: 0.18,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 3 },
+          flexDirection: "row",
+          gap: 6,
+          minHeight: 48,
+          maxWidth: "100%",
+          opacity: pressed ? 0.85 : 1,
+          paddingHorizontal: 18,
+        })}
+        testID="add-expense-pill"
+      >
+        <Ionicons color={colors.onAccent} name="add" size={20} />
+        <AppText style={{ flexShrink: 1 }} tone="onAccent" variant="heading">
+          Add expense
+        </AppText>
+      </Pressable>
+    </View>
+  )
+
   return (
     <Screen
-      floatingFooter={
-        <View
-          pointerEvents="box-none"
-          style={[
-            contentColumn,
-            { alignItems: "flex-end", paddingHorizontal: 20 },
-          ]}
-        >
-          <Pressable
-            accessibilityLabel="Add expense"
-            accessibilityRole="button"
-            onPress={() => router.push("/expense/new")}
-            style={({ pressed }) => ({
-              alignItems: "center",
-              backgroundColor: colors.accent,
-              borderRadius: radii.pill,
-              elevation: 6,
-              shadowColor: "#000",
-              shadowOpacity: 0.18,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 3 },
-              flexDirection: "row",
-              gap: 6,
-              minHeight: 48,
-              opacity: pressed ? 0.85 : 1,
-              paddingHorizontal: 18,
-            })}
-            testID="add-expense-pill"
-          >
-            <Ionicons color={colors.onAccent} name="add" size={20} />
-            <AppText tone="onAccent" variant="heading">
-              Add expense
-            </AppText>
-          </Pressable>
-        </View>
-      }
+      floatingFooter={largeText ? undefined : addExpense}
+      footer={largeText ? addExpense : undefined}
       refresh={refresh}
     >
       <ScreenHeader

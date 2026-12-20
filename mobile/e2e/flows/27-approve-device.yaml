@@ -7,7 +7,7 @@ tags: [settings, agents]
     file: ../subflows/open-tab.yaml
     env:
       TAB: "Account"
-      MARKER: "(Dev User|Dev User, .*|Settings)"
+      MARKER: "(Dev User|Dev User, .*)"
 - extendedWaitUntil:
     visible: "(Dev User|Dev User, .*)"
     timeout: 45000
@@ -38,7 +38,10 @@ tags: [settings, agents]
     visible: "Device agent"
     timeout: 20000
 - assertVisible: "Not verified by ChipIn"
+- assertVisible: "Approve only if you started this request and trust this agent[.]"
+- assertVisible: "Requested permissions"
 - assertVisible: "See your groups, friends, expenses and balances"
+- assertVisible: "Deny"
 - tapOn: "Allow"
 - extendedWaitUntil:
     visible: "Device agent is connected[.] You can go back to it[.]"
@@ -76,6 +79,11 @@ tags: [settings, agents]
     file: ../subflows/down.yaml
     env:
       TARGET: "Disconnect Device agent"
+- tapOn: "Disconnect Device agent"
+- assertVisible: "Disconnect Device agent[?]"
+- assertVisible: "Device agent loses access at once[.]"
+- tapOn: "Cancel"
+- assertVisible: "Disconnect Device agent"
 - tapOn: "Disconnect Device agent"
 - tapOn: "Disconnect"
 - extendedWaitUntil:

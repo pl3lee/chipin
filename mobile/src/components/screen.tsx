@@ -1,4 +1,4 @@
-import { usePathname } from "expo-router"
+import { useCurrentRouteInfo, usePathname } from "expo-router"
 import type { ComponentRef, ReactNode, RefObject } from "react"
 import { useState } from "react"
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from "react-native"
@@ -67,6 +67,7 @@ export function Screen({
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const pathname = usePathname()
+  const currentRoute = useCurrentRouteInfo()
   const keyboardHeight = useKeyboardHeight()
   const [footerHeight, setFooterHeight] = useState(0)
   const [floatingFooterHeight, setFloatingFooterHeight] = useState(0)
@@ -80,6 +81,10 @@ export function Screen({
 
   const onTabRoute = isTabRoute(pathname)
   const iosTabRoute = Platform.OS === "ios" && onTabRoute
+  const androidTabRoute =
+    Platform.OS === "android" &&
+    currentRoute !== undefined &&
+    isTabRoute(currentRoute.pathname)
 
   // The scroll needs the keyboard and footer heights as bottom padding so a
   // focused field near the end can travel up above both of them. Every iOS
@@ -98,8 +103,12 @@ export function Screen({
 
   return (
     <SafeAreaView
-      edges={["top", "left", "right"]}
-      style={{ backgroundColor: colors.page, flex: 1 }}
+      edges={androidTabRoute ? ["left", "right"] : ["top", "left", "right"]}
+      style={{
+        backgroundColor: colors.page,
+        flex: 1,
+        paddingTop: androidTabRoute ? insets.top : undefined,
+      }}
     >
       <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
         {header ? (

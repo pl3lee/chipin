@@ -323,12 +323,12 @@ describe("conversionRateText", () => {
 })
 
 describe("conversion copy", () => {
-  it("heads, footnotes and toasts by scope", () => {
+  it("heads and footnotes by scope", () => {
     expect(conversionHeading(group, "USD")).toBe(
       "After converting, this group holds USD"
     )
     expect(conversionHeading(directWithZoe, "USD")).toBe(
-      "After converting, your balance with Zoe is in USD"
+      "After converting, your direct balance with Zoe is in USD"
     )
     expect(conversionActivityLine(group)).toBe(
       "The conversion is listed in the group's activity, and it can be undone there."
@@ -336,7 +336,6 @@ describe("conversion copy", () => {
     expect(conversionActivityLine(directWithZoe)).toBe(
       "The conversion is listed in your activity with Zoe, and it can be undone there."
     )
-    expect(conversionToastMessage("USD")).toBe("Balances are in USD.")
   })
 })
 
@@ -360,7 +359,7 @@ describe("visibleConversionLegs", () => {
   it("falls back to the unnamed copy when the friend is not named", () => {
     const unnamed: ConversionLegScope = { friendName: "", kind: "direct" }
     expect(conversionHeading(unnamed, "USD")).toBe(
-      "After converting, your balance is in USD"
+      "After converting, your direct balance is in USD"
     )
     expect(conversionActivityLine(unnamed)).toBe(
       "The conversion is listed in your activity, and it can be undone there."

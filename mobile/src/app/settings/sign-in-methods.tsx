@@ -52,6 +52,7 @@ import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { isAppleSignInCancellation } from "@/session/apple"
 import { createNonce, createState } from "@/session/pkce"
 import { useSession } from "@/session/use-session"
+import { useStackedRows } from "@/theme/layout"
 import { radii } from "@/theme/tokens"
 
 const CONNECT_REDIRECT_PATH = "settings/sign-in-methods"
@@ -61,6 +62,7 @@ const ACTION_HEIGHT = 44
 
 export default function SignInMethodsScreen() {
   const router = useRouter()
+  const stacked = useStackedRows()
   const params = useLocalSearchParams<{ email_connected?: string }>()
   const queryClient = useQueryClient()
   const session = useSession()
@@ -344,6 +346,7 @@ export default function SignInMethodsScreen() {
         <SettingsGroup>
           {methods.map((method) => {
             const onlyMethod = method.connected && connectedCount === 1
+            const providerLabel = signInProviderLabel(method.provider)
             const rowError = method.connected
               ? undefined
               : rowErrors[method.provider]
@@ -352,7 +355,7 @@ export default function SignInMethodsScreen() {
                 badge={onlyMethod ? ONLY_SIGN_IN_METHOD_PILL : undefined}
                 detail={methodDetail(method)}
                 key={method.provider}
-                label={signInProviderLabel(method.provider)}
+                label={providerLabel}
                 note={
                   rowError
                     ? rowError
@@ -365,7 +368,7 @@ export default function SignInMethodsScreen() {
                   onlyMethod ? undefined : (
                     <Button
                       disabled={busyProvider !== null}
-                      label={method.connected ? "Disconnect" : "Connect"}
+                      label={`${method.connected ? "Disconnect" : "Connect"} ${providerLabel}`}
                       loading={busyProvider === method.provider}
                       onPress={() => {
                         if (method.connected) {
@@ -383,6 +386,7 @@ export default function SignInMethodsScreen() {
                     />
                   )
                 }
+                stackRight={stacked}
               />
             )
           })}

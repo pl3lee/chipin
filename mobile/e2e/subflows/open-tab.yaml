@@ -1,14 +1,42 @@
 appId: app.chipin.mobile
 ---
-- waitForAnimationToEnd
-- tapOn: "([\\uE000-\\uF8FF], ${TAB}(, .*)?|${TAB}, tab.*|(.*, )?${TAB}(, .*)?)"
+- evalScript: "${output.openTabUsesButton = false}"
 - waitForAnimationToEnd
 - runFlow:
     when:
       platform: Android
-      notVisible: "${MARKER}"
+      true: '${TAB === "Account" || TAB === "Activity"}'
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "^${TAB.toLowerCase()}-tab$"
+          timeout: 45000
+      - tapOn:
+          id: "^${TAB.toLowerCase()}-tab$"
+      - extendedWaitUntil:
+          visible:
+            id: "^${TAB.toLowerCase()}-tab$"
+            selected: true
+          timeout: 45000
+      - extendedWaitUntil:
+          visible:
+            text: "^${TAB}$"
+            above:
+              id: "^${TAB.toLowerCase()}-tab$"
+          timeout: 45000
+      - evalScript: "${output.openTabUsesButton = true}"
+- runFlow:
+    when:
+      true: "${!output.openTabUsesButton}"
     commands:
       - tapOn: "([\\uE000-\\uF8FF], ${TAB}(, .*)?|${TAB}, tab.*|(.*, )?${TAB}(, .*)?)"
+      - waitForAnimationToEnd
+      - runFlow:
+          when:
+            platform: Android
+            notVisible: "${MARKER}"
+          commands:
+            - tapOn: "([\\uE000-\\uF8FF], ${TAB}(, .*)?|${TAB}, tab.*|(.*, )?${TAB}(, .*)?)"
 - extendedWaitUntil:
     visible: "${MARKER}"
     timeout: 45000

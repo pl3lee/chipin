@@ -255,7 +255,6 @@ export const HOME_SOURCES_SEPARATOR = " · "
 
 export const HOME_CONVERSION_PREFIX = "Includes "
 export const HOME_CONVERSION_SEPARATOR = ", "
-export const HOME_CONVERSION_SUFFIX = ", converted at today's rate."
 
 export const homeConversionPartSeparator = (
   index: number,
@@ -462,12 +461,11 @@ export const homeNetEstimateSentence = (
   return `${prefix} ${direction} ${amount}.`
 }
 
-const conversionLine = (
-  figures: HomeFigures,
-  suffix: string
+export const homeDatedConversionLine = (
+  figures: HomeFigures
 ): string | null => {
   const parts = homeConversionParts(figures)
-  if (parts.length === 0) {
+  if (!figures.converted || parts.length === 0) {
     return null
   }
   const listed = parts
@@ -478,19 +476,12 @@ const conversionLine = (
         homeConversionPartSuffix(part, parts)
     )
     .join("")
-  return HOME_CONVERSION_PREFIX + listed + suffix
+  return (
+    HOME_CONVERSION_PREFIX +
+    listed +
+    datedConversionSuffix(figures.converted.ratesDate)
+  )
 }
-
-export const homeConversionLine = (figures: HomeFigures): string | null =>
-  conversionLine(figures, HOME_CONVERSION_SUFFIX)
-
-export const homeDatedConversionLine = (figures: HomeFigures): string | null =>
-  figures.converted
-    ? conversionLine(
-        figures,
-        datedConversionSuffix(figures.converted.ratesDate)
-      )
-    : null
 
 const magnitude = (entry: HomePerson) =>
   entry.balances.reduce(

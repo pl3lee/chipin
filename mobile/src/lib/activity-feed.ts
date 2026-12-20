@@ -35,3 +35,30 @@ export const groupActivitiesByDay = (
 
   return days
 }
+
+export const cachedCommentActivity = (
+  feeds: readonly (
+    | {
+        pages: readonly {
+          data: { activities: readonly ActivityBody[] | null }
+        }[]
+      }
+    | undefined
+  )[],
+  activityId: string,
+  expenseId: string
+) => {
+  for (const feed of feeds) {
+    for (const page of feed?.pages ?? []) {
+      const event = page.data.activities?.find(
+        (activity) =>
+          activity.id === activityId &&
+          activity.expense_id === expenseId &&
+          activity.kind === "comment_added"
+      )
+      if (event) {
+        return event
+      }
+    }
+  }
+}

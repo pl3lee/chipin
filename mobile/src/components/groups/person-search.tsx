@@ -181,17 +181,9 @@ export function PersonSearch({
               <Ionicons color={colors.muted} name="add" size={16} />
             </View>
             <View style={{ flex: 1 }}>
-              <AppText numberOfLines={1} variant="body">
-                Add{" "}
-                <AppText
-                  style={{ fontFamily: "Geist_500Medium" }}
-                  variant="body"
-                >
-                  {typed}
-                </AppText>
-              </AppText>
+              <AppText variant="body">Add {typed} as a placeholder</AppText>
               <AppText tone="muted" variant="caption">
-                new placeholder
+                They can join the group later.
               </AppText>
             </View>
           </Pressable>

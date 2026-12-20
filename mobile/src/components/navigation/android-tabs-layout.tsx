@@ -94,6 +94,7 @@ export function AndroidJsTabsLayout() {
             fontFamily: fonts.bodyMedium,
             fontSize: 11,
           },
+          tabBarButtonTestID: "activity-tab",
           tabBarIcon: ({ color, size }) => (
             <Ionicons
               color={typeof color === "string" ? color : colors.muted}
@@ -107,6 +108,7 @@ export function AndroidJsTabsLayout() {
       <Tabs.Screen
         name="settings"
         options={{
+          tabBarButtonTestID: "account-tab",
           tabBarIcon: ({ color, size }) => (
             <AndroidAccountTabIcon
               color={typeof color === "string" ? color : colors.muted}

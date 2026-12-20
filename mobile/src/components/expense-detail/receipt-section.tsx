@@ -3,9 +3,16 @@ import { Ionicons } from "@expo/vector-icons"
 import { File, Paths } from "expo-file-system"
 import { Image } from "expo-image"
 import * as Sharing from "expo-sharing"
-import { useState } from "react"
-import { Modal, Pressable, View } from "react-native"
+import { useLayoutEffect, useRef, useState } from "react"
+import {
+  AccessibilityInfo,
+  Modal,
+  Platform,
+  Pressable,
+  View,
+} from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { ErrorNotice } from "@/components/error-notice"
 import { AppText } from "@/components/text"
 import { useToast } from "@/components/toast"
 import { describeError } from "@/lib/errors"
@@ -17,33 +24,91 @@ import { useTheme } from "@/theme/use-theme"
 import { DetailSection } from "./section"
 
 export function ReceiptSection({ expense }: { expense: Expense }) {
-  const { colors } = useTheme()
-  const insets = useSafeAreaInsets()
   const session = useSession()
-  const toast = useToast()
-  const [failed, setFailed] = useState(false)
-  const [sharing, setSharing] = useState(false)
-  const [viewerOpen, setViewerOpen] = useState(false)
-
-  const receiptUrl = expense.receipt_url
-  if (!session.origin || !receiptUrl) {
+  if (!session.origin || !expense.receipt_url) {
     return null
   }
 
-  const uri = new URL(receiptUrl, session.origin).toString()
+  const uri = new URL(expense.receipt_url, session.origin).toString()
   const headers = session.token
     ? { Authorization: `Bearer ${session.token}` }
     : undefined
-  const source = { headers, uri }
+  return (
+    <ReceiptAttachment
+      expenseId={expense.id}
+      key={`${expense.id}:${uri}`}
+      source={{ headers, uri }}
+    />
+  )
+}
 
-  const shareReceipt = async () => {
+function ReceiptAttachment({
+  expenseId,
+  source,
+}: {
+  expenseId: string
+  source: { headers?: { Authorization: string }; uri: string }
+}) {
+  const { colors } = useTheme()
+  const insets = useSafeAreaInsets()
+  const toast = useToast()
+  const [failed, setFailed] = useState(false)
+  const shareInFlight = useRef(false)
+  const [sharing, setSharing] = useState(false)
+  const [viewerOpen, setViewerOpen] = useState(false)
+  const [viewerError, setViewerError] = useState<string | null>(null)
+  const viewerGeneration = useRef(0)
+  const mounted = useRef(false)
+
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  const closeViewer = () => {
+    viewerGeneration.current += 1
+    setViewerError(null)
+    setViewerOpen(false)
+  }
+
+  const shareReceipt = async (inViewer = false) => {
+    if (shareInFlight.current) {
+      return
+    }
+    shareInFlight.current = true
     setSharing(true)
-    try {
-      if (!(await Sharing.isAvailableAsync())) {
-        toast.show({ message: "This device has no share sheet." })
+    if (inViewer) {
+      setViewerError(null)
+    }
+    const generation = viewerGeneration.current
+    const isCurrent = () =>
+      mounted.current && (!inViewer || viewerGeneration.current === generation)
+
+    const reportError = (message: string) => {
+      if (!isCurrent()) {
         return
       }
-      const response = await fetch(uri, { headers })
+      if (inViewer) {
+        setViewerError(message)
+        if (Platform.OS === "ios") {
+          AccessibilityInfo.announceForAccessibility(message)
+        }
+      } else {
+        toast.show({ message })
+      }
+    }
+
+    try {
+      if (!(await Sharing.isAvailableAsync())) {
+        reportError("This device has no share sheet.")
+        return
+      }
+      if (!isCurrent()) {
+        return
+      }
+      const response = await fetch(source.uri, { headers: source.headers })
       if (!response.ok) {
         throw new Error("The server would not send the receipt.")
       }
@@ -51,10 +116,13 @@ export function ReceiptSection({ expense }: { expense: Expense }) {
       const mediaType = contentType.split(";")[0] ?? ""
       const file = new File(
         Paths.cache,
-        `chipin-receipt-${expense.id}-${Date.now()}.${receiptExtension(contentType)}`
+        `chipin-receipt-${expenseId}-${Date.now()}.${receiptExtension(contentType)}`
       )
       file.create({ overwrite: true })
       await file.write(new Uint8Array(await response.arrayBuffer()))
+      if (!isCurrent()) {
+        return
+      }
       await Sharing.shareAsync(
         file.uri,
         mediaType === ""
@@ -62,13 +130,42 @@ export function ReceiptSection({ expense }: { expense: Expense }) {
           : { dialogTitle: "Receipt", mimeType: mediaType }
       )
     } catch (error) {
-      toast.show({
-        message: describeError(error, "Could not open the receipt."),
-      })
+      reportError(describeError(error, "Could not open the receipt."))
     } finally {
-      setSharing(false)
+      shareInFlight.current = false
+      if (mounted.current) {
+        setSharing(false)
+      }
     }
   }
+
+  const shareAction = (inViewer = false) => (
+    <Pressable
+      accessible
+      accessibilityLabel="Share receipt"
+      accessibilityRole="button"
+      accessibilityState={{ busy: sharing, disabled: sharing }}
+      disabled={sharing}
+      onPress={() => void shareReceipt(inViewer)}
+      style={({ pressed }) => ({
+        alignSelf: "flex-start",
+        flexShrink: 1,
+        justifyContent: "center",
+        minHeight: 48,
+        minWidth: 48,
+        opacity: pressed || sharing ? 0.6 : 1,
+        paddingHorizontal: inViewer ? 12 : 0,
+      })}
+    >
+      <AppText
+        style={inViewer ? { color: "#FFFFFF" } : undefined}
+        tone="accent"
+        variant="small"
+      >
+        {sharing ? "Preparing receipt…" : "Share receipt"}
+      </AppText>
+    </Pressable>
+  )
 
   return (
     <DetailSection title="Receipt">
@@ -77,6 +174,8 @@ export function ReceiptSection({ expense }: { expense: Expense }) {
           accessible
           accessibilityLabel="Open receipt in another app"
           accessibilityRole="button"
+          accessibilityState={{ busy: sharing, disabled: sharing }}
+          disabled={sharing}
           onPress={() => void shareReceipt()}
           style={({ pressed }) => ({
             alignItems: "center",
@@ -87,7 +186,7 @@ export function ReceiptSection({ expense }: { expense: Expense }) {
             flexDirection: "row",
             gap: 10,
             minHeight: 52,
-            opacity: pressed ? 0.7 : 1,
+            opacity: pressed || sharing ? 0.7 : 1,
             paddingHorizontal: 14,
           })}
         >
@@ -121,55 +220,62 @@ export function ReceiptSection({ expense }: { expense: Expense }) {
           />
         </Pressable>
       )}
-      <Pressable
-        accessible
-        accessibilityLabel="Share receipt"
-        accessibilityRole="button"
-        disabled={sharing}
-        hitSlop={8}
-        onPress={() => void shareReceipt()}
-        style={({ pressed }) => ({
-          alignSelf: "flex-start",
-          justifyContent: "center",
-          minHeight: 44,
-          opacity: pressed || sharing ? 0.6 : 1,
-        })}
-      >
-        <AppText tone="accent" variant="small">
-          Share receipt
-        </AppText>
-      </Pressable>
+      {shareAction()}
 
       <Modal
         animationType="fade"
-        onRequestClose={() => setViewerOpen(false)}
+        onRequestClose={closeViewer}
         statusBarTranslucent
         transparent
         visible={viewerOpen}
       >
-        <View style={{ backgroundColor: "#000000", flex: 1 }}>
-          <Pressable
-            accessible
-            accessibilityLabel="Close receipt"
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={() => setViewerOpen(false)}
+        <View
+          style={{
+            backgroundColor: "#000000",
+            flex: 1,
+            paddingBottom: insets.bottom,
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+            paddingTop: insets.top,
+          }}
+        >
+          <View
             style={{
-              alignSelf: "flex-end",
-              marginRight: 10,
-              marginTop: insets.top + 6,
-              padding: 10,
+              alignItems: "flex-start",
+              flexDirection: "row",
+              justifyContent: "space-between",
+              paddingHorizontal: 10,
+              paddingTop: 6,
             }}
           >
-            <Ionicons color="#FFFFFF" name="close" size={28} />
-          </Pressable>
+            {shareAction(true)}
+            <Pressable
+              accessible
+              accessibilityLabel="Close receipt"
+              accessibilityRole="button"
+              onPress={closeViewer}
+              style={({ pressed }) => ({
+                alignItems: "center",
+                justifyContent: "center",
+                minHeight: 48,
+                minWidth: 48,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <Ionicons color="#FFFFFF" name="close" size={28} />
+            </Pressable>
+          </View>
+          {viewerError ? (
+            <View style={{ paddingHorizontal: 12, paddingVertical: 8 }}>
+              <ErrorNotice message={viewerError} />
+            </View>
+          ) : null}
           <Image
             accessibilityLabel="Receipt"
             contentFit="contain"
             source={source}
             style={{ flex: 1 }}
           />
-          <View style={{ height: insets.bottom }} />
         </View>
       </Modal>
     </DetailSection>

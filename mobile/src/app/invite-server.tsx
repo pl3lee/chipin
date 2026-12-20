@@ -152,6 +152,7 @@ export default function InviteServerScreen() {
       : `This invite is for a group on ${host}. You will sign out of ${signedInHost} and sign in there.`
 
   const leave = () => {
+    if (confirmed.current) return
     redirected.current = true
     dismissInviteLink(decision.origin, decision.token)
     if (session.pendingInvite?.token === decision.token) {
@@ -166,7 +167,7 @@ export default function InviteServerScreen() {
   leaveRef.current = leave
 
   const confirm = async () => {
-    if (busy) {
+    if (confirmed.current || redirected.current) {
       return
     }
     setError(null)
@@ -193,6 +194,7 @@ export default function InviteServerScreen() {
           right={
             <HeaderAction
               accessibilityLabel="Cancel"
+              disabled={busy}
               label="Cancel"
               onPress={leave}
             />

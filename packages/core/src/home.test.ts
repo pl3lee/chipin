@@ -10,7 +10,6 @@ import {
   HOME_SUMMARY_LABELS,
   type HomeBalances,
   homeConversionBreakdown,
-  homeConversionLine,
   homeConversionParts,
   homeConversionSourceCurrencies,
   homeConversionSuffix,
@@ -433,24 +432,6 @@ describe("homePeople with two people called Noor Haddad", () => {
   })
 })
 
-describe("homeConversionLine", () => {
-  it("keeps the legacy disclosure used by the mobile conversion action", () => {
-    const figures = homeFigures(
-      balances({
-        totals: [
-          total("USD", 0, 1000, -1000),
-          total("EUR", 4000, 0, 4000),
-          total("GBP", 0, 1000, -1000),
-        ],
-      })
-    )
-
-    expect(homeConversionLine(figures)).toBe(
-      "Includes €40.00 and £10.00, converted at today's rate."
-    )
-  })
-})
-
 describe("homeDatedConversionLine", () => {
   it("names the converted part in its original currency", () => {
     const figures = homeFigures(
@@ -540,8 +521,6 @@ describe("homeDatedConversionLine", () => {
       })
     )
 
-    expect(homeConversionLine(onlyTarget)).toBeNull()
-    expect(homeConversionLine(notConverted)).toBeNull()
     expect(homeDatedConversionLine(onlyTarget)).toBeNull()
     expect(homeDatedConversionLine(notConverted)).toBeNull()
     expect(homeConversionSuffix(onlyTarget)).toBeNull()

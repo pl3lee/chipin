@@ -14,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context"
 
 import { ContentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
+import { useReducedMotion } from "@/lib/use-reduced-motion"
 import { useTheme } from "@/theme/use-theme"
 
 export function EditorSheet({
@@ -28,6 +29,7 @@ export function EditorSheet({
   visible: boolean
 }) {
   const { colors } = useTheme()
+  const reduceMotion = useReducedMotion(visible)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
@@ -47,7 +49,7 @@ export function EditorSheet({
 
   return (
     <Modal
-      animationType="slide"
+      animationType={reduceMotion ? "fade" : "slide"}
       onRequestClose={onClose}
       presentationStyle="pageSheet"
       visible={visible}

@@ -9,7 +9,6 @@ import {
 } from "react"
 import type { LayoutChangeEvent } from "react-native"
 import {
-  AccessibilityInfo,
   Animated,
   Easing,
   Modal,
@@ -20,6 +19,7 @@ import {
 } from "react-native"
 
 import { createSheetPresses } from "@/lib/sheet-presses"
+import { useReducedMotion } from "@/lib/use-reduced-motion"
 import { noteModalClosed, noteModalOpened } from "@/telemetry/replay"
 import { useTheme } from "@/theme/use-theme"
 
@@ -39,6 +39,13 @@ type SheetAction = (action: () => void) => void
 const SheetActionContext = createContext<SheetAction | null>(null)
 
 const SheetModalHeightContext = createContext(0)
+const SheetModalShownContext = createContext(false)
+
+export function useSheetModalShown(): boolean {
+  return useContext(SheetModalShownContext)
+}
+
+const newPresentation = () => ({ id: Symbol(), shown: false })
 
 /** Height of the modal window the sheet panel lives in, which may itself resize under the keyboard. */
 export function useSheetModalHeight(): number {
@@ -77,11 +84,15 @@ export function BottomSheetModal({
   const { colors } = useTheme()
   const { height: windowHeight } = useWindowDimensions()
   const [presses] = useState(createSheetPresses)
-  const [mounted, setMounted] = useState(visible)
+  const [presentation, setPresentation] = useState(() =>
+    visible ? newPresentation() : null
+  )
+  const mounted = presentation !== null
+  const presentationId = presentation?.id
   const [panelHeight, setPanelHeight] = useState<number | null>(null)
   const [modalHeight, setModalHeight] = useState(0)
-  const [reduceMotion, setReduceMotion] = useState(false)
-  const progress = useRef(new Animated.Value(visible ? 1 : 0)).current
+  const reduceMotion = useReducedMotion(visible)
+  const progress = useRef(new Animated.Value(0)).current
 
   const runInSheet = useCallback(
     (action: () => void) => presses.press(action, onClose),
@@ -99,27 +110,10 @@ export function BottomSheetModal({
   }, [presses])
 
   useEffect(() => {
-    let listening = true
-    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      if (listening) {
-        setReduceMotion(enabled)
-      }
-    })
-    const subscription = AccessibilityInfo.addEventListener(
-      "reduceMotionChanged",
-      setReduceMotion
-    )
-    return () => {
-      listening = false
-      subscription.remove()
-    }
-  }, [])
-
-  useEffect(() => {
     if (!visible) {
       return
     }
-    setMounted(true)
+    setPresentation((current) => current ?? newPresentation())
     dismissedNotified.current = false
     presses.opened()
   }, [presses, visible])
@@ -155,7 +149,7 @@ export function BottomSheetModal({
         if (!finished || opening) {
           return
         }
-        setMounted(false)
+        setPresentation(null)
         if (!RELEASES_ON_DISMISS) {
           notifyDismissed()
         }
@@ -184,6 +178,13 @@ export function BottomSheetModal({
           animationType="none"
           onDismiss={notifyDismissed}
           onRequestClose={onClose}
+          onShow={() => {
+            setPresentation((current) =>
+              current && current.id === presentationId && !current.shown
+                ? { ...current, shown: true }
+                : current
+            )
+          }}
           statusBarTranslucent={statusBarTranslucent}
           transparent
           visible={mounted}
@@ -231,7 +232,11 @@ export function BottomSheetModal({
                 transform: [{ translateY }],
               }}
             >
-              {children}
+              <SheetModalShownContext.Provider
+                value={visible && presentation?.shown === true}
+              >
+                {children}
+              </SheetModalShownContext.Provider>
             </Animated.View>
           </View>
         </Modal>

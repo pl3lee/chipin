@@ -110,11 +110,15 @@ const GroupRow = ({
       <View style={{ flex: 1, gap: TEXT_GAP }}>
         <AppText numberOfLines={stacked ? 2 : 1} variant="heading">
           {group.name}
-          {group.archived_at ? " · archived" : ""}
         </AppText>
         <AppText numberOfLines={1} tone="muted" variant="caption">
           {pluralize(memberCount, "person", "people")}
         </AppText>
+        {group.archived_at ? (
+          <AppText tone="muted" variant="caption">
+            Archived
+          </AppText>
+        ) : null}
         {stacked ? <View style={{ paddingTop: 2 }}>{balances}</View> : null}
       </View>
       {stacked ? null : balances}

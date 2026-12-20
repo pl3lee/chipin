@@ -133,7 +133,6 @@ export default function ActivityScreen() {
         flushRef.current()
       }
       if (!tabSelectedRef.current && selected) {
-        setFromOthers(false)
         void queryClient.invalidateQueries({
           queryKey: getGetV1ActivityQueryKey(),
         })
@@ -173,7 +172,10 @@ export default function ActivityScreen() {
     successData(unreadQuery.data?.data)?.count ??
     unreadActivityIds(activities).length
 
-  const error = activityQuery.error ?? meQuery.error
+  const paginationError = activityQuery.isFetchNextPageError
+    ? activityQuery.error
+    : null
+  const error = (paginationError ? null : activityQuery.error) ?? meQuery.error
 
   const refresh = usePullToRefresh([
     activityQuery.refetch,
@@ -211,7 +213,14 @@ export default function ActivityScreen() {
       return
     }
     if (target.kind === "expense") {
-      router.push(`/expense/${target.id}`)
+      router.push(
+        activity.kind === "comment_added"
+          ? {
+              pathname: "/expense/[id]",
+              params: { id: target.id, activity: activity.id },
+            }
+          : `/expense/${target.id}`
+      )
       return
     }
     if (target.kind === "group") {
@@ -241,13 +250,8 @@ export default function ActivityScreen() {
         key={refresh.scrollKey}
         keyExtractor={(day) => day.key}
         ListEmptyComponent={
-          activityQuery.isLoading || meQuery.isLoading ? (
+          error ? undefined : !activityQuery.isSuccess || !meQuery.isSuccess ? (
             <ActivityFeedSkeleton />
-          ) : error ? (
-            <ErrorNotice
-              message={describeError(error)}
-              onRetry={refresh.retry}
-            />
           ) : fromOthers ? (
             <EmptyState
               actionLabel={ACTIVITY_LABELS.showAllActivity}
@@ -264,7 +268,13 @@ export default function ActivityScreen() {
           )
         }
         ListFooterComponent={
-          hasMore ? (
+          paginationError ? (
+            <ErrorNotice
+              message={`Could not load older activity. ${describeError(paginationError)}`}
+              onRetry={() => void activityQuery.fetchNextPage()}
+              retryLabel="Retry"
+            />
+          ) : hasMore ? (
             <View style={{ alignItems: "center", paddingVertical: 12 }}>
               <Pressable
                 accessibilityRole="button"
@@ -332,10 +342,17 @@ export default function ActivityScreen() {
                 </Pressable>
               ) : null}
             </View>
+            {error ? (
+              <ErrorNotice
+                message={`Could not load ${fromOthers ? "activity from others" : "activity"}. ${describeError(error)}`}
+                onRetry={refresh.retry}
+                retryLabel="Retry"
+              />
+            ) : null}
           </View>
         }
         onEndReached={() => {
-          if (hasMore && !loadingMore) {
+          if (hasMore && !loadingMore && !error && !paginationError) {
             void activityQuery.fetchNextPage()
           }
         }}
