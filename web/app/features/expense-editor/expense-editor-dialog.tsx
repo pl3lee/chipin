@@ -470,6 +470,8 @@ function ExpenseEditorForm({
     },
     gcTime: 0,
     queryKey: ["expense-preview", settledPreviewDraft],
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
     retry: false,
     staleTime: 0,
   })

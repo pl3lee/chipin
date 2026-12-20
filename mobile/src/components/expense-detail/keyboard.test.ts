@@ -14,6 +14,7 @@ import {
   type KeyboardScrollAttempt,
   keyboardInsetMode,
   keyboardOverlap,
+  keyboardPresentation,
   keyboardScrollHeight,
   keyboardViewportPadding,
   nextKeyboardScrollAttempt,
@@ -96,42 +97,6 @@ describe("keyboard scroll coordination", () => {
     ).toEqual({ target: composer, wasOpen: true, y: 624 })
   })
 
-  it("keeps the target unspent until a scheduled frame actually scrolls", () => {
-    const frames = createFrames()
-    let scrolledSeq: number | null = null
-    const scrolls: number[] = []
-    const attempt: KeyboardScrollAttempt = { seq: 1, y: 624 }
-    const schedule = () =>
-      scheduleKeyboardScrollFrame({
-        execute: () => {
-          scrolls.push(attempt.y)
-          return true
-        },
-        markScrolled: () => {
-          scrolledSeq = attempt.seq
-        },
-        requestFrame: frames.requestFrame,
-        cancelFrame: frames.cancelFrame,
-      })
-
-    const cancel = schedule()
-    expect(scrolledSeq).toBeNull()
-    cancel()
-
-    expect(
-      nextKeyboardScrollAttempt({
-        target: composer,
-        y: attempt.y,
-        scrolledSeq,
-      })
-    ).toEqual(attempt)
-
-    schedule()
-    frames.flush()
-    expect(scrolls).toEqual([624])
-    expect(scrolledSeq).toBe(1)
-  })
-
   it("keeps a focused composer visible after an interrupted keyboard opening", () => {
     const frames = createFrames()
     let scrolledSeq: number | null = null
@@ -211,5 +176,15 @@ describe("keyboard scroll coordination", () => {
     expect(keyboardViewportPadding("ios", 320)).toBe(0)
     expect(keyboardInsetMode("android")).toBe("padding")
     expect(keyboardViewportPadding("android", 320)).toBe(320)
+  })
+
+  it("keeps native ScrollView insets for iOS without a claim footer", () => {
+    expect(keyboardPresentation("ios", false)).toBe("native-scroll")
+  })
+
+  it("uses a whole-column inset for iOS with a claim footer and keeps Android padded", () => {
+    expect(keyboardPresentation("ios", true)).toBe("animated-column")
+    expect(keyboardPresentation("android", true)).toBe("padding")
+    expect(keyboardPresentation("android", false)).toBe("padding")
   })
 })

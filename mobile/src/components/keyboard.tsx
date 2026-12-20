@@ -195,6 +195,26 @@ export const keyboardViewportPadding = (
   height: number
 ): number => (keyboardInsetMode(platform) === "native" ? 0 : height)
 
+/**
+ * A footer outside the ScrollView needs the whole column to shrink so both it
+ * and the composer stay above the keyboard. iOS does that with an animated
+ * column inset; without a footer the ScrollView owns the native inset.
+ */
+export type KeyboardPresentation =
+  | "native-scroll"
+  | "animated-column"
+  | "padding"
+
+export const keyboardPresentation = (
+  platform: string,
+  hasFooter: boolean
+): KeyboardPresentation => {
+  if (platform !== "ios") {
+    return "padding"
+  }
+  return hasFooter ? "animated-column" : "native-scroll"
+}
+
 export type KeyboardScrollAttempt = { seq: number; y: number }
 
 export function nextKeyboardScrollAttempt(input: {

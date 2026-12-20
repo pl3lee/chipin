@@ -24,7 +24,7 @@ import {
   homeSummary,
 } from "@chipin/core/home"
 import { ChevronDown, ChevronUp, Info, Plus, UsersRound, X } from "lucide-react"
-import { useCallback, useRef, useState, useSyncExternalStore } from "react"
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Link, useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { EmptyState } from "~/components/empty-state"
@@ -405,9 +405,9 @@ const subscribeStorage = (onChange: () => void) => {
 
 const getServerFinishSetup = () => "0"
 
-function HomeSkeleton({ nodeRef }: { nodeRef?: React.Ref<HTMLDivElement> }) {
+function HomeSkeleton() {
   return (
-    <div className="py-5 lg:py-8" ref={nodeRef}>
+    <div className="py-5 lg:py-8">
       <Skeleton className="h-8 w-72" />
       <Skeleton className="mt-3 h-4 w-56" />
       <div className="mt-8 space-y-1">
@@ -501,36 +501,30 @@ export function Home({ shell }: { shell: ShellData }) {
   )
   const showFinishSetup =
     storedFinishSetup === "1" && dismissedFor !== shell.me.id
-  const finishSetupRef = useCallback(
-    (node: HTMLElement | null) => {
-      if (node === null) {
-        return
-      }
-      if (searchParams.get(SETUP_FINISHED_PARAM) !== "1") {
-        handledFinishSetup.current = null
-        return
-      }
-      const signature = searchParams.toString()
-      if (handledFinishSetup.current === signature) {
-        return
-      }
-      handledFinishSetup.current = signature
-      try {
-        window.localStorage.setItem(savedKey, "1")
-        window.localStorage.removeItem(skippedKey)
-      } catch {
-        // The card stays hidden below either way.
-      }
-      const next = new URLSearchParams(searchParams)
-      next.delete(SETUP_FINISHED_PARAM)
-      if (next.get(MASKED_NAME_PARAM) === "1") {
-        toast.info(MASKED_NAME_NOTICE, { id: MASKED_NAME_PARAM })
-        next.delete(MASKED_NAME_PARAM)
-      }
-      setSearchParams(next, { preventScrollReset: true, replace: true })
-    },
-    [savedKey, searchParams, setSearchParams, skippedKey]
-  )
+  useLayoutEffect(() => {
+    if (searchParams.get(SETUP_FINISHED_PARAM) !== "1") {
+      handledFinishSetup.current = null
+      return
+    }
+    const signature = `${savedKey}\u0000${skippedKey}\u0000${searchParams.toString()}`
+    if (handledFinishSetup.current === signature) {
+      return
+    }
+    handledFinishSetup.current = signature
+    try {
+      window.localStorage.setItem(savedKey, "1")
+      window.localStorage.removeItem(skippedKey)
+    } catch {
+      // The card stays hidden below either way.
+    }
+    const next = new URLSearchParams(searchParams)
+    next.delete(SETUP_FINISHED_PARAM)
+    if (next.get(MASKED_NAME_PARAM) === "1") {
+      toast.info(MASKED_NAME_NOTICE, { id: MASKED_NAME_PARAM })
+      next.delete(MASKED_NAME_PARAM)
+    }
+    setSearchParams(next, { preventScrollReset: true, replace: true })
+  }, [savedKey, searchParams, setSearchParams, skippedKey])
 
   const dismissFinishSetup = () => {
     try {
@@ -546,12 +540,12 @@ export function Home({ shell }: { shell: ShellData }) {
   ) : null
 
   if (balancesQuery.isPending) {
-    return <HomeSkeleton nodeRef={finishSetupRef} />
+    return <HomeSkeleton />
   }
 
   if (balancesQuery.isError) {
     return (
-      <p className="py-10 text-muted-foreground text-sm" ref={finishSetupRef}>
+      <p className="py-10 text-muted-foreground text-sm">
         Couldn&apos;t load your balances. Try again in a moment.
       </p>
     )
@@ -560,7 +554,7 @@ export function Home({ shell }: { shell: ShellData }) {
   const friends = balances?.friends ?? []
   if (shell.groups.length === 0 && friends.length === 0) {
     return (
-      <div className="py-5 lg:py-8" ref={finishSetupRef}>
+      <div className="py-5 lg:py-8">
         {finishSetupCard}
         <FirstRun defaultCurrency={shell.me.defaultCurrency} />
       </div>
@@ -594,7 +588,7 @@ export function Home({ shell }: { shell: ShellData }) {
   const sharedRatesDate = rowRates?.date ?? null
 
   return (
-    <div className="py-5 lg:py-8" ref={finishSetupRef}>
+    <div className="py-5 lg:py-8">
       {finishSetupCard}
       <header>
         <h1

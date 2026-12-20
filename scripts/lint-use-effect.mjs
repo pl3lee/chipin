@@ -18,22 +18,32 @@ const excludedDirectories = new Set([
   '.git',
   '.native',
   '.next',
+  '.output',
+  '.playwright-cli',
   '.pnpm-store',
   '.react-router',
   '.turbo',
   'android',
+  'blob-report',
   'build',
   'coverage',
   'dist',
+  'e2e-artifacts',
   'ios',
   'node_modules',
   'out',
+  'playwright-report',
+  'test-results',
   'vendor',
 ])
 const message = 'React useEffect is banned; see docs/client-state.md.'
 
 function isExcludedDirectory(name) {
-  return excludedDirectories.has(name) || name.startsWith('.run')
+  return (
+    excludedDirectories.has(name) ||
+    name.startsWith('.run') ||
+    name.startsWith('.playwright-artifacts')
+  )
 }
 
 function isSourceFile(path) {

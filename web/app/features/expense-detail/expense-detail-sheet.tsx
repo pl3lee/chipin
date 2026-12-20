@@ -6,13 +6,12 @@ import {
   optimisticCommentAuthor,
   optimisticCommentId,
   sendExpenseComment,
-  updateCommentListBody,
 } from "@chipin/core/comments"
 import { localDateISO, shortDateLabel } from "@chipin/core/date"
 import { deleteExpenseMutationKey } from "@chipin/core/delete-expense"
 import { SPLIT_METHOD_SENTENCE } from "@chipin/core/expense-editor"
 import { expenseEffect } from "@chipin/core/expense-effect"
-import type { CommentBody, Expense, Person } from "@chipin/core/generated/model"
+import type { Expense, Person } from "@chipin/core/generated/model"
 import { type PaymentDetails, paymentDetails } from "@chipin/core/payment"
 import { displayName, midSentenceName } from "@chipin/core/person"
 import {
@@ -78,7 +77,6 @@ import {
   getGetV1ActivityQueryKey,
   getGetV1ExpensesByExpenseIdCommentsQueryKey,
   type getV1ActivityResponse,
-  type getV1ExpensesByExpenseIdCommentsResponse,
   useDeleteV1ExpensesByExpenseId,
   useDeleteV1ExpensesByExpenseIdCommentsByCommentId,
   useGetV1ExpensesByExpenseId,
@@ -95,6 +93,11 @@ import { pluralize } from "~/lib/plural"
 import { cn } from "~/lib/utils"
 
 import { ClaimLines } from "./claim-lines"
+import {
+  commentsFor,
+  commentsQueryFn,
+  updateCachedComments,
+} from "./comments-cache"
 
 export function ExpenseDetailSheetHost() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -285,6 +288,7 @@ export function ExpenseDetailSheet({
           />
         ) : (
           <ExpenseDetail
+            authorError={meQuery.error}
             commentsTarget={
               open ? commentsTarget : (retained?.commentsTarget ?? null)
             }
@@ -295,6 +299,7 @@ export function ExpenseDetailSheet({
             me={me}
             meId={me?.id ?? ""}
             onClose={onClose}
+            onRetryAuthor={() => void meQuery.refetch()}
           />
         )}
       </SheetContent>
@@ -349,20 +354,24 @@ function PaymentParties({
 }
 
 function ExpenseDetail({
+  authorError,
   commentsTarget,
   expense,
   isStillOpen,
   me,
   meId,
   onClose,
+  onRetryAuthor,
   readyToFocus,
 }: {
+  authorError: unknown
   commentsTarget: CommentsTarget | null
   expense: Expense
   isStillOpen: () => boolean
   me: Person | null
   meId: string
   onClose: () => void
+  onRetryAuthor: () => void
   readyToFocus: boolean
 }) {
   const personName = (person: Person) => displayName(person, meId)
@@ -383,7 +392,9 @@ function ExpenseDetail({
     null
   )
   const [showHistory, setShowHistory] = useState(false)
-  const commentsQuery = useGetV1ExpensesByExpenseIdComments(expense.id)
+  const commentsQuery = useGetV1ExpensesByExpenseIdComments(expense.id, {
+    query: { queryFn: commentsQueryFn(queryClient, expense.id) },
+  })
   const historyQuery = useGetV1ExpensesByExpenseIdHistory(expense.id)
   const recurringQuery = useGetV1Recurring()
   const addComment = usePostV1ExpensesByExpenseIdComments()
@@ -396,6 +407,9 @@ function ExpenseDetail({
   const restoreExpense = usePostV1ExpensesByExpenseIdRestore()
 
   const commentListBody = successData(commentsQuery.data?.data)
+  const commentsReady = commentListBody !== null
+  const authorReady = me !== null && meId !== ""
+  const canSendComment = commentsReady && authorReady
   const visibleComments = commentListBody?.comments
   const comments = listComments(commentListBody)
   const activityId = commentsTarget?.activityId ?? null
@@ -464,37 +478,21 @@ function ExpenseDetail({
   const effect = expenseEffect(expense, meId)
 
   const commentsKey = getGetV1ExpensesByExpenseIdCommentsQueryKey(expense.id)
-  const updateCachedComments = (
-    update: (comments: readonly CommentBody[]) => CommentBody[]
-  ) => {
-    queryClient.setQueryData<getV1ExpensesByExpenseIdCommentsResponse>(
-      commentsKey,
-      (current) => {
-        if (current !== undefined && current.status === 200) {
-          return {
-            ...current,
-            data: updateCommentListBody(current.data, update),
-          }
-        }
-        return {
-          data: updateCommentListBody({ comments: [] }, update),
-          headers: current?.headers ?? new Headers(),
-          status: 200,
-        }
-      }
-    )
-  }
+  const commentWrites = commentsFor(queryClient)
 
   const submitComment = async (body: string) => {
+    if (!canSendComment || me === null) {
+      return
+    }
     await sendExpenseComment({
-      author: optimisticCommentAuthor(me, meId),
+      author: optimisticCommentAuthor(me),
       body,
+      canSend: () => canSendComment,
+      cancelReads: () => queryClient.cancelQueries({ queryKey: commentsKey }),
+      comments: commentWrites,
       createdAt: new Date().toISOString(),
+      expenseId: expense.id,
       id: optimisticCommentId(commentSequence.current++),
-      cancelReads: () => {
-        void queryClient.cancelQueries({ queryKey: commentsKey })
-      },
-      updateComments: updateCachedComments,
       post: async (draft) => {
         const response = await addComment.mutateAsync({
           data: { body: draft },
@@ -503,12 +501,14 @@ function ExpenseDetail({
         return successData(response.data)
       },
       refresh: () => queryClient.invalidateQueries(),
+      updateComments: (update) =>
+        updateCachedComments(queryClient, expense.id, update),
     })
   }
 
   const sendComment = async () => {
     const body = commentDraft.trim()
-    if (body === "" || commentSendInFlight.current) {
+    if (!canSendComment || body === "" || commentSendInFlight.current) {
       return
     }
     commentSendInFlight.current = true
@@ -946,6 +946,46 @@ function ExpenseDetail({
               </span>
             ) : null}
           </h3>
+          {!commentsReady ? (
+            <div className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm">
+              <span className="text-muted-foreground">
+                {commentsQuery.isLoading
+                  ? "Loading comments…"
+                  : "Comments could not load."}
+              </span>
+              {!commentsQuery.isLoading ? (
+                <Button
+                  className="min-h-11 sm:h-8"
+                  onClick={() => void commentsQuery.refetch()}
+                  size="xs"
+                  type="button"
+                  variant="outline"
+                >
+                  Retry
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          {!authorReady ? (
+            <div className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm">
+              <span className="text-muted-foreground">
+                {authorError
+                  ? `Your profile could not load. ${errorMessage(authorError)}`
+                  : "Loading your profile…"}
+              </span>
+              {authorError ? (
+                <Button
+                  className="min-h-11 sm:h-8"
+                  onClick={onRetryAuthor}
+                  size="xs"
+                  type="button"
+                  variant="outline"
+                >
+                  Retry
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           <div className="space-y-3">
             {comments.map((comment) => {
               const highlighted = comment.id === highlightedCommentId
@@ -964,6 +1004,7 @@ function ExpenseDetail({
                   tabIndex={highlighted ? -1 : undefined}
                 >
                   <PersonAvatar
+                    avatarUrl={comment.author.avatar_url}
                     id={comment.author.id}
                     isPlaceholder={comment.author.is_placeholder}
                     name={comment.author.name}
@@ -1068,6 +1109,7 @@ function ExpenseDetail({
             <Input
               aria-label="Add a comment"
               className="h-9"
+              disabled={!canSendComment}
               onChange={(event) => setCommentDraft(event.target.value)}
               placeholder="Add a comment"
               value={commentDraft}
@@ -1075,12 +1117,16 @@ function ExpenseDetail({
             <Button
               aria-label="Send comment"
               className="size-11 shrink-0 sm:size-9"
-              disabled={commentSending || commentDraft.trim() === ""}
+              disabled={
+                !canSendComment || commentSending || commentDraft.trim() === ""
+              }
               size="icon-sm"
               title={
-                commentDraft.trim() === ""
-                  ? "Write a comment to send it"
-                  : undefined
+                !canSendComment
+                  ? "Comments are unavailable"
+                  : commentDraft.trim() === ""
+                    ? "Write a comment to send it"
+                    : undefined
               }
               type="submit"
             >

@@ -8,7 +8,7 @@ import {
   validateFriendInput,
 } from "@chipin/core/friend-form"
 import { useQueryClient } from "@tanstack/react-query"
-import { useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   AlertDialog,
@@ -54,16 +54,14 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
   const [errors, setErrors] = useState<FriendFormErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [discardOpen, setDiscardOpen] = useState(false)
-  const [seenOpen, setSeenOpen] = useState(open)
-  const formGeneration = useRef(open ? 1 : 0)
+  const formGeneration = useRef(0)
   const createFriend = usePostV1Friends()
   const saving = createFriend.isPending
-  if (seenOpen !== open) {
-    setSeenOpen(open)
+  useLayoutEffect(() => {
     if (open) {
       formGeneration.current += 1
     }
-  }
+  }, [open])
 
   const finishClose = () => {
     setDiscardOpen(false)

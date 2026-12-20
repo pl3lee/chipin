@@ -5,6 +5,7 @@ import {
 import type { CommentBody } from "@chipin/core/generated/model"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
+import { Image } from "expo-image"
 import { type ComponentRef, type Ref, useRef, useState } from "react"
 import type { LayoutChangeEvent, ViewStyle } from "react-native"
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native"
@@ -15,6 +16,7 @@ import {
   SkeletonText,
 } from "@/components/skeleton"
 import { AppText } from "@/components/text"
+import { useAvatarSource } from "@/lib/avatar-source"
 import { formatDetailTime } from "@/lib/expense-detail"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -30,7 +32,48 @@ const COMPOSER_ROW: ViewStyle = {
 }
 const COMPOSER_HEIGHT = 46
 
+function CommentAvatar({
+  author,
+  size,
+}: {
+  author: CommentBody["author"]
+  size: number
+}) {
+  const source = useAvatarSource(author.avatar_url)
+  const [failedUri, setFailedUri] = useState<string | null>(null)
+  const uri = source?.uri ?? null
+
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+      style={{
+        borderRadius: size / 2,
+        height: size,
+        overflow: "hidden",
+        width: size,
+      }}
+    >
+      <Avatar
+        id={author.id}
+        isPlaceholder={author.is_placeholder}
+        name={author.name}
+        size={size}
+      />
+      {source && failedUri !== uri ? (
+        <Image
+          contentFit="cover"
+          onError={() => setFailedUri(uri)}
+          source={source}
+          style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0 }}
+        />
+      ) : null}
+    </View>
+  )
+}
+
 export function CommentsSection({
+  canSend,
   comments,
   headingRef,
   jumpCommentId,
@@ -44,6 +87,7 @@ export function CommentsSection({
   onLongPressComment,
   readOnly = false,
 }: {
+  canSend: boolean
   comments: readonly CommentBody[]
   headingRef: Ref<ComponentRef<typeof View>>
   jumpCommentId: string | null
@@ -61,9 +105,12 @@ export function CommentsSection({
   const [draft, setDraft] = useState("")
   const [sending, setSending] = useState(false)
   const sendInFlight = useRef(false)
-  const canSend = draft.trim() !== "" && !sending
+  const canSubmit = canSend && draft.trim() !== "" && !sending
 
   const submit = async () => {
+    if (!canSend) {
+      return
+    }
     const body = draft.trim()
     if (body === "" || sendInFlight.current) {
       return
@@ -112,10 +159,8 @@ export function CommentsSection({
             const spoken = `${displayName(comment.author, meId)}, ${formatDetailTime(comment.created_at)}, ${comment.body}`
             const row = (
               <>
-                <Avatar
-                  id={comment.author.id}
-                  isPlaceholder={comment.author.is_placeholder}
-                  name={comment.author.name}
+                <CommentAvatar
+                  author={comment.author}
                   size={COMMENT_AVATAR_SIZE}
                 />
                 <View
@@ -227,6 +272,7 @@ export function CommentsSection({
           <TextInput
             accessibilityLabel="Add a comment"
             autoCapitalize="sentences"
+            editable={canSend}
             onBlur={onComposerBlur}
             onChangeText={setDraft}
             onFocus={onComposerFocus}
@@ -256,8 +302,8 @@ export function CommentsSection({
             accessible
             accessibilityLabel="Send comment"
             accessibilityRole="button"
-            accessibilityState={{ disabled: !canSend }}
-            disabled={!canSend}
+            accessibilityState={{ disabled: !canSubmit }}
+            disabled={!canSubmit}
             onPress={() => void submit()}
             style={{
               alignItems: "center",
@@ -265,7 +311,7 @@ export function CommentsSection({
               borderRadius: radii.control,
               height: COMPOSER_HEIGHT,
               justifyContent: "center",
-              opacity: canSend ? 1 : 0.5,
+              opacity: canSubmit ? 1 : 0.5,
               width: COMPOSER_HEIGHT,
             }}
           >
