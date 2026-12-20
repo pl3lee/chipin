@@ -94,6 +94,7 @@ export function AndroidJsTabsLayout() {
             fontFamily: fonts.bodyMedium,
             fontSize: 11,
           },
+          tabBarButtonTestID: "activity-tab",
           tabBarIcon: ({ color, size }) => (
             <Ionicons
               color={typeof color === "string" ? color : colors.muted}
