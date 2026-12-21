@@ -58,6 +58,9 @@
   import action and errors in the sheet footer so they stay available through the preview.
 - Give the native report sheet a visible Cancel action. Confirm before discarding a changed
   draft when Android Back or another dismissal gesture would close the sheet.
+- Manage the focused comment composer inside the native ScrollView on mobile, using the
+  native scroll offset and reported keyboard overlap to reveal it only when clipped. Web
+  leaves the composer's visibility to the browser's own scroll-into-view and keyboard handling.
 
 ## Store listing
 

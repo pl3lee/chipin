@@ -88,6 +88,7 @@ import {
   keyboardPresentation,
   keyboardViewportPadding,
   useKeyboardHeight,
+  useKeyboardVisible,
   useScrollToFocused,
 } from "@/components/keyboard"
 import { ReportFormSheet } from "@/components/report-form-sheet"
@@ -130,6 +131,7 @@ import {
   showsClaimLines,
   withItemClaim,
 } from "@/lib/expense-detail"
+import { revealScrollDelta } from "@/lib/scroll-offset"
 import { stopScheduleMessage } from "@/lib/settings-recurring"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
@@ -146,15 +148,18 @@ export default function ExpenseDetailScreen() {
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const keyboardHeight = useKeyboardHeight()
+  const keyboardVisible = useKeyboardVisible()
   const params = useLocalSearchParams<{ activity?: string; id: string }>()
   const expenseId = typeof params.id === "string" ? params.id : ""
 
   const activityId =
     typeof params.activity === "string" ? params.activity : null
   const composerFocused = useRef(false)
+  const layoutRevealSuppressed = useRef(false)
   const scrollContentRef =
     useRef<ReturnType<ComponentRef<typeof ScrollView>["getInnerViewRef"]>>(null)
   const commentsHeadingRef = useRef<ComponentRef<typeof View>>(null)
+  const composerRowRef = useRef<ComponentRef<typeof View>>(null)
   const jumpCommentRef = useRef<ComponentRef<typeof View>>(null)
   const jumpedTo = useRef<string | null>(null)
   const composerLayoutY = useRef<number | null>(null)
@@ -229,6 +234,9 @@ export default function ExpenseDetailScreen() {
         node.measureLayout(
           content,
           (_x, y) => {
+            if (composerFocused.current) {
+              layoutRevealSuppressed.current = true
+            }
             scroll.scrollTo({ animated: false, y: Math.max(0, y - 12) })
             onRevealed?.()
             requestAnimationFrame(() => {
@@ -251,6 +259,33 @@ export default function ExpenseDetailScreen() {
     },
     [scrollRef]
   )
+  const revealComposerIfClipped = () => {
+    const scrollView = scrollRef.current
+    if (!scrollView) {
+      return
+    }
+    const scroll = scrollView.getNativeScrollRef()
+    const composer = composerRowRef.current
+    if (!scroll || !composer) {
+      return
+    }
+    const viewport = scroll.getBoundingClientRect()
+    const row = composer.getBoundingClientRect()
+    const delta = revealScrollDelta({
+      composerTop: row.top,
+      composerBottom: row.bottom,
+      viewportTop: viewport.top,
+      viewportBottom: viewport.bottom,
+      keyboardOverlap: nativeKeyboardInsets ? keyboardHeight : 0,
+    })
+    if (delta === null) {
+      return
+    }
+    scrollView.scrollTo({
+      animated: true,
+      y: Math.max(0, scroll.scrollTop + delta),
+    })
+  }
   const removeExpense = useDeleteV1ExpensesByExpenseId({
     mutation: { mutationKey: deleteExpenseMutationKey(expenseId) },
   })
@@ -754,6 +789,16 @@ export default function ExpenseDetailScreen() {
         innerViewRef={scrollContentRef}
         key={refresh.scrollKey}
         keyboardShouldPersistTaps="handled"
+        onMomentumScrollEnd={() => {
+          if (composerFocused.current && !layoutRevealSuppressed.current) {
+            revealComposerIfClipped()
+          }
+        }}
+        onScrollBeginDrag={() => {
+          if (composerFocused.current) {
+            layoutRevealSuppressed.current = true
+          }
+        }}
         ref={scrollRef}
         refreshControl={refresh.control}
       >
@@ -875,6 +920,7 @@ export default function ExpenseDetailScreen() {
                 <CommentsSection
                   canSend={canSendComments}
                   comments={comments}
+                  composerRef={composerRowRef}
                   headingRef={commentsHeadingRef}
                   jumpCommentId={jumpCommentId}
                   jumpRef={jumpCommentRef}
@@ -882,10 +928,18 @@ export default function ExpenseDetailScreen() {
                   onAdd={submitComment}
                   onComposerBlur={() => {
                     composerFocused.current = false
+                    layoutRevealSuppressed.current = false
                     releaseOnBlur("composer")()
                   }}
                   onComposerFocus={() => {
+                    const alreadyFocused = composerFocused.current
                     composerFocused.current = true
+                    if (alreadyFocused) {
+                      revealComposerIfClipped()
+                      if (keyboardVisible) {
+                        return
+                      }
+                    }
                     if (!nativeKeyboardInsets) {
                       revealOnFocus("composer")()
                     }
@@ -895,9 +949,24 @@ export default function ExpenseDetailScreen() {
                     const y = event.nativeEvent.layout.y
                     const moved = composerLayoutY.current !== y
                     composerLayoutY.current = y
-                    if (composerFocused.current && moved) {
-                      revealOnFocus("composer")()
+                    if (
+                      composerFocused.current &&
+                      !layoutRevealSuppressed.current &&
+                      moved
+                    ) {
+                      if (keyboardVisible) {
+                        revealComposerIfClipped()
+                      } else {
+                        revealOnFocus("composer")()
+                      }
                     }
+                  }}
+                  onComposerTextChange={() => {
+                    if (!composerFocused.current) {
+                      return
+                    }
+                    layoutRevealSuppressed.current = false
+                    revealComposerIfClipped()
                   }}
                   onDelete={confirmDeleteComment}
                   onLongPressComment={setCommentMenu}

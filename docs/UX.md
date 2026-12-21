@@ -146,7 +146,7 @@ Show sender and recipient under **From** and **To** with an arrow between them. 
 
 On mobile, offer **Share receipt** on expense detail and in the full-screen image viewer. Keep the viewer open when the system share chooser is dismissed.
 
-From Activity, bring the matching visible comment into view when it can be identified uniquely from the current feed, and go to the Comments heading otherwise. Keep comment text out of the link. Keep a jump action and clear the target on dismissal. Keep the active mobile comment draft and Send above the keyboard.
+From Activity, bring the matching visible comment into view when it can be identified uniquely from the current feed, and go to the Comments heading otherwise. Keep comment text out of the link. Keep a jump action and clear the target on dismissal. On mobile, let people scroll away from a focused comment without closing the keyboard. When they resume editing, scroll the draft and Send back above the keyboard only if either is out of view.
 
 Put the claim checklist above shares and give each toggle and **Claim for** action an item-specific label. Explain when choices save and that **Done claiming** confirms only the viewer’s choices. Keep controls visible and disabled while announcing **Confirming…** and restore them on failure. Mobile offers full-row toggles, a long-press shortcut and an explicit person picker. Keep failed batch changes selected so retry writes only outstanding changes.
 
