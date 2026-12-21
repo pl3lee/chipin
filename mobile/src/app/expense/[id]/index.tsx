@@ -789,6 +789,11 @@ export default function ExpenseDetailScreen() {
         innerViewRef={scrollContentRef}
         key={refresh.scrollKey}
         keyboardShouldPersistTaps="handled"
+        onMomentumScrollEnd={() => {
+          if (composerFocused.current && !layoutRevealSuppressed.current) {
+            revealComposerIfClipped()
+          }
+        }}
         onScrollBeginDrag={() => {
           if (composerFocused.current) {
             layoutRevealSuppressed.current = true
@@ -929,9 +934,11 @@ export default function ExpenseDetailScreen() {
                   onComposerFocus={() => {
                     const alreadyFocused = composerFocused.current
                     composerFocused.current = true
-                    if (alreadyFocused && keyboardVisible) {
+                    if (alreadyFocused) {
                       revealComposerIfClipped()
-                      return
+                      if (keyboardVisible) {
+                        return
+                      }
                     }
                     if (!nativeKeyboardInsets) {
                       revealOnFocus("composer")()
@@ -947,7 +954,11 @@ export default function ExpenseDetailScreen() {
                       !layoutRevealSuppressed.current &&
                       moved
                     ) {
-                      revealOnFocus("composer")()
+                      if (keyboardVisible) {
+                        revealComposerIfClipped()
+                      } else {
+                        revealOnFocus("composer")()
+                      }
                     }
                   }}
                   onComposerTextChange={() => {

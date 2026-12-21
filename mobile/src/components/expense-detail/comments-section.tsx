@@ -299,7 +299,7 @@ export function CommentsSection({
               onComposerTextChange()
             }}
             onFocus={onComposerFocus}
-            onPressIn={onComposerFocus}
+            onPress={onComposerFocus}
             onSubmitEditing={() => void submit()}
             placeholder="Add a comment"
             placeholderTextColor={colors.muted}

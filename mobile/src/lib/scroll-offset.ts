@@ -39,7 +39,7 @@ export function contentOffset(
   return y
 }
 
-export const REVEAL_MARGIN = 8
+const REVEAL_MARGIN = 8
 
 export type RevealBounds = {
   composerTop: number
@@ -49,6 +49,11 @@ export type RevealBounds = {
   keyboardOverlap: number
 }
 
+/**
+ * Returns null when the whole row is visible including exact edges, else the
+ * signed scroll delta (negative above, positive below) with an 8dp margin on
+ * the clipped edge only.
+ */
 export function revealScrollDelta(bounds: RevealBounds): number | null {
   if (bounds.composerTop < bounds.viewportTop) {
     return bounds.composerTop - bounds.viewportTop - REVEAL_MARGIN
