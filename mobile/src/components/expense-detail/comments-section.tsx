@@ -96,6 +96,7 @@ export function CommentsHeading({
 export function CommentsSection({
   canSend,
   comments,
+  composerRef,
   headingRef,
   jumpCommentId,
   jumpRef,
@@ -104,12 +105,14 @@ export function CommentsSection({
   onComposerBlur,
   onComposerFocus,
   onComposerLayout,
+  onComposerTextChange,
   onDelete,
   onLongPressComment,
   readOnly = false,
 }: {
   canSend: boolean
   comments: readonly CommentBody[]
+  composerRef: Ref<ComponentRef<typeof View>>
   headingRef: Ref<ComponentRef<typeof View>>
   jumpCommentId: string | null
   jumpRef: Ref<ComponentRef<typeof View>>
@@ -118,6 +121,7 @@ export function CommentsSection({
   onComposerBlur: () => void
   onComposerFocus: () => void
   onComposerLayout: (event: LayoutChangeEvent) => void
+  onComposerTextChange: () => void
   onDelete: (comment: CommentBody) => void
   onLongPressComment: (comment: CommentBody) => void
   readOnly?: boolean
@@ -280,13 +284,20 @@ export function CommentsSection({
       ) : null}
 
       {readOnly ? null : (
-        <View onLayout={onComposerLayout} style={COMPOSER_ROW}>
+        <View
+          onLayout={onComposerLayout}
+          ref={composerRef}
+          style={COMPOSER_ROW}
+        >
           <TextInput
             accessibilityLabel="Add a comment"
             autoCapitalize="sentences"
             editable={canSend}
             onBlur={onComposerBlur}
-            onChangeText={setDraft}
+            onChangeText={(text) => {
+              setDraft(text)
+              onComposerTextChange()
+            }}
             onFocus={onComposerFocus}
             onPressIn={onComposerFocus}
             onSubmitEditing={() => void submit()}

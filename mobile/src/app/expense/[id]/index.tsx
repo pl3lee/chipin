@@ -152,9 +152,11 @@ export default function ExpenseDetailScreen() {
   const activityId =
     typeof params.activity === "string" ? params.activity : null
   const composerFocused = useRef(false)
+  const composerDragArmed = useRef(false)
   const scrollContentRef =
     useRef<ReturnType<ComponentRef<typeof ScrollView>["getInnerViewRef"]>>(null)
   const commentsHeadingRef = useRef<ComponentRef<typeof View>>(null)
+  const composerRowRef = useRef<ComponentRef<typeof View>>(null)
   const jumpCommentRef = useRef<ComponentRef<typeof View>>(null)
   const jumpedTo = useRef<string | null>(null)
   const composerLayoutY = useRef<number | null>(null)
@@ -251,6 +253,24 @@ export default function ExpenseDetailScreen() {
     },
     [scrollRef]
   )
+  const revealComposerAfterDrag = () => {
+    if (!composerDragArmed.current) {
+      return
+    }
+    composerDragArmed.current = false
+    const scroll = scrollRef.current?.getNativeScrollRef()
+    const composer = composerRowRef.current
+    if (!scroll || !composer) {
+      return
+    }
+    const viewport = scroll.getBoundingClientRect()
+    const row = composer.getBoundingClientRect()
+    const visibleBottom =
+      viewport.bottom - (nativeKeyboardInsets ? keyboardHeight : 0)
+    if (row.top < viewport.top || row.bottom > visibleBottom) {
+      revealOnFocus("composer")()
+    }
+  }
   const removeExpense = useDeleteV1ExpensesByExpenseId({
     mutation: { mutationKey: deleteExpenseMutationKey(expenseId) },
   })
@@ -754,6 +774,11 @@ export default function ExpenseDetailScreen() {
         innerViewRef={scrollContentRef}
         key={refresh.scrollKey}
         keyboardShouldPersistTaps="handled"
+        onScrollBeginDrag={() => {
+          if (composerFocused.current) {
+            composerDragArmed.current = true
+          }
+        }}
         ref={scrollRef}
         refreshControl={refresh.control}
       >
@@ -875,6 +900,7 @@ export default function ExpenseDetailScreen() {
                 <CommentsSection
                   canSend={canSendComments}
                   comments={comments}
+                  composerRef={composerRowRef}
                   headingRef={commentsHeadingRef}
                   jumpCommentId={jumpCommentId}
                   jumpRef={jumpCommentRef}
@@ -882,6 +908,7 @@ export default function ExpenseDetailScreen() {
                   onAdd={submitComment}
                   onComposerBlur={() => {
                     composerFocused.current = false
+                    composerDragArmed.current = false
                     releaseOnBlur("composer")()
                   }}
                   onComposerFocus={() => {
@@ -899,6 +926,7 @@ export default function ExpenseDetailScreen() {
                       revealOnFocus("composer")()
                     }
                   }}
+                  onComposerTextChange={revealComposerAfterDrag}
                   onDelete={confirmDeleteComment}
                   onLongPressComment={setCommentMenu}
                   readOnly={expense.deleted_at !== null}
