@@ -38,3 +38,24 @@ export function contentOffset(
 
   return y
 }
+
+export const REVEAL_MARGIN = 8
+
+export type RevealBounds = {
+  composerTop: number
+  composerBottom: number
+  viewportTop: number
+  viewportBottom: number
+  keyboardOverlap: number
+}
+
+export function revealScrollDelta(bounds: RevealBounds): number | null {
+  if (bounds.composerTop < bounds.viewportTop) {
+    return bounds.composerTop - bounds.viewportTop - REVEAL_MARGIN
+  }
+  const visibleBottom = bounds.viewportBottom - bounds.keyboardOverlap
+  if (bounds.composerBottom > visibleBottom) {
+    return bounds.composerBottom - visibleBottom + REVEAL_MARGIN
+  }
+  return null
+}
