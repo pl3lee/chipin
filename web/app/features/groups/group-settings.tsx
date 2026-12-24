@@ -7,7 +7,6 @@ import {
   weightsDiffer,
 } from "@chipin/core/default-split"
 import type {
-  DebtBody,
   GroupBalancesResponseBody,
   GroupBody,
 } from "@chipin/core/generated/model"
@@ -17,7 +16,6 @@ import { GROUP_KINDS, type GroupKind } from "@chipin/core/group-kind"
 import { displayName } from "@chipin/core/person"
 import type { SectionState } from "@chipin/core/section-error"
 import {
-  simplifyChangeLine,
   simplifyPreview,
   simplifyToggleLabel,
 } from "@chipin/core/simplify-debts"
@@ -30,8 +28,8 @@ import {
   TriangleAlert,
   Undo2,
 } from "lucide-react"
-import { type ReactNode, useEffect, useId, useState } from "react"
-import { useNavigate } from "react-router"
+import { type ReactNode, useId, useRef, useState } from "react"
+import { Link, useNavigate } from "react-router"
 import { toast } from "sonner"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -51,7 +49,9 @@ import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -243,18 +243,20 @@ function SimplifyDebtsCard({
   meId: string
 }) {
   const queryClient = useQueryClient()
-  const update = usePatchV1GroupsByGroupId()
-  const [formError, setFormError] = useState<string | null>(null)
+  const update = usePatchV1GroupsByGroupId({
+    mutation: { onSuccess: () => queryClient.invalidateQueries() },
+  })
   const [previewError, setPreviewError] = useState<string | null>(null)
+  const [targetMode, setTargetMode] = useState<boolean | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
-  const [snapshot, setSnapshot] = useState<{
-    debts: readonly DebtBody[]
-    targetMode: boolean
-  } | null>(null)
+  const previewOpenRef = useRef(false)
+  const applying = useRef(false)
   const currentQuery = useGetV1GroupsByGroupIdBalances(group.id)
   const alternateQuery = useGetV1GroupsByGroupIdBalances(group.id, {
     simplify: group.simplify_debts ? "false" : "true",
   })
+  const currentBalances =
+    currentQuery.data?.status === 200 ? currentQuery.data.data : null
   const preview = simplifyPreview({
     alternate: {
       balances:
@@ -265,8 +267,7 @@ function SimplifyDebtsCard({
       retry: () => void alternateQuery.refetch(),
     },
     current: {
-      balances:
-        currentQuery.data?.status === 200 ? currentQuery.data.data : null,
+      balances: currentBalances,
       failed: currentQuery.isError,
       fetching: currentQuery.isFetching,
       pending: currentQuery.isPending,
@@ -274,55 +275,85 @@ function SimplifyDebtsCard({
     },
     savedMode: group.simplify_debts,
   })
-  const previewDebts = toDebtLines(snapshot?.debts)
+  const ready = preview.state === "ready" && preview.targetMode === targetMode
+  const changeLine =
+    preview.state === "ready"
+      ? preview.count === 0
+        ? "No suggested payments change."
+        : preview.count === 1
+          ? "1 suggested payment changes."
+          : `${preview.count} suggested payments change.`
+      : null
 
-  const toggle = async (
-    checked: boolean,
-    fromPreview = false
-  ): Promise<boolean> => {
-    setFormError(null)
+  const liveContent = {
+    beforeCount: currentBalances?.debts?.length ?? 0,
+    changeLine,
+    error: previewError,
+    preview,
+    ready,
+  }
+  const [retainedContent, setRetainedContent] = useState<
+    typeof liveContent | null
+  >(null)
+  const content = retainedContent ?? liveContent
+  const previewDebts =
+    content.ready && content.preview.state === "ready"
+      ? toDebtLines(content.preview.debts)
+      : []
+  const canApply =
+    previewOpen &&
+    ready &&
+    !update.isPending &&
+    !currentQuery.isFetching &&
+    !alternateQuery.isFetching
+
+  const closePreview = () => {
+    if (!previewOpenRef.current) return
+
+    previewOpenRef.current = false
+    setRetainedContent((retained) => retained ?? liveContent)
+    setPreviewOpen(false)
+  }
+
+  const apply = async () => {
+    if (
+      !previewOpenRef.current ||
+      !canApply ||
+      targetMode === null ||
+      applying.current
+    ) {
+      return
+    }
+
+    applying.current = true
+    setRetainedContent({ ...liveContent, error: null })
     setPreviewError(null)
     try {
       await update.mutateAsync({
-        data: { simplify_debts: checked },
+        data: { simplify_debts: targetMode },
         groupId: group.id,
       })
-      if (fromPreview) {
-        setPreviewOpen(false)
-        setSnapshot(null)
-      }
-      await queryClient.invalidateQueries()
+      closePreview()
       toast.success(
-        checked ? "Debts are now simplified." : "Debts now follow each expense."
+        targetMode
+          ? "Debts are now simplified."
+          : "Debts now follow each expense."
       )
-      return true
     } catch (error) {
-      if (fromPreview) {
-        setPreviewError(errorMessage(error))
-      } else {
-        setFormError(errorMessage(error))
-      }
-      return false
+      setRetainedContent(null)
+      setPreviewError(errorMessage(error))
+    } finally {
+      applying.current = false
     }
   }
 
-  useEffect(() => {
-    if (
-      previewOpen &&
-      snapshot &&
-      group.simplify_debts === snapshot.targetMode
-    ) {
-      setPreviewOpen(false)
-      setSnapshot(null)
-    }
-  }, [group.simplify_debts, previewOpen, snapshot])
-
   const openPreview = () => {
-    if (preview.state !== "ready") {
-      return
-    }
-    setSnapshot({ debts: preview.debts, targetMode: preview.targetMode })
+    if (previewOpenRef.current || applying.current) return
+
+    previewOpenRef.current = true
+    setRetainedContent(null)
     setPreviewError(null)
+    setTargetMode(!group.simplify_debts)
     setPreviewOpen(true)
   }
 
@@ -338,54 +369,45 @@ function SimplifyDebtsCard({
           </span>
           <span className="flex min-w-11 items-center justify-end">
             <Switch
+              aria-haspopup="dialog"
               aria-label="Simplify debts"
               checked={group.simplify_debts}
               className="after:-inset-y-3"
               disabled={update.isPending}
               id="simplify-debts"
-              onCheckedChange={(checked) => {
-                void toggle(checked)
-              }}
+              onCheckedChange={openPreview}
             />
           </span>
         </label>
       }
       title="Simplify debts"
     >
-      {preview.state === "ready" ? (
-        <p className="text-muted-foreground text-sm">
-          {simplifyChangeLine(preview.count)}
-          {preview.count > 0 ? (
-            <>
-              {" "}
-              <button
-                className="text-foreground underline underline-offset-4 hover:text-accent-foreground"
-                onClick={openPreview}
-                type="button"
-              >
-                Preview
-              </button>
-            </>
-          ) : null}
-        </p>
-      ) : preview.state === "failed" ? (
-        <SectionError
-          onRetry={preview.retry}
-          retrying={preview.retrying}
-          section="preview"
-        />
-      ) : null}
-      {formError ? (
-        <Alert className="mt-3" variant="destructive">
-          <AlertDescription>{formError}</AlertDescription>
-        </Alert>
-      ) : null}
+      <p className="text-muted-foreground text-sm">
+        {changeLine ? <>{changeLine} </> : null}
+        <button
+          aria-haspopup="dialog"
+          className="inline-flex min-h-11 min-w-11 items-center text-foreground underline underline-offset-4 hover:text-accent-foreground"
+          onClick={openPreview}
+          type="button"
+        >
+          Preview
+        </button>
+      </p>
 
       <Dialog
-        onOpenChange={(open) => {
-          setPreviewOpen(open)
+        onOpenChange={(open, details) => {
           if (!open) {
-            setSnapshot(null)
+            if (applying.current) {
+              details.cancel()
+            } else {
+              closePreview()
+            }
+          }
+        }}
+        onOpenChangeComplete={(open) => {
+          if (!open && !previewOpenRef.current) {
+            setRetainedContent(null)
+            setTargetMode(null)
             setPreviewError(null)
           }
         }}
@@ -393,76 +415,93 @@ function SimplifyDebtsCard({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Debts after this change</DialogTitle>
+            <DialogTitle>Suggested payments after this change</DialogTitle>
+            <DialogDescription>
+              Each person’s net balance stays the same.
+            </DialogDescription>
           </DialogHeader>
-          {previewDebts.length === 0 ? (
-            <p className="px-6 text-muted-foreground text-sm">
-              Nobody owes anybody.
-            </p>
-          ) : (
-            <ul className="grid max-h-80 gap-1 overflow-y-auto px-6">
-              {previewDebts.map((debt) => {
-                const iOwe = debt.from.id === meId
-                const owesMe = debt.to.id === meId
-                return (
-                  <li
-                    className="flex items-baseline justify-between gap-3 text-sm"
-                    key={debt.from.id + debt.to.id + debt.currency}
-                  >
-                    <span>
-                      {iOwe ? (
-                        <>You owe {displayName(debt.to, meId)}</>
-                      ) : owesMe ? (
-                        <>{displayName(debt.from, meId)} owes you</>
-                      ) : (
-                        <>
-                          {displayName(debt.from, meId)} owes{" "}
-                          {displayName(debt.to, meId)}
-                        </>
-                      )}
-                    </span>
-                    <Money
-                      amountMinor={debt.amountMinor}
-                      className="shrink-0 font-medium"
-                      currency={debt.currency}
-                      tone={iOwe ? "owe" : owesMe ? "owed" : "muted"}
-                    />
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-          {previewError ? (
-            <div className="px-6">
+          <DialogBody className="grid gap-3 px-6 pb-6" inert={!previewOpen}>
+            {content.preview.state === "failed" ? (
+              <SectionError
+                onRetry={content.preview.retry}
+                retrying={content.preview.retrying}
+                section="preview"
+              />
+            ) : content.preview.state === "loading" ? (
+              <p role="status">Loading preview…</p>
+            ) : !content.ready ? (
+              <p role="status">This debt setting has already changed.</p>
+            ) : (
+              <>
+                <div className="text-muted-foreground">
+                  <p>{content.changeLine}</p>
+                  <p>
+                    Suggested payments before: {content.beforeCount}. After:{" "}
+                    {previewDebts.length}.
+                  </p>
+                </div>
+                {previewDebts.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">
+                    Nobody owes anybody.
+                  </p>
+                ) : (
+                  <ul className="grid gap-1">
+                    {previewDebts.map((debt) => {
+                      const iOwe = debt.from.id === meId
+                      const owesMe = debt.to.id === meId
+                      return (
+                        <li
+                          className="flex items-baseline justify-between gap-3 text-sm"
+                          key={debt.from.id + debt.to.id + debt.currency}
+                        >
+                          <span>
+                            {iOwe ? (
+                              <>You owe {displayName(debt.to, meId)}</>
+                            ) : owesMe ? (
+                              <>{displayName(debt.from, meId)} owes you</>
+                            ) : (
+                              <>
+                                {displayName(debt.from, meId)} owes{" "}
+                                {displayName(debt.to, meId)}
+                              </>
+                            )}
+                          </span>
+                          <Money
+                            amountMinor={debt.amountMinor}
+                            className="shrink-0 font-medium"
+                            currency={debt.currency}
+                            tone={iOwe ? "owe" : owesMe ? "owed" : "muted"}
+                          />
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </>
+            )}
+            {content.error ? (
               <Alert variant="destructive">
-                <AlertDescription>{previewError}</AlertDescription>
+                <AlertDescription>{content.error}</AlertDescription>
               </Alert>
-            </div>
-          ) : null}
+            ) : null}
+          </DialogBody>
           <DialogFooter>
+            <span className="sr-only" role="status">
+              {update.isPending ? "Saving changes…" : ""}
+            </span>
             <Button
+              disabled={!previewOpen || update.isPending}
               onClick={() => {
-                setPreviewOpen(false)
-                setSnapshot(null)
-                setPreviewError(null)
+                if (!applying.current) {
+                  closePreview()
+                }
               }}
               variant="ghost"
             >
               Cancel
             </Button>
-            <Button
-              disabled={update.isPending}
-              onClick={() => {
-                if (snapshot) {
-                  void toggle(snapshot.targetMode, true)
-                }
-              }}
-            >
-              {update.isPending
-                ? "Saving..."
-                : simplifyToggleLabel(
-                    snapshot ? !snapshot.targetMode : group.simplify_debts
-                  )}
+            <Button disabled={!canApply} onClick={() => void apply()}>
+              {simplifyToggleLabel(targetMode === false)}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -825,6 +864,14 @@ function DangerZoneCard({
           <div>
             <p className="font-medium text-sm">Delete this group</p>
             <p className="text-muted-foreground text-xs">{deleteState.hint}</p>
+            {!balancesSettled ? (
+              <Link
+                className="mt-1 inline-flex min-h-11 min-w-11 items-center text-sm underline underline-offset-4"
+                to={`/app/groups/${group.id}/balances`}
+              >
+                View balances
+              </Link>
+            ) : null}
           </div>
           <Button
             disabled={!canDelete}

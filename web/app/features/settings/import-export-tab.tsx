@@ -1,21 +1,21 @@
 import {
   type ImportErrorParts,
   type ImportMappingPerson,
+  importApiError,
   importButtonLabel,
   importChooseGroupHint,
-  importErrorParts,
   importedLabel,
   importMappingBody,
   importMappingIssue,
+  importMappingSummary,
   importPayerLabel,
   importPreviewRows,
   initialImportMapping,
 } from "@chipin/core/import-copy"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowDownToLine, FileSpreadsheet } from "lucide-react"
-import { useRef, useState } from "react"
-import { useNavigate, useSearchParams } from "react-router"
-import { toast } from "sonner"
+import { useLayoutEffect, useRef, useState } from "react"
+import { Link, useSearchParams } from "react-router"
 
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
@@ -30,7 +30,7 @@ import { SettingsSection } from "~/features/settings/settings-section"
 import { errorMessage } from "~/features/shell/error-message"
 import { useGetV1Groups, useGetV1Me } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
-import { cn } from "~/lib/utils"
+import { ApiError } from "~/lib/orval-fetch"
 
 import {
   exportUrl,
@@ -38,6 +38,13 @@ import {
   PLACEHOLDER_VALUE,
 } from "./import-export"
 import { importCsv, previewImport } from "./import-export-api"
+
+const wrappingSelectTrigger =
+  "w-full min-w-0 whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-11 data-[size=default]:sm:h-auto"
+const wrappingSelectValue = "wrap-anywhere line-clamp-none! min-w-0"
+const wrappingSelectContent = "max-w-(--available-width) min-w-0"
+const wrappingSelectItem =
+  "min-h-11 [&>div]:wrap-anywhere [&>div]:min-w-0 [&>div]:shrink [&>div]:whitespace-normal"
 
 const memberOptions = (
   members: { id: string; name: string; is_placeholder: boolean }[]
@@ -49,7 +56,6 @@ const memberOptions = (
 
 export function ImportExportTab() {
   const queryClient = useQueryClient()
-  const navigate = useNavigate()
   const meQuery = useGetV1Me()
   const meId = meQuery.data?.status === 200 ? meQuery.data.data.id : ""
   const groupsQuery = useGetV1Groups({ include_archived: true })
@@ -61,8 +67,17 @@ export function ImportExportTab() {
   const [drafts, setDrafts] = useState<ImportMappingPerson[]>([])
   const [busy, setBusy] = useState<"import" | "preview" | null>(null)
   const [error, setError] = useState<ImportErrorParts | null>(null)
+  const [rejected, setRejected] = useState<"file" | { mapping: string } | null>(
+    null
+  )
+  const [receipt, setReceipt] = useState<{
+    groupId: string
+    groupName: string
+    label: string
+  } | null>(null)
   const [exportGroupId, setExportGroupId] = useState("")
   const fileInput = useRef<HTMLInputElement | null>(null)
+  const correctedFileButton = useRef<HTMLButtonElement>(null)
   const previewToken = useRef(0)
 
   const selectedGroup = groups.find((group) => group.id === groupId) ?? null
@@ -75,6 +90,17 @@ export function ImportExportTab() {
     value: group.id,
   }))
   const issue = importMappingIssue(drafts)
+  const mapping = importMappingBody(drafts)
+  const mappingKey = JSON.stringify(mapping)
+  const needsCorrectedFile = rejected === "file"
+  const submissionRejected =
+    rejected === "file" || rejected?.mapping === mappingKey
+
+  useLayoutEffect(() => {
+    if (needsCorrectedFile && busy === null) {
+      correctedFileButton.current?.focus()
+    }
+  }, [busy, needsCorrectedFile])
 
   const resetFile = () => {
     previewToken.current += 1
@@ -82,13 +108,19 @@ export function ImportExportTab() {
     setPreview(null)
     setDrafts([])
     setError(null)
+    setRejected(null)
+    setBusy(null)
     if (fileInput.current) {
       fileInput.current.value = ""
     }
   }
 
   const selectGroup = (value: string) => {
+    if (value === groupId) {
+      return
+    }
     setGroupId(value)
+    setReceipt(null)
     resetFile()
   }
 
@@ -111,14 +143,21 @@ export function ImportExportTab() {
       if (previewToken.current !== token) {
         return
       }
-      setError(
-        importErrorParts(
-          (previewError as { data?: unknown }).data,
-          errorMessage(previewError, "Could not read that file.")
-        )
+      const apiError = previewError instanceof ApiError ? previewError : null
+      const { correction, display } = importApiError(
+        apiError?.status,
+        apiError?.data,
+        errorMessage(previewError, "Could not read that file."),
+        "preview"
       )
+      setError(display)
+      if (correction !== null) {
+        setRejected("file")
+      }
     } finally {
-      setBusy(null)
+      if (previewToken.current === token) {
+        setBusy(null)
+      }
     }
   }
 
@@ -128,11 +167,13 @@ export function ImportExportTab() {
         draftIndex === index ? { ...draft, ...patch } : draft
       )
     )
-    setError(null)
+    if (rejected === null) {
+      setError(null)
+    }
   }
 
   const runImport = async () => {
-    if (!file || !groupId) {
+    if (!file || !selectedGroup || !preview || busy || submissionRejected) {
       return
     }
     if (issue) {
@@ -143,29 +184,29 @@ export function ImportExportTab() {
     setBusy("import")
     setError(null)
     try {
-      const count = await importCsv(groupId, file, importMappingBody(drafts))
-      await queryClient.invalidateQueries()
-      toast.success(
-        importedLabel(preview?.row_count ?? count, preview?.payment_count ?? 0),
-        {
-          action: {
-            label: "Open group",
-            onClick: () => navigate(`/app/groups/${groupId}`),
-          },
-        }
-      )
-      setFile(null)
-      setPreview(null)
-      setDrafts([])
-      if (fileInput.current) {
-        fileInput.current.value = ""
-      }
+      const count = await importCsv(groupId, file, mapping)
+      setReceipt({
+        groupId,
+        groupName: selectedGroup.name,
+        label:
+          count === preview.row_count
+            ? importedLabel(count, preview.payment_count)
+            : `Imported ${count} ${count === 1 ? "entry" : "entries"}`,
+      })
+      resetFile()
+      void queryClient.invalidateQueries()
     } catch (importError) {
-      setError(
-        importErrorParts(
-          (importError as { data?: unknown }).data,
-          errorMessage(importError)
-        )
+      const apiError = importError instanceof ApiError ? importError : null
+      const { correction, display } = importApiError(
+        apiError?.status,
+        apiError?.data,
+        errorMessage(importError)
+      )
+      setError(display)
+      setRejected(
+        correction === "file-or-mapping" || correction === "mapping"
+          ? { mapping: mappingKey }
+          : correction
       )
       void queryClient.invalidateQueries()
     } finally {
@@ -173,15 +214,16 @@ export function ImportExportTab() {
     }
   }
 
-  const errorNotice = error ? (
-    <div
-      className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-destructive text-sm"
-      role="alert"
-    >
-      <p className="font-semibold">{error.headline}</p>
-      {error.recovery ? <p>{error.recovery}</p> : null}
-    </div>
-  ) : null
+  const errorNotice =
+    error && (rejected === null || submissionRejected) ? (
+      <div
+        className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-destructive text-sm"
+        role="alert"
+      >
+        <p className="font-semibold">{error.headline}</p>
+        {error.recovery ? <p>{error.recovery}</p> : null}
+      </div>
+    ) : null
 
   const previewRows = preview
     ? importPreviewRows(preview, (columns) =>
@@ -219,14 +261,24 @@ export function ImportExportTab() {
             >
               <SelectTrigger
                 aria-label="Group to import into"
-                className="w-full sm:w-72"
+                className={`${wrappingSelectTrigger} sm:w-72`}
                 id="import-group"
               >
-                <SelectValue placeholder="Choose a group" />
+                <SelectValue
+                  className={wrappingSelectValue}
+                  placeholder="Choose a group"
+                />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent
+                alignItemWithTrigger={false}
+                className={wrappingSelectContent}
+              >
                 {groups.map((group) => (
-                  <SelectItem key={group.id} value={group.id}>
+                  <SelectItem
+                    className={wrappingSelectItem}
+                    key={group.id}
+                    value={group.id}
+                  >
                     {groupLabel(group)}
                   </SelectItem>
                 ))}
@@ -236,32 +288,50 @@ export function ImportExportTab() {
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <span className="font-medium text-sm sm:w-32">Splitwise CSV</span>
-            <div className="flex flex-wrap items-center gap-2">
-              <label
-                className={buttonVariants({
-                  className: cn(
-                    "cursor-pointer",
-                    !groupId && "pointer-events-none opacity-50"
-                  ),
-                  size: "sm",
-                  variant: "outline",
-                })}
-                htmlFor="import-file"
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <Button
+                className="h-auto min-h-11 max-w-full whitespace-normal"
+                disabled={!groupId || busy !== null}
+                onClick={() => fileInput.current?.click()}
+                ref={
+                  needsCorrectedFile && !preview
+                    ? correctedFileButton
+                    : undefined
+                }
+                size="sm"
+                type="button"
+                variant={needsCorrectedFile && !preview ? "default" : "outline"}
               >
                 <FileSpreadsheet />
-                {file ? file.name : "Choose a CSV file"}
-              </label>
+                <span className="min-w-0">
+                  {needsCorrectedFile && !preview
+                    ? "Choose corrected CSV"
+                    : file
+                      ? "Choose another CSV"
+                      : "Choose a CSV file"}
+                </span>
+              </Button>
               <input
                 accept=".csv,text/csv"
-                className="sr-only"
+                aria-label="Splitwise CSV file"
+                className="hidden"
                 disabled={!groupId || busy !== null}
                 id="import-file"
-                onChange={(event) =>
-                  void chooseFile(event.target.files?.[0] ?? null)
-                }
+                onChange={(event) => {
+                  const selectedFile = event.target.files?.[0]
+                  if (selectedFile) {
+                    setReceipt(null)
+                    void chooseFile(selectedFile)
+                  }
+                }}
                 ref={fileInput}
                 type="file"
               />
+              {file ? (
+                <span className="wrap-anywhere min-w-0 max-w-full text-muted-foreground text-xs">
+                  {file.name}
+                </span>
+              ) : null}
               {busy === "preview" && (
                 <span className="text-muted-foreground text-xs">
                   Reading the file...
@@ -276,6 +346,32 @@ export function ImportExportTab() {
           </div>
 
           {!preview ? errorNotice : null}
+          {file && error && !preview && !needsCorrectedFile ? (
+            <Button
+              className="h-auto min-h-11 max-w-full whitespace-normal"
+              onClick={() => void chooseFile(file)}
+              type="button"
+              variant="outline"
+            >
+              Retry preview
+            </Button>
+          ) : null}
+          <div role="status">
+            {receipt ? (
+              <p className="font-medium text-sm">{receipt.label}</p>
+            ) : null}
+          </div>
+          {receipt ? (
+            <Link
+              className={buttonVariants({
+                className: "h-auto min-h-11 max-w-full whitespace-normal",
+                variant: "outline",
+              })}
+              to={`/app/groups/${receipt.groupId}`}
+            >
+              <span className="min-w-0">Open {receipt.groupName}</span>
+            </Link>
+          ) : null}
         </div>
 
         {preview && (
@@ -298,9 +394,7 @@ export function ImportExportTab() {
                           {row.date}
                         </span>
                         <span className="min-w-0">
-                          <span className="block truncate">
-                            {row.description}
-                          </span>
+                          <span className="block">{row.description}</span>
                           <span className="block text-muted-foreground">
                             paid by {row.paidBy}
                           </span>
@@ -327,7 +421,7 @@ export function ImportExportTab() {
                     className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center"
                     key={draft.column}
                   >
-                    <span className="min-w-0 flex-1 truncate font-medium text-sm">
+                    <span className="min-w-0 flex-1 font-medium text-sm">
                       {draft.column} (in file)
                       {draft.mode === "placeholder" ? (
                         <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-primary text-xs">
@@ -363,17 +457,30 @@ export function ImportExportTab() {
                     >
                       <SelectTrigger
                         aria-label={`Who is ${draft.column}`}
-                        className="w-full sm:w-56"
+                        className={`${wrappingSelectTrigger} sm:w-56`}
                       >
-                        <SelectValue placeholder="Choose a member" />
+                        <SelectValue
+                          className={wrappingSelectValue}
+                          placeholder="Choose a member"
+                        />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent
+                        alignItemWithTrigger={false}
+                        className={wrappingSelectContent}
+                      >
                         {options.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
+                          <SelectItem
+                            className={wrappingSelectItem}
+                            key={option.value}
+                            value={option.value}
+                          >
                             {option.label}
                           </SelectItem>
                         ))}
-                        <SelectItem value={PLACEHOLDER_VALUE}>
+                        <SelectItem
+                          className={wrappingSelectItem}
+                          value={PLACEHOLDER_VALUE}
+                        >
                           Create placeholder
                         </SelectItem>
                       </SelectContent>
@@ -381,7 +488,7 @@ export function ImportExportTab() {
                     {draft.mode === "placeholder" && (
                       <Input
                         aria-label={`Placeholder name for ${draft.column}`}
-                        className="w-full sm:w-48"
+                        className="min-h-11 w-full sm:w-48"
                         disabled={busy === "import"}
                         onChange={(event) =>
                           updateDraft(index, {
@@ -397,15 +504,36 @@ export function ImportExportTab() {
               </ul>
             </div>
             <div className="mt-4 flex flex-col gap-2 border-border border-t pt-4">
+              {!needsCorrectedFile ? (
+                <p className="text-muted-foreground text-xs" role="status">
+                  {importMappingSummary(drafts)}
+                </p>
+              ) : null}
               {issue ? (
                 <p className="text-destructive text-xs">{issue}</p>
               ) : null}
               {errorNotice}
               <div className="flex flex-wrap items-center justify-end gap-2">
+                {needsCorrectedFile ? (
+                  <Button
+                    className="h-auto min-h-11 max-w-full whitespace-normal"
+                    onClick={() => fileInput.current?.click()}
+                    ref={correctedFileButton}
+                    size="sm"
+                    type="button"
+                  >
+                    <FileSpreadsheet />
+                    <span className="min-w-0">Choose corrected CSV</span>
+                  </Button>
+                ) : null}
                 <Button
-                  disabled={busy !== null || Boolean(issue)}
+                  className="h-auto min-h-11 max-w-full whitespace-normal"
+                  disabled={
+                    busy !== null || Boolean(issue) || submissionRejected
+                  }
                   onClick={() => void runImport()}
                   size="sm"
+                  variant={needsCorrectedFile ? "outline" : "default"}
                 >
                   <ArrowDownToLine />
                   {busy === "import"
@@ -433,14 +561,24 @@ export function ImportExportTab() {
           >
             <SelectTrigger
               aria-label="Export from"
-              className="w-full sm:w-72"
+              className={`${wrappingSelectTrigger} sm:w-72`}
               id="export-group"
             >
-              <SelectValue placeholder="All expenses" />
+              <SelectValue
+                className={wrappingSelectValue}
+                placeholder="All expenses"
+              />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent
+              alignItemWithTrigger={false}
+              className={wrappingSelectContent}
+            >
               {groups.map((group) => (
-                <SelectItem key={group.id} value={group.id}>
+                <SelectItem
+                  className={wrappingSelectItem}
+                  key={group.id}
+                  value={group.id}
+                >
                   {groupLabel(group)}
                 </SelectItem>
               ))}
@@ -448,7 +586,8 @@ export function ImportExportTab() {
           </Select>
           <a
             className={buttonVariants({
-              className: "sm:ml-auto",
+              className:
+                "h-auto min-h-11 max-w-full whitespace-normal sm:ml-auto",
               variant: "outline",
             })}
             download

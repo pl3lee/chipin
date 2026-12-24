@@ -100,10 +100,14 @@ tags: [expenses]
 - tapOn: "Add a comment"
 - runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "Split after the trip"
-- pressKey: Enter
-- extendedWaitUntil:
-    visible: "Comments 3"
-    timeout: 20000
+- assertVisible: "Split after the trip"
+- assertVisible: "Send comment"
+- tapOn: "Send comment"
+- hideKeyboard
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Comments 3"
 - runFlow:
     file: ../subflows/top.yaml
     env:
@@ -195,7 +199,33 @@ tags: [expenses]
       NAME: "Sam Rivera"
       VALUE: "€16[.]92"
 
+# The composer and Send also stay visible on a non-itemized expense.
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Add a comment"
+- tapOn: "Add a comment"
+- inputText: "Thanks for lunch"
+- assertVisible: "Thanks for lunch"
+- assertVisible: "Send comment"
+- hideKeyboard
+- assertVisible: "Thanks for lunch"
+- tapOn: "Thanks for lunch"
+- eraseText: 16
+- hideKeyboard
+
 # Edit lives in the header menu and moves the expense to yesterday.
+- tapOn: "More actions"
+- tapOn: "Edit"
+- extendedWaitUntil:
+    visible: "Edit expense"
+    timeout: 20000
+- tapOn: "Cancel"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "^Time Out Market lunch$"
+- assertNotVisible: "Expense not found"
 - tapOn: "More actions"
 - tapOn: "Edit"
 - extendedWaitUntil:
@@ -211,7 +241,7 @@ tags: [expenses]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "${output.yesterday} · Lisbon trip"
+      TARGET: "Expense date · ${output.yesterday} · Lisbon trip"
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -258,9 +288,10 @@ tags: [expenses]
     visible: "^Time Out Market lunch copy$"
     timeout: 30000
 - runFlow: ../subflows/back.yaml
-- extendedWaitUntil:
-    visible: "^Time Out Market lunch$"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "^Time Out Market lunch$"
 - extendedWaitUntil:
     notVisible: "Added Time Out Market lunch copy"
     timeout: 20000

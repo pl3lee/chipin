@@ -20,7 +20,7 @@ export function LegalPage({
 }) {
   return (
     <main className="min-h-svh bg-background text-foreground">
-      <div className="mx-auto flex min-h-svh w-full max-w-[46rem] flex-col px-5 py-6 sm:px-8">
+      <div className="wrap-anywhere mx-auto flex min-h-svh w-full min-w-0 max-w-[46rem] flex-col px-5 py-6 sm:px-8">
         <header>
           <BrandLogo />
         </header>

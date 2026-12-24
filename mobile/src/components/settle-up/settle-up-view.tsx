@@ -16,6 +16,7 @@ import {
   paymentParties,
   paymentPartiesError,
   paymentPeople,
+  paymentProjection,
   pickedPerson,
   recordedForPayment,
   suggestionDraft,
@@ -28,7 +29,7 @@ import {
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
-import { usePreventRemove } from "expo-router"
+import { useNavigation, usePreventRemove, useRouter } from "expo-router"
 import type { ReactNode } from "react"
 import { useMemo, useRef, useState } from "react"
 import type { ViewStyle } from "react-native"
@@ -63,7 +64,7 @@ import {
 import { AppText } from "@/components/text"
 import { TextField, TextFieldSkeleton } from "@/components/text-field"
 import { TextLink } from "@/components/text-link"
-import { useToast } from "@/components/toast"
+import { useSessionToast } from "@/components/toast"
 import {
   useGetV1ExpensesByExpenseId,
   useGetV1Friends,
@@ -74,6 +75,10 @@ import {
   usePutV1PaymentsByExpenseId,
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
+import {
+  getConversionSession,
+  useConversionSession,
+} from "@/lib/conversion-session"
 import { describeError } from "@/lib/errors"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
@@ -282,6 +287,9 @@ function SettleUpForm({
   payment: Expense | null
   personId: string | null
 }) {
+  const router = useRouter()
+  const navigation = useNavigation()
+  const sessionOwner = useConversionSession()
   const queryClient = useQueryClient()
   const { colors, fonts } = useTheme()
   const insets = useSafeAreaInsets()
@@ -306,8 +314,8 @@ function SettleUpForm({
   const meId = me?.id ?? ""
   const friends = successData(friendsQuery.data?.data)?.friends ?? []
   const groups = successData(groupsQuery.data?.data)?.groups ?? []
-  const suggestions =
-    successData(suggestionsQuery.data?.data)?.suggestions ?? []
+  const suggestionData = successData(suggestionsQuery.data?.data)
+  const suggestions = suggestionData?.suggestions ?? []
   const visibleSuggestions = suggestionsForPerson(suggestions, personId)
 
   const [manual, setManual] = useState(false)
@@ -322,7 +330,7 @@ function SettleUpForm({
   )
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const toast = useToast()
+  const showToast = useSessionToast()
   const [footerHeight, setFooterHeight] = useState(0)
   const formRevealed = useRef(false)
   const settleUpStartReported = useRef(false)
@@ -506,6 +514,35 @@ function SettleUpForm({
 
   const check = validatePaymentDraft(draft, paymentGroupId, meId || undefined)
   const canSubmit = formVisible && check.ok
+  const projectionInput = check.ok
+    ? {
+        currency: check.body.currency,
+        group,
+        groupId: paymentGroupId,
+        iPaid,
+        meId,
+        otherId,
+        otherName: otherName ?? "",
+        paymentMinor: check.body.amount_minor,
+        personal: meInvolved,
+        suggestions:
+          suggestionsQuery.isSuccess && suggestionData ? suggestions : null,
+      }
+    : null
+  const projection =
+    payment === null && manual && selected === null && projectionInput
+      ? paymentProjection(projectionInput)
+      : null
+  const confirmationPerson = (id: string) =>
+    people.find((person) => person.id === id) ??
+    (otherPerson?.id === id ? otherPerson : null)
+  const from = confirmationPerson(fromId)
+  const to = confirmationPerson(toId)
+  const scopeName =
+    paymentGroupId === null
+      ? "Direct payment"
+      : group?.name || payment?.group_name || "Group payment"
+
   const partyInvalid =
     !check.ok &&
     (draft.fromId === "" || draft.toId === "" || draft.fromId === draft.toId)
@@ -618,11 +655,18 @@ function SettleUpForm({
   }
 
   const save = async () => {
-    if (savingRef.current) {
+    if (
+      savingRef.current ||
+      getConversionSession() !== sessionOwner ||
+      !navigation.isFocused()
+    ) {
       return
     }
     if (!check.ok) {
       setError(check.message)
+      return
+    }
+    if (!projectionInput) {
       return
     }
 
@@ -637,40 +681,42 @@ function SettleUpForm({
             expenseId: payment.id,
           })
         : await createPayment.mutateAsync({ data: check.body })
-      if (!successData(response.data)) {
+      if (getConversionSession() !== sessionOwner) {
+        return
+      }
+      const savedPayment = successData(response.data)
+      if (!savedPayment) {
         throw new Error("ChipIn couldn't record that payment.")
       }
       void queryClient.invalidateQueries()
-      const paidGroup = groups.find((group) => group.id === paymentGroupId)
       const line = payment
         ? null
-        : recordedForPayment({
-            currency: check.body.currency,
-            group: paidGroup
-              ? {
-                  name: paidGroup.name,
-                  simplified: paidGroup.simplify_debts === true,
-                }
-              : null,
-            groupId: paymentGroupId,
-            iPaid,
-            meId,
-            otherId,
-            otherName: otherName ?? "",
-            paymentMinor: check.body.amount_minor,
-            personal: meInvolved,
-            suggestions: suggestionsQuery.isSuccess ? suggestions : null,
-          })
-      toast.show({
+        : recordedForPayment({ ...projectionInput, savedPayment })
+      const canViewPayment =
+        payment === null && !meInvolved && Boolean(savedPayment.id)
+      showToast({
+        actions: canViewPayment
+          ? [
+              {
+                label: "View payment",
+                onPress: () => router.push(`/expense/${savedPayment.id}`),
+              },
+            ]
+          : undefined,
         amount: line?.amount ?? undefined,
         amountSuffix: line?.suffix,
         check: true,
         message: line ? line.prefix : "Payment updated",
+        persistent: canViewPayment ? "payment" : undefined,
       })
-      disablePrevention()
-      onClose()
+      if (navigation.isFocused()) {
+        disablePrevention()
+        onClose()
+      }
     } catch (caught) {
-      setError(describeError(caught, "ChipIn couldn't record that payment."))
+      if (getConversionSession() === sessionOwner) {
+        setError(describeError(caught, "ChipIn couldn't record that payment."))
+      }
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -842,6 +888,7 @@ function SettleUpForm({
                                   </AppText>
                                 </View>
                                 <Ionicons
+                                  aria-hidden
                                   color={colors.muted}
                                   name="chevron-forward"
                                   size={SUGGESTION_CHEVRON_SIZE}
@@ -854,6 +901,7 @@ function SettleUpForm({
                     </View>
 
                     <Pressable
+                      accessibilityLabel="Other payment"
                       accessibilityRole="button"
                       accessibilityState={{
                         disabled: !setupReady || saving,
@@ -1190,6 +1238,22 @@ function SettleUpForm({
               }
             >
               <FormFooter>
+                {from && to ? (
+                  <AppText variant="small">
+                    {amountResult.ok
+                      ? `${formatMoney(amountResult.amountMinor, currency)} · `
+                      : ""}
+                    {displayName(from, meId)} to {displayName(to, meId)} ·{" "}
+                    {scopeName}
+                  </AppText>
+                ) : null}
+                {projection ? (
+                  <AppText tone="muted" variant="small">
+                    {projection.prefix}
+                    {projection.amount ?? ""}
+                    {projection.suffix}
+                  </AppText>
+                ) : null}
                 <View style={FOOTER_ACTIONS}>
                   <Button
                     disabled={saving}

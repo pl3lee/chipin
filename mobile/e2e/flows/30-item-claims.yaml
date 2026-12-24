@@ -133,7 +133,8 @@ tags: [expenses]
     visible: "Pasta, [$]10[.]00, Claimed by you"
     timeout: 20000
 - tapOn: "Pasta, [$]10[.]00, Claimed by you"
-- tapOn: "Save"
+- assertVisible: "Tick the lines you had, then save your claims[.]"
+- tapOn: "Save my claims"
 - extendedWaitUntil:
     visible: "Your share so far [$]0[.]00 incl[.] tax and tip"
     timeout: 20000
@@ -141,7 +142,15 @@ tags: [expenses]
 - extendedWaitUntil:
     visible: "Your share so far [$]10[.]00 incl[.] tax and tip"
     timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Done claiming"
+- assertVisible: "Confirm your item choices[.] You can still change them afterward[.]"
 - tapOn: "Done claiming"
+- extendedWaitUntil:
+    visible: "Claims confirmed"
+    timeout: 20000
 
 # Every line is claimed, so the row loses its pill. The group page keeps the
 # list where it was scrolled to, which leaves the header off screen, so the row

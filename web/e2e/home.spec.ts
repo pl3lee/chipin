@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, type Page, test } from "@playwright/test"
 
 import { isMobileViewport, openApp } from "./support/app"
 import { resetSeed, signInAs } from "./support/harness"
@@ -7,75 +7,113 @@ test.beforeAll(async () => {
   await resetSeed()
 })
 
+const section = (page: Page, name: string) =>
+  page.locator("section").filter({
+    has: page.getByRole("heading", { level: 2, name }),
+  })
+
 test.describe("home", () => {
-  test("shows the net position, one row per person and the settle-up suggestion", async ({
+  test("shows the net position and one row per person without payment shortcuts", async ({
     page,
   }) => {
     await openApp(page)
 
     const headline = page.getByRole("heading", { level: 1 })
-    await expect(headline).toContainText("Overall, you owe $741.86")
+    await expect(headline).toHaveAccessibleName(
+      "Estimated total in USD. You owe $741.86."
+    )
+    await expect(headline).toContainText(/Overall, you owe/)
+    await expect(headline).toContainText("≈")
+    await expect(headline).toContainText("$741.86")
     const main = page.getByRole("main")
     await expect(main).toContainText(/You owe\s*\$1,166\.52/)
     await expect(main).toContainText(/you are owed\s*\$424\.66/)
-    await expect(main).toContainText(
-      /Includes CA\$200\.00, €127\.73, .* converted at today's rate/
+
+    const rateDetailsButton = page.getByRole("button", {
+      name: /Estimated in USD.*Rates dated 15 Jan 2026.*Show rate details/,
+    })
+    await expect(rateDetailsButton).toBeVisible()
+    await expect(rateDetailsButton).toHaveAccessibleName(
+      "Estimated in USD · Rates dated 15 Jan 2026. Show rate details"
     )
-    await page.getByRole("button", { name: /Includes CA\$200\.00/ }).click()
-    await expect(page.getByText("rates dated 15 Jan 2026")).toBeVisible()
+    await expect(rateDetailsButton).toContainText(
+      "Estimated in USD · Rates dated 15 Jan 2026"
+    )
+    await rateDetailsButton.click()
+    const rates = page.locator('[data-slot="popover-content"]')
+    await expect(rates).toBeVisible()
+    await expect(rates).toContainText("Converted to USD")
+    await expect(rates).toContainText("Rates dated 15 Jan 2026")
+    await expect(rates).toContainText("CA$200.00")
+    await expect(rates).toContainText("€127.73")
 
     const rows = page.getByRole("link", {
       name: /(?:Alex Chen|Sam Rivera|Priya Nair|Jordan Blake)/,
     })
     await expect(rows).toHaveCount(4)
 
-    const alexRow = page.getByRole("link", {
-      name: /Alex Chen.*owes you CA\$200\.00 and €127\.73, and you owe \$780\.31 approximately you owe \$460\.65 converted at rates of 15 Jan 2026/,
-    })
-    await expect(alexRow).toBeVisible()
-    await expect(alexRow).toContainText("Maple Street, you owe $780.31")
-    await expect(alexRow).toContainText("Lisbon trip, owes you €127.73")
-    await expect(alexRow).toContainText("Direct, owes you CA$200.00")
-    await expect(alexRow).not.toContainText("via Maple Street")
+    const mixed = section(page, "Mixed balances")
+    const owed = section(page, "They owe you")
+    await expect(mixed).toBeVisible()
+    await expect(owed).toBeVisible()
     await expect(
-      page
-        .getByRole("listitem")
-        .filter({ hasText: "Alex Chen" })
-        .getByRole("button", { name: "Settle up" })
-    ).toBeVisible()
-    await expect(
-      page
-        .getByRole("listitem")
-        .filter({ hasText: "Sam Rivera" })
-        .getByRole("button", { name: "Settle up" })
-    ).toBeVisible()
+      page.getByRole("heading", { level: 2, name: "You owe" })
+    ).toHaveCount(0)
 
-    const samRow = page.getByRole("link", {
-      name: /Sam Rivera.*owes you ฿600\.00, and you owe \$386\.21 approximately you owe \$371\.21 converted at rates of 15 Jan 2026/,
-    })
-    await expect(samRow).toBeVisible()
-    await expect(samRow).toContainText("Sunday suppers, you owe $386.21")
-    await expect(samRow).toContainText("Direct, owes you ฿600.00")
-    const priyaRow = page.getByRole("link", {
-      name: /Priya Nair.*owes you ¥2,400 and NT\$480\.00 approximately you are owed \$30\.00 converted at rates of 15 Jan 2026/,
-    })
-    await expect(priyaRow).toBeVisible()
-    await expect(priyaRow).toContainText("Direct NT$480.00 and ¥2,400")
-    const jordanRow = page.getByRole("link", {
-      name: /Jordan Blake.*owes you \$60\.00/,
-    })
-    await expect(jordanRow).toBeVisible()
-    for (const name of ["Priya Nair", "Jordan Blake"]) {
-      await expect(
-        page
-          .getByRole("listitem")
-          .filter({ hasText: name })
-          .getByRole("button", { name: "Settle up" })
-      ).toHaveCount(0)
-    }
+    const alexRow = mixed.getByRole("listitem").filter({ hasText: "Alex Chen" })
+    const alex = alexRow.getByRole("link", { name: /Alex Chen/ })
+    await expect(mixed.getByRole("link", { name: /Alex Chen/ })).toHaveCount(1)
+    await expect(page.getByRole("link", { name: /Alex Chen/ })).toHaveCount(1)
+    await expect(alex).toHaveAccessibleName(
+      /Alex Chen.*You are owed.*CA\$200\.00.*€127\.73.*You owe.*\$780\.31.*Estimated net.*\$460\.65/
+    )
+    await expect(alex).toContainText("CA$200.00")
+    await expect(alex).toContainText("€127.73")
+    await expect(alex).toContainText("$780.31")
+    await expect(alex).toContainText("$460.65")
+    await expect(alex).not.toContainText("Maple Street")
+
+    const samRow = mixed.getByRole("listitem").filter({ hasText: "Sam Rivera" })
+    const sam = samRow.getByRole("link", { name: /Sam Rivera/ })
+    await expect(sam).toHaveAccessibleName(
+      /Sam Rivera.*You are owed.*฿600\.00.*You owe.*\$386\.21.*Estimated net.*\$371\.21/
+    )
+    await expect(sam).toContainText("฿600.00")
+    await expect(sam).toContainText("$386.21")
+    await expect(sam).toContainText("$371.21")
+
+    const priyaRow = owed
+      .getByRole("listitem")
+      .filter({ hasText: "Priya Nair" })
+    const priya = priyaRow.getByRole("link", { name: /Priya Nair/ })
+    await expect(priya).toHaveAccessibleName(
+      /Priya Nair.*You are owed.*\$30\.00.*Original amounts:.*¥2,400.*NT\$480\.00/
+    )
+    await expect(priya).toContainText("$30.00")
+    await expect(priya).toContainText("¥2,400")
+    await expect(priya).toContainText("NT$480.00")
+
+    const jordanRow = owed
+      .getByRole("listitem")
+      .filter({ hasText: "Jordan Blake" })
+    const jordan = jordanRow.getByRole("link", { name: /Jordan Blake/ })
+    await expect(jordan).toHaveAccessibleName(
+      /Jordan Blake.*You are owed.*\$60\.00/
+    )
+    await expect(jordan).toContainText("$60.00")
+    await expect(jordan).not.toContainText("≈")
+    await expect(jordan).not.toContainText("Estimated net")
+
+    const owedRows = owed.getByRole("listitem")
+    await expect(owedRows).toHaveCount(2)
+    await expect(owedRows.nth(0)).toContainText("Jordan Blake")
+    await expect(owedRows.nth(1)).toContainText("Priya Nair")
+    await expect(page.getByRole("button", { name: "Settle up" })).toHaveCount(0)
   })
 
-  test("opens the friend page from a person row", async ({ page }) => {
+  test("opens friend detail from a person row and settles up there", async ({
+    page,
+  }) => {
     await openApp(page)
 
     await page
@@ -85,18 +123,8 @@ test.describe("home", () => {
 
     await expect(page).toHaveURL(/\/app\/friends\//)
     await expect(page.getByRole("heading", { name: "Alex Chen" })).toBeVisible()
-  })
 
-  test("opens settle up for one person from the row suggestion", async ({
-    page,
-  }) => {
-    await openApp(page)
-
-    await page
-      .getByRole("listitem")
-      .filter({ hasText: "Alex Chen" })
-      .getByRole("button", { name: "Settle up" })
-      .click()
+    await page.getByRole("button", { name: "Settle up" }).click()
 
     const dialog = page.getByRole("dialog", { name: "Settle up" })
     await expect(dialog).toBeVisible()
@@ -127,7 +155,9 @@ test.describe("home", () => {
     await expect(
       page.getByRole("button", { name: "Hide settled friends" })
     ).toBeVisible()
-    await expect(page.getByRole("link", { name: "Grandma" })).toBeVisible()
+    await expect(
+      page.getByRole("link", { name: /Grandma, not signed up yet/ })
+    ).toBeVisible()
 
     await page.getByRole("button", { name: "Hide settled friends" }).click()
     await expect(show).toBeVisible()
@@ -161,8 +191,22 @@ test.describe("home", () => {
   }) => {
     await openApp(page)
 
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "Overall, you owe $741.86"
+    const headline = page.getByRole("heading", { level: 1 })
+    await expect(headline).toHaveAccessibleName(
+      "Estimated total in USD. You owe $741.86."
+    )
+    await expect(headline).toContainText(/Overall, you owe/)
+    await expect(headline).toContainText("≈")
+    await expect(headline).toContainText("$741.86")
+    const rateDetails = page.getByRole("button", {
+      name: /Estimated in USD.*Rates dated 15 Jan 2026.*Show rate details/,
+    })
+    await expect(rateDetails).toBeVisible()
+    await expect(rateDetails).toHaveAccessibleName(
+      "Estimated in USD · Rates dated 15 Jan 2026. Show rate details"
+    )
+    await expect(rateDetails).toContainText(
+      "Estimated in USD · Rates dated 15 Jan 2026"
     )
     await expect(
       page.getByRole("listitem").filter({ hasText: "Alex Chen" })

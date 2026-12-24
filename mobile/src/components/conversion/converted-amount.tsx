@@ -7,7 +7,11 @@ import { formatMoney } from "@chipin/core/money"
 import type { StyleProp, TextStyle } from "react-native"
 import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
-import { approximateMoneyLabel, ratesSentence } from "@/lib/conversion"
+import {
+  approximateMoneyLabel,
+  formatRatesDate,
+  ratesSentence,
+} from "@/lib/conversion"
 
 /** "≈ $25.00": the mark and the amount, the amount on the mono face. */
 export function ApproximateMoney({
@@ -45,17 +49,50 @@ export function ConvertedAmount({
   converted,
   direction,
   directionWords,
+  estimatedNet = false,
   style,
   variant = "caption",
 }: {
   converted: ConvertedAmountValue | null | undefined
   direction?: "fragment" | "sentence"
   directionWords?: string
+  estimatedNet?: boolean
   style?: StyleProp<TextStyle>
   variant?: "caption" | "small"
 }) {
   if (!converted) {
     return null
+  }
+
+  if (estimatedNet) {
+    const magnitude = Math.abs(converted.amountMinor)
+    const tone =
+      converted.amountMinor === 0
+        ? "muted"
+        : converted.amountMinor > 0
+          ? "owed"
+          : "owe"
+    const words =
+      tone === "owed" ? "you are owed " : tone === "owe" ? "you owe " : ""
+    const date = formatRatesDate(converted.ratesDate)
+
+    return (
+      <AppText
+        accessibilityLabel={`Estimated net in ${converted.currency}. ${words}${formatMoney(magnitude, converted.currency)}. Rates of ${date}.`}
+        style={style}
+        tone="muted"
+        variant={variant}
+      >
+        {`Estimated net in ${converted.currency} · ${words}`}
+        <Money
+          amountMinor={magnitude}
+          currency={converted.currency}
+          tone={tone}
+          variant={variant}
+        />
+        {` · Rates of ${date}`}
+      </AppText>
+    )
   }
 
   if (direction && converted.amountMinor !== 0) {

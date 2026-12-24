@@ -42,10 +42,25 @@ test.describe("settings", () => {
     await openSettings(page, "recurring")
     await expect(page.getByText("Rent").first()).toBeVisible()
     await expect(
-      page.getByText(`monthly · next on ${nextMonthStartLabel(new Date())}`)
+      page.getByText(`Monthly · next on ${nextMonthStartLabel(new Date())}`)
     ).toBeVisible()
-    await page.getByRole("button", { name: "Stop" }).first().click()
+    const stop = page.getByRole("button", { name: "Stop", exact: true }).first()
+    await stop.press("Enter")
+    const confirmation = page.getByRole("dialog", {
+      name: "Stop repeating Rent?",
+    })
+    await expect(confirmation).toContainText(nextMonthStartLabel(new Date()))
+    await expect(confirmation).toContainText(
+      "Past expenses will stay in your ledger."
+    )
+    await confirmation.getByRole("button", { name: "Keep schedule" }).click()
+    await expect(confirmation).toBeHidden()
+    await expect(stop).toBeFocused()
 
+    await stop.click()
+    await confirmation
+      .getByRole("button", { name: "Stop future entries" })
+      .click()
     await expectToast(page, 'Stopped repeating "Rent".')
     await expect(page.getByText("Nothing repeats yet")).toBeVisible()
   })
@@ -56,7 +71,7 @@ test.describe("settings", () => {
     await page.getByRole("option", { name: "Sunday suppers" }).click()
 
     const chooser = page.waitForEvent("filechooser")
-    await page.getByText("Choose a CSV file").click()
+    await page.getByRole("button", { name: "Choose a CSV file" }).click()
     await (await chooser).setFiles("e2e/fixtures/splitwise.csv")
 
     await expect(page.getByText("Import preview")).toBeVisible()
@@ -74,8 +89,12 @@ test.describe("settings", () => {
       .getByRole("button", { name: "Import 1 expense", exact: true })
       .click()
 
-    await expectToast(page, "Imported 1 expense")
-    await expect(page.getByRole("button", { name: "Open group" })).toBeVisible()
+    await expect(
+      page.getByRole("status").filter({ hasText: "Imported 1 expense" })
+    ).toBeVisible()
+    await expect(
+      page.getByRole("link", { name: "Open Sunday suppers" })
+    ).toBeVisible()
     const expenses = await devApi.expenses("?q=E2E%20imported%20dinner")
     expect(expenses.some((expense) => expense.currency === "USD")).toBe(true)
   })
@@ -87,7 +106,7 @@ test.describe("settings", () => {
     await page.getByRole("combobox", { name: "Group to import into" }).click()
     await page.getByRole("option", { name: "Sunday suppers" }).click()
     const chooser = page.waitForEvent("filechooser")
-    await page.getByText("Choose a CSV file").click()
+    await page.getByRole("button", { name: "Choose a CSV file" }).click()
     await (await chooser).setFiles({
       buffer: Buffer.from(
         "Date,Description,Category,Cost,Currency,Dev User,CSV rollback placeholder\n" +
@@ -104,6 +123,13 @@ test.describe("settings", () => {
     await expect(page.getByRole("alert")).toContainText(
       /Row 3.*Nothing was imported\./
     )
+
+    await expect(
+      page.getByRole("button", { name: "Import 2 expenses", exact: true })
+    ).toBeDisabled()
+    await expect(
+      page.getByRole("button", { name: "Choose corrected CSV" })
+    ).toBeVisible()
 
     const group = (await devApi.groups()).find(
       (entry) => entry.name === "Sunday suppers"

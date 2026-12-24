@@ -13,9 +13,9 @@ import {
 import { useQueryClient } from "@tanstack/react-query"
 import * as AppleAuthentication from "expo-apple-authentication"
 import * as Linking from "expo-linking"
-import { useLocalSearchParams, useRouter } from "expo-router"
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router"
 import * as WebBrowser from "expo-web-browser"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { Alert, Platform } from "react-native"
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
@@ -52,6 +52,7 @@ import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { isAppleSignInCancellation } from "@/session/apple"
 import { createNonce, createState } from "@/session/pkce"
 import { useSession } from "@/session/use-session"
+import { useStackedRows } from "@/theme/layout"
 import { radii } from "@/theme/tokens"
 
 const CONNECT_REDIRECT_PATH = "settings/sign-in-methods"
@@ -61,6 +62,7 @@ const ACTION_HEIGHT = 44
 
 export default function SignInMethodsScreen() {
   const router = useRouter()
+  const stacked = useStackedRows()
   const params = useLocalSearchParams<{ email_connected?: string }>()
   const queryClient = useQueryClient()
   const session = useSession()
@@ -82,12 +84,14 @@ export default function SignInMethodsScreen() {
   const handledUrl = useRef<string | null>(null)
 
   const methods = successData(methodsQuery.data?.data)?.methods ?? []
-  useEffect(() => {
-    if (params.email_connected === "1") {
-      setMessage({ text: CONNECTED_MESSAGE, tone: "success" })
-      router.setParams({ email_connected: undefined })
-    }
-  }, [params.email_connected, router])
+  useFocusEffect(
+    useCallback(() => {
+      if (params.email_connected === "1") {
+        setMessage({ text: CONNECTED_MESSAGE, tone: "success" })
+        router.setParams({ email_connected: undefined })
+      }
+    }, [params.email_connected, router])
+  )
   const connectedCount = methods.filter((method) => method.connected).length
   const unavailable =
     methodsQuery.isError && isSignInMethodsUnavailable(methodsQuery.error)
@@ -154,13 +158,15 @@ export default function SignInMethodsScreen() {
     [finishConnect, queryClient]
   )
 
-  useEffect(() => {
-    if (returnedUrl === null || returnedUrl === handledUrl.current) {
-      return
-    }
-    handledUrl.current = returnedUrl
-    void handleReturn(returnedUrl)
-  }, [returnedUrl, handleReturn])
+  useFocusEffect(
+    useCallback(() => {
+      if (returnedUrl === null || returnedUrl === handledUrl.current) {
+        return
+      }
+      handledUrl.current = returnedUrl
+      void handleReturn(returnedUrl)
+    }, [returnedUrl, handleReturn])
+  )
 
   const connectThroughBrowser = async (provider: string) => {
     setMessage(null)
@@ -344,6 +350,7 @@ export default function SignInMethodsScreen() {
         <SettingsGroup>
           {methods.map((method) => {
             const onlyMethod = method.connected && connectedCount === 1
+            const providerLabel = signInProviderLabel(method.provider)
             const rowError = method.connected
               ? undefined
               : rowErrors[method.provider]
@@ -352,7 +359,7 @@ export default function SignInMethodsScreen() {
                 badge={onlyMethod ? ONLY_SIGN_IN_METHOD_PILL : undefined}
                 detail={methodDetail(method)}
                 key={method.provider}
-                label={signInProviderLabel(method.provider)}
+                label={providerLabel}
                 note={
                   rowError
                     ? rowError
@@ -365,7 +372,7 @@ export default function SignInMethodsScreen() {
                   onlyMethod ? undefined : (
                     <Button
                       disabled={busyProvider !== null}
-                      label={method.connected ? "Disconnect" : "Connect"}
+                      label={`${method.connected ? "Disconnect" : "Connect"} ${providerLabel}`}
                       loading={busyProvider === method.provider}
                       onPress={() => {
                         if (method.connected) {
@@ -383,6 +390,7 @@ export default function SignInMethodsScreen() {
                     />
                   )
                 }
+                stackRight={stacked}
               />
             )
           })}

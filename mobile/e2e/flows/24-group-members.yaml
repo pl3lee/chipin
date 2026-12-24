@@ -44,8 +44,9 @@ tags: [groups]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "([\\uE000-\\uF8FF], )?Add Lee.*"
-- tapOn: "([\\uE000-\\uF8FF], )?Add Lee.*"
+      TARGET: "([\\uE000-\\uF8FF], )?Add Lee as a placeholder(, .*)?"
+- assertVisible: ".*They can join the group later[.]"
+- tapOn: "([\\uE000-\\uF8FF], )?Add Lee as a placeholder(, .*)?"
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -114,7 +115,7 @@ tags: [groups]
 - runFlow:
     file: ../subflows/open-tab.yaml
     env:
-      TAB: "Settings"
+      TAB: "Account"
       MARKER: "(Dev User|Dev User, .*|Settings)"
 - runFlow:
     file: ../subflows/down.yaml

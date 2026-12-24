@@ -16,7 +16,7 @@ import { sectionState } from "@chipin/core/section-error"
 import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query"
 import * as Clipboard from "expo-clipboard"
 import { useLocalSearchParams, useRouter } from "expo-router"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { ActivityIndicator, FlatList, Share, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { Avatar } from "@/components/avatar"
@@ -32,6 +32,7 @@ import {
   GroupPosition,
   GroupPositionSkeleton,
 } from "@/components/groups/group-position"
+import { shareGroupInvite } from "@/components/groups/share-group-invite"
 import { useGroupArchive } from "@/components/groups/use-group-archive"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
@@ -150,9 +151,7 @@ export default function GroupDetailScreen() {
     }
 
     try {
-      const result = await Share.share({
-        message: inviteUrl,
-      })
+      const result = await shareGroupInvite(group.name, inviteUrl)
       if (result.action === Share.sharedAction) {
         router.setParams({ invite: undefined })
       }
@@ -227,23 +226,24 @@ export default function GroupDetailScreen() {
     nextCursor,
     queryKey: expenseQueryKey,
   })
-
-  useEffect(() => {
-    const errorUpdatedAt = expensesQuery.errorUpdatedAt
-    if (
-      expensesQuery.isFetchNextPageError &&
-      latchKey &&
-      nextCursor &&
-      errorUpdatedAt > 0
-    ) {
-      setFailedCursor((prev) => (prev === latchKey ? prev : latchKey))
+  const failureCursor =
+    expensesQuery.isFetchNextPageError &&
+    latchKey !== null &&
+    nextCursor !== null &&
+    expensesQuery.errorUpdatedAt > 0
+      ? latchKey
+      : null
+  const failureToken =
+    failureCursor === null
+      ? null
+      : `${failureCursor}\u0000${expensesQuery.errorUpdatedAt}`
+  const [seenFailureToken, setSeenFailureToken] = useState<string | null>(null)
+  if (failureToken !== seenFailureToken) {
+    setSeenFailureToken(failureToken)
+    if (failureCursor !== null) {
+      setFailedCursor(failureCursor)
     }
-  }, [
-    expensesQuery.isFetchNextPageError,
-    expensesQuery.errorUpdatedAt,
-    latchKey,
-    nextCursor,
-  ])
+  }
 
   const nextPage = {
     failed: pagination.failed,

@@ -78,7 +78,7 @@ export const choosePeople = async (page: Page, people: string[]) => {
 const fillSplit = async (_page: Page, dialog: Locator, split: SplitDraft) => {
   await dialog
     .getByRole("button", {
-      name: /^(equally|by exact amounts|by percent|by shares|by adjustment|by item)$/,
+      name: /^Split (equally|by exact amounts|by percent|by shares|by adjustment|by item)$/,
     })
     .click()
   await dialog
@@ -150,7 +150,9 @@ export const fillExpense = async (page: Page, draft: ExpenseDraft) => {
   await dialog.getByRole("textbox", { name: /^Amount in/ }).fill(draft.amount)
 
   if (draft.payers && draft.payers.length > 0) {
-    await dialog.getByRole("button", { name: "you", exact: true }).click()
+    await dialog
+      .getByRole("button", { name: "Paid by you", exact: true })
+      .click()
     await dialog.getByRole("button", { name: "Multiple people" }).click()
     for (const payer of draft.payers) {
       await dialog

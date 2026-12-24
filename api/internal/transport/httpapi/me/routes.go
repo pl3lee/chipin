@@ -24,6 +24,7 @@ type AccountService interface {
 type Handler struct {
 	authService    sharedapi.AuthService
 	accountService AccountService
+	avatarService  AvatarService
 }
 
 type MeResponseBody struct {
@@ -76,8 +77,8 @@ type CompleteOnboardingInput struct {
 
 type CompleteOnboardingOutput struct{}
 
-func RegisterRoutes(api huma.API, authService sharedapi.AuthService, accountService AccountService) {
-	h := Handler{authService: authService, accountService: accountService}
+func RegisterRoutes(api huma.API, authService sharedapi.AuthService, accountService AccountService, avatarService AvatarService) {
+	h := Handler{authService: authService, accountService: accountService, avatarService: avatarService}
 	me := map[string]any{
 		"id":               sharedapi.ExampleUserID,
 		"name":             "Alex Rivera",
@@ -112,6 +113,7 @@ func RegisterRoutes(api huma.API, authService sharedapi.AuthService, accountServ
 		Request: map[string]any{"confirm": deleteConfirm},
 	})(&deleteOperation)
 	huma.Register(api, deleteOperation, h.deleteMe)
+	registerAvatarRoutes(api, h)
 }
 
 func (h Handler) me(ctx context.Context, input *MeInput) (*MeOutput, error) {

@@ -19,6 +19,7 @@ tags: [expenses]
     file: ../subflows/down.yaml
     env:
       TARGET: "More(, .)?"
+- tapOn: "Yesterday"
 - tapOn: "More(, .)?"
 - runFlow:
     file: ../subflows/down.yaml
@@ -52,6 +53,19 @@ tags: [expenses]
     file: ../subflows/down.yaml
     env:
       TARGET: "Remove receipt"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "([\\uE000-\\uF8FF], )?View photo"
+- assertVisible: "([\\uE000-\\uF8FF], )?Retake photo"
+- assertVisible: "([\\uE000-\\uF8FF], )?Photos"
+- assertVisible: "([\\uE000-\\uF8FF], )?File"
+- tapOn: "([\\uE000-\\uF8FF], )?View photo"
+- extendedWaitUntil:
+    visible: "Receipt photo"
+    timeout: 20000
+- tapOn: "Close"
+- assertVisible: "Remove receipt"
 - tapOn: "Save"
 - extendedWaitUntil:
     visible: "More actions"
@@ -84,3 +98,32 @@ tags: [expenses]
     notVisible: "Close receipt"
     timeout: 20000
 - assertVisible: "View receipt full screen"
+
+# A duplicate starts today and can save with the source date.
+- tapOn: "More actions"
+- tapOn: "Duplicate"
+- extendedWaitUntil:
+    visible: "Duplicate expense"
+    timeout: 20000
+- tapOn:
+    text: "Description"
+    point: "95%,50%"
+- eraseText: 60
+- inputText: "Hardware store copy"
+- pressKey: Enter
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Original expense date: .+"
+- tapOn: "Use original date"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "^Hardware store copy$"
+    timeout: 30000
+- evalScript: '${output.yesterday = (function () { var months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]; var day = new Date(Date.now() - 86400000); return months[day.getMonth()] + " " + day.getDate() + ", " + day.getFullYear() })()}'
+- assertVisible: "Expense date · ${output.yesterday} · Maple Street"
+- runFlow: ../subflows/back.yaml
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "^Hardware store$"

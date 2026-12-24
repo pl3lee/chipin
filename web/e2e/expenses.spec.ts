@@ -144,12 +144,10 @@ test.describe("expenses", () => {
     })
 
     const detail = await openMapleDetail(page, "E2E itemized dinner")
-    await detail
-      .getByRole("button", { name: "Claim options for Pasta" })
-      .click()
+    await detail.getByRole("button", { name: "Claim for… · Pasta" }).click()
     await page.getByRole("menuitem", { name: "Everyone", exact: true }).click()
     await expect(detail.getByText(/1 of 2 lines unclaimed/)).toBeVisible()
-    await detail.getByRole("button", { name: "Claim options for Wine" }).click()
+    await detail.getByRole("button", { name: "Claim for… · Wine" }).click()
     await page.getByRole("menuitemcheckbox", { name: "Alex Chen" }).click()
     await expect(detail.getByText(/of 2 lines unclaimed/)).toBeHidden()
     await expect(
@@ -256,6 +254,9 @@ test.describe("expenses", () => {
     const deleteComment = detail.getByRole("button", {
       name: "Delete comment",
     })
+    await expect(detail.getByRole("heading", { name: /Comments/ })).toHaveText(
+      /^Comments\s*2$/
+    )
     const deletableBefore = await deleteComment.count()
 
     await detail

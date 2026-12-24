@@ -1110,3 +1110,21 @@ Read tools require `api.read`. This includes `explain_balance` and
 dry-run mode and `convert_balances`.
 
 Tests: `api/internal/transport/mcp`.
+
+## Profile photos
+
+Signed-in members can replace their own photo with `PUT /v1/me/avatar`
+(multipart field `file`, JPEG or PNG up to 5 MiB, maximum 16 megapixels)
+or clear it with `DELETE /v1/me/avatar`. Both return 204. Invalid images
+return 422 and leave the old photo intact. Clients reload the profile.
+
+The web proxy and API cap the multipart request at 6 MiB (413 above
+that limit). The API returns 408 if reading the body exceeds five seconds.
+It applies JPEG orientation, scales the longest side
+to at most 512 pixels, re-encodes to strip metadata and stores photos
+under `UPLOAD_DIR/avatars`. The existing `avatar_url` holds a relative
+`/v1/avatars/{id}` URL with a fresh random UUID per upload. A signed-in
+GET serves only a current photo by that opaque ID with private caching.
+Replacements, removal and account deletion retire the old URL and clean
+up its local file. External provider URLs remain external until replaced
+or cleared. Clients never send ChipIn credentials to external hosts.

@@ -6,11 +6,14 @@ tags: [settings]
 - runFlow:
     file: ../subflows/open-tab.yaml
     env:
-      TAB: "Settings"
-      MARKER: "(Dev User|Dev User, .*|Settings)"
+      TAB: "Account"
+      MARKER: "(Dev User|Dev User, .*)"
 - extendedWaitUntil:
     visible: "(Dev User|Dev User, .*)"
     timeout: 45000
+- assertVisible:
+    text: "^Account$"
+    above: "(Dev User|Dev User, .*)"
 
 # Profile: the name and the default currency every new expense starts in.
 - tapOn: "(Dev User|Dev User, .*)"
@@ -68,9 +71,13 @@ tags: [settings]
     timeout: 20000
 - assertVisible: "(.*, )?[$]2,400[.]00(, .*)?"
 - tapOn: "Stop repeating Rent"
+- assertVisible: "\"Rent\" · [$]2,400[.]00[.] Next on .+[.] Existing expenses stay in your history[.]"
+- tapOn: "Cancel"
+- assertVisible: "Stop repeating Rent"
+- tapOn: "Stop repeating Rent"
 - tapOn:
     text: "Stop"
-    below: "\"Rent\" stays[.] It just stops repeating[.]"
+    below: "\"Rent\" · [$]2,400[.]00[.] Next on .+[.] Existing expenses stay in your history[.]"
 - extendedWaitUntil:
     visible: "Stopped repeating \"Rent\"[.]"
     timeout: 20000

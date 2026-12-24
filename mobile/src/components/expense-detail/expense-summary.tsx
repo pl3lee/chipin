@@ -1,19 +1,28 @@
 import { expenseEffect } from "@chipin/core/expense-effect"
 import type { Expense } from "@chipin/core/generated/model"
+import { formatMoney } from "@chipin/core/money"
 import type { PaymentDetails } from "@chipin/core/payment"
-import { View } from "react-native"
+import { useWindowDimensions, View } from "react-native"
 import { CategoryIcon } from "@/components/category-icon"
 import { Money } from "@/components/money"
 import { SkeletonBlock, SkeletonText } from "@/components/skeleton"
 import { AppText } from "@/components/text"
-import { convertedExpenseLine, formatRatesDate } from "@/lib/conversion"
-import { addedByLine, expenseSubtitle } from "@/lib/expense-detail"
+import { formatRatesDate } from "@/lib/conversion"
+import {
+  addedByLine,
+  expenseSubtitle,
+  formatDetailDate,
+} from "@/lib/expense-detail"
+import { useLargeText } from "@/theme/layout"
 import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
 
 import { DeletedBanner } from "./deleted-banner"
 
 const ICON_SIZE = 44
 const SUMMARY_GAP = 12
+const CONVERTED_STACKED_WIDTH = 360
+const CONVERTED_WIDE_AMOUNT = 12
 const HEADER_ROW = {
   alignItems: "flex-start",
   flexDirection: "row",
@@ -41,9 +50,24 @@ export function ExpenseSummary({
   restoring: boolean
   viaAgent: boolean
 }) {
+  const { colors } = useTheme()
+  const { width } = useWindowDimensions()
+  const largeText = useLargeText()
   const deleted = expense.deleted_at !== null
   const effect = expenseEffect(expense, meId)
   const effectTone = deleted ? "muted" : effect?.tone
+  const group = expense.group_name || "Direct"
+  const converted = expense.converted
+  const stackConverted =
+    largeText ||
+    width < CONVERTED_STACKED_WIDTH ||
+    Boolean(
+      converted &&
+        Math.max(
+          formatMoney(converted.my_share_minor, converted.currency).length,
+          formatMoney(converted.total_minor, converted.currency).length
+        ) > CONVERTED_WIDE_AMOUNT
+    )
 
   return (
     <View style={{ gap: SUMMARY_GAP }}>
@@ -57,8 +81,18 @@ export function ExpenseSummary({
                 ? "Expense"
                 : expense.description}
           </AppText>
-          <AppText tone="muted" variant="small">
-            {expenseSubtitle(expense)}
+          <AppText
+            accessibilityLabel={
+              payment
+                ? undefined
+                : `Expense date · ${formatDetailDate(expense.date)} · ${group}`
+            }
+            tone="muted"
+            variant="small"
+          >
+            {payment
+              ? `Payment date · ${formatDetailDate(expense.date)} · ${group}`
+              : expenseSubtitle(expense)}
           </AppText>
         </View>
       </View>
@@ -94,30 +128,69 @@ export function ExpenseSummary({
         ) : null}
       </View>
 
-      {!payment && expense.converted ? (
-        <View style={{ gap: 2 }}>
-          <AppText
-            accessibilityLabel={convertedExpenseLine(expense.converted)}
-            tone="muted"
-            variant="caption"
-          >
-            {"≈ "}
-            <Money
-              amountMinor={expense.converted.total_minor}
-              currency={expense.converted.currency}
-              tone="muted"
-              variant="caption"
-            />
-            {" · your share ≈ "}
-            <Money
-              amountMinor={expense.converted.my_share_minor}
-              currency={expense.converted.currency}
-              tone="muted"
-              variant="caption"
-            />
+      {!payment && converted ? (
+        <View
+          style={{
+            backgroundColor: colors.cardAlt,
+            borderColor: colors.border,
+            borderRadius: radii.card,
+            borderWidth: 1,
+            gap: 8,
+            padding: 12,
+            width: "100%",
+          }}
+        >
+          <AppText tone="muted" variant="small">
+            Estimated in {converted.currency}
           </AppText>
-          <AppText tone="muted" variant="caption">
-            {`Rates of ${formatRatesDate(expense.converted.rates_date)}`}
+          <View
+            style={{
+              flexDirection: stackConverted ? "column" : "row",
+              gap: 12,
+            }}
+          >
+            <View
+              style={{
+                flex: stackConverted ? undefined : 1,
+                gap: 2,
+                minWidth: 0,
+              }}
+            >
+              <AppText tone="muted" variant="caption">
+                Your share
+              </AppText>
+              <Money
+                amountMinor={converted.my_share_minor}
+                currency={converted.currency}
+                style={{ flexShrink: 1 }}
+                tone="ink"
+                variant="heading"
+              />
+            </View>
+            <View
+              style={{
+                borderColor: colors.border,
+                borderLeftWidth: stackConverted ? 0 : 1,
+                flex: stackConverted ? undefined : 1,
+                gap: 2,
+                minWidth: 0,
+                paddingLeft: stackConverted ? 0 : 12,
+              }}
+            >
+              <AppText tone="muted" variant="caption">
+                Expense total
+              </AppText>
+              <Money
+                amountMinor={converted.total_minor}
+                currency={converted.currency}
+                style={{ flexShrink: 1 }}
+                tone="ink"
+                variant="heading"
+              />
+            </View>
+          </View>
+          <AppText tone="muted" variant="small">
+            {`Rate from ${formatRatesDate(converted.rates_date)}`}
           </AppText>
         </View>
       ) : null}

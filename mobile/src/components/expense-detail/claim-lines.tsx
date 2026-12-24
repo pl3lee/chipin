@@ -3,7 +3,7 @@ import type { Expense, Item } from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { Avatar } from "@/components/avatar"
@@ -12,6 +12,7 @@ import {
   useSheetAction,
 } from "@/components/bottom-sheet-modal"
 import { Button } from "@/components/button"
+import { ErrorNotice } from "@/components/error-notice"
 import { Money } from "@/components/money"
 import { SheetHeader } from "@/components/sheet-header"
 import { AppText } from "@/components/text"
@@ -54,6 +55,8 @@ const nameOf = (
  */
 export function ClaimLines({
   claimBusy,
+  confirming,
+  error,
   expense,
   meId,
   onConfirm,
@@ -64,6 +67,8 @@ export function ClaimLines({
   savingMine,
 }: {
   claimBusy: boolean
+  confirming: boolean
+  error: { message: string; scope: "confirm" | "for" | "line" | "mine" } | null
   expense: Expense
   meId: string
   onConfirm: () => void
@@ -124,13 +129,25 @@ export function ClaimLines({
           </AppText>
         ) : null}
         {expense.let_people_claim_items && expense.deleted_at === null ? (
-          expense.needs_item_claim_confirmation ? (
-            <Button disabled={busy} label="Done claiming" onPress={onConfirm} />
+          expense.needs_item_claim_confirmation || confirming ? (
+            <View style={{ gap: 8 }}>
+              <AppText tone="muted" variant="caption">
+                Confirm your item choices. You can still change them afterward.
+              </AppText>
+              <Button
+                disabled={busy}
+                label={confirming ? "Confirming…" : "Done claiming"}
+                onPress={onConfirm}
+              />
+            </View>
           ) : (
             <AppText tone="muted" variant="caption">
               Claims confirmed
             </AppText>
           )
+        ) : null}
+        {error && !(error.scope === "mine" && mineOpen) ? (
+          <ErrorNotice message={error.message} />
         ) : null}
       </DetailSection>
       <ClaimLinePickerSheet
@@ -141,6 +158,7 @@ export function ClaimLines({
         visible={pickerOpen}
       />
       <ClaimMineSheet
+        error={error?.scope === "mine" ? error.message : undefined}
         expense={expense}
         key={`mine-${mineSession}`}
         meId={meId}
@@ -245,6 +263,7 @@ function ClaimPickerRow({
 }
 
 function ClaimMineSheet({
+  error,
   expense,
   meId,
   onClose,
@@ -253,6 +272,7 @@ function ClaimMineSheet({
   saving,
   visible,
 }: {
+  error?: string
   expense: Expense
   meId: string
   onClose: () => void
@@ -263,21 +283,12 @@ function ClaimMineSheet({
 }) {
   const { colors } = useTheme()
   const { height } = useWindowDimensions()
-  const [selected, setSelected] = useState<readonly string[]>([])
+  const [selected, setSelected] = useState<readonly string[]>(() =>
+    (expense.items ?? [])
+      .filter((item) => linePeople(item).includes(meId))
+      .map((item) => item.id)
+  )
   const [toggled, setToggled] = useState<readonly string[]>([])
-  const wasVisible = useRef(false)
-
-  useEffect(() => {
-    if (visible && !wasVisible.current) {
-      setSelected(
-        (expense.items ?? [])
-          .filter((item) => linePeople(item).includes(meId))
-          .map((item) => item.id)
-      )
-      setToggled([])
-    }
-    wasVisible.current = visible
-  }, [expense.items, meId, visible])
 
   const toggle = (item: Item) => {
     setSelected((current) =>
@@ -321,7 +332,7 @@ function ClaimMineSheet({
           }}
         >
           <AppText tone="muted" variant="small">
-            Tick the lines you had.
+            Tick the lines you had, then save your claims.
           </AppText>
           <ScrollView style={{ flexShrink: 1 }}>
             {(expense.items ?? []).map((item) => {
@@ -358,10 +369,10 @@ function ClaimMineSheet({
               )
             })}
           </ScrollView>
+          {error ? <ErrorNotice message={error} /> : null}
           <Button
             disabled={saving}
-            label="Save"
-            loading={saving}
+            label={saving ? "Saving claims…" : "Save my claims"}
             onPress={() => void save()}
           />
         </View>
@@ -415,11 +426,15 @@ function ClaimLine({
       }
       accessibilityLabel={spoken}
       accessibilityRole="checkbox"
-      accessibilityState={{ busy: pending, checked: claimed }}
+      accessibilityState={{
+        busy: pending,
+        checked: claimed,
+        disabled: pending,
+      }}
       delayLongPress={400}
       disabled={pending}
       onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === "claimFor") {
+        if (!pending && event.nativeEvent.actionName === "claimFor") {
           onLongPress()
         }
       }}
@@ -539,6 +554,7 @@ export function ClaimShareFooter({
  * the people the line is on, so a line can be claimed for a placeholder at the table.
  */
 export function ClaimForSheet({
+  error,
   item,
   loading,
   meId,
@@ -548,6 +564,7 @@ export function ClaimForSheet({
   people,
   pendingItemId,
 }: {
+  error?: string
   item: Item | null
   loading: boolean
   meId: string
@@ -613,7 +630,14 @@ export function ClaimForSheet({
               }}
             >
               <Pressable
+                accessibilityHint={
+                  item ? `Splits ${item.name} among everyone` : undefined
+                }
                 accessibilityRole="button"
+                accessibilityState={{
+                  busy: pending,
+                  disabled: everyoneDisabled,
+                }}
                 disabled={everyoneDisabled}
                 onPress={onSplitAmongEveryone}
                 style={({ pressed }) => ({
@@ -647,9 +671,13 @@ export function ClaimForSheet({
 
                 return (
                   <Pressable
-                    accessibilityLabel={`Claim for ${name}`}
+                    accessibilityLabel={`${item?.name ?? "Item"}, claim for ${name}`}
                     accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on }}
+                    accessibilityState={{
+                      busy: pending,
+                      checked: on,
+                      disabled: pending,
+                    }}
                     disabled={pending}
                     key={person.id}
                     onPress={() => onSetClaim(person.id, !on)}
@@ -681,6 +709,7 @@ export function ClaimForSheet({
                 )
               })}
             </View>
+            {error ? <ErrorNotice message={error} /> : null}
             {loading ? (
               <AppText
                 style={{ paddingTop: 10 }}

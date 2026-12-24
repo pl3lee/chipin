@@ -5,13 +5,20 @@ import {
   describeActivity,
 } from "@chipin/core/activity"
 import type { ActivityBody } from "@chipin/core/generated/model"
+import { midSentenceName } from "@chipin/core/person"
 import {
   type InfiniteData,
   useInfiniteQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { Activity as ActivityIcon, ChevronRight, Sparkles } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import {
+  Activity as ActivityIcon,
+  ChevronRight,
+  HandCoins,
+  ReceiptText,
+  Sparkles,
+} from "lucide-react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import { Link, useOutletContext } from "react-router"
 import { EmptyState } from "~/components/empty-state"
 import { Money, toneClassName } from "~/components/money"
@@ -74,8 +81,18 @@ function ActivityRow({
   defaultCurrency: string
   onOpen: (activity: ActivityBody, modified: boolean) => void
 }) {
+  const paymentEvent =
+    activity.kind === "payment_recorded" ||
+    activity.kind === "payment_updated" ||
+    activity.subject_expense?.kind === "payment"
+  const expenseEvent = activity.kind.startsWith("expense_")
+  const EventIcon = paymentEvent ? HandCoins : expenseEvent ? ReceiptText : null
   const segments = describeActivity(activity, meId)
   const label = activityAmountLabel(activity, defaultCurrency)
+  const personalHeading =
+    label?.word === "You paid" || label?.word === "You received"
+      ? label.word
+      : null
   const target = activityTarget(activity, meId)
 
   const content = (
@@ -85,20 +102,55 @@ function ActivityRow({
           <span className="size-1.5 rounded-full bg-primary" />
         )}
       </span>
-      <ActorAvatar activity={activity} meId={meId} />
+      {EventIcon ? (
+        <span
+          className={cn(
+            "inline-flex size-8 shrink-0 items-center justify-center rounded-full",
+            paymentEvent
+              ? "bg-primary/10 text-primary"
+              : "bg-muted text-muted-foreground"
+          )}
+        >
+          <EventIcon aria-hidden className="size-4" />
+        </span>
+      ) : (
+        <ActorAvatar activity={activity} meId={meId} />
+      )}
       <div className="min-w-0 flex-1">
         <p className="text-sm leading-snug">
-          {segments.map((segment) =>
-            segment.emphasis ? (
-              <strong className="font-medium" key={segment.id}>
-                {segment.text}
-              </strong>
-            ) : (
-              <span key={segment.id}>{segment.text}</span>
+          {personalHeading ? (
+            <strong className="font-medium">{personalHeading}</strong>
+          ) : (
+            segments.map((segment) =>
+              segment.emphasis ? (
+                <strong className="font-medium" key={segment.id}>
+                  {segment.text}
+                </strong>
+              ) : (
+                <span key={segment.id}>{segment.text}</span>
+              )
             )
           )}
         </p>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-xs">
+          {paymentEvent ? (
+            <span>Payment</span>
+          ) : expenseEvent ? (
+            <span>Expense</span>
+          ) : null}
+          {personalHeading ? (
+            <span>
+              {activity.kind === "payment_updated"
+                ? "Updated"
+                : activity.kind === "expense_restored"
+                  ? "Restored"
+                  : "Recorded"}{" "}
+              by {midSentenceName(activity.actor, meId, "someone")}
+            </span>
+          ) : null}
+          {activity.kind === "comment_added" && target?.kind === "expense" ? (
+            <span>View comments</span>
+          ) : null}
           {activity.group_name ? <span>{activity.group_name}</span> : null}
           {activity.group_name ? <span aria-hidden>·</span> : null}
           <time dateTime={activity.created_at}>
@@ -115,7 +167,7 @@ function ActivityRow({
       </div>
       {label && (
         <div className="flex shrink-0 flex-col items-end gap-0.5">
-          {label.word && (
+          {label.word && !personalHeading && (
             <span className={cn("text-[11px]", toneClassName[label.tone])}>
               {label.word}
             </span>
@@ -151,7 +203,7 @@ function ActivityRow({
             event.button !== 0
         )
       }
-      to={targetPath(target)}
+      to={targetPath(target, activity)}
     >
       {content}
     </Link>
@@ -194,49 +246,40 @@ export function ActivityView() {
       queryFn: unreadCountQueryFn(queryClient),
     },
   })
-  const loadMoreRef = useRef<HTMLDivElement | null>(null)
   const [fromOthers, setFromOthers] = useState(false)
   const [markAllPending, setMarkAllPending] = useState(false)
-  const flushRef = useRef<() => void>(() => undefined)
   const skipFlushRef = useRef(false)
 
-  const flushRead = () => {
+  const flushRead = useCallback(() => {
     void reads.markShownRead({ keepalive: true }).catch(() => undefined)
-  }
+  }, [reads])
 
-  useEffect(() => {
-    flushRef.current = flushRead
-  })
-
-  useEffect(() => {
-    skipFlushRef.current = false
-  }, [])
-
-  useEffect(() => {
-    return () => {
-      if (!skipFlushRef.current) {
-        flushRef.current()
+  const observeFlush = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node === null) {
+        return
       }
-    }
-  }, [])
-
-  useEffect(() => {
-    const onPageHide = () => flushRef.current()
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") {
-        flushRef.current()
-      } else {
-        skipFlushRef.current = false
-        void queryClient.invalidateQueries()
+      const onPageHide = () => flushRead()
+      const onVisibility = () => {
+        if (document.visibilityState === "hidden") {
+          flushRead()
+        } else {
+          skipFlushRef.current = false
+          void queryClient.invalidateQueries()
+        }
       }
-    }
-    window.addEventListener("pagehide", onPageHide)
-    document.addEventListener("visibilitychange", onVisibility)
-    return () => {
-      window.removeEventListener("pagehide", onPageHide)
-      document.removeEventListener("visibilitychange", onVisibility)
-    }
-  }, [queryClient])
+      window.addEventListener("pagehide", onPageHide)
+      document.addEventListener("visibilitychange", onVisibility)
+      return () => {
+        window.removeEventListener("pagehide", onPageHide)
+        document.removeEventListener("visibilitychange", onVisibility)
+        if (!skipFlushRef.current) {
+          flushRead()
+        }
+      }
+    },
+    [flushRead, queryClient]
+  )
 
   const activityParams = fromOthers ? { from_others: true } : undefined
   const query = useInfiniteQuery<
@@ -253,14 +296,13 @@ export function ActivityView() {
     queryKey: getGetV1ActivityQueryKey(activityParams),
   })
 
-  const activities =
-    query.data?.pages.flatMap(
-      (page) => successData(page.data)?.activities ?? []
-    ) ?? []
-
-  useEffect(() => {
-    reads.noteShown(activities)
-  }, [activities, reads])
+  const activities = useMemo(
+    () =>
+      query.data?.pages.flatMap(
+        (page) => successData(page.data)?.activities ?? []
+      ) ?? [],
+    [query.data]
+  )
 
   const fresh = activities.filter((activity) => !activity.read)
   const rest = activities.filter((activity) => activity.read)
@@ -288,24 +330,38 @@ export function ActivityView() {
       .finally(() => setMarkAllPending(false))
   }
 
-  useEffect(() => {
-    const node = loadMoreRef.current
-    if (!node || !query.hasNextPage) {
-      return
-    }
+  const observeLoadMore = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (
+        !node ||
+        !query.hasNextPage ||
+        query.isError ||
+        query.isFetchNextPageError ||
+        query.isFetching
+      ) {
+        return
+      }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && !query.isFetchingNextPage) {
-          void query.fetchNextPage()
-        }
-      },
-      { rootMargin: "400px" }
-    )
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries[0]?.isIntersecting) {
+            void query.fetchNextPage()
+          }
+        },
+        { rootMargin: "400px" }
+      )
 
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [query.hasNextPage, query.isFetchingNextPage, query.fetchNextPage])
+      observer.observe(node)
+      return () => observer.disconnect()
+    },
+    [
+      query.hasNextPage,
+      query.isError,
+      query.isFetchNextPageError,
+      query.isFetching,
+      query.fetchNextPage,
+    ]
+  )
 
   const row = (activity: ActivityBody) => (
     <ActivityRow
@@ -316,9 +372,21 @@ export function ActivityView() {
     />
   )
 
+  const noteShown = useCallback(
+    (node: HTMLHeadingElement | null) => {
+      if (node !== null) {
+        reads.noteShown(activities)
+      }
+    },
+    [activities, reads]
+  )
+
   return (
-    <div className="py-5 lg:py-8">
-      <h1 className="font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
+    <div className="py-5 lg:py-8" ref={observeFlush}>
+      <h1
+        className="font-heading font-semibold text-3xl tracking-tight sm:text-4xl"
+        ref={noteShown}
+      >
         Activity
       </h1>
 
@@ -346,6 +414,24 @@ export function ActivityView() {
         ) : null}
       </div>
 
+      {query.isError && !query.isFetchNextPageError ? (
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <p className="text-sm" role="alert">
+            {fromOthers
+              ? "Couldn’t load activity from others."
+              : "Couldn’t load activity."}
+          </p>
+          <Button
+            className="min-h-11"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+            variant="outline"
+          >
+            Retry
+          </Button>
+        </div>
+      ) : null}
+
       {query.isPending ? (
         <div className="mt-6 space-y-3">
           {[0, 1, 2, 3].map((rowIndex) => (
@@ -359,7 +445,7 @@ export function ActivityView() {
           ))}
         </div>
       ) : activities.length === 0 ? (
-        fromOthers ? (
+        !query.isSuccess ? null : fromOthers ? (
           <div className="mt-6">
             <EmptyState
               action={
@@ -419,18 +505,26 @@ export function ActivityView() {
 
           <div
             className="flex flex-col items-center gap-2 py-2"
-            ref={loadMoreRef}
+            ref={observeLoadMore}
           >
+            {query.isFetchNextPageError ? (
+              <p className="text-sm" role="alert">
+                Older activity could not load.
+              </p>
+            ) : null}
             {query.hasNextPage ? (
               <Button
-                disabled={query.isFetchingNextPage}
+                className="min-h-11"
+                disabled={query.isFetching}
                 onClick={() => void query.fetchNextPage()}
                 size="sm"
                 variant="outline"
               >
                 {query.isFetchingNextPage
                   ? "Loading older activity..."
-                  : "Load older activity"}
+                  : query.isFetchNextPageError
+                    ? "Retry loading older activity"
+                    : "Load older activity"}
               </Button>
             ) : null}
           </div>

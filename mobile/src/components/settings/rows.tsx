@@ -89,6 +89,7 @@ export function SettingsRow({
   noteTone = "muted",
   onPress,
   right,
+  stackRight = false,
 }: {
   accessibilityHint?: string
   badge?: string
@@ -102,12 +103,19 @@ export function SettingsRow({
   noteTone?: TextTone
   onPress?: () => void
   right?: ReactNode
+  stackRight?: boolean
 }) {
   const { colors } = useTheme()
+  const stacked = stackRight && right !== undefined
   const content = (
-    <View style={ROW_FRAME}>
+    <View
+      style={[
+        ROW_FRAME,
+        stacked && { alignItems: "stretch", flexDirection: "column", gap: 8 },
+      ]}
+    >
       {leading}
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: stacked ? undefined : 1, gap: 2 }}>
         <AppText tone={destructive ? "owe" : "ink"} variant="body">
           {label}
         </AppText>
