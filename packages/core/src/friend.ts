@@ -37,24 +37,36 @@ export const outstandingBalances = (
 ): MoneyBody[] =>
   (balances ?? []).filter((balance) => balance.amount_minor !== 0)
 
+export const partitionOriginalBalances = <
+  Balance extends { amount_minor: number },
+>(
+  balances: readonly Balance[] | null | undefined
+) => {
+  const owed: Balance[] = []
+  const owe: Balance[] = []
+  for (const balance of balances ?? []) {
+    if (balance.amount_minor > 0) {
+      owed.push(balance)
+    } else if (balance.amount_minor < 0) {
+      owe.push(balance)
+    }
+  }
+  return [
+    { direction: "owed" as const, balances: owed },
+    { direction: "owe" as const, balances: owe },
+  ].filter((group) => group.balances.length > 0)
+}
+
 export const friendBalanceClaims = (
   balances: readonly MoneyBody[] | null | undefined
 ): FriendBalanceClaim[] =>
-  outstandingBalances(balances)
-    .map(
-      (balance): FriendBalanceClaim => ({
-        amountMinor: balance.amount_minor,
-        currency: balance.currency,
-        direction: balance.amount_minor > 0 ? "owed" : "owe",
-      })
-    )
-    .sort((left, right) =>
-      left.direction === right.direction
-        ? 0
-        : left.direction === "owed"
-          ? -1
-          : 1
-    )
+  partitionOriginalBalances(balances).flatMap(({ balances, direction }) =>
+    balances.map((balance) => ({
+      amountMinor: balance.amount_minor,
+      currency: balance.currency,
+      direction,
+    }))
+  )
 
 export type BalanceSentencePart =
   | { kind: "text"; text: string }
@@ -68,6 +80,7 @@ export type BalanceSentencePart =
 export const BALANCE_OWES_YOU = "Owes you"
 export const BALANCE_YOU_OWE = "You owe"
 export const BALANCE_SETTLED = "Settled"
+export const BALANCE_MIXED = "Mixed balances"
 export const BALANCE_STATUS_YOU_ARE_OWED = "You are owed"
 export const BALANCE_STATUS_YOU_OWE = "You owe"
 export const BALANCE_STATUS_SETTLED_UP = "Settled up"
@@ -235,12 +248,8 @@ export type FriendBalanceDirection = "owed" | "owe" | "settled"
 // Returns "owed" when they owe me in any currency, even if I owe them in another.
 export const friendBalanceDirection = (
   balances: readonly MoneyBody[] | null | undefined
-): FriendBalanceDirection => {
-  const active = outstandingBalances(balances)
-  if (active.some((balance) => balance.amount_minor > 0)) return "owed"
-  if (active.some((balance) => balance.amount_minor < 0)) return "owe"
-  return "settled"
-}
+): FriendBalanceDirection =>
+  partitionOriginalBalances(balances)[0]?.direction ?? "settled"
 
 export type FriendRemindAmount = {
   amountMinor: number
@@ -310,8 +319,10 @@ export type FriendSectionRow<Friend> = {
   friend: Friend
 }
 
+export type FriendSectionDirection = FriendBalanceDirection | "mixed"
+
 export type FriendSection<Friend> = {
-  direction: FriendBalanceDirection
+  direction: FriendSectionDirection
   rows: FriendSectionRow<Friend>[]
   title: string
 }
@@ -325,29 +336,29 @@ export const friendSections = <Friend extends { id: string }>(
     balances.map((line) => [line.person.id, line])
   )
   const sections: ReadonlyArray<{
-    direction: FriendBalanceDirection
+    direction: FriendSectionDirection
     title: string
   }> = [
     { direction: "owed", title: BALANCE_OWES_YOU },
     { direction: "owe", title: BALANCE_YOU_OWE },
+    { direction: "mixed", title: BALANCE_MIXED },
     { direction: "settled", title: BALANCE_SETTLED },
   ]
+  const rows: Record<FriendSectionDirection, FriendSectionRow<Friend>[]> = {
+    mixed: [],
+    owe: [],
+    owed: [],
+    settled: [],
+  }
+  for (const friend of friends) {
+    const balanceLine = balancesByPerson.get(friend.id)
+    const groups = partitionOriginalBalances(balanceLine?.balances)
+    const direction =
+      groups.length === 2 ? "mixed" : (groups[0]?.direction ?? "settled")
+    rows[direction].push({ balanceLine, friend })
+  }
   return sections
-    .map(({ direction, title }) => ({
-      direction,
-      rows: friends
-        .filter(
-          (friend) =>
-            friendBalanceDirection(
-              balancesByPerson.get(friend.id)?.balances
-            ) === direction
-        )
-        .map((friend) => ({
-          balanceLine: balancesByPerson.get(friend.id),
-          friend,
-        })),
-      title,
-    }))
+    .map((section) => ({ ...section, rows: rows[section.direction] }))
     .filter((section) => section.rows.length > 0)
 }
 

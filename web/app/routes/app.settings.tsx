@@ -54,7 +54,7 @@ export default function SettingsRoute() {
   const activeTab = parseTab(searchParams.get("tab"))
 
   return (
-    <div className="py-6 lg:py-8">
+    <div className="wrap-anywhere min-w-0 py-6 lg:py-8">
       <h1 className="font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
         Settings
       </h1>
@@ -72,7 +72,10 @@ export default function SettingsRoute() {
         }}
         value={activeTab}
       >
-        <TabsList className="w-full justify-start sm:w-fit">
+        <TabsList
+          aria-label="Settings sections"
+          className="w-full flex-wrap justify-start overflow-visible sm:w-fit [&_[data-slot=tabs-trigger]]:h-auto [&_[data-slot=tabs-trigger]]:min-h-11 [&_[data-slot=tabs-trigger]]:max-w-full [&_[data-slot=tabs-trigger]]:whitespace-normal"
+        >
           <TabsTrigger value="profile">
             <UserRound className="hidden min-[480px]:block" />
             Profile
@@ -83,10 +86,7 @@ export default function SettingsRoute() {
           </TabsTrigger>
           <TabsTrigger value="import">
             <ArrowLeftRight className="hidden min-[480px]:block" />
-            <span className="min-[480px]:hidden">Import</span>
-            <span className="hidden min-[480px]:inline">
-              Import &amp; export
-            </span>
+            Import &amp; export
           </TabsTrigger>
           <TabsTrigger value="recurring">
             <Repeat className="hidden min-[480px]:block" />

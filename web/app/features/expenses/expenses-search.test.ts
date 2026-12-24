@@ -88,6 +88,19 @@ describe("expenseListFilters", () => {
     })
   })
 
+  it("never sends reversed dates from a direct link to the list endpoint", () => {
+    const filters = parseExpensesSearch(
+      new URLSearchParams("q=rent&from=2026-10-02&to=2026-10-01")
+    )
+
+    expect(filters.dateTo).toBe("2026-10-01")
+    expect(expenseListFilters(filters)).toMatchObject({
+      date_from: undefined,
+      date_to: undefined,
+      q: "rent",
+    })
+  })
+
   it("omits every empty filter", () => {
     expect(expenseListFilters(EMPTY_EXPENSE_SEARCH_FILTERS)).toEqual({
       category: undefined,

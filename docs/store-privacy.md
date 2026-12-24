@@ -27,6 +27,7 @@ Two answers are the same for every row:
 | Data | Where it lives | Retention |
 | --- | --- | --- |
 | Name, email, avatar URL, default currency, when they finished the introduction | `users`, including `onboarded_at` (`api/migrations/00001_init.sql:7`, `00007_onboarding.sql`) | Until the account is deleted |
+| Profile photo (JPEG or PNG, re-encoded to strip metadata, 5 MiB and 16 megapixels cap) | Files under `UPLOAD_DIR/avatars` (`api/internal/gateway/avatarstore/impl.go:19`; `UPLOAD_DIR` in `api/internal/config/config.go:216`), with the current photo's opaque `/v1/avatars/{id}` URL on `users.avatar_url` | Until replaced or removed, or until the account is deleted. A replacement, removal or account deletion deletes the previous local file (`api/internal/service/avatar/impl.go`, `api/internal/service/account/impl.go`); an external provider URL stays with that provider until replaced or removed. A failed file removal on a replace or an account deletion is not retried |
 | Sign-in identity: provider (Google, Apple), the provider's subject, client id, the address the provider returned, whether it is verified, whether it is the authoritative address for linking a placeholder, whether it is an Apple private relay address, and a Sign in with Apple refresh token | `sign_in_identities` (`api/migrations/00004_sign_in_identities.sql:33`, review added in `00006_review_sign_in_provider.sql`) | Until the account is deleted |
 | Apple refresh tokens waiting for revocation | `apple_token_revocations` (`api/migrations/00005_apple_token_revocations.sql`) | Written when an account with Sign in with Apple is deleted; deleted once Apple accepts the revocation, and given up after 7 days (`api/internal/service/account/interface.go:47`) |
 | Friendships: which two people know each other, through a shared group, a direct expense or an added person, and when it started (`created_at`) | `friendships` (`00001_init.sql:67`; written by `AddGroupFriendships`, `CreateExpenseFriendship`, `AddFriend` and `CopyPlaceholderFriendships` in `api/internal/repository/db/queries`) | Until one of them removes the friend; kept when an account is deleted |
@@ -58,7 +59,7 @@ Answer "yes, we collect" only for these; everything else in the questionnaire is
 | Contact Info → Name | Yes | Yes | No | App Functionality |
 | Contact Info → Email Address | Yes | Yes | No | App Functionality, Account Management |
 | Contact Info → Other User Contact Info (a placeholder's name and email, added by someone else) | Yes | Yes | No | App Functionality |
-| User Content → Photos or Videos (receipt images) | Yes | Yes | No | App Functionality |
+| User Content → Photos or Videos (receipt images and profile photos) | Yes | Yes | No | App Functionality |
 | User Content → Other User Content (expenses, payments, notes, comments, PDF receipts, imported CSV, reports and their details) | Yes | Yes | No | App Functionality |
 | Identifiers → User ID (account ID, the Google or Apple subject in `sign_in_identities`, the client and connection ids of an approved agent) | Yes | Yes | No | App Functionality |
 | Usage Data → Product Interaction (the API request log, the expanded product events for signing in, groups, invites, expenses, payments, settle-up starts, receipt uploads, finishing the introduction and those failures, operational diagnostics sent as structured logs, and a masked recording of an eligible screen only when the person turns on Share masked session replays in Settings in the web app or a verified mobile build) | Yes | Yes | No | App Functionality, Analytics, Security |
@@ -126,7 +127,7 @@ Notes for the reviewer:
 | Personal info → Email address | Yes | No | No | Required (account) | App functionality, Account management |
 | Personal info → User IDs (account ID, the Google or Apple subject in `sign_in_identities`, the client and connection ids of an approved agent) | Yes | No | No | Required (account) | App functionality, Account management |
 | Messages → Other in-app messages (comments on expenses) | Yes | No | No | Optional | App functionality |
-| Photos and videos → Photos (receipt images) | Yes | No | No | Optional | App functionality |
+| Photos and videos → Photos (receipt images and profile photos) | Yes | No | No | Optional | App functionality |
 | Files and docs (PDF receipts, imported CSV) | Yes | No | No | Optional | App functionality |
 | App activity → App interactions (the API request log, the expanded product events for signing in, groups, invites, expenses, payments, settle-up starts, receipt uploads, finishing the introduction and those failures, operational diagnostics sent as structured logs, and a masked recording of an eligible screen only when the person turns on Share masked session replays in Settings in the web app or a verified mobile build) | Yes | No | No | Required | App functionality, Analytics, Fraud prevention and security |
 | App activity → Other user-generated content (expenses, payments, notes, group names) | Yes | No | No | Required | App functionality |
@@ -180,6 +181,10 @@ is described in the reviewer note above.
   `00004_sign_in_identities.sql` and `00007_onboarding.sql`, and the services that fill them.
 - Receipts and their file types: `api/internal/gateway/receiptstore/impl.go`,
   `UPLOAD_DIR` in `api/internal/config/config.go:140`.
+- Profile photos, their format and re-encoding, and deletion: `api/internal/domain/avatar/models.go`,
+  `api/internal/gateway/avatarstore/impl.go`, `api/internal/service/avatar/impl.go` and
+  `api/internal/service/account/impl.go`; files sit under `UPLOAD_DIR/avatars`
+  (`UPLOAD_DIR` in `api/internal/config/config.go:216`).
 - Sessions in Redis: `api/internal/repository/session/impl.go`.
 - Push tokens, their platform and the three preferences: `api/migrations/00012_push_notifications.sql`
   and `api/internal/repository/push/impl.go`; the dispatcher in `api/internal/service/push` posts

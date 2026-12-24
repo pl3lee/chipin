@@ -1,6 +1,11 @@
 import { evaluateAmountExpression } from "./amount-expression"
 import { CURRENCY_OPTIONS } from "./currencies"
-import type { PaymentBody, Person, SuggestionBody } from "./generated/model"
+import type {
+  Expense,
+  PaymentBody,
+  Person,
+  SuggestionBody,
+} from "./generated/model"
 import {
   DEFAULT_CURRENCY,
   formatMoney,
@@ -333,15 +338,20 @@ export type RecordedPayment = {
   suffix: string
 }
 
+const paymentAfter = ({
+  balance,
+  iPaid,
+  paymentMinor,
+}: RecordedPaymentInput): number | null =>
+  balance === null ? null : balance + (iPaid ? paymentMinor : -paymentMinor)
+
 export const recordedPayment = (
   input: RecordedPaymentInput
 ): RecordedPayment => {
-  if (input.balance === null) {
+  const after = paymentAfter(input)
+  if (after === null) {
     return { amount: null, prefix: "Recorded", suffix: "" }
   }
-  const after = input.iPaid
-    ? input.balance + input.paymentMinor
-    : input.balance - input.paymentMinor
   const where =
     input.scope.groupName === null ? "" : ` in ${input.scope.groupName}`
 
@@ -775,6 +785,40 @@ export const paymentForm = (input: PaymentFormInput): PaymentForm => {
   }
 }
 
+type SavedPayment = Pick<
+  Expense,
+  "currency" | "payers" | "shares" | "total_minor"
+>
+
+const recordedThirdPartyPayment = (
+  payment: SavedPayment | null | undefined
+): RecordedPayment | null => {
+  if (
+    !payment ||
+    payment.payers?.length !== 1 ||
+    payment.shares?.length !== 1 ||
+    !Number.isSafeInteger(payment.total_minor) ||
+    payment.total_minor <= 0 ||
+    !payment.currency.trim()
+  ) {
+    return null
+  }
+
+  const payer = payment.payers[0]?.person
+  const recipient = payment.shares[0]?.person
+  const payerName = payer?.name.trim()
+  const recipientName = recipient?.name.trim()
+  if (!payerName || !recipientName || payer?.id === recipient?.id) {
+    return null
+  }
+
+  return {
+    amount: formatMoney(payment.total_minor, payment.currency),
+    prefix: `Recorded · ${payerName} paid ${recipientName} `,
+    suffix: "",
+  }
+}
+
 export type RecordedForPaymentInput = {
   currency: string
   group: { name: string; simplified: boolean } | null
@@ -786,14 +830,15 @@ export type RecordedForPaymentInput = {
   paymentMinor: number
   /** False for a third-party payment, which has no balance of mine to project. */
   personal: boolean
+  savedPayment?: SavedPayment | null
   /** Every row of the group and currency, never filtered to one person, so a
    * simplified group projects my net; null only when the lookup failed. */
   suggestions: readonly SuggestionBody[] | null
 }
 
-export const recordedForPayment = (
+const personalProjectionInput = (
   input: RecordedForPaymentInput
-): RecordedPayment => {
+): RecordedPaymentInput => {
   const simplified = input.group?.simplified === true
   const scope: RecordedPaymentScope =
     input.group === null
@@ -802,9 +847,8 @@ export const recordedForPayment = (
         ? { groupName: input.group.name, kind: "group" }
         : { groupName: input.group.name, kind: "pair" }
 
-  return recordedPayment({
+  return {
     balance:
-      input.personal &&
       input.otherId !== "" &&
       input.suggestions !== null &&
       (input.groupId === null || input.group !== null)
@@ -822,5 +866,61 @@ export const recordedForPayment = (
     otherName: input.otherName,
     paymentMinor: input.paymentMinor,
     scope,
-  })
+  }
+}
+
+export const recordedForPayment = (
+  input: RecordedForPaymentInput
+): RecordedPayment => {
+  if (!input.personal) {
+    return (
+      recordedThirdPartyPayment(input.savedPayment) ?? {
+        amount: null,
+        prefix: "Recorded",
+        suffix: "",
+      }
+    )
+  }
+  return recordedPayment(personalProjectionInput(input))
+}
+
+export const paymentProjection = (
+  input: RecordedForPaymentInput
+): RecordedPayment | null => {
+  if (!input.personal || !input.meId || !input.otherName) {
+    return null
+  }
+
+  const projection = personalProjectionInput(input)
+  const after = paymentAfter(projection)
+  if (after === null) {
+    return null
+  }
+
+  const { scope } = projection
+  const where = scope.groupName === null ? "" : ` in ${scope.groupName}`
+  const group = scope.kind === "group"
+  if (after === 0) {
+    const subject = group ? "you" : `you and ${input.otherName}`
+    return {
+      amount: null,
+      prefix: `After recording, ${subject} will be settled up in ${input.currency}${where}.`,
+      suffix: "",
+    }
+  }
+
+  const direction =
+    after > 0
+      ? group
+        ? "you will be owed"
+        : `${input.otherName} will owe you`
+      : group
+        ? "you will owe"
+        : `you will owe ${input.otherName}`
+
+  return {
+    amount: formatMoney(Math.abs(after), input.currency),
+    prefix: `After recording, ${direction} `,
+    suffix: ` ${input.currency}${where}.`,
+  }
 }

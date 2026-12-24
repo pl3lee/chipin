@@ -33,6 +33,11 @@ type ReceiptStore interface {
 	Delete(ctx context.Context, path string) error
 }
 
+// AvatarStore deletes the local profile photo file of a deleted person.
+type AvatarStore interface {
+	Delete(ctx context.Context, id uuid.UUID) error
+}
+
 // AppleTokenRevoker trades a stored Apple refresh token for the end of this
 // server's access to the person's Apple account.
 type AppleTokenRevoker interface {

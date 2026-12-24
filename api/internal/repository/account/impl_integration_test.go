@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	domainaccount "github.com/pl3lee/chipin/api/internal/domain/account"
+	domainavatar "github.com/pl3lee/chipin/api/internal/domain/avatar"
 	domainidentity "github.com/pl3lee/chipin/api/internal/domain/identity"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	accountrepo "github.com/pl3lee/chipin/api/internal/repository/account"
@@ -842,4 +843,25 @@ func TestListPendingAppleTokenRevocationsPutsNeverAttemptedTokensFirst(t *testin
 	require.Len(t, pending, 2)
 	require.Equal(t, fresh, pending[0].ID)
 	require.Equal(t, stuck, pending[1].ID)
+}
+
+func TestDeleteAccountReturnsTheLocalAvatarForCleanup(t *testing.T) {
+	t.Parallel()
+
+	repository := newFixture(t)
+	person := repository.createPerson(t, "avatar-leaving@example.com", "Avatar Leaving User")
+	avatarURL := domainavatar.LocalURL(uuid.New())
+	_, err := repository.pool.Exec(t.Context(), "UPDATE users SET avatar_url = $2 WHERE id = $1::uuid", person.ID, avatarURL)
+	require.NoError(t, err)
+
+	result, err := repository.accounts.DeleteAccount(t.Context(), domainaccount.DeleteInput{
+		UserID:    person.ID,
+		DeletedAt: repository.now,
+	})
+	require.NoError(t, err)
+	require.Equal(t, avatarURL, result.AvatarURL)
+
+	var stored string
+	require.NoError(t, repository.pool.QueryRow(t.Context(), "SELECT avatar_url FROM users WHERE id = $1::uuid", person.ID).Scan(&stored))
+	require.Empty(t, stored)
 }

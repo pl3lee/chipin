@@ -23,6 +23,8 @@ type FetchApiResult = {
 
 type StreamingRequestInit = RequestInit & { duplex: "half" }
 
+const MAX_AVATAR_REQUEST_BYTES = 6 * 1024 * 1024
+
 const FORWARDED_REQUEST_HEADERS_TO_STRIP = [
   "connection",
   "content-length",
@@ -60,6 +62,63 @@ const readRequestBody = async (request: Request) => {
 
   return request.arrayBuffer()
 }
+
+const readLimitedRequestBody = async (
+  request: Request,
+  limit: number
+): Promise<ArrayBuffer | null> => {
+  const contentLength = request.headers.get("content-length")
+  if (contentLength !== null && Number(contentLength) > limit) {
+    return null
+  }
+
+  const stream = request.body
+  if (!stream) {
+    return new ArrayBuffer(0)
+  }
+
+  const reader = stream.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) {
+        break
+      }
+      total += value.byteLength
+      if (total > limit) {
+        await reader.cancel()
+        return null
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+
+  const body = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    body.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return body.buffer
+}
+
+const avatarUploadTooLargeResponse = () =>
+  new Response(
+    JSON.stringify({
+      detail: "avatar request must be 6 MiB or smaller",
+      key: "invalid_request",
+      status: 413,
+      title: "Request Entity Too Large",
+    }),
+    {
+      headers: { "Content-Type": "application/problem+json" },
+      status: 413,
+    }
+  )
 
 const extractBearerToken = (value: string | null) => {
   if (!value?.startsWith("Bearer ")) {
@@ -111,11 +170,25 @@ export const fetchApi = async (
 ): Promise<FetchApiResult> => {
   const method = options.method ?? request.method
   const targetUrl = getApiUrl(request, options.pathname, options.search)
-  const body =
-    options.body ??
-    (method === "GET" || method === "HEAD"
-      ? undefined
-      : await readRequestBody(request))
+  const isAvatarUpload =
+    method.toUpperCase() === "PUT" && targetUrl.pathname === "/v1/me/avatar"
+  let body: BodyInit | undefined
+  if (options.body !== undefined) {
+    body = options.body
+  } else if (method === "GET" || method === "HEAD") {
+    body = undefined
+  } else if (isAvatarUpload) {
+    const avatarBody = await readLimitedRequestBody(
+      request,
+      MAX_AVATAR_REQUEST_BYTES
+    )
+    if (avatarBody === null) {
+      return { response: avatarUploadTooLargeResponse() }
+    }
+    body = avatarBody
+  } else {
+    body = await readRequestBody(request)
+  }
   const { hasCallerAuthorization, headers } = await buildUpstreamHeaders(
     request,
     options.headers

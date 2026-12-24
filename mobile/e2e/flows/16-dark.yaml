@@ -10,7 +10,7 @@ tags: [dark]
     env:
       ROW: "balance-row"
       NAME: "Alex Chen"
-      VALUE: ".*[$]780[.]31.*"
+      VALUE: ".*You owe [$]780[.]31.*"
 - takeScreenshot: dark-home
 
 # A group in dark appearance.
@@ -35,4 +35,12 @@ tags: [dark]
     timeout: 20000
 - assertVisible: "Taxi to the airport"
 - assertVisible: "€18[.]50"
+- assertVisible: "Expense date · .*"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Estimated in USD"
+- assertVisible: "Your share"
+- assertVisible: "Expense total"
+- assertVisible: "Rate from .*"
 - takeScreenshot: dark-expense

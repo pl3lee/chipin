@@ -324,6 +324,102 @@ describe("proxyStreamingApiRequest", () => {
   })
 })
 
+describe("proxyApiRequest avatar upload cap", () => {
+  const MAX_AVATAR_REQUEST_BYTES = 6 * 1024 * 1024
+
+  const streamedAvatarPut = (
+    body: ReadableStream<Uint8Array>,
+    headers?: HeadersInit
+  ) => {
+    const init: RequestInit & { duplex: "half" } = {
+      body,
+      duplex: "half",
+      headers,
+      method: "PUT",
+    }
+    return new Request(`${API_ORIGIN}/v1/me/avatar`, init)
+  }
+
+  const expectAvatarTooLargeProblem = async (response: Response) => {
+    expect(response.headers.get("content-type")).toBe(
+      "application/problem+json"
+    )
+    await expect(response.json()).resolves.toEqual({
+      detail: "avatar request must be 6 MiB or smaller",
+      key: "invalid_request",
+      status: 413,
+      title: "Request Entity Too Large",
+    })
+  }
+
+  const chunkedStream = (
+    chunkCount: number,
+    state: { canceled: boolean; pulls: number }
+  ) =>
+    new ReadableStream<Uint8Array>({
+      cancel() {
+        state.canceled = true
+      },
+      pull(controller) {
+        if (state.pulls >= chunkCount) {
+          controller.close()
+          return
+        }
+        state.pulls += 1
+        controller.enqueue(new Uint8Array(1024 * 1024))
+      },
+    })
+
+  it("answers 413 from Content-Length without reading or calling the API", async () => {
+    const { api } = await loadApi(false)
+    const fetchMock = vi.fn<typeof fetch>()
+    vi.stubGlobal("fetch", fetchMock)
+    const state = { canceled: false, pulls: 0 }
+
+    const response = await api.proxyApiRequest(
+      streamedAvatarPut(chunkedStream(16, state), {
+        "Content-Length": String(MAX_AVATAR_REQUEST_BYTES + 1),
+      })
+    )
+
+    expect(response.status).toBe(413)
+    await expectAvatarTooLargeProblem(response)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(state.pulls).toBeLessThan(16)
+  })
+
+  it("forwards a 6 MiB stream and stops early over the cap with 413", async () => {
+    const { api } = await loadApi(false)
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal("fetch", fetchMock)
+    const allowed = { canceled: false, pulls: 0 }
+
+    const accepted = await api.proxyApiRequest(
+      streamedAvatarPut(chunkedStream(6, allowed))
+    )
+
+    expect(accepted.status).toBe(204)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const forwarded = fetchMock.mock.calls[0]?.[1]?.body
+    expect(forwarded).toBeInstanceOf(ArrayBuffer)
+    expect((forwarded as ArrayBuffer).byteLength).toBe(MAX_AVATAR_REQUEST_BYTES)
+
+    fetchMock.mockClear()
+    const oversized = { canceled: false, pulls: 0 }
+    const rejected = await api.proxyApiRequest(
+      streamedAvatarPut(chunkedStream(16, oversized))
+    )
+
+    expect(rejected.status).toBe(413)
+    await expectAvatarTooLargeProblem(rejected)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(oversized.pulls).toBe(7)
+    expect(oversized.canceled).toBe(true)
+  })
+})
+
 describe("deleteAccount", () => {
   const call = async (response: Response) => {
     const { api, session } = await loadApi(false)

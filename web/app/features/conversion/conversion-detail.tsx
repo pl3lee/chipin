@@ -1,12 +1,12 @@
 import {
   type ConversionLegScope,
+  conversionUndoDescription,
   visibleConversionLegs,
 } from "@chipin/core/conversion"
 import { displayName, midSentenceName } from "@chipin/core/person"
-import { useQueryClient } from "@tanstack/react-query"
+import { useIsMutating, useQueryClient } from "@tanstack/react-query"
 import { ArrowLeftRight, RotateCcw, Undo2 } from "lucide-react"
 import { useState } from "react"
-import { toast } from "sonner"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,6 +26,7 @@ import {
 import { Skeleton } from "~/components/ui/skeleton"
 import { errorMessage } from "~/features/shell/error-message"
 import {
+  getGetV1ConversionsByConversionIdQueryKey,
   useDeleteV1ConversionsByConversionId,
   useGetV1ConversionsByConversionId,
   useGetV1Groups,
@@ -48,11 +49,37 @@ export function ConversionDetail({
   onClose,
 }: ConversionDetailProps) {
   const queryClient = useQueryClient()
+  const detailKey = getGetV1ConversionsByConversionIdQueryKey(conversionId)
   const query = useGetV1ConversionsByConversionId(conversionId)
   const groupsQuery = useGetV1Groups({ include_archived: true })
-  const remove = useDeleteV1ConversionsByConversionId()
-  const restore = usePostV1ConversionsByConversionIdRestore()
+  const mutationKey = ["conversion-detail", conversionId]
+  const mutationFilter = { exact: true, mutationKey }
+  const mutationOptions = {
+    mutationKey,
+    networkMode: "always" as const,
+    retry: false,
+    onSettled: async () => {
+      await queryClient.invalidateQueries({
+        exact: true,
+        queryKey: detailKey,
+      })
+      void queryClient.invalidateQueries({
+        predicate: (entry) => entry.queryKey[0] !== detailKey[0],
+      })
+    },
+  }
+  const remove = useDeleteV1ConversionsByConversionId({
+    mutation: mutationOptions,
+  })
+  const restore = usePostV1ConversionsByConversionIdRestore({
+    mutation: mutationOptions,
+  })
+  const busy = useIsMutating(mutationFilter) > 0
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [notice, setNotice] = useState<{
+    error?: boolean
+    text: string
+  } | null>(null)
   const conversion = successData(query.data?.data)
 
   if (query.isLoading) {
@@ -87,40 +114,39 @@ export function ConversionDetail({
     )?.name ?? null
   const deleted = conversion.deleted_at !== null
   const legScope: ConversionLegScope =
-    conversion.group_id === null && other
-      ? { friendName: displayName(other, meId), kind: "direct" }
-      : { kind: "group" }
+    conversion.group_id === null
+      ? { friendName: other ? displayName(other, meId) : "", kind: "direct" }
+      : { groupName: groupName ?? undefined, kind: "group" }
   const scopeLabel = conversion.group_id
     ? (groupName ?? "Group")
     : other
       ? `With ${displayName(other, meId)}`
       : "Direct balance"
 
-  const undo = async () => {
-    setConfirmOpen(false)
-    try {
-      await remove.mutateAsync({ conversionId: conversion.id })
-      await queryClient.invalidateQueries()
-      toast.success("Conversion undone.", {
-        action: {
-          label: "Undo",
-          onClick: () => {
-            void keep()
-          },
-        },
-      })
-    } catch (caught) {
-      toast.error(`Could not undo the conversion. ${errorMessage(caught)}`)
+  const actionDisabled = busy || query.fetchStatus !== "idle" || query.isError
+  const setUndone = async (undo: boolean) => {
+    const snapshot = queryClient.getQueryState(detailKey)
+    const current = successData(snapshot?.data?.data)
+    if (
+      snapshot?.status !== "success" ||
+      snapshot.fetchStatus !== "idle" ||
+      queryClient.isMutating(mutationFilter) ||
+      !current ||
+      (current.deleted_at !== null) === undo
+    ) {
+      return
     }
-  }
-
-  const keep = async () => {
+    setConfirmOpen(false)
+    setNotice(null)
     try {
-      await restore.mutateAsync({ conversionId: conversion.id })
-      await queryClient.invalidateQueries()
-      toast.success("Conversion restored.")
+      const mutation = undo ? remove : restore
+      await mutation.mutateAsync({ conversionId })
+      setNotice({ text: undo ? "Conversion undone." : "Conversion restored." })
     } catch (caught) {
-      toast.error(errorMessage(caught))
+      setNotice({
+        error: true,
+        text: `Could not confirm ${undo ? "Undo" : "Restore"}. ${errorMessage(caught)}`,
+      })
     }
   }
 
@@ -135,20 +161,15 @@ export function ConversionDetail({
             <SheetTitle className="truncate text-xl">
               {conversionTitle(conversion.currency)}
             </SheetTitle>
-            <SheetDescription className="truncate">
+            <SheetDescription>
               {scopeLabel}
+              {deleted ? " · Undone" : null}
             </SheetDescription>
           </div>
         </div>
       </SheetHeader>
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
-        {deleted ? (
-          <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive text-sm">
-            This conversion is undone.
-          </div>
-        ) : null}
-
         <div className="divide-y divide-border/70 overflow-hidden rounded-[10px] border border-border bg-card">
           {visibleConversionLegs(legs, meId, legScope).map((leg) => (
             <ConversionLegCard
@@ -161,18 +182,48 @@ export function ConversionDetail({
           ))}
         </div>
 
-        <p className="text-muted-foreground text-xs">
-          Rates of {ratesDateLabel(conversion.rates_date)}. Converted by{" "}
-          {midSentenceName(conversion.created_by, meId)} on{" "}
-          {convertedOnLabel(conversion.created_at)}.
-        </p>
+        <div className="space-y-1 text-sm">
+          <p className="font-medium">
+            Rates of{" "}
+            <time dateTime={conversion.rates_date}>
+              {ratesDateLabel(conversion.rates_date)}
+            </time>
+            .
+          </p>
+          <p className="text-muted-foreground">
+            Converted by {midSentenceName(conversion.created_by, meId)} on{" "}
+            {convertedOnLabel(conversion.created_at)}.
+          </p>
+        </div>
       </div>
 
-      <div className="flex shrink-0 items-center justify-end gap-2 border-border border-t px-5 py-3">
+      <div className="flex shrink-0 flex-col items-end gap-2 border-border border-t px-5 py-3">
+        <div className="w-full text-sm" role="status">
+          {notice ? (
+            <p className={notice.error ? "text-destructive" : undefined}>
+              {notice.text}
+            </p>
+          ) : null}
+          {query.isError ? (
+            <p className="text-destructive">
+              Could not refresh the conversion status.
+            </p>
+          ) : null}
+        </div>
+        {query.isError ? (
+          <Button
+            disabled={busy || query.fetchStatus !== "idle"}
+            onClick={() => void query.refetch()}
+            variant="outline"
+          >
+            Refresh status
+          </Button>
+        ) : null}
         {deleted ? (
           <Button
-            disabled={restore.isPending}
-            onClick={() => void keep()}
+            className="min-h-11"
+            disabled={actionDisabled}
+            onClick={() => void setUndone(false)}
             size="sm"
           >
             <RotateCcw />
@@ -180,7 +231,8 @@ export function ConversionDetail({
           </Button>
         ) : (
           <Button
-            disabled={remove.isPending}
+            className="min-h-11"
+            disabled={actionDisabled}
             onClick={() => setConfirmOpen(true)}
             size="sm"
             variant="destructive"
@@ -196,15 +248,14 @@ export function ConversionDetail({
           <AlertDialogHeader>
             <AlertDialogTitle>Undo this conversion?</AlertDialogTitle>
             <AlertDialogDescription>
-              Every balance goes back to the currencies it had before. It stays
-              in your history as undone.
+              {conversionUndoDescription(legScope)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Keep it</AlertDialogCancel>
             <AlertDialogAction
-              disabled={remove.isPending}
-              onClick={() => void undo()}
+              disabled={actionDisabled || deleted}
+              onClick={() => void setUndone(true)}
               variant="destructive"
             >
               Undo conversion

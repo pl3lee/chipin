@@ -211,3 +211,52 @@ describe("customFetch telemetry", () => {
     expect(relayBodies).toEqual([])
   })
 })
+
+describe("customFetch avatar images", () => {
+  const AVATAR_ID = "0195df03-b401-7000-8000-00000000a001"
+
+  it("returns a Blob only for successful JPEG and PNG avatar GETs", async () => {
+    const images = [
+      ["image/jpeg", new Uint8Array([0xff, 0xd8, 0xff, 0xe0])],
+      ["image/png", new Uint8Array([0x89, 0x50, 0x4e, 0x47])],
+    ] as const
+    for (const [contentType, bytes] of images) {
+      apiFetch.mockResolvedValueOnce(
+        new Response(bytes, {
+          headers: { "content-type": contentType },
+          status: 200,
+        })
+      )
+      const result = await customFetch<{
+        data: Blob
+        headers: Headers
+        status: number
+      }>(`/v1/avatars/${AVATAR_ID}`, { method: "GET" })
+
+      expect(result.data).toBeInstanceOf(Blob)
+      expect(result.data.type).toBe(contentType)
+      expect(new Uint8Array(await result.data.arrayBuffer())).toEqual(bytes)
+    }
+
+    apiFetch.mockResolvedValueOnce(
+      Response.json({ detail: "avatar not found" }, { status: 404 })
+    )
+    await expect(
+      customFetch<{ data: Blob }>(`/v1/avatars/${AVATAR_ID}`, {
+        method: "GET",
+      })
+    ).rejects.toMatchObject({ message: "avatar not found", status: 404 })
+
+    apiFetch.mockResolvedValueOnce(
+      new Response("receipt", {
+        headers: { "content-type": "image/png" },
+        status: 200,
+      })
+    )
+    const receipt = await customFetch<{ data: unknown }>(
+      "/v1/expenses/0195df03-b401-7000-8000-00000000e001/receipt",
+      { method: "GET" }
+    )
+    expect(receipt.data).toBe("receipt")
+  })
+})

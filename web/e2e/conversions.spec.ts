@@ -61,7 +61,9 @@ const addForeignBalance = async () => {
 }
 
 test.describe("conversions", () => {
-  test("converts the balances of a group and undoes it", async ({ page }) => {
+  test("converts group balances, undoes it and restores it from detail", async ({
+    page,
+  }) => {
     await addForeignBalance()
     await openApp(page, `${await groupPath("Maple Street")}/balances`)
     await page.getByRole("button", { name: "Convert balances" }).click()
@@ -85,7 +87,7 @@ test.describe("conversions", () => {
     try {
       await dialog.getByRole("button", { name: "Convert to USD" }).click()
       await expect.poll(() => heldBalances).toBeGreaterThan(0)
-      await expectToast(page, "Balances are in USD.")
+      await expectToast(page, "Balances in Maple Street converted to USD.")
     } finally {
       releaseBalances()
       await expect.poll(() => continuedBalances).toBeGreaterThan(0)
@@ -113,9 +115,21 @@ test.describe("conversions", () => {
       .getByRole("button", { name: "Undo conversion" })
       .click()
 
-    await expectToast(page, "Conversion undone.")
+    await expect(detail.getByRole("status")).toHaveText("Conversion undone.")
     const undone = await conversionRows()
-    expect(undone.expenses[0]?.deleted_at).not.toBeNull()
+    expect(
+      undone.expenses.find((row) => row.id === conversion?.id)?.deleted_at
+    ).toBeTruthy()
+
+    await detail.getByRole("button", { name: "Restore", exact: true }).click()
+    await expect(detail.getByRole("status")).toHaveText("Conversion restored.")
+    await expect(
+      detail.getByRole("button", { name: "Undo conversion" })
+    ).toBeEnabled()
+    const restored = await conversionRows()
+    expect(
+      restored.expenses.find((row) => row.id === conversion?.id)?.deleted_at
+    ).toBeNull()
   })
 
   test("restores a deleted conversion from the expense list", async ({
@@ -146,13 +160,15 @@ test.describe("conversions", () => {
       .getByRole("link")
       .click()
     await page.getByRole("button", { name: "More actions" }).click()
-    await page.getByRole("menuitem", { name: "Convert balances" }).click()
+    await page
+      .getByRole("menuitem", { name: "Convert direct balances" })
+      .click()
 
     const dialog = page.getByRole("dialog", { name: "Convert balances" })
     await dialog.getByRole("button", { name: "Preview" }).click()
     await expect(dialog.getByText(/CA\$200\.00/).first()).toBeVisible()
     await dialog.getByRole("button", { name: "Convert to USD" }).click()
-    await expectToast(page, "Balances are in USD.")
+    await expectToast(page, "Direct balance with Alex Chen converted to USD.")
     await expect(
       page.getByRole("link", { name: /Converted to USD/ }).first()
     ).toBeVisible()
@@ -168,7 +184,7 @@ test.describe("conversions", () => {
       .click()
     const detail = page.getByRole("dialog", { name: "Taberna do Mar dinner" })
     await expect(
-      detail.getByText(/converted at rates of 15 Jan 2026/)
+      detail.getByText("Rates of 15 Jan 2026", { exact: true })
     ).toBeVisible()
 
     await addForeignBalance()

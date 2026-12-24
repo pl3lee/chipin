@@ -1,5 +1,6 @@
 import {
   type ExpenseSearchFilters,
+  expenseSearchDateError,
   isExpenseKind,
 } from "@chipin/core/expense-search"
 import type { GetV1ExpensesParams } from "@chipin/core/generated/model"
@@ -39,47 +40,46 @@ export const parseExpensesSearch = (
   }
 }
 
-export const expensesSearchParams = (filters: ExpenseSearchFilters) => {
-  const params = new URLSearchParams()
-  if (filters.q !== "") {
-    params.set("q", filters.q)
+export const expensesSearchParams = (
+  filters: ExpenseSearchFilters,
+  previous?: URLSearchParams
+) => {
+  const params = new URLSearchParams(previous)
+  const values = {
+    q: filters.q,
+    group: filters.groupId,
+    person: filters.personId,
+    category: filters.category,
+    from: filters.dateFrom,
+    to: filters.dateTo,
+    kind: filters.kind,
+    deleted: filters.includeDeleted ? "1" : "",
   }
-  if (filters.groupId !== "") {
-    params.set("group", filters.groupId)
-  }
-  if (filters.personId !== "") {
-    params.set("person", filters.personId)
-  }
-  if (filters.category !== "") {
-    params.set("category", filters.category)
-  }
-  if (filters.dateFrom !== "") {
-    params.set("from", filters.dateFrom)
-  }
-  if (filters.dateTo !== "") {
-    params.set("to", filters.dateTo)
-  }
-  if (filters.kind !== "") {
-    params.set("kind", filters.kind)
-  }
-  if (filters.includeDeleted) {
-    params.set("deleted", "1")
+  for (const [key, value] of Object.entries(values)) {
+    if (value === "") {
+      params.delete(key)
+    } else {
+      params.set(key, value)
+    }
   }
   return params
 }
 
 export const expenseListFilters = (
   filters: ExpenseSearchFilters
-): GetV1ExpensesParams => ({
-  category: filters.category || undefined,
-  date_from: filters.dateFrom || undefined,
-  date_to: filters.dateTo || undefined,
-  group_id: filters.groupId || undefined,
-  include_deleted: filters.includeDeleted ? true : undefined,
-  kind: filters.kind || undefined,
-  person_id: filters.personId || undefined,
-  q: filters.q.trim() === "" ? undefined : filters.q.trim(),
-})
+): GetV1ExpensesParams => {
+  const dateError = expenseSearchDateError(filters)
+  return {
+    category: filters.category || undefined,
+    date_from: dateError ? undefined : filters.dateFrom || undefined,
+    date_to: dateError ? undefined : filters.dateTo || undefined,
+    group_id: filters.groupId || undefined,
+    include_deleted: filters.includeDeleted ? true : undefined,
+    kind: filters.kind || undefined,
+    person_id: filters.personId || undefined,
+    q: filters.q.trim() || undefined,
+  }
+}
 
 export type ExpenseFilterKey =
   | "group"

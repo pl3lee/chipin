@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react"
+import { useState } from "react"
 import { Form, useNavigation } from "react-router"
 
 import { Button } from "~/components/ui/button"
@@ -16,34 +16,6 @@ import { Input } from "~/components/ui/input"
 import { SettingsSection } from "~/features/settings/settings-section"
 
 export const DELETE_CONFIRM_WORD = "DELETE"
-
-const staysLines: { content: ReactNode; id: string }[] = [
-  {
-    content:
-      "Your name, email and photo are removed. Everything you shared stays: groups, expenses, payments and comments keep their history, and the people you shared them with keep the same balances.",
-    id: "removed",
-  },
-  {
-    content: (
-      <>
-        You stay in shared groups as{" "}
-        <strong className="font-medium">Deleted user</strong>. Someone you owe
-        can still record a payment to settle up.
-      </>
-    ),
-    id: "shared-groups",
-  },
-  {
-    content:
-      "Groups nobody else ever shared are deleted with their expenses. Your connected agents and recurring expenses are removed, and you are signed out everywhere.",
-    id: "deleted",
-  },
-  {
-    content:
-      "You cannot undo this. You can sign up again later with the same account, and you start fresh.",
-    id: "undo",
-  },
-]
 
 export function DeleteAccountSection() {
   const navigation = useNavigation()
@@ -87,7 +59,7 @@ export function DeleteAccountSection() {
         }}
         open={open}
       >
-        <DialogContent>
+        <DialogContent className="wrap-anywhere">
           <DialogHeader>
             <DialogTitle>Delete account?</DialogTitle>
             <DialogDescription>
@@ -106,31 +78,64 @@ export function DeleteAccountSection() {
             }}
           >
             <DialogBody className="space-y-4 px-6 py-4">
-              <ul className="flex list-disc flex-col gap-2 pl-5 text-muted-foreground text-sm leading-relaxed">
-                {staysLines.map((line) => (
-                  <li key={line.id}>{line.content}</li>
-                ))}
-              </ul>
+              <section className="space-y-2 text-sm">
+                <h3 className="font-medium">Removed</h3>
+                <ul className="list-disc space-y-2 pl-5 text-muted-foreground leading-relaxed">
+                  <li>Your name, email and photo are removed.</li>
+                  <li>
+                    Groups nobody else ever shared are deleted with their
+                    expenses.
+                  </li>
+                  <li>
+                    Your connected agents and recurring expenses are removed,
+                    and you are signed out everywhere.
+                  </li>
+                </ul>
+              </section>
+              <section className="space-y-2 text-sm">
+                <h3 className="font-medium">Kept for others</h3>
+                <ul className="list-disc space-y-2 pl-5 text-muted-foreground leading-relaxed">
+                  <li>
+                    Shared groups, expenses, payments and comments keep their
+                    history, and the people you shared them with keep the same
+                    balances.
+                  </li>
+                  <li>
+                    You stay in shared groups as{" "}
+                    <strong className="font-medium">Deleted user</strong>.
+                    Someone you owe can still record a payment to settle up.
+                  </li>
+                </ul>
+              </section>
 
               <Field>
+                <p
+                  className="font-medium text-destructive"
+                  id="delete-account-warning"
+                >
+                  You cannot undo this.
+                </p>
                 <FieldLabel htmlFor="delete-account-confirm">
                   Type {DELETE_CONFIRM_WORD} to confirm
                 </FieldLabel>
                 <Input
+                  aria-describedby="delete-account-warning delete-account-instructions"
                   autoComplete="off"
                   disabled={isDeleting}
                   id="delete-account-confirm"
                   onChange={(event) => setConfirmation(event.target.value)}
                   value={confirmation}
                 />
-                <FieldDescription>
-                  The word has to match exactly, in capitals.
+                <FieldDescription id="delete-account-instructions">
+                  The word has to match exactly, in capitals. You can sign up
+                  again later with the same account, and you start fresh.
                 </FieldDescription>
               </Field>
             </DialogBody>
 
             <DialogFooter>
               <Button
+                className="h-auto min-h-11 whitespace-normal"
                 disabled={isDeleting}
                 onClick={close}
                 type="button"
@@ -138,7 +143,12 @@ export function DeleteAccountSection() {
               >
                 Cancel
               </Button>
-              <Button disabled={!canDelete} type="submit" variant="destructive">
+              <Button
+                className="h-auto min-h-11 whitespace-normal"
+                disabled={!canDelete}
+                type="submit"
+                variant="destructive"
+              >
                 {isDeleting ? "Deleting..." : "Delete account"}
               </Button>
             </DialogFooter>

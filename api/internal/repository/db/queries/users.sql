@@ -71,3 +71,29 @@ RETURNING u.id, u.email, u.name, u.avatar_url, u.default_currency,
           EXISTS (
               SELECT 1 FROM sign_in_identities si WHERE si.user_id = u.id
           ) AS has_identity;
+
+-- name: SetUserAvatar :one
+-- Replaces the person's avatar and returns the URL it replaced. Locking the
+-- person row inside the same statement makes concurrent replacements return a
+-- unique previous URL, so each cleanup retires only the file it replaced.
+WITH previous AS (
+    SELECT id, avatar_url
+    FROM users
+    WHERE id = sqlc.arg('id')::uuid
+      AND deleted_at IS NULL
+    FOR UPDATE
+)
+UPDATE users u
+SET avatar_url = sqlc.arg('avatar_url')::text,
+    updated_at = sqlc.arg('updated_at')
+FROM previous
+WHERE u.id = previous.id
+RETURNING previous.avatar_url;
+
+-- name: AvatarIsCurrent :one
+SELECT EXISTS (
+    SELECT 1
+    FROM users
+    WHERE avatar_url = sqlc.arg('avatar_url')::text
+      AND deleted_at IS NULL
+);

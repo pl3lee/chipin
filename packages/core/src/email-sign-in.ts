@@ -25,3 +25,10 @@ export const emailSignInMessage = (key: string | null): string =>
 
 export const cleanSignInCode = (value: string): string =>
   value.replace(/\D/g, "").slice(0, 6)
+
+export const formatSignInCodeCountdown = (secondsRemaining: number): string => {
+  const totalSeconds = Math.max(0, Math.ceil(secondsRemaining))
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = String(totalSeconds % 60).padStart(2, "0")
+  return `${minutes}:${seconds}`
+}

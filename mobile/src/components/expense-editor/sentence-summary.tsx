@@ -1,9 +1,12 @@
 import {
+  type EditorPanel,
   SPLIT_METHOD_SENTENCE,
   type SplitMethod,
 } from "@chipin/core/expense-editor"
-import { View } from "react-native"
+import { Pressable, View } from "react-native"
 import { AppText } from "@/components/text"
+import { radii } from "@/theme/tokens"
+import { useTheme } from "@/theme/use-theme"
 
 const nameList = (names: string[]) => {
   if (names.length === 0) {
@@ -21,55 +24,73 @@ const nameList = (names: string[]) => {
 
 const token = { textDecorationLine: "underline" as const }
 
-/** "Paid by **you**, split **equally**." One sentence, two words that open their panel. */
 export function SentenceSummary({
+  activePanel,
   onTogglePaid,
   onToggleSplit,
   payerNames,
   splitMethod,
 }: {
+  activePanel: EditorPanel | null
   onTogglePaid: () => void
   onToggleSplit: () => void
   payerNames: string[]
   splitMethod: SplitMethod
 }) {
+  const { colors } = useTheme()
+  const actions = [
+    {
+      panel: "paid",
+      label: "Paid by",
+      value: nameList(payerNames),
+      onPress: onTogglePaid,
+    },
+    {
+      panel: "split",
+      label: "Split",
+      value: SPLIT_METHOD_SENTENCE[splitMethod],
+      onPress: onToggleSplit,
+    },
+  ]
+
   return (
-    <View
-      style={{
-        alignItems: "baseline",
-        flexDirection: "row",
-        flexWrap: "wrap",
-      }}
-    >
-      <AppText tone="muted" variant="body">
-        Paid by{" "}
-      </AppText>
-      <AppText
-        accessibilityHint="Opens the payer panel"
-        accessibilityRole="button"
-        onPress={onTogglePaid}
-        style={token}
-        tone="accent"
-        variant="body"
-      >
-        {nameList(payerNames)}
-      </AppText>
-      <AppText tone="muted" variant="body">
-        {", split "}
-      </AppText>
-      <AppText
-        accessibilityHint="Opens the split panel"
-        accessibilityRole="button"
-        onPress={onToggleSplit}
-        style={token}
-        tone="accent"
-        variant="body"
-      >
-        {SPLIT_METHOD_SENTENCE[splitMethod]}
-      </AppText>
-      <AppText tone="muted" variant="body">
-        .
-      </AppText>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      {actions.map(({ panel, label, value, onPress }) => (
+        <View
+          key={panel}
+          style={{
+            alignItems: "center",
+            flexDirection: "row",
+            flexShrink: 1,
+            gap: 4,
+          }}
+        >
+          <AppText tone="muted" variant="body">
+            {label}
+          </AppText>
+          <Pressable
+            accessibilityHint={`Opens the ${panel === "paid" ? "payer" : "split"} panel`}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: activePanel === panel }}
+            onPress={onPress}
+            style={({ pressed }) => ({
+              borderColor: colors.border,
+              borderRadius: radii.control,
+              borderWidth: 1,
+              justifyContent: "center",
+              minHeight: 44,
+              minWidth: 44,
+              flexShrink: 1,
+              opacity: pressed ? 0.6 : 1,
+              paddingHorizontal: 10,
+            })}
+          >
+            <AppText style={token} tone="accent" variant="body">
+              {value}
+            </AppText>
+          </Pressable>
+        </View>
+      ))}
     </View>
   )
 }

@@ -1,10 +1,13 @@
 import { avatarColorIndex, avatarInitials } from "@chipin/core/avatar"
+import { useState } from "react"
 
+import { avatarImageSrc } from "~/lib/avatar-image"
 import { cn } from "~/lib/utils"
 
 export type PersonAvatarSize = "sm" | "md" | "lg"
 
 export type PersonAvatarProps = {
+  avatarUrl?: string | null
   id: string
   name: string
   isPlaceholder?: boolean
@@ -20,6 +23,7 @@ const sizeClassName: Record<PersonAvatarSize, string> = {
 }
 
 export function PersonAvatar({
+  avatarUrl,
   id,
   name,
   isPlaceholder = false,
@@ -27,6 +31,29 @@ export function PersonAvatar({
   size = "md",
   className,
 }: PersonAvatarProps) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const src = avatarImageSrc(avatarUrl)
+
+  if (src && failedUrl !== src) {
+    return (
+      <img
+        alt={name}
+        className={cn(
+          "inline-block shrink-0 rounded-full border object-cover",
+          isPlaceholder
+            ? "border-foreground/40 border-dashed"
+            : "border-transparent",
+          sizeClassName[size],
+          className
+        )}
+        draggable={false}
+        onError={() => setFailedUrl(src)}
+        referrerPolicy="no-referrer"
+        src={src}
+      />
+    )
+  }
+
   return (
     <span
       aria-label={name}

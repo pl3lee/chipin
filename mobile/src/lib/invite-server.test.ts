@@ -284,6 +284,40 @@ describe("pastedInvite", () => {
   })
 })
 
+describe("pasted invite drafts", () => {
+  const token = "A".repeat(43)
+
+  it.each([
+    "https",
+    "https://other.example.com/join/",
+    "abc123",
+    "https://other.example.com/join/abc123",
+  ])("waits for a complete draft: %s", (draft) => {
+    expect(pastedInvite(draft, { draft: true })).toBeNull()
+  })
+
+  it("previews a complete token or link while typing", () => {
+    expect(pastedInvite(token, { draft: true })).toEqual({
+      origin: null,
+      token,
+    })
+    expect(
+      pastedInvite(`https://other.example.com/join/${token}`, { draft: true })
+    ).toEqual({
+      origin: otherServer.origin,
+      token,
+    })
+  })
+
+  it("preserves older opaque tokens when explicitly submitted or pasted", () => {
+    expect(pastedInvite("abc123")).toEqual({ origin: null, token: "abc123" })
+    expect(pastedInvite("https://other.example.com/join/abc123")).toEqual(
+      otherServer
+    )
+    expect(pastedInvite("https://")).toBeNull()
+  })
+})
+
 describe("decideInviteLink", () => {
   it.each(decisionCases)("$name", ({ expected, session, target }) => {
     expect(decideInviteLink(target, session)).toEqual(expected)

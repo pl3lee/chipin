@@ -46,6 +46,7 @@ type Dependencies struct {
 	// provider list all read it. Nil leaves Apple sign-in off.
 	AppleSignIn         authapi.AppleIdentityProvider
 	AccountService      meapi.AccountService
+	AvatarService       meapi.AvatarService
 	OAuthService        oauthapi.Service
 	PeopleService       peopleapi.Service
 	FriendsService      friendsapi.Service
@@ -78,7 +79,7 @@ func RegisterRoutes(api huma.API, cfg config.Config, deps Dependencies) {
 	serverapi.RegisterRoutes(api, cfg, deps.AppleSignIn)
 	telemetryapi.RegisterRoutes(api, cfg, deps.AuthService, deps.Analytics)
 	authapi.RegisterRoutesWithConfig(api, cfg, deps.AppleSignIn, deps.AuthService, deps.SignInMethodService)
-	meapi.RegisterRoutes(api, deps.AuthService, deps.AccountService)
+	meapi.RegisterRoutes(api, deps.AuthService, deps.AccountService, deps.AvatarService)
 	oauthapi.RegisterRoutes(api, deps.AuthService, deps.OAuthService)
 	peopleapi.RegisterRoutes(api, deps.PeopleService, deps.AuthService)
 	friendsapi.RegisterRoutes(api, deps.FriendsService, deps.AuthService)

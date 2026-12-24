@@ -24,17 +24,24 @@ tags: [connect]
       - assertVisible: "Continue"
       - tapOn: "Use my own server"
 - assertVisible: "ChipIn runs on your own server[.] Enter its address[.]"
-- assertVisible: "For example chipin[.]example[.]com"
+- assertVisible:
+    id: "Server address"
+    text: "chipin[.]example[.]com"
+- assertNotVisible: "For example chipin[.]example[.]com"
 
 # A server that does not answer keeps the person on this screen with a reason.
 - tapOn:
     id: "Server address"
 - runFlow: ../subflows/warm-keyboard.yaml
 - inputText: "http://127.0.0.1:1"
-- pressKey: Enter
-- tapOn:
-    text: "Connect"
-    optional: true
+- tapOn: "Connect"
+- extendedWaitUntil:
+    visible: "Could not reach this server[.] Check the address and try again[.]"
+    timeout: 30000
+- assertVisible:
+    id: "Server address"
+    text: "http://127[.]0[.]0[.]1:1"
+- tapOn: "Retry"
 - extendedWaitUntil:
     visible: "Could not reach this server[.] Check the address and try again[.]"
     timeout: 30000
@@ -61,14 +68,14 @@ tags: [connect]
 
 # A local-bypass server signs in without a screen and lands on Home.
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86( *≈)?"
+    visible: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
     timeout: 60000
 
 # Sign out, then sign in again with Continue.
 - runFlow:
     file: ../subflows/open-tab.yaml
     env:
-      TAB: "Settings"
+      TAB: "Account"
       MARKER: "(Dev User|Dev User, .*|Settings)"
 - extendedWaitUntil:
     visible: "(Dev User|Dev User, .*)"
@@ -88,7 +95,7 @@ tags: [connect]
 - assertVisible: "Sign in"
 - tapOn: "Continue"
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86( *≈)?"
+    visible: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
     timeout: 60000
 
 # Change server forgets the origin and comes back to the connect screen.
@@ -96,5 +103,5 @@ tags: [connect]
 - assertVisible: "Connect to your server"
 - runFlow: ../subflows/connect.yaml
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86( *≈)?"
+    visible: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
     timeout: 60000

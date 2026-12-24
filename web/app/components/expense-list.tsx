@@ -13,9 +13,16 @@ import {
   nextPageState,
 } from "@chipin/core/list-state"
 import { LOAD_MORE_ERROR } from "@chipin/core/section-error"
-import { useInfiniteQuery } from "@tanstack/react-query"
+import { hashKey, useInfiniteQuery } from "@tanstack/react-query"
 import { Plus, ReceiptText, SearchX } from "lucide-react"
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import {
+  Component,
+  createRef,
+  type ReactNode,
+  useCallback,
+  useState,
+} from "react"
+import { useLocation } from "react-router"
 import { EmptyState } from "~/components/empty-state"
 import { ExpenseRow } from "~/components/expense-row"
 import { SectionError } from "~/components/section-error"
@@ -80,6 +87,72 @@ function ExpenseRowSkeleton() {
   )
 }
 
+type ExpenseGroupsProps = {
+  children: ReactNode
+  scope: string
+  detailOpen: boolean
+}
+
+class ExpenseGroups extends Component<ExpenseGroupsProps> {
+  private readonly listRef = createRef<HTMLDivElement>()
+
+  getSnapshotBeforeUpdate(previous: ExpenseGroupsProps) {
+    if (previous.scope !== this.props.scope || this.props.detailOpen) {
+      return null
+    }
+
+    const list = this.listRef.current
+    const active = list?.ownerDocument.activeElement
+    return active instanceof HTMLAnchorElement &&
+      list?.contains(active) &&
+      active.closest("[data-pinned-expenses]")
+      ? active
+      : null
+  }
+
+  componentDidUpdate(
+    _previous: ExpenseGroupsProps,
+    _state: unknown,
+    pinnedLink: HTMLAnchorElement | null
+  ) {
+    const list = this.listRef.current
+    const document = list?.ownerDocument
+    if (
+      !pinnedLink ||
+      pinnedLink.isConnected ||
+      !document?.hasFocus() ||
+      document.activeElement !== document.body
+    ) {
+      return
+    }
+
+    const href = pinnedLink.getAttribute("href")
+    if (!href) {
+      return
+    }
+
+    const relocatedLink = list?.querySelector<HTMLAnchorElement>(
+      `[data-expense-month] a[href="${CSS.escape(href)}"]`
+    )
+    relocatedLink?.focus({ preventScroll: true })
+    if (relocatedLink && document.activeElement === relocatedLink) {
+      relocatedLink.scrollIntoView({
+        behavior: "instant",
+        block: "nearest",
+        inline: "nearest",
+      })
+    }
+  }
+
+  render() {
+    return (
+      <div className="space-y-6" ref={this.listRef}>
+        {this.props.children}
+      </div>
+    )
+  }
+}
+
 export function ExpenseList({
   filters,
   canAdd = true,
@@ -92,7 +165,9 @@ export function ExpenseList({
 }: ExpenseListProps) {
   const editor = useOptionalExpenseEditor()
   const me = useMe()
-  const sentinelRef = useRef<HTMLDivElement | null>(null)
+  const location = useLocation()
+  const params = new URLSearchParams(location.search)
+  const detailOpen = params.has("expense") || params.has("conversion")
   const queryKey = [...getGetV1ExpensesQueryKey(filters), "infinite"]
   const query = useInfiniteQuery<
     ListExpensesResponseBody,
@@ -141,6 +216,15 @@ export function ExpenseList({
   const nextCursor = query.data?.pages.at(-1)?.next_cursor ?? null
   const [failedCursor, setFailedCursor] = useState<string | null>(null)
   const latchKey = nextPageFailureKey(queryKey, nextCursor)
+  if (
+    query.isFetchNextPageError &&
+    latchKey &&
+    nextCursor &&
+    query.errorUpdatedAt > 0 &&
+    failedCursor !== latchKey
+  ) {
+    setFailedCursor(latchKey)
+  }
   const pagination = nextPageState({
     failedCursor,
     isFetchNextPageError: query.isFetchNextPageError,
@@ -148,18 +232,6 @@ export function ExpenseList({
     nextCursor,
     queryKey,
   })
-
-  useEffect(() => {
-    const errorUpdatedAt = query.errorUpdatedAt
-    if (
-      query.isFetchNextPageError &&
-      latchKey &&
-      nextCursor &&
-      errorUpdatedAt > 0
-    ) {
-      setFailedCursor((prev) => (prev === latchKey ? prev : latchKey))
-    }
-  }, [query.isFetchNextPageError, query.errorUpdatedAt, latchKey, nextCursor])
 
   const nextPage = {
     failed: pagination.failed,
@@ -170,37 +242,39 @@ export function ExpenseList({
     },
   }
 
-  useEffect(() => {
-    const node = sentinelRef.current
-    if (
-      singlePage ||
-      !node ||
-      !hasNextPage ||
-      pagination.blocked ||
-      query.isFetchNextPageError
-    ) {
-      return
-    }
+  const observeSentinel = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (
+        singlePage ||
+        !node ||
+        !hasNextPage ||
+        pagination.blocked ||
+        query.isFetchNextPageError
+      ) {
+        return
+      }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && !isFetchingNextPage) {
-          fetchNextPage()
-        }
-      },
-      { rootMargin: "400px" }
-    )
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries[0]?.isIntersecting && !isFetchingNextPage) {
+            fetchNextPage()
+          }
+        },
+        { rootMargin: "400px" }
+      )
 
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    pagination.blocked,
-    query.isFetchNextPageError,
-    singlePage,
-  ])
+      observer.observe(node)
+      return () => observer.disconnect()
+    },
+    [
+      fetchNextPage,
+      hasNextPage,
+      isFetchingNextPage,
+      pagination.blocked,
+      query.isFetchNextPageError,
+      singlePage,
+    ]
+  )
 
   if (state === "loading") {
     return (
@@ -228,7 +302,11 @@ export function ExpenseList({
         action={filteredEmptyAction}
         description={expenseSearchEmptyDescription}
         icon={SearchX}
-        title={expenseSearchEmptyTitle}
+        title={
+          filters.kind === "conversion"
+            ? "No matching conversions"
+            : expenseSearchEmptyTitle
+        }
       />
     )
   }
@@ -267,9 +345,12 @@ export function ExpenseList({
   }
 
   return (
-    <div className="space-y-6">
+    <ExpenseGroups
+      detailOpen={detailOpen}
+      scope={`${location.key}:${hashKey(queryKey)}`}
+    >
       {pendingClaims.length > 0 ? (
-        <section aria-label="Items to confirm">
+        <section aria-label="Items to confirm" data-pinned-expenses>
           <h2 className="px-2 pb-1 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
             Items to confirm
           </h2>
@@ -286,7 +367,11 @@ export function ExpenseList({
         </section>
       ) : null}
       {months.map((month) => (
-        <section key={month.month}>
+        <section
+          className="lg:[&_a]:scroll-my-2"
+          data-expense-month
+          key={month.month}
+        >
           <h2 className="px-2 pb-1 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
             {monthLabel(month.month)}
           </h2>
@@ -326,7 +411,7 @@ export function ExpenseList({
 
       {footer ? footer(hasNextPage) : null}
 
-      <div aria-hidden className="h-px w-full" ref={sentinelRef} />
-    </div>
+      <div aria-hidden className="h-px w-full" ref={observeSentinel} />
+    </ExpenseGroups>
   )
 }

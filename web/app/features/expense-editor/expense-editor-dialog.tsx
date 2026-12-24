@@ -25,9 +25,8 @@ import {
 import type {
   Expense,
   Input as ExpenseInput,
-  PreviewShareBody,
 } from "@chipin/core/generated/model"
-import { fromMinor } from "@chipin/core/money"
+import { formatMoney, fromMinor } from "@chipin/core/money"
 import {
   displayName,
   type EditorPerson,
@@ -35,15 +34,17 @@ import {
   toEditorPerson,
 } from "@chipin/core/person"
 import { rateHintTarget } from "@chipin/core/rate-hint"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Check, ChevronDown, CircleAlert, Undo2 } from "lucide-react"
 import {
   type Dispatch,
-  useEffect,
+  useCallback,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react"
 import { toast } from "sonner"
 import {
@@ -68,11 +69,11 @@ import { nativeControlClassName } from "~/components/ui/native-field"
 import { Textarea } from "~/components/ui/textarea"
 import { errorMessage } from "~/features/shell/error-message"
 import {
+  postV1ExpensesPreview,
   useGetV1Categories,
   useGetV1ExpensesByExpenseId,
   useGetV1Groups,
   useGetV1Me,
-  usePostV1ExpensesPreview,
   usePostV1Friends,
 } from "~/generated/api/client"
 import { useDebouncedValue } from "~/hooks/use-debounced-value"
@@ -145,6 +146,53 @@ const FOCUS_IDS: Partial<Record<EditorErrorAnchor, string>> = {
 
 // A panel with no input to focus leaves its error region focusable through the
 // tabIndex the region carries.
+type PreviewDelayStore = {
+  listeners: Set<() => void>
+  settled: string | null
+}
+
+const useSettledPreview = (
+  draft: string | null,
+  delayMs = 150
+): string | null => {
+  const [store] = useState<PreviewDelayStore>(() => ({
+    listeners: new Set(),
+    settled: null,
+  }))
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => {
+      store.listeners.add(onStoreChange)
+      if (store.settled !== null) {
+        store.settled = null
+        for (const listener of store.listeners) {
+          listener()
+        }
+      }
+      if (draft === null) {
+        return () => {
+          store.listeners.delete(onStoreChange)
+        }
+      }
+      const timer = window.setTimeout(() => {
+        store.settled = draft
+        for (const listener of store.listeners) {
+          listener()
+        }
+      }, delayMs)
+      return () => {
+        window.clearTimeout(timer)
+        store.listeners.delete(onStoreChange)
+      }
+    },
+    [delayMs, draft, store]
+  )
+  return useSyncExternalStore(
+    subscribe,
+    () => store.settled,
+    () => null
+  )
+}
+
 const focusErrorTarget = (anchor: EditorErrorAnchor) => {
   const region = document.getElementById(ERROR_REGION_IDS[anchor])
   region?.scrollIntoView({ block: "start" })
@@ -256,6 +304,7 @@ export function ExpenseEditorDialog({
             initialState={seedState}
             me={me}
             onClose={onClose}
+            originalDate={options.duplicateOfId ? expense?.date : undefined}
             previousExpense={options.expenseId ? (expense ?? null) : null}
             seedPeople={expense ? expensePeople(expense) : []}
           />
@@ -304,6 +353,7 @@ type ExpenseEditorFormProps = {
   initialState: ExpenseEditorState<File>
   me: EditorPerson
   onClose: () => void
+  originalDate?: string
   previousExpense: Expense | null
   seedPeople: EditorPerson[]
 }
@@ -313,6 +363,7 @@ function ExpenseEditorForm({
   initialState,
   me,
   onClose,
+  originalDate,
   previousExpense,
   seedPeople,
 }: ExpenseEditorFormProps) {
@@ -322,11 +373,26 @@ function ExpenseEditorForm({
   const [withQuery, setWithQuery] = useState("")
   const debouncedQuery = useDebouncedValue(withQuery, 180)
   const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
-  const [previewShares, setPreviewShares] = useState<PreviewShareBody[] | null>(
-    null
-  )
-  const [previewError, setPreviewError] = useState<string | null>(null)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [previewNonce, setPreviewNonce] = useState(0)
+  const [receiptPreview, setReceiptPreview] = useState<{
+    file: File
+    url: string
+  } | null>(null)
+  const receiptPreviewUrlRef = useRef<string | null>(null)
+  const setReceiptPreviewFile = (file: File | null) => {
+    if (receiptPreviewUrlRef.current !== null) {
+      URL.revokeObjectURL(receiptPreviewUrlRef.current)
+      receiptPreviewUrlRef.current = null
+    }
+    if (file === null) {
+      setReceiptPreview(null)
+      return
+    }
+    const url = URL.createObjectURL(file)
+    receiptPreviewUrlRef.current = url
+    setReceiptPreview({ file, url })
+  }
+  const [rateStatus, setRateStatus] = useState("")
   const [moreOpen, setMoreOpen] = useState(
     initialState.notes.trim() !== "" ||
       initialState.receiptUrl !== null ||
@@ -334,6 +400,13 @@ function ExpenseEditorForm({
       initialState.repeat !== "none"
   )
   const today = todayISO()
+  const yesterday = offsetDateISO(-1)
+  const sourceDate =
+    state.duplicateOfId && originalDate !== today ? originalDate : undefined
+  const customDate =
+    state.date !== today &&
+    state.date !== yesterday &&
+    state.date !== sourceDate
 
   const directoryQuery = useEditorDirectory(debouncedQuery)
   const directory = useMemo(() => {
@@ -367,61 +440,52 @@ function ExpenseEditorForm({
     : null
 
   const createFriend = usePostV1Friends()
-  const previewMutation = usePostV1ExpensesPreview()
-  const previewRef = useRef(previewMutation.mutateAsync)
-  previewRef.current = previewMutation.mutateAsync
-
-  useEffect(() => {
-    if (!state.receipt) {
-      setPreviewUrl(null)
-      return
-    }
-
-    const url = URL.createObjectURL(state.receipt)
-    setPreviewUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [state.receipt])
-
   const input = buildExpenseInput(state)
   const previewable = canPreview(state)
   const previewKey = JSON.stringify(input)
   const editingExpenseId = state.expenseId
-
-  useEffect(() => {
-    let cancelled = false
-    setPreviewError(null)
-    if (!previewable) {
-      setPreviewShares(null)
-      setPreviewError(null)
-      return
-    }
-
-    const timer = setTimeout(async () => {
-      try {
-        const response = await previewRef.current({
-          data: JSON.parse(previewKey) as ExpenseInput,
-          ...(editingExpenseId
-            ? { params: { expense_id: editingExpenseId } }
-            : {}),
-        })
-        const body = successData(response.data)
-        if (body && !cancelled) {
-          setPreviewShares(body.shares ?? [])
-          setPreviewError(null)
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setPreviewShares(null)
-          setPreviewError(errorMessage(error))
-        }
+  const previewDraft = previewable
+    ? `${previewNonce}\u0000${editingExpenseId ?? ""}\u0000${previewKey}`
+    : null
+  const settledPreviewDraft = useSettledPreview(previewDraft)
+  const previewReady =
+    previewDraft !== null && settledPreviewDraft === previewDraft
+  const previewQuery = useQuery({
+    enabled: previewReady,
+    queryFn: async ({ signal }) => {
+      const response = await postV1ExpensesPreview(
+        JSON.parse(previewKey) as ExpenseInput,
+        editingExpenseId ? { expense_id: editingExpenseId } : undefined,
+        { signal }
+      )
+      const body = successData(response.data)
+      if (!body) {
+        throw new Error("Couldn't preview this split.")
       }
-    }, 150)
-
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [previewable, previewKey, editingExpenseId])
+      return {
+        expenseId: editingExpenseId,
+        key: previewKey,
+        shares: body.shares ?? [],
+      }
+    },
+    gcTime: 0,
+    queryKey: ["expense-preview", settledPreviewDraft],
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+    retry: false,
+    staleTime: 0,
+  })
+  const matchingPreview =
+    previewReady &&
+    previewQuery.data?.key === previewKey &&
+    previewQuery.data.expenseId === editingExpenseId
+      ? previewQuery.data
+      : null
+  const previewError =
+    previewReady && previewQuery.isError
+      ? errorMessage(previewQuery.error)
+      : null
+  const previewShares = matchingPreview?.shares
 
   const previewByPerson = useMemo(() => {
     if (!previewShares) {
@@ -457,6 +521,9 @@ function ExpenseEditorForm({
     if (!rateHint) {
       return
     }
+    setRateStatus(
+      `Amount changed to ${formatMoney(rateHint.convertedMinor, rateHint.targetCurrency)} in ${rateHint.targetCurrency}.`
+    )
     dispatch({ type: "setCurrency", currency: rateHint.targetCurrency })
     dispatch({
       type: "setAmount",
@@ -505,6 +572,7 @@ function ExpenseEditorForm({
 
   const removeReceipt = () => {
     if (state.receipt) {
+      setReceiptPreviewFile(null)
       dispatch({ type: "setReceipt", receipt: null })
       return
     }
@@ -519,6 +587,7 @@ function ExpenseEditorForm({
       toast.error("That receipt is larger than 10 MB.")
       return
     }
+    setReceiptPreviewFile(file)
     dispatch({ type: "setReceipt", receipt: file })
   }
 
@@ -543,14 +612,16 @@ function ExpenseEditorForm({
     }
   }
 
-  const { save, saveError, saving } = useExpenseSave({
+  const { attachMount, save, saveError, saving } = useExpenseSave({
     addingPerson: addingPersonRef,
     dispatch: dispatchRaw,
     meId: me.id,
     onAddAnother: (notice) => {
       setSavedNotice(notice)
       setMoreOpen(false)
-      setPreviewShares(null)
+      setPreviewNonce((value) => value + 1)
+      setReceiptPreviewFile(null)
+      setRateStatus("")
       setWithQuery("")
       requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }))
     },
@@ -559,6 +630,16 @@ function ExpenseEditorForm({
     state,
     members: activeGroup ? liveMembers(activeGroup.members) : undefined,
   })
+  const attachRoot = useCallback(
+    (node: HTMLDivElement | null) => {
+      attachMount(node)
+      if (node === null && receiptPreviewUrlRef.current !== null) {
+        URL.revokeObjectURL(receiptPreviewUrlRef.current)
+        receiptPreviewUrlRef.current = null
+      }
+    },
+    [attachMount]
+  )
 
   // The draft and every panel control are frozen while a save runs, so what was
   // submitted is what lands; a refused save thaws them and keeps its field error.
@@ -568,31 +649,12 @@ function ExpenseEditorForm({
     }
     dispatchRaw(action)
   }
-  const formRef = useRef<HTMLDivElement | null>(null)
-
-  // The body is inert while saving, and this also swallows an Enter or Space
-  // that was already in flight for a control in the form. The close button sits
-  // outside the form, so closing stays available.
-  useEffect(() => {
-    const form = formRef.current
-    if (!saving || form === null) {
-      return
-    }
-    const block = (event: KeyboardEvent) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault()
-      }
-    }
-    form.addEventListener("keydown", block, true)
-    return () => form.removeEventListener("keydown", block, true)
-  }, [saving])
-
   const revealedRef = useRef<FieldError | null>(null)
 
   // The error's owner is opened first when it is collapsed, so the reveal runs
   // against the render that holds the message. It is spent for this error, and
   // a draft change clears the error, which cancels a reveal that has not run.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (saveError === null) {
       revealedRef.current = null
       return
@@ -621,14 +683,13 @@ function ExpenseEditorForm({
     return () => cancelAnimationFrame(frame)
   }, [saveError, state.activePanel, moreOpen])
 
+  const draftErrors = validateExpenseEditorErrors(state)
   const fieldErrors: FieldError[] =
     saveError === null
       ? []
       : [
           saveError,
-          ...validateExpenseEditorErrors(state).filter(
-            (error) => error.field !== saveError.field
-          ),
+          ...draftErrors.filter((error) => error.field !== saveError.field),
         ]
 
   const errorFor = (field: FieldError["field"]) =>
@@ -654,7 +715,11 @@ function ExpenseEditorForm({
   return (
     <div
       className="flex min-h-0 flex-1 flex-col"
-      ref={formRef}
+      onKeyDownCapture={(event) => {
+        if (saving && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault()
+        }
+      }}
       onPaste={(event) => {
         const file = [...event.clipboardData.files].find((candidate) =>
           candidate.type.startsWith("image/")
@@ -665,6 +730,7 @@ function ExpenseEditorForm({
         event.preventDefault()
         acceptFile(file)
       }}
+      ref={attachRoot}
     >
       {/* One live region for the current failure, outside the frozen body, so a
           refused save is announced once without moving focus. */}
@@ -815,12 +881,17 @@ function ExpenseEditorForm({
           error={errorFor("amount")}
           itemized={state.splitMethod === "itemized"}
           itemizedTotalMinor={itemizedTotal}
-          onAmountChange={(value) => dispatch({ type: "setAmount", value })}
-          onCurrencyChange={(currency) =>
+          onAmountChange={(value) => {
+            setRateStatus("")
+            dispatch({ type: "setAmount", value })
+          }}
+          onCurrencyChange={(currency) => {
+            setRateStatus("")
             dispatch({ type: "setCurrency", currency })
-          }
+          }}
           onUseRateHint={applyRateHint}
           rateHint={rateHint}
+          rateStatus={rateStatus}
         />
 
         <div className="space-y-2">
@@ -853,9 +924,7 @@ function ExpenseEditorForm({
               error={errorFor("split")}
               previewError={shownPreviewError}
               meId={me.id}
-              pending={
-                previewable && previewByPerson === null && previewError === null
-              }
+              pending={previewable && matchingPreview === null}
               preview={previewByPerson}
               state={state}
             />
@@ -878,47 +947,51 @@ function ExpenseEditorForm({
           className="flex flex-wrap items-center gap-1.5 sm:gap-2"
           id="expense-date"
         >
-          <Button
-            className={cn(
-              "min-h-11 rounded-md border px-2.5 text-sm sm:min-h-9 sm:px-3",
-              state.date === today
-                ? "border-primary/40 bg-secondary text-secondary-foreground"
-                : "border-input bg-card text-foreground hover:bg-muted"
-            )}
-            onClick={() => dispatch({ type: "setDate", value: today })}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            Today
-          </Button>
-          <Button
-            className={cn(
-              "min-h-11 rounded-md border px-2.5 text-sm sm:min-h-9 sm:px-3",
-              state.date === offsetDateISO(-1)
-                ? "border-primary/40 bg-secondary text-secondary-foreground"
-                : "border-input bg-card text-foreground hover:bg-muted"
-            )}
-            onClick={() =>
-              dispatch({ type: "setDate", value: offsetDateISO(-1) })
-            }
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            Yesterday
-          </Button>
+          {[
+            { value: today, label: "Today" },
+            ...(sourceDate === yesterday
+              ? []
+              : [{ value: yesterday, label: "Yesterday" }]),
+            ...(sourceDate
+              ? [
+                  {
+                    value: sourceDate,
+                    label: `Original date · ${shortDateLabel(sourceDate)}`,
+                  },
+                ]
+              : []),
+          ].map(({ value, label }) => (
+            <Button
+              aria-describedby={
+                value === today && state.duplicateOfId
+                  ? "expense-copy-date"
+                  : undefined
+              }
+              aria-pressed={state.date === value}
+              className={cn(
+                "min-h-11 rounded-md border px-2.5 text-sm sm:min-h-9 sm:px-3",
+                state.date === value
+                  ? "border-primary/40 bg-secondary text-secondary-foreground"
+                  : "border-input bg-card text-foreground hover:bg-muted"
+              )}
+              key={value}
+              onClick={() => dispatch({ type: "setDate", value })}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              {label}
+            </Button>
+          ))}
           <label
             className={cn(
-              "relative inline-flex min-h-11 cursor-pointer items-center rounded-md border px-2.5 text-sm transition-colors sm:min-h-9 sm:px-3",
-              state.date !== today && state.date !== offsetDateISO(-1)
+              "relative inline-flex min-h-11 cursor-pointer items-center rounded-md border px-2.5 text-sm transition-colors focus-within:ring-2 focus-within:ring-ring/40 sm:min-h-9 sm:px-3",
+              customDate
                 ? "border-primary/40 bg-secondary text-secondary-foreground"
                 : "border-input bg-card text-foreground hover:bg-muted"
             )}
           >
-            {state.date !== today && state.date !== offsetDateISO(-1)
-              ? shortDateLabel(state.date)
-              : "Pick a date"}
+            {customDate ? shortDateLabel(state.date) : "Pick a date"}
             <input
               aria-describedby={
                 errorFor("date") ? "expense-date-error" : undefined
@@ -931,11 +1004,7 @@ function ExpenseEditorForm({
                 dispatch({ type: "setDate", value: event.target.value })
               }
               type="date"
-              value={
-                state.date !== today && state.date !== offsetDateISO(-1)
-                  ? state.date
-                  : ""
-              }
+              value={customDate ? state.date : ""}
             />
           </label>
           <Button
@@ -954,6 +1023,14 @@ function ExpenseEditorForm({
               )}
             />
           </Button>
+          {state.duplicateOfId ? (
+            <p
+              className="basis-full text-muted-foreground text-xs"
+              id="expense-copy-date"
+            >
+              Copies start with today’s date.
+            </p>
+          ) : null}
           {errorFor("date") ? (
             <p
               className="flex w-full items-center gap-1.5 text-destructive text-xs"
@@ -1018,7 +1095,11 @@ function ExpenseEditorForm({
               file={state.receipt}
               onFile={acceptFile}
               onRemove={removeReceipt}
-              previewUrl={previewUrl}
+              previewUrl={
+                receiptPreview?.file === state.receipt
+                  ? receiptPreview.url
+                  : null
+              }
               receiptUrl={state.receiptUrl}
               removeReceipt={state.removeReceipt}
             />
@@ -1069,6 +1150,9 @@ function ExpenseEditorForm({
       <EditorFooter
         addPersonPending={createFriend.isPending}
         editing={state.expenseId !== null}
+        allocationErrors={draftErrors.filter(
+          ({ field }) => field === "payer" || field === "split"
+        )}
         onSave={(mode) => void save(mode)}
         saving={saving}
       />

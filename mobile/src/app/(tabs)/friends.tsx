@@ -1,13 +1,22 @@
+import {
+  commonRatesDate,
+  compactSectionTitle,
+} from "@chipin/core/compact-balance"
 import { ADD_FRIEND_PARAM, addFriendRequested } from "@chipin/core/first-run"
-import { friendSections, outstandingBalances } from "@chipin/core/friend"
+import { friendSections } from "@chipin/core/friend"
+import type { FriendBalanceBody } from "@chipin/core/generated/model"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { useState } from "react"
-import { StyleSheet, View } from "react-native"
+import { View } from "react-native"
 import { EmptyState } from "@/components/empty-state"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { ListCard } from "@/components/list-card"
+import {
+  CompactRatesNote,
+  compactBalanceFor,
+} from "@/components/people/compact-balance"
 import { FriendFormSheet } from "@/components/people/friend-form-sheet"
 import { PersonRow, PersonRowSkeleton } from "@/components/people/person-row"
 import { Screen } from "@/components/screen"
@@ -17,12 +26,10 @@ import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
-import { useTheme } from "@/theme/use-theme"
 
 const SKELETON_ROWS = [0, 1, 2] as const
 
 export default function FriendsScreen() {
-  const { colors } = useTheme()
   const router = useRouter()
   const { addFriend } = useLocalSearchParams<{ addFriend?: string }>()
   const [addOpen, setAddOpen] = useState(false)
@@ -35,6 +42,20 @@ export default function FriendsScreen() {
   const error = friendsQuery.error ?? balancesQuery.error
   const loading = friendsQuery.isLoading || balancesQuery.isLoading
   const sections = friendSections(friends, balanceLines)
+  const estimateFor = (balanceLine: FriendBalanceBody | undefined) =>
+    compactBalanceFor(balanceLine?.balances, balanceLine?.converted).estimate
+  const estimates = sections.flatMap((section) =>
+    section.rows.map(({ balanceLine }) => estimateFor(balanceLine))
+  )
+  const sharedRatesDate = commonRatesDate(estimates)
+
+  const nameCounts = new Map<string, number>()
+  for (const friend of friends) {
+    const key = friend.name.trim().toLowerCase()
+    nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1)
+  }
+  const duplicateName = (name: string) =>
+    (nameCounts.get(name.trim().toLowerCase()) ?? 0) > 1
 
   const refresh = usePullToRefresh([
     friendsQuery.refetch,
@@ -80,28 +101,24 @@ export default function FriendsScreen() {
 
           {!error && friends.length > 0 ? (
             <View style={{ gap: 18 }}>
-              {sections.map((group) => (
-                <View key={group.title} style={{ gap: 8 }}>
-                  <SectionLabel>{group.title}</SectionLabel>
+              <CompactRatesNote estimates={estimates} />
+              {sections.map((section) => (
+                <View key={section.direction}>
+                  <SectionLabel>
+                    {compactSectionTitle(section.direction)}
+                  </SectionLabel>
                   <ListCard>
-                    {group.rows.map(({ balanceLine, friend }, rowIndex) => (
-                      <View key={friend.id}>
-                        {rowIndex > 0 ? (
-                          <View
-                            style={{
-                              backgroundColor: colors.border,
-                              height: StyleSheet.hairlineWidth,
-                            }}
-                          />
-                        ) : null}
-                        <PersonRow
-                          balances={outstandingBalances(balanceLine?.balances)}
-                          converted={balanceLine?.converted}
-                          email={friend.email}
-                          onPress={() => router.push(`/friend/${friend.id}`)}
-                          person={friend}
-                        />
-                      </View>
+                    {section.rows.map(({ balanceLine, friend }) => (
+                      <PersonRow
+                        balances={balanceLine?.balances ?? []}
+                        converted={balanceLine?.converted}
+                        email={friend.email}
+                        key={friend.id}
+                        onPress={() => router.push(`/friend/${friend.id}`)}
+                        person={friend}
+                        sharedRatesDate={sharedRatesDate}
+                        showEmail={duplicateName(friend.name)}
+                      />
                     ))}
                   </ListCard>
                 </View>

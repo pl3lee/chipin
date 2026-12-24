@@ -1,13 +1,14 @@
 import { Ionicons } from "@expo/vector-icons"
 import * as DocumentPicker from "expo-document-picker"
+import { File } from "expo-file-system"
 import { Image } from "expo-image"
 import * as ImagePicker from "expo-image-picker"
 import { useState } from "react"
-import { Pressable, View } from "react-native"
-
+import { AccessibilityInfo, Platform, Pressable, View } from "react-native"
 import { AppText } from "@/components/text"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
+import { EditorSheet } from "./sheet"
 
 /** A receipt picked on the device and not uploaded yet. */
 export type EditorReceipt = {
@@ -16,6 +17,9 @@ export type EditorReceipt = {
   sizeBytes: number | null
   uri: string
 }
+
+const PREVIEW_ERROR =
+  "No preview is available for this receipt. Try a different file."
 
 const fromImagePicker = (
   asset: ImagePicker.ImagePickerAsset
@@ -42,10 +46,52 @@ export function ReceiptField({
   const { colors } = useTheme()
   const [error, setError] = useState<string | null>(null)
   const attached = receipt !== null || (receiptUrl !== null && !removeReceipt)
+  const [failedImage, setFailedImage] = useState<EditorReceipt | null>(null)
+  const [viewedImage, setViewedImage] = useState<EditorReceipt | null>(null)
+  const [opening, setOpening] = useState(false)
+  const [previewFailed, setPreviewFailed] = useState<EditorReceipt | null>(null)
+  const previewError =
+    receipt && previewFailed === receipt ? PREVIEW_ERROR : null
+  const message = error ?? previewError
+
+  const clearError = () => {
+    setError(null)
+    setPreviewFailed(null)
+  }
+  const failPreview = (failed: EditorReceipt) => {
+    setPreviewFailed(failed)
+    if (Platform.OS === "ios") {
+      AccessibilityInfo.announceForAccessibility(PREVIEW_ERROR)
+    }
+  }
   const isImage = receipt?.mimeType.startsWith("image/") ?? false
+  const isPdf = receipt?.mimeType === "application/pdf"
+  const showImage = isImage && failedImage !== receipt
+
+  const viewReceipt = async () => {
+    if (!receipt || opening) {
+      return
+    }
+    clearError()
+    if (showImage) {
+      setViewedImage(receipt)
+      return
+    }
+    setOpening(true)
+    try {
+      await new File(receipt.uri).preview({
+        mimeType: receipt.mimeType,
+        title: receipt.name,
+      })
+    } catch {
+      failPreview(receipt)
+    } finally {
+      setOpening(false)
+    }
+  }
 
   const takePhoto = async () => {
-    setError(null)
+    clearError()
     const permission = await ImagePicker.requestCameraPermissionsAsync()
     if (!permission.granted) {
       setError("ChipIn needs camera access to photograph a receipt.")
@@ -62,7 +108,7 @@ export function ReceiptField({
   }
 
   const pickPhoto = async () => {
-    setError(null)
+    clearError()
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync()
     if (!permission.granted) {
       setError("ChipIn needs access to your photos to attach a receipt.")
@@ -79,9 +125,9 @@ export function ReceiptField({
   }
 
   const pickFile = async () => {
-    setError(null)
+    clearError()
     const result = await DocumentPicker.getDocumentAsync({
-      copyToCacheDirectory: false,
+      copyToCacheDirectory: true,
       multiple: false,
       type: ["application/pdf", "image/jpeg", "image/png", "image/webp"],
     })
@@ -108,9 +154,10 @@ export function ReceiptField({
       }}
     >
       <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
-        {isImage && receipt ? (
+        {showImage && receipt ? (
           <Image
             contentFit="cover"
+            onError={() => setFailedImage(receipt)}
             source={{ uri: receipt.uri }}
             style={{
               borderColor: colors.border,
@@ -141,7 +188,7 @@ export function ReceiptField({
           </View>
         )}
         <View style={{ flex: 1 }}>
-          <AppText numberOfLines={1} variant="small">
+          <AppText variant="small">
             {receipt
               ? receipt.name
               : attached
@@ -149,18 +196,31 @@ export function ReceiptField({
                 : "Attach a receipt"}
           </AppText>
           <AppText tone="muted" variant="caption">
-            A photo or PDF up to 10 MB.
+            {isPdf
+              ? "PDF document"
+              : isImage
+                ? showImage
+                  ? "Photo"
+                  : "Photo preview unavailable."
+                : attached
+                  ? "Photo or PDF"
+                  : "A photo or PDF up to 10 MB."}
           </AppText>
         </View>
         {attached ? (
           <Pressable
             accessibilityLabel="Remove receipt"
             accessibilityRole="button"
-            hitSlop={6}
-            onPress={onRemove}
+            onPress={() => {
+              clearError()
+              onRemove()
+            }}
             style={({ pressed }) => ({
+              alignItems: "center",
+              justifyContent: "center",
+              minHeight: 44,
+              minWidth: 44,
               opacity: pressed ? 0.5 : 1,
-              padding: 6,
             })}
           >
             <Ionicons color={colors.owe} name="trash-outline" size={20} />
@@ -169,9 +229,19 @@ export function ReceiptField({
       </View>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {receipt ? (
+          <ReceiptButton
+            disabled={opening}
+            icon="eye-outline"
+            label={
+              isPdf ? "View PDF" : showImage ? "View photo" : "Open receipt"
+            }
+            onPress={() => void viewReceipt()}
+          />
+        ) : null}
         <ReceiptButton
           icon="camera-outline"
-          label={attached ? "Replace" : "Camera"}
+          label={attached ? "Retake photo" : "Camera"}
           onPress={() => void takePhoto()}
         />
         <ReceiptButton
@@ -181,26 +251,48 @@ export function ReceiptField({
         />
         <ReceiptButton
           icon="document-outline"
-          label="File"
+          label={isPdf ? "Replace file" : "File"}
           onPress={() => void pickFile()}
         />
       </View>
 
-      {error ? (
-        <AppText tone="owe" variant="caption">
-          {error}
+      {message ? (
+        <AppText accessibilityLiveRegion="polite" tone="owe" variant="caption">
+          {message}
         </AppText>
+      ) : null}
+      {viewedImage && viewedImage === receipt ? (
+        <EditorSheet
+          onClose={() => setViewedImage(null)}
+          title={viewedImage.name}
+          visible
+        >
+          <Image
+            accessible
+            accessibilityLabel="Receipt photo"
+            contentFit="contain"
+            onError={() => {
+              setFailedImage(viewedImage)
+              setViewedImage(null)
+              setError("The photo preview couldn't load. Try Open receipt.")
+            }}
+            source={{ uri: viewedImage.uri }}
+            style={{ flex: 1 }}
+          />
+        </EditorSheet>
       ) : null}
     </View>
   )
 }
 
 function ReceiptButton({
+  disabled = false,
   icon,
   label,
   onPress,
 }: {
-  icon: "camera-outline" | "document-outline" | "images-outline"
+  disabled?: boolean
+  icon: "camera-outline" | "document-outline" | "eye-outline" | "images-outline"
   label: string
   onPress: () => void
 }) {
@@ -209,6 +301,8 @@ function ReceiptButton({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
         alignItems: "center",
@@ -218,7 +312,7 @@ function ReceiptButton({
         flexDirection: "row",
         gap: 6,
         minHeight: 44,
-        opacity: pressed ? 0.6 : 1,
+        opacity: pressed || disabled ? 0.6 : 1,
         paddingHorizontal: 12,
       })}
     >

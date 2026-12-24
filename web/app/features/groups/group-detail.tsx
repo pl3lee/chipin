@@ -18,7 +18,7 @@ import { useDebouncedValue } from "~/hooks/use-debounced-value"
 import { debtInvolving, toDebtLines } from "./group-balance"
 import { GroupHeader } from "./group-header"
 import { GroupInviteCard } from "./group-invite-card"
-import { copyToClipboard } from "./group-links"
+import { copyToClipboard, shareGroupInvite } from "./group-links"
 import {
   GroupPageFailed,
   GroupPageSkeleton,
@@ -61,23 +61,40 @@ export function GroupDetail() {
     [debouncedSearch, groupId]
   )
 
-  const copyInvite = async () => {
-    if (!group) {
-      return
-    }
+  const dismissInvite = () => {
+    setSearchParams(
+      (prev) => {
+        prev.delete("invite")
+        return prev
+      },
+      { replace: true }
+    )
+  }
 
+  const copyInvite = async () => {
     try {
       await copyToClipboard(inviteUrl)
-      setSearchParams(
-        (prev) => {
-          prev.delete("invite")
-          return prev
-        },
-        { replace: true }
-      )
+      dismissInvite()
       toast.success("Invite link copied.")
     } catch {
       toast.error(INVITE_COPY_FAILED)
+    }
+  }
+
+  const shareInvite = async (name: string) => {
+    try {
+      const result = await shareGroupInvite(name, inviteUrl)
+      if (result === "cancelled") {
+        return
+      }
+      dismissInvite()
+      if (result === "copied") {
+        toast.success("Invite link copied.")
+      }
+    } catch {
+      toast.error("Could not share the invite link.", {
+        action: { label: "Copy link", onClick: () => void copyInvite() },
+      })
     }
   }
 
@@ -123,9 +140,7 @@ export function GroupDetail() {
       {searchParams.get("invite") === "1" ? (
         <div className="mt-5">
           <GroupInviteCard
-            onShare={() => {
-              void copyInvite()
-            }}
+            onShare={() => void shareInvite(group.name)}
             placeholderNames={(group.members ?? [])
               .filter((member) => member.is_placeholder)
               .map((member) => member.name)}
