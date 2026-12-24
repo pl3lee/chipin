@@ -1,7 +1,7 @@
 import type { ActivityBody, Person } from "@chipin/core/generated/model"
 import { describe, expect, it } from "vitest"
 
-import { unreadActivityIds } from "./activity-feed"
+import { cachedCommentActivity, unreadActivityIds } from "./activity-feed"
 
 const person = (id: string): Person => ({
   avatar_url: "",
@@ -36,5 +36,34 @@ describe("unreadActivityIds", () => {
         activity({ id: "a3", read: false }),
       ])
     ).toEqual(["a1", "a3"])
+  })
+})
+
+describe("cachedCommentActivity", () => {
+  const event = activity({
+    expense_id: "expense",
+    id: "comment-event",
+    kind: "comment_added",
+  })
+  const feeds = [
+    undefined,
+    { pages: [{ data: { activities: [activity()] } }] },
+    {
+      pages: [{ data: { activities: [] } }, { data: { activities: [event] } }],
+    },
+  ]
+
+  it("finds an event on a later cached page, including another filter", () => {
+    expect(cachedCommentActivity(feeds, "comment-event", "expense")).toBe(event)
+  })
+
+  it("ignores a cold cache, unrelated expense, and non-comment event", () => {
+    expect(
+      cachedCommentActivity([], "comment-event", "expense")
+    ).toBeUndefined()
+    expect(
+      cachedCommentActivity(feeds, "comment-event", "other")
+    ).toBeUndefined()
+    expect(cachedCommentActivity(feeds, "a1", "expense")).toBeUndefined()
   })
 })

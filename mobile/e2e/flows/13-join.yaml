@@ -99,7 +99,11 @@ tags: [join]
 - tapOn:
     id: "Invite link"
 - runFlow: ../subflows/warm-keyboard.yaml
-- inputText: "https://other.example.com/join/${INVITE_TOKEN}"
+- inputText: "https://other.example.com/join/"
+- assertNotVisible: "That is not an invite link or token[.]"
+- assertNotVisible: "This invite link is not valid[.]"
+- assertNotVisible: "Invite on other[.]example[.]com"
+- inputText: "${INVITE_TOKEN}"
 - assertVisible: "Invite on other[.]example[.]com"
 - assertVisible: "This is a different server[.] You will sign in there, and nothing is sent from this one[.]"
 - pressKey: Enter
@@ -121,6 +125,11 @@ tags: [join]
     timeout: 20000
 - tapOn:
     id: "Invite link"
+- inputText: "https"
+- assertNotVisible: "That is not an invite link or token[.]"
+- assertNotVisible: "This invite link is not valid[.]"
+- assertNotVisible: "Invite to Sunday suppers"
+- eraseText: 5
 - inputText: "${INVITE_TOKEN}"
 - extendedWaitUntil:
     visible: "Invite to Sunday suppers"

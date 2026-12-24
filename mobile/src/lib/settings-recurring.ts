@@ -21,3 +21,12 @@ export const scheduleCadence = (frequency: string, nextDate: string): string =>
 
 export const scheduleTitle = (description: string): string =>
   description.trim() || "Untitled expense"
+
+export const stopScheduleMessage = (
+  description: string,
+  amount: string,
+  nextDate: string | null
+): string => {
+  const next = nextDate ? ` Next on ${formatScheduleDate(nextDate)}.` : ""
+  return `"${scheduleTitle(description)}" · ${amount}.${next} Existing expenses stay in your history.`
+}

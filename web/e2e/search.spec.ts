@@ -44,43 +44,84 @@ test.describe("search", () => {
     ).toBeFocused()
   })
 
-  test("clears filters from the empty state and keeps the search text", async ({
+  test("clears the conversion filter from the empty state and keeps the search text", async ({
     page,
   }) => {
-    await openApp(page, "/app/expenses")
-    await page
-      .getByRole("textbox", { name: "Search expenses" })
-      .fill("no such thing")
-    await page.getByRole("button", { name: /Filters/ }).click()
-    await page
-      .getByRole("combobox", { name: "Group", exact: true })
-      .selectOption({ label: "Maple Street" })
-    await page.keyboard.press("Escape")
-    await expect(page.getByText("No matching expenses")).toBeVisible()
-    const emptyState = page
-      .getByRole("status")
-      .filter({ hasText: "No matching expenses" })
-    await emptyState.getByRole("button", { name: "Clear filters" }).click()
-    await expect(page.getByText("No matching expenses")).toBeVisible()
+    await openApp(page, "/app/expenses?kind=conversion&q=no-such-conversion")
+    const emptyState = page.getByRole("status")
+    const conversionEmpty = emptyState.filter({
+      hasText: "No matching conversions",
+    })
+    await expect(conversionEmpty).toBeVisible()
+    await conversionEmpty.getByRole("button", { name: "Clear filters" }).click()
+
+    await expect(page).toHaveURL(/\/app\/expenses\?q=no-such-conversion$/)
+    const searchEmpty = emptyState.filter({ hasText: "No matching expenses" })
+    await expect(searchEmpty).toBeVisible()
     await expect(
       page.getByRole("button", { name: "Clear filters" })
     ).toHaveCount(0)
-    await page.getByRole("button", { name: "Clear search" }).click()
+    await searchEmpty.getByRole("button", { name: "Clear search" }).click()
     await expect(page.getByRole("link", { name: /Rent/ })).toBeVisible()
   })
 
-  test("refuses a reversed date range before searching", async ({ page }) => {
-    await openApp(page, "/app/expenses")
-    await page.getByRole("button", { name: /Filters/ }).click()
-    await page.getByLabel("From date").fill("2026-10-02")
-    await expect(page).toHaveURL(/from=2026-10-02/)
-    await page.getByLabel("To date").fill("2026-10-01")
-    await expect(page.getByLabel("To date")).toHaveValue("2026-10-01")
-    await expect(
-      page.getByText("The To date must be on or after the From date.")
-    ).toBeVisible()
+  test("keeps the applied range while a reversed date draft is corrected", async ({
+    page,
+  }) => {
+    await openApp(page, "/app/expenses?q=Rent&from=2000-01-01&to=2099-12-31")
+    const rent = page.getByRole("link", { name: /Rent.*You paid/ })
+    await expect(rent).toBeVisible()
+    await page.getByRole("button", { name: /^Filters/ }).click()
+    const toDate = page.getByLabel("To date")
+    await toDate.fill("1999-12-31")
+    await expect(toDate).toHaveAccessibleDescription(
+      "The To date must be on or after the From date."
+    )
+    await expect(toDate).toBeFocused()
+    await expect(page).toHaveURL(/to=2099-12-31/)
+    await expect(rent).toBeVisible()
+
     await page.keyboard.press("Escape")
-    await expect(page.getByRole("link", { name: /Rent/ })).toHaveCount(0)
+    await expect(
+      page.getByRole("button", { name: "Remove Jan 1 – Dec 31 filter" })
+    ).toBeVisible()
+    await page.getByRole("button", { name: "More actions" }).click()
+    await expect(
+      page.getByRole("menuitem", { name: "Export CSV" })
+    ).toBeDisabled()
+    await page.keyboard.press("Escape")
+    await page.getByRole("button", { name: "Edit dates" }).click()
+    await expect(toDate).toBeFocused()
+    await expect(toDate).toHaveValue("1999-12-31")
+    await toDate.fill("2098-03-01")
+    await expect(page).toHaveURL(/to=2098-03-01/)
+    await expect(toDate).not.toHaveAttribute("aria-invalid", "true")
+    await page.keyboard.press("Escape")
+    await expect(
+      page.getByRole("button", { name: "Remove Jan 1 – Mar 1 filter" })
+    ).toBeVisible()
+    await page.getByRole("button", { name: "More actions" }).click()
+    await expect(
+      page.getByRole("menuitem", { name: "Export CSV" })
+    ).toHaveAttribute("href", "/v1/export/expenses.csv")
+  })
+
+  test("@mobile opens the editor from the search toolbar", async ({ page }) => {
+    await page.setViewportSize({ height: 812, width: 375 })
+    await openApp(page, "/app/expenses?q=Rent")
+
+    const add = page
+      .getByRole("main")
+      .getByRole("button", { name: "Add expense" })
+    await expect(page.getByRole("button", { name: "Add expense" })).toHaveCount(
+      1
+    )
+    await add.click()
+    const editor = page.getByRole("dialog", { name: "Add expense" })
+    await expect(editor).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(editor).toBeHidden()
+    await expect(add).toBeFocused()
   })
 
   test("filters by group, person, kind and dates", async ({ page }) => {

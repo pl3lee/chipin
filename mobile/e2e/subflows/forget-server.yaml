@@ -1,7 +1,11 @@
 appId: app.chipin.mobile
 ---
 # Settings → Change server, which signs out and forgets the origin.
-- tapOn: "([\\uE000-\\uF8FF], Settings(, .*)?|Settings, tab.*)"
+- runFlow:
+    file: open-tab.yaml
+    env:
+      TAB: "Account"
+      MARKER: "(Dev User|Dev User, .*|Settings)"
 - scrollUntilVisible:
     element:
       text: "Change server(, .)?"

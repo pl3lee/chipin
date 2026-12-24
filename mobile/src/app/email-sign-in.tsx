@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { View } from "react-native"
 import { Button } from "@/components/button"
 import { FormFooter } from "@/components/form-footer"
@@ -13,22 +13,26 @@ export default function EmailSignInScreen() {
   const actions = useSessionActions()
   const [email, setEmail] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const requestActive = useRef(false)
   const [busy, setBusy] = useState(false)
   const send = async () => {
-    if (busy) return
+    if (requestActive.current) return
+    const address = email.trim()
+    requestActive.current = true
     setBusy(true)
     setError(null)
     try {
-      await actions.sendEmailCode(email.trim())
+      await actions.sendEmailCode(address)
       router.push({
         pathname: "/email-sign-in-code",
-        params: { email: email.trim() },
+        params: { email: address },
       })
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : "Sign-in failed. Try again."
       )
     } finally {
+      requestActive.current = false
       setBusy(false)
     }
   }
@@ -51,10 +55,14 @@ export default function EmailSignInScreen() {
         <TextField
           autoComplete="email"
           autoFocus
+          editable={!busy}
           error={error}
           keyboardType="email-address"
           label="Email"
-          onChangeText={setEmail}
+          onChangeText={(value) => {
+            setEmail(value)
+            setError(null)
+          }}
           onSubmitEditing={() => void send()}
           placeholder="you@example.com"
           returnKeyType="go"

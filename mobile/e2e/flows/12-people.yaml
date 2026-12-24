@@ -9,44 +9,71 @@ tags: [people]
       TAB: "Friends"
       MARKER: "Add friend"
 - extendedWaitUntil:
-    visible: "Owes you"
+    visible: "They owe you"
     timeout: 45000
 - assertVisible:
+    text: "Jordan Blake"
+    below: "They owe you"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Mixed balances"
+- assertVisible:
     text: "Alex Chen"
-    below: "Owes you"
+    below: "Mixed balances"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Settled"
 - assertVisible:
     text: "Grandma"
     below: "Settled"
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Add friend"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Jordan Blake"
+      VALUE: ".*You are owed [$]60[.]00.*"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Priya Nair"
+      VALUE: ".*Original amounts ¥2,400 [+] NT[$]480[.]00[.]"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "friend-row"
       NAME: "Alex Chen"
-      VALUE: ".*€127[.]73.*"
+      VALUE: ".*You are owed CA[$]200[.]00 [+] €127[.]73.*"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Alex Chen"
+      VALUE: ".*You owe [$]780[.]31.*"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Sam Rivera"
+      VALUE: ".*You are owed (฿|THB.)600[.]00.*"
+- runFlow:
+    file: ../subflows/row.yaml
+    env:
+      ROW: "friend-row"
+      NAME: "Sam Rivera"
+      VALUE: ".*You owe [$]386[.]21.*"
 - runFlow:
     file: ../subflows/row.yaml
     env:
       ROW: "friend-row"
       NAME: "Grandma"
       VALUE: ".*Settled up.*"
-- runFlow:
-    file: ../subflows/row.yaml
-    env:
-      ROW: "friend-row"
-      NAME: "Jordan Blake"
-      VALUE: ".*[$]60[.]00.*"
-- runFlow:
-    file: ../subflows/row.yaml
-    env:
-      ROW: "friend-row"
-      NAME: "Priya Nair"
-      VALUE: ".*¥2,400.*"
-- runFlow:
-    file: ../subflows/row.yaml
-    env:
-      ROW: "friend-row"
-      NAME: "Sam Rivera"
-      VALUE: ".*[$]386[.]21.*"
 
 # A friend added by email keeps the address.
 - runFlow:
@@ -98,7 +125,14 @@ tags: [people]
     env:
       ROW: "friend-row"
       NAME: "Quinn Park"
-      VALUE: ".*quinn@example[.]com.*"
+      VALUE: ".*Settled up.*"
+- assertNotVisible: "(Email )?quinn@example[.]com"
+- extendedWaitUntil:
+    notVisible: "Quinn Park is on your list[.] Add an expense with them, or share an invite so they can sign in[.]"
+    timeout: 15000
+- tapOn: "Show email for Quinn Park"
+- assertVisible: "Email quinn@example[.]com"
+- assertVisible: "Hide email for Quinn Park"
 
 # A friend added by name only is a placeholder who can claim their account later.
 - runFlow:
@@ -134,7 +168,7 @@ tags: [people]
 - waitForAnimationToEnd
 - runFlow:
     when:
-      visible: "Owes you"
+      visible: "They owe you"
     commands:
       - tapOn: "Quinn Park"
       - waitForAnimationToEnd
@@ -163,8 +197,10 @@ tags: [people]
       NAME: "Sam Rivera"
       VALUE: ".*[$]386[.]21.*"
 - extendedWaitUntil:
-    visible: "Sam owes you (฿|THB.)600[.]00, and you owe Sam [$]386[.]21"
+    visible: "You are owed (฿|THB.)600[.]00"
     timeout: 20000
+- assertVisible: "You owe [$]386[.]21"
+- assertNotVisible: "Remind Sam about .*386[.]21.*"
 - assertVisible: "Add expense"
 - waitForAnimationToEnd
 - tapOn: "Remind Sam about .*600[.]00"
@@ -252,7 +288,7 @@ tags: [people]
 - waitForAnimationToEnd
 - runFlow:
     when:
-      visible: "Owes you"
+      visible: "They owe you"
     commands:
       - tapOn: "Nana"
       - waitForAnimationToEnd

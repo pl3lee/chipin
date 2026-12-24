@@ -68,8 +68,8 @@ export function PrivacyPolicy() {
           <li>
             <strong className="font-medium">Your account:</strong> name, email
             address, the Google account ID you sign in with (or the Apple
-            account ID if you sign in with Apple), avatar URL and default
-            currency.
+            account ID if you sign in with Apple), avatar URL, the profile photo
+            you upload and default currency.
           </li>
           <li>
             <strong className="font-medium">Sign-in:</strong> the email address
@@ -312,11 +312,14 @@ export function PrivacyPolicy() {
           people you added who never signed in stay too.
         </p>
         <p>
-          Removing or replacing a receipt deletes its file. A receipt file you
-          did not remove first can stay on the server after the expense or the
-          group is deleted. When you delete your account, the groups that no
-          other signed-in person shares go with it, and so do the receipt files
-          of the expenses in them, including expenses you had deleted.
+          Removing or replacing a receipt deletes its file. Replacing or
+          removing your profile photo deletes the previous photo file. Uploaded
+          profile photos are scaled to at most 512 pixels on the longest side
+          and re-encoded to strip metadata. A receipt file you did not remove
+          first can stay on the server after the expense or the group is
+          deleted. When you delete your account, the groups that no other
+          signed-in person shares go with it, and so do the receipt files of the
+          expenses in them, including expenses you had deleted.
         </p>
         <p>
           Analytics, error and structured log reports are kept by the

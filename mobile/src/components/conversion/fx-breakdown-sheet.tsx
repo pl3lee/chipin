@@ -52,7 +52,8 @@ export function FxBreakdownSheet({
     { base: target },
     { query: { enabled: visible && sources.length > 0, subscribed } }
   )
-  const rates = successData(ratesQuery.data?.data)?.rates ?? null
+  const quotes = successData(ratesQuery.data?.data)
+  const rates = quotes?.rates
   const ratesLoading = ratesQuery.isLoading
   const breakdown = homeConversionBreakdown(figures, (source, into) => {
     if (source === into) {
@@ -117,7 +118,7 @@ export function FxBreakdownSheet({
                 </AppText>
                 <View style={{ alignItems: "flex-end", flexShrink: 1 }}>
                   <AppText tone="muted" variant="caption">
-                    In {breakdown.currency}
+                    Estimated in {breakdown.currency}
                   </AppText>
                   {row.convertedAmountMinor === null ? (
                     <AppText tone="muted" variant="small">
@@ -136,8 +137,15 @@ export function FxBreakdownSheet({
             ))}
           </View>
           <AppText tone="muted" variant="small">
-            {ratesLabel(breakdown.ratesDate)}
+            {quotes && quotes.date !== breakdown.ratesDate
+              ? `Home estimate · ${ratesLabel(breakdown.ratesDate)}`
+              : ratesLabel(breakdown.ratesDate)}
           </AppText>
+          {quotes && quotes.date !== breakdown.ratesDate ? (
+            <AppText tone="muted" variant="small">
+              {`Breakdown · ${ratesLabel(quotes.date)}`}
+            </AppText>
+          ) : null}
         </View>
       </SafeAreaView>
     </BottomSheetModal>

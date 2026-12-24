@@ -51,7 +51,7 @@ test("connects email from Settings sign-in methods", async ({ page }) => {
   await region
     .getByRole("listitem")
     .filter({ hasText: "Email" })
-    .getByRole("button", { name: "Connect" })
+    .getByRole("button", { name: "Connect Email", exact: true })
     .click()
   const dialog = page.getByRole("dialog")
   await dialog.getByLabel("Email").fill(email)
@@ -65,7 +65,7 @@ test("connects email from Settings sign-in methods", async ({ page }) => {
   const emailRow = region.getByRole("listitem").filter({ hasText: email })
   await expect(emailRow).toBeVisible()
   await expect(
-    emailRow.getByRole("button", { name: "Disconnect" })
+    emailRow.getByRole("button", { name: "Disconnect Email", exact: true })
   ).toBeVisible()
   await detachSignInMethod("email")
 })

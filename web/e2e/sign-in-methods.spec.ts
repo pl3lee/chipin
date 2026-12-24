@@ -42,7 +42,7 @@ const openSignInMethods = async (page: Page) => {
 
 const disconnect = async (page: Page, provider: string) => {
   await rowFor(page, provider)
-    .getByRole("button", { name: "Disconnect" })
+    .getByRole("button", { name: `Disconnect ${provider}`, exact: true })
     .click()
   await page
     .getByRole("dialog")
@@ -62,16 +62,20 @@ test.describe("sign-in methods", () => {
       "Connect another method before you can disconnect Google."
     )
     await expect(
-      google.getByRole("button", { name: "Disconnect" })
+      google.getByRole("button", { name: "Disconnect Google", exact: true })
     ).toHaveCount(0)
 
     const apple = rowFor(page, "Apple")
     await expect(apple).toContainText("Not connected")
-    await expect(apple.getByRole("button", { name: "Connect" })).toBeVisible()
+    await expect(
+      apple.getByRole("button", { name: "Connect Apple", exact: true })
+    ).toBeVisible()
 
     const email = rowFor(page, "Email")
     await expect(email).toContainText("Not connected")
-    await expect(email.getByRole("button", { name: "Connect" })).toBeVisible()
+    await expect(
+      email.getByRole("button", { name: "Connect Email", exact: true })
+    ).toBeVisible()
 
     const methods = await devApi.signInMethods()
     expect(methods.map((method) => method.provider)).toEqual([
@@ -144,7 +148,10 @@ test.describe("sign-in methods", () => {
     await expectToast(page, "Apple disconnected.")
     await expect(rowFor(page, "Apple")).toContainText("Not connected")
     await expect(
-      rowFor(page, "Apple").getByRole("button", { name: "Connect" })
+      rowFor(page, "Apple").getByRole("button", {
+        name: "Connect Apple",
+        exact: true,
+      })
     ).toBeVisible()
   })
 })

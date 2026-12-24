@@ -23,6 +23,8 @@ packages:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/account:
     config: { all: true }
+  github.com/pl3lee/chipin/api/internal/service/avatar:
+    config: { all: true }
   github.com/pl3lee/chipin/api/internal/service/oauth:
     config: { all: true }
   github.com/pl3lee/chipin/api/internal/transport/httpapi/oauth:

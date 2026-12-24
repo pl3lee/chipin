@@ -38,3 +38,29 @@ export function contentOffset(
 
   return y
 }
+
+const REVEAL_MARGIN = 8
+
+export type RevealBounds = {
+  composerTop: number
+  composerBottom: number
+  viewportTop: number
+  viewportBottom: number
+  keyboardOverlap: number
+}
+
+/**
+ * Returns null when the whole row is visible including exact edges, else the
+ * signed scroll delta (negative above, positive below) with an 8dp margin on
+ * the clipped edge only.
+ */
+export function revealScrollDelta(bounds: RevealBounds): number | null {
+  if (bounds.composerTop < bounds.viewportTop) {
+    return bounds.composerTop - bounds.viewportTop - REVEAL_MARGIN
+  }
+  const visibleBottom = bounds.viewportBottom - bounds.keyboardOverlap
+  if (bounds.composerBottom > visibleBottom) {
+    return bounds.composerBottom - visibleBottom + REVEAL_MARGIN
+  }
+  return null
+}

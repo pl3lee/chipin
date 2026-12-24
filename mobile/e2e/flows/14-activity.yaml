@@ -13,11 +13,11 @@ tags: [activity]
 - extendedWaitUntil:
     visible: "(Today|Yesterday)"
     timeout: 45000
-- assertVisible: ".*You added Taipei night market.*"
+- assertVisible: ".*You added Taipei night market.*Expense.*"
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: ".*You recorded .*"
+      TARGET: ".*You recorded .*Payment.*"
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -27,8 +27,8 @@ tags: [activity]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: ".*You added Taipei night market.*"
-- tapOn: ".*You added Taipei night market.*"
+      TARGET: ".*You added Taipei night market.*Expense.*"
+- tapOn: ".*You added Taipei night market.*Expense.*"
 - extendedWaitUntil:
     visible: "Paid by"
     timeout: 30000
@@ -47,5 +47,5 @@ tags: [activity]
       VALUE: "NT[$]480[.]00"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
-    visible: ".*You added Taipei night market.*"
+    visible: ".*You added Taipei night market.*Expense.*"
     timeout: 30000

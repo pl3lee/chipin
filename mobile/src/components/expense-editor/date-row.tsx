@@ -27,10 +27,12 @@ const absoluteDayLabel = (value: string): string => {
 export function DateRow({
   date,
   onChange,
+  originalDate,
   trailing,
 }: {
   date: string
   onChange: (date: string) => void
+  originalDate?: string
   trailing?: ReactNode
 }) {
   const { colors } = useTheme()
@@ -102,6 +104,21 @@ export function DateRow({
         </Pressable>
         {trailing}
       </View>
+      {originalDate ? (
+        <View style={{ alignItems: "flex-start", gap: 4 }}>
+          <AppText tone="muted" variant="small">
+            Original expense date: {absoluteDayLabel(originalDate)}
+          </AppText>
+          <Chip
+            label="Use original date"
+            onPress={() => {
+              setPicked(false)
+              onChange(originalDate)
+            }}
+            selected={date === originalDate}
+          />
+        </View>
+      ) : null}
       <CalendarSheet
         onChange={(next) => {
           setPicked(true)

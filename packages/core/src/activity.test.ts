@@ -5,6 +5,7 @@ import {
   activityAmountLabel,
   activityReadBatches,
   activityTarget,
+  commentForActivity,
   describeActivity,
   nextUnreadCount,
   setActivitiesRead,
@@ -915,5 +916,59 @@ describe("activityTarget", () => {
         )
       ).toEqual({ id: "e1", kind: "conversion" })
     }
+  })
+})
+
+describe("commentForActivity", () => {
+  const event = activity("comment_added", {
+    expense_id: "dinner",
+    payload: { comment_body: "Looks good." },
+  })
+  const comment = {
+    author: sam,
+    body: "Looks good.",
+    created_at: "2026-11-26T10:30:00-05:00",
+    id: "original",
+  }
+
+  it("requires the author, full body and same creation instant", () => {
+    expect(
+      commentForActivity(event, "dinner", [
+        { ...comment, id: "edited-text", body: "Looks good. Thanks!" },
+        { ...comment, id: "another-author", author: me },
+        { ...comment, id: "later", created_at: "2026-11-26T15:31:00Z" },
+        comment,
+      ])
+    ).toBe("original")
+  })
+
+  it("falls back when two visible comments match the timestamp and body", () => {
+    expect(
+      commentForActivity(event, "dinner", [
+        comment,
+        { ...comment, id: "another" },
+      ])
+    ).toBeNull()
+  })
+
+  it("falls back when the comment is absent or the activity cannot identify it", () => {
+    expect(commentForActivity(event, "dinner", [])).toBeNull()
+    expect(commentForActivity(event, "lunch", [comment])).toBeNull()
+    expect(
+      commentForActivity({ ...event, kind: "expense_updated" }, "dinner", [
+        comment,
+      ])
+    ).toBeNull()
+    expect(
+      commentForActivity({ ...event, created_at: "unknown" }, "dinner", [
+        comment,
+      ])
+    ).toBeNull()
+    expect(
+      commentForActivity({ ...event, actor: null }, "dinner", [comment])
+    ).toBeNull()
+    expect(
+      commentForActivity({ ...event, payload: {} }, "dinner", [comment])
+    ).toBeNull()
   })
 })

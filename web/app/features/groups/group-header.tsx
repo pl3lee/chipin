@@ -58,8 +58,8 @@ export function GroupHeader({
     <header className="flex flex-wrap items-start gap-3 sm:gap-4">
       <GroupKindIcon kind={group.kind} size="lg" />
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="break-words font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
+        <div className="grid justify-items-start gap-1">
+          <h1 className="min-w-0 max-w-full break-words font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
             {group.name}
           </h1>
           {isArchived ? <Badge variant="secondary">Archived</Badge> : null}

@@ -60,7 +60,7 @@ const unclaimedSummary = (detail: Locator, count: number) =>
 
 const claimFor = async (page: Page, detail: Locator, name: string) => {
   await line(detail, name)
-    .getByRole("button", { name: `Claim options for ${name}` })
+    .getByRole("button", { name: `Claim for… · ${name}` })
     .click()
   await page.getByRole("menuitemcheckbox", { name: "Grandma" }).click()
 }
@@ -82,11 +82,15 @@ test.describe("item claims", () => {
 
     const risotto = line(detail, "Risotto")
     await expect(risotto.getByText("Unclaimed")).toBeVisible()
-    await risotto.getByRole("checkbox", { name: "I had this" }).click()
+    await risotto
+      .getByRole("checkbox", { name: "I had this · Risotto" })
+      .click()
     await expect(unclaimedSummary(detail, 1)).toBeVisible()
     await expect(shareLine(detail)).toContainText("$48.40")
 
-    await risotto.getByRole("checkbox", { name: "I had this" }).click()
+    await risotto
+      .getByRole("checkbox", { name: "I had this · Risotto" })
+      .click()
     await expect(unclaimedSummary(detail, 2)).toBeVisible()
     await expect(shareLine(detail)).toContainText("$26.40")
 
@@ -196,7 +200,7 @@ test.describe("item claims", () => {
     await expect(unclaimedSummary(detail, 2)).toBeVisible()
 
     await line(detail, "Risotto")
-      .getByRole("checkbox", { name: "I had this" })
+      .getByRole("checkbox", { name: "I had this · Risotto" })
       .click()
     await expect(unclaimedSummary(detail, 1)).toBeVisible()
     await expect(shareLine(detail)).toContainText("$48.40")

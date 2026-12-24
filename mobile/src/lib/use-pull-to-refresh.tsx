@@ -1,6 +1,6 @@
 import { useFocusEffect } from "expo-router"
 import type { ReactElement } from "react"
-import { useCallback, useEffect, useReducer, useRef, useState } from "react"
+import { useCallback, useReducer, useRef, useState } from "react"
 import type { RefreshControlProps } from "react-native"
 import { RefreshControl } from "react-native"
 
@@ -38,22 +38,9 @@ export function usePullToRefresh(
     initialPullToRefreshState
   )
   const [scrollKey, setScrollKey] = useState(0)
-  const mounted = useRef(true)
-  const refetches = useRef(refetchQueries)
   const runningPulls = useRef(0)
   const settledAt = useRef<number | null>(null)
   const remountOnReturn = useRef(false)
-
-  useEffect(() => {
-    refetches.current = refetchQueries
-  }, [refetchQueries])
-
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
-  }, [])
 
   useFocusEffect(
     useCallback(() => {
@@ -62,7 +49,6 @@ export function usePullToRefresh(
         settledAt.current = null
         setScrollKey((key) => key + 1)
       }
-
       return () => {
         remountOnReturn.current = needsRemountOnReturn(
           runningPulls.current > 0,
@@ -76,18 +62,16 @@ export function usePullToRefresh(
   const onRefresh = useCallback(() => {
     runningPulls.current += 1
     dispatch({ type: "pull" })
-    void runRefetches(refetches.current, () => {
-      if (mounted.current) {
-        runningPulls.current = Math.max(runningPulls.current - 1, 0)
-        settledAt.current = Date.now()
-        dispatch({ type: "settled" })
-      }
+    void runRefetches(refetchQueries, () => {
+      runningPulls.current = Math.max(runningPulls.current - 1, 0)
+      settledAt.current = Date.now()
+      dispatch({ type: "settled" })
     })
-  }, [])
+  }, [refetchQueries])
 
   const retry = useCallback(() => {
-    void runRefetches(refetches.current)
-  }, [])
+    void runRefetches(refetchQueries)
+  }, [refetchQueries])
 
   const control = (
     <RefreshControl

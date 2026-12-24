@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons"
 import { CameraView, useCameraPermissions } from "expo-camera"
 import * as Linking from "expo-linking"
-import { useEffect, useRef, useState } from "react"
+import { useFocusEffect } from "expo-router"
+import { useCallback, useRef, useState } from "react"
 import { AppState, Modal, Pressable, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
@@ -9,6 +10,8 @@ import { Button } from "@/components/button"
 import { AppText } from "@/components/text"
 import { userCodeFromLink } from "@/lib/device-approval"
 import { useTheme } from "@/theme/use-theme"
+
+import { scannerPermissionRequest } from "./device-code-permission"
 
 const SCAN_HINT = "Hold the code inside the frame."
 const MISSED_HINT =
@@ -27,32 +30,46 @@ export function DeviceCodeScanner({
   const [permission, requestPermission, getPermission] = useCameraPermissions()
   const [hint, setHint] = useState(SCAN_HINT)
   const lastScan = useRef<string | null>(null)
+  const autoPermissionRequested = useRef(false)
 
   const granted = permission?.granted === true
   const canAsk = permission?.canAskAgain === true
 
-  useEffect(() => {
-    if (!visible) {
-      return
-    }
-    lastScan.current = null
-    setHint(SCAN_HINT)
-    if (permission !== null && !permission.granted && permission.canAskAgain) {
-      void requestPermission()
-    }
-  }, [permission, requestPermission, visible])
-
-  useEffect(() => {
-    if (!visible) {
-      return
-    }
-    const subscription = AppState.addEventListener("change", (status) => {
-      if (status === "active") {
-        void getPermission()
+  useFocusEffect(
+    useCallback(() => {
+      if (!visible) {
+        autoPermissionRequested.current = false
+        return undefined
       }
-    })
-    return () => subscription.remove()
-  }, [getPermission, visible])
+      lastScan.current = null
+      setHint(SCAN_HINT)
+      const subscription = AppState.addEventListener("change", (status) => {
+        if (status === "active") {
+          void getPermission()
+        }
+      })
+      return () => subscription.remove()
+    }, [getPermission, visible])
+  )
+
+  // Android can leave canAskAgain true after a denial, so auto-request once
+  // per opening while the explicit button stays a fresh request.
+  useFocusEffect(
+    useCallback(() => {
+      if (!visible) {
+        return undefined
+      }
+      const decision = scannerPermissionRequest({
+        permission,
+        requested: autoPermissionRequested.current,
+      })
+      autoPermissionRequested.current = decision.requested
+      if (decision.request) {
+        void requestPermission()
+      }
+      return undefined
+    }, [permission, requestPermission, visible])
+  )
 
   const read = (data: string) => {
     if (lastScan.current === data) {

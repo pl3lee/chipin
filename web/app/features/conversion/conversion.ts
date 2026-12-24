@@ -1,7 +1,12 @@
-import type { ConvertedAmount } from "@chipin/core/conversion"
+import {
+  balancesAlreadyInCurrency,
+  type ConvertedAmount,
+  canConvertBalances,
+} from "@chipin/core/conversion"
 import type {
   ConvertedExpense,
   GetV1ConversionsPreviewParams,
+  MoneyBody,
 } from "@chipin/core/generated/model"
 
 export type ConversionScope =
@@ -65,3 +70,33 @@ export const conversionScopeParams = (
   "personId" in scope
     ? { currency, person_id: scope.personId }
     : { currency, group_id: scope.groupId }
+
+export const conversionRecoveryKey = (meId: string, scope: ConversionScope) =>
+  `chipin:conversion:${JSON.stringify(["personId" in scope ? "direct" : "group", meId, "personId" in scope ? scope.personId : scope.groupId])}`
+
+export const readConversionRecovery = (storage: Storage, key: string) => {
+  const currency = storage.getItem(key)
+  if (currency !== null && !/^[A-Z]{3}$/.test(currency)) {
+    throw new Error("Invalid conversion recovery marker.")
+  }
+  return currency
+}
+
+export const refreshConversionRecovery = async (
+  currency: string,
+  refreshBalances: () => Promise<readonly MoneyBody[] | null>,
+  refreshPreview: () => Promise<boolean | "missing-rate" | "rates-unavailable">
+) => {
+  const balances = await refreshBalances()
+  if (balances === null) {
+    return "failed"
+  }
+  if (
+    !canConvertBalances(balances) ||
+    balancesAlreadyInCurrency(balances, currency)
+  ) {
+    return "nothing-to-convert"
+  }
+  const result = await refreshPreview()
+  return typeof result === "string" ? result : result ? "refreshed" : "failed"
+}

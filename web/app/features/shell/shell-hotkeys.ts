@@ -79,7 +79,7 @@ export const useGotoHotkeys = (onSettleUp: () => void) => {
     },
   }
 
-  useHotkeys({
+  return useHotkeys({
     a: gotos.a,
     d: gotos.d,
     e: gotos.e,

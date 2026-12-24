@@ -54,7 +54,7 @@ tags: [onboarding]
 # keyboard); leaving it lands in the app, and Back cannot reopen setup.
 - tapOn: "Cancel"
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]741[.]86"
+    visible: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]741[.]86[.]?"
     timeout: 60000
 - assertNotVisible: "Start with something"
 - back

@@ -27,6 +27,7 @@ import {
   Outlet,
   useLoaderData,
   useLocation,
+  useMatches,
 } from "react-router"
 
 import {
@@ -60,6 +61,7 @@ import {
   SettleUpProvider,
   useSettleUp,
 } from "~/features/settle-up/settle-up-context"
+import { DraftNavigationProvider } from "~/features/shell/draft-navigation"
 import { loadShellSnapshot } from "~/features/shell/loader.server"
 import {
   type ShellData,
@@ -158,7 +160,7 @@ function AccountMenu({
           compact ? (
             <button
               aria-label={`Account: ${me.name}`}
-              className="rounded-full transition-opacity hover:opacity-80"
+              className="grid size-[44px] shrink-0 place-items-center rounded-full transition-opacity hover:opacity-80 focus-visible:outline-2"
               type="button"
             />
           ) : (
@@ -170,7 +172,13 @@ function AccountMenu({
           )
         }
       >
-        <PersonAvatar id={me.id} name={me.name} size={compact ? "sm" : "md"} />
+        <PersonAvatar
+          avatarUrl={me.avatarUrl}
+          className={compact ? "size-[24px]" : undefined}
+          id={me.id}
+          name={me.name}
+          size={compact ? "sm" : "md"}
+        />
         {compact ? null : (
           <>
             <span className="min-w-0 flex-1">
@@ -187,7 +195,7 @@ function AccountMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align={compact ? "end" : "start"}
-        className="w-64"
+        className={compact ? "w-64 min-w-0 max-w-[calc(100vw-24px)]" : "w-64"}
         side={compact ? "bottom" : "top"}
       >
         <DropdownMenuGroup>
@@ -346,13 +354,19 @@ function SidebarPanel({ shell }: { shell: ShellData }) {
 
 function MobileHeader({ shell }: { shell: ShellData }) {
   return (
-    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center border-border border-b bg-background/90 px-3 backdrop-blur lg:hidden">
-      <BrandLogo to="/app" />
-      <div className="ml-auto flex items-center gap-1">
+    <header
+      className="sticky top-0 z-20 flex h-(--app-header-height) shrink-0 items-center border-border border-b bg-background/90 px-[12px] pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden"
+      data-app-header
+    >
+      <BrandLogo
+        className="min-h-[44px] gap-[8px] [&>span:first-child]:size-[32px] [&_svg]:h-[20px]"
+        to="/app"
+      />
+      <div className="ml-auto flex shrink-0 items-center gap-[4px]">
         <Link
           aria-label="Search"
           className={buttonVariants({
-            className: "text-muted-foreground",
+            className: "size-[44px] min-h-0 min-w-0 text-muted-foreground",
             size: "icon-sm",
             variant: "ghost",
           })}
@@ -366,18 +380,26 @@ function MobileHeader({ shell }: { shell: ShellData }) {
   )
 }
 
-function MobileTabBar() {
+function MobileTabBar({ onAddExpense }: { onAddExpense?: () => void }) {
   return (
     <nav
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-30 border-border border-t bg-background/95 backdrop-blur lg:hidden"
+      data-app-tab-bar
     >
-      <div className="mx-auto grid max-w-md grid-cols-4 px-2 pb-[env(safe-area-inset-bottom)]">
+      <div
+        className={cn(
+          "mx-auto grid max-w-md items-center pb-[env(safe-area-inset-bottom)]",
+          onAddExpense
+            ? "grid-cols-[repeat(4,minmax(min-content,1fr))_44px] px-[4px]"
+            : "grid-cols-4 px-[8px]"
+        )}
+      >
         {mobileTabs.map((tab) => (
           <NavLink
             className={({ isActive }) =>
               cn(
-                "flex min-h-14 flex-col items-center justify-center gap-1 font-medium text-[10px] transition-colors",
+                "flex min-h-[56px] min-w-0 flex-col items-center justify-center gap-[4px] text-center font-medium text-[0.625rem] leading-tight transition-colors",
                 isActive ? "text-primary" : "text-muted-foreground"
               )
             }
@@ -385,10 +407,20 @@ function MobileTabBar() {
             key={tab.to}
             to={tab.to}
           >
-            <tab.icon className="size-5" />
+            <tab.icon className="size-[20px] shrink-0" />
             {tab.label}
           </NavLink>
         ))}
+        {onAddExpense ? (
+          <Button
+            aria-label="Add expense"
+            className="size-[44px] min-h-0 min-w-0 rounded-full"
+            onClick={onAddExpense}
+            size="icon"
+          >
+            <Plus className="size-[24px]" />
+          </Button>
+        ) : null}
       </div>
     </nav>
   )
@@ -405,30 +437,26 @@ function ShellFrame({
   const { openExpenseEditor } = useExpenseEditor()
   const { open: openSettleUp } = useSettleUp()
   const location = useLocation()
-  const hideFloatingAdd =
+  const hideDockedAdd =
+    /^\/app\/expenses\/?$/.test(location.pathname) ||
     /^\/app\/settings(?:\/|$)/.test(location.pathname) ||
     /^\/app\/friends\/[^/]+(?:\/|$)/.test(location.pathname) ||
     /^\/app\/groups\/[^/]+(?:\/|$)/.test(location.pathname)
-  const pageContext = (() => {
-    const group = /^\/app\/groups\/([^/]+)/.exec(location.pathname)
-    if (group?.[1]) {
-      return { groupId: group[1] }
-    }
-    const friend = /^\/app\/friends\/([^/]+)/.exec(location.pathname)
-    if (friend?.[1]) {
-      return { personIds: [friend[1]] }
-    }
-    return {}
-  })()
+  const { groupId, personId } = useMatches().at(-1)?.params ?? {}
+  const pageContext = groupId
+    ? { groupId }
+    : personId
+      ? { personIds: [personId] }
+      : {}
 
-  useGotoHotkeys(() =>
+  const gotoHotkeysRef = useGotoHotkeys(() =>
     openSettleUp({
       groupId: pageContext.groupId,
       personId: pageContext.personIds?.[0],
     })
   )
 
-  useHotkeys({
+  const shellHotkeysRef = useHotkeys({
     "?": () => setShortcutsOpen(true),
     "/": () => {
       const search = document.querySelector<HTMLInputElement>(
@@ -441,7 +469,11 @@ function ShellFrame({
   })
 
   return (
-    <div className="min-h-svh bg-background text-foreground">
+    <div
+      className="min-h-svh bg-background text-foreground"
+      data-app-shell
+      ref={shellHotkeysRef}
+    >
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] border-sidebar-border border-r bg-sidebar lg:block">
         <SidebarPanel shell={shell} />
       </aside>
@@ -450,30 +482,48 @@ function ShellFrame({
         <div className="mx-auto flex min-h-svh w-full max-w-[880px] flex-col">
           <MobileHeader shell={shell} />
           <main
-            className={cn(
-              "flex-1 px-4 sm:px-6 lg:px-0 lg:pt-2 lg:pb-12",
-              hideFloatingAdd
-                ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))]"
-                : "pb-[calc(11.5rem+env(safe-area-inset-bottom))]"
-            )}
+            className="min-w-0 flex-1 px-[16px] pb-[calc(var(--app-tab-bar-height)+16px)] sm:px-6 lg:px-0 lg:pt-2 lg:pb-12"
+            ref={gotoHotkeysRef}
+            onFocus={(event) => {
+              const target = event.target
+              if (
+                !event.currentTarget.contains(target) ||
+                !target.matches(":focus-visible")
+              ) {
+                return
+              }
+              const frame = event.currentTarget.parentElement
+              const header = frame?.querySelector("[data-app-header]")
+              const tabs = frame
+                ?.closest("[data-app-shell]")
+                ?.querySelector("[data-app-tab-bar]")
+              if (
+                !header?.getClientRects().length ||
+                !tabs?.getClientRects().length
+              )
+                return
+
+              const { top, bottom } = target.getBoundingClientRect()
+              const clearTop = header.getBoundingClientRect().bottom + 4
+              const clearBottom = tabs.getBoundingClientRect().top - 4
+              if (top < clearTop) {
+                window.scrollBy({ top: top - clearTop, behavior: "instant" })
+              } else if (bottom > clearBottom) {
+                window.scrollBy({
+                  top: Math.min(bottom - clearBottom, top - clearTop),
+                  behavior: "instant",
+                })
+              }
+            }}
           >
             {children}
           </main>
         </div>
       </div>
 
-      {hideFloatingAdd ? null : (
-        <Button
-          aria-label="Add expense"
-          className="fixed right-4 bottom-20 z-30 size-14 rounded-full shadow-[0_12px_28px_-12px_oklch(0.45_0.09_165/0.7)] lg:hidden"
-          onClick={() => openExpenseEditor()}
-          size="icon-lg"
-        >
-          <Plus className="size-6" />
-        </Button>
-      )}
-
-      <MobileTabBar />
+      <MobileTabBar
+        onAddExpense={hideDockedAdd ? undefined : () => openExpenseEditor()}
+      />
 
       <ShortcutsDialog onOpenChange={setShortcutsOpen} open={shortcutsOpen} />
     </div>
@@ -488,12 +538,14 @@ export function AppShell({
   shell: ShellData
 }) {
   return (
-    <ExpenseEditorProvider>
-      <SettleUpProvider>
-        <ShellFrame shell={shell}>{children}</ShellFrame>
-        <ExpenseDetailSheetHost />
-      </SettleUpProvider>
-    </ExpenseEditorProvider>
+    <DraftNavigationProvider>
+      <ExpenseEditorProvider>
+        <SettleUpProvider>
+          <ShellFrame shell={shell}>{children}</ShellFrame>
+          <ExpenseDetailSheetHost />
+        </SettleUpProvider>
+      </ExpenseEditorProvider>
+    </DraftNavigationProvider>
   )
 }
 

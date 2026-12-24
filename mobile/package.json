@@ -12,7 +12,8 @@
     "store:compose": "node scripts/compose-screenshots.mjs",
     "store:check": "node scripts/check-store-assets.mjs && node scripts/check-store-listing.mjs",
     "typecheck": "tsc --noEmit",
-    "lint": "pnpm run typecheck && biome ci .",
+    "lint": "pnpm run lint:use-effect && pnpm run typecheck && biome ci .",
+    "lint:use-effect": "node ../scripts/lint-use-effect.mjs .",
     "format": "biome check --write --unsafe .",
     "test": "vitest run"
   },

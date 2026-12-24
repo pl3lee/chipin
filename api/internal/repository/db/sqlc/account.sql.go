@@ -235,20 +235,26 @@ func (q *Queries) ListReceiptPathsForGroups(ctx context.Context, groupIds []pgty
 }
 
 const lockAccount = `-- name: LockAccount :one
-SELECT id FROM users WHERE id = $1::uuid FOR NO KEY UPDATE
+SELECT id, avatar_url FROM users WHERE id = $1::uuid FOR NO KEY UPDATE
 `
+
+type LockAccountRow struct {
+	ID        pgtype.UUID `json:"id"`
+	AvatarUrl string      `json:"avatar_url"`
+}
 
 // Holds the person row for the whole deletion so two deletes cannot interleave.
 // NO KEY UPDATE, not UPDATE: a member adding an expense holds a key-share lock on
 // the group row and then takes one on this row through the payer foreign key.
 // A full row lock here, taken before the group locks, closes a wait cycle with
 // that add and Postgres kills one side with 40P01. NO KEY UPDATE still conflicts
-// with itself, so a second deletion waits.
-func (q *Queries) LockAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+// with itself, so a second deletion waits. The avatar URL is read under the lock
+// so the committed deletion can clean up the local profile photo.
+func (q *Queries) LockAccount(ctx context.Context, id pgtype.UUID) (LockAccountRow, error) {
 	row := q.db.QueryRow(ctx, lockAccount, id)
-	var id_2 pgtype.UUID
-	err := row.Scan(&id_2)
-	return id_2, err
+	var i LockAccountRow
+	err := row.Scan(&i.ID, &i.AvatarUrl)
+	return i, err
 }
 
 const lockGroupPeople = `-- name: LockGroupPeople :many

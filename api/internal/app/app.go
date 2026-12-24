@@ -20,6 +20,7 @@ import (
 	"github.com/pl3lee/chipin/api/internal/domain/money"
 	domainuser "github.com/pl3lee/chipin/api/internal/domain/user"
 	applegateway "github.com/pl3lee/chipin/api/internal/gateway/apple"
+	avatarstore "github.com/pl3lee/chipin/api/internal/gateway/avatarstore"
 	clientdocumentgateway "github.com/pl3lee/chipin/api/internal/gateway/clientdocument"
 	emailgateway "github.com/pl3lee/chipin/api/internal/gateway/email"
 	expopushgateway "github.com/pl3lee/chipin/api/internal/gateway/expopush"
@@ -53,6 +54,7 @@ import (
 	accountservice "github.com/pl3lee/chipin/api/internal/service/account"
 	activityservice "github.com/pl3lee/chipin/api/internal/service/activity"
 	authservice "github.com/pl3lee/chipin/api/internal/service/auth"
+	avatarservice "github.com/pl3lee/chipin/api/internal/service/avatar"
 	balanceservice "github.com/pl3lee/chipin/api/internal/service/balance"
 	blockservice "github.com/pl3lee/chipin/api/internal/service/block"
 	conversionservice "github.com/pl3lee/chipin/api/internal/service/conversion"
@@ -164,6 +166,7 @@ func Build(
 
 	transactor := repositorydb.NewPgxTransactor(pool)
 	receiptStore := receiptstore.NewReceiptStore(cfg.UploadDir)
+	avatarStore := avatarstore.NewAvatarStore(cfg.UploadDir)
 	accountRepository := accountrepo.NewAccountRepository(queries, transactor)
 	userRepository := userrepo.NewUserRepository(queries)
 	sessionRepository := sessionrepo.NewSessionRepository(redisClient)
@@ -258,7 +261,8 @@ func Build(
 	expenseRepository := expenserepo.NewExpenseRepository(queries, transactor, activityRepository, peopleRepository, groupRepository)
 	recurringRepository := recurringrepo.NewRecurringRepository(queries, transactor, expenseRepository)
 	expenseService := expenseservice.NewExpenseService(expenseRepository, receiptStore, fxGateway, analytics, blockRepository)
-	accountService := accountservice.NewAccountService(accountRepository, sessionRepository, receiptStore, appleGateway)
+	accountService := accountservice.NewAccountService(accountRepository, sessionRepository, receiptStore, avatarStore, appleGateway)
+	avatarService := avatarservice.NewAvatarService(userRepository, avatarStore)
 	signInMethodService := signinmethodservice.NewSignInMethodService(
 		signInRepository,
 		connectintentrepo.NewConnectIntentRepository(redisClient),
@@ -287,6 +291,7 @@ func Build(
 	handler := httpapi.New(cfg, httpapi.Dependencies{
 		AuthService:         authSvc,
 		AccountService:      accountService,
+		AvatarService:       avatarService,
 		OAuthService:        oauthSvc,
 		PeopleService:       peopleService,
 		FriendsService:      peopleService,

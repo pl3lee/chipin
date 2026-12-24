@@ -1,5 +1,5 @@
 import { emailSignInMessage } from "@chipin/core/email-sign-in"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { Button } from "~/components/ui/button"
 import {
@@ -47,15 +47,17 @@ export function EmailMethodDialog({ open, onOpenChange, onConnected }: Props) {
   const [resent, setResent] = useState(false)
   const { secondsLeft, startCountdown } = useEmailCodeCountdown()
   const busy = start.isPending || verify.isPending
-
-  useEffect(() => {
-    if (!open) return
-    setStep("email")
-    setEmail("")
-    setCode("")
-    setError(null)
-    setResent(false)
-  }, [open])
+  const [seenOpen, setSeenOpen] = useState(open)
+  if (seenOpen !== open) {
+    setSeenOpen(open)
+    if (open) {
+      setStep("email")
+      setEmail("")
+      setCode("")
+      setError(null)
+      setResent(false)
+    }
+  }
 
   const sendCode = async (isResend = false) => {
     setError(null)
@@ -97,16 +99,18 @@ export function EmailMethodDialog({ open, onOpenChange, onConnected }: Props) {
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Connect Email</DialogTitle>
+      <DialogContent className="overflow-y-auto max-sm:w-[calc(100%-24px)] max-sm:[&>[data-slot=dialog-close]]:top-[8px] max-sm:[&>[data-slot=dialog-close]]:right-[8px] max-sm:[&>[data-slot=dialog-close]]:size-[44px] max-sm:[&>[data-slot=dialog-close]]:min-h-0 max-sm:[&>[data-slot=dialog-close]]:min-w-0">
+        <DialogHeader className="max-sm:p-[12px] max-sm:pr-[12px]">
+          <DialogTitle className="max-sm:min-h-[44px] max-sm:pr-[52px]">
+            Connect Email
+          </DialogTitle>
           <DialogDescription>
             We email you a 6-digit code to confirm the address.
           </DialogDescription>
         </DialogHeader>
         {step === "email" ? (
           <form
-            className="flex flex-col gap-4 px-6 pb-4"
+            className="flex min-w-0 flex-col gap-4 px-6 pb-4 max-sm:px-[12px] max-sm:pb-[12px]"
             onSubmit={(event) => {
               event.preventDefault()
               void sendCode()
@@ -129,7 +133,7 @@ export function EmailMethodDialog({ open, onOpenChange, onConnected }: Props) {
                 {error}
               </p>
             )}
-            <DialogFooter className="-mx-6 mt-1 -mb-4">
+            <DialogFooter className="-mx-6 mt-1 -mb-4 max-sm:-mx-[12px] max-sm:-mb-[12px] max-sm:p-[12px]">
               <Button disabled={busy || !email} type="submit">
                 Send code
               </Button>
@@ -139,7 +143,7 @@ export function EmailMethodDialog({ open, onOpenChange, onConnected }: Props) {
           <EmailCodeStep
             busy={busy}
             code={code}
-            className="px-6 pb-4"
+            className="min-w-0 px-6 pb-4 max-sm:px-[12px] max-sm:pb-[12px]"
             email={email}
             error={error}
             onCodeChange={setCode}
