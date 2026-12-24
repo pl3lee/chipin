@@ -10,7 +10,9 @@
   "scripts": {
     "api:generate": "orval --config ./orval.config.ts && node -e \"require('fs').rmSync('src/generated/client.ts', { force: true })\"",
     "test": "vitest run",
-    "lint": "tsc --noEmit && biome ci ."
+    "lint": "pnpm run lint:use-effect && pnpm run lint:use-effect:rest && tsc --noEmit && biome ci .",
+    "lint:use-effect": "node ../../scripts/lint-use-effect.mjs .",
+    "lint:use-effect:rest": "node ../../scripts/lint-use-effect.mjs ../.. --exclude packages/core --exclude web --exclude mobile"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.12",

@@ -12,6 +12,7 @@
     "dev:phone:android": "bash scripts/dev-phone.sh --android",
     "dev:phone:down": "bash scripts/dev-phone.sh down",
     "lint": "pnpm --filter @chipin/core lint && pnpm --filter web lint && pnpm --filter mobile lint",
+    "lint:use-effect": "node scripts/lint-use-effect.mjs",
     "test": "pnpm --filter @chipin/core test && pnpm --filter web test && pnpm --filter mobile test"
   },
   "devDependencies": {

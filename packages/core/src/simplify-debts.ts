@@ -48,12 +48,12 @@ export const simplifyChangeCount = (
 
 export const simplifyChangeLine = (count: number): string => {
   if (count === 0) {
-    return "No balances change."
+    return "No suggested payments change."
   }
   if (count === 1) {
-    return "Changes 1 balance."
+    return "Changes 1 suggested payment."
   }
-  return `Changes ${count} balances.`
+  return `Changes ${count} suggested payments.`
 }
 
 export const simplifyToggleLabel = (simplified: boolean): string =>

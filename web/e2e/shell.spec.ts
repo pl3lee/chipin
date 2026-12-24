@@ -59,7 +59,7 @@ test.describe("shell", () => {
     await navigation.getByRole("link", { name: "Home" }).click()
     await expect(page).toHaveURL(/\/app$/)
     await expect(
-      page.getByRole("heading", { name: /Overall, you/ })
+      page.getByRole("heading", { name: /^Estimated total in USD\. You owe/ })
     ).toBeVisible()
   })
 
@@ -84,7 +84,11 @@ test.describe("shell", () => {
     await page.setViewportSize({ height: 812, width: 375 })
     await openApp(page)
 
-    await page.getByRole("button", { name: "Account: Dev User" }).click()
+    const account = page.getByRole("button", { name: "Account: Dev User" })
+    const target = await account.boundingBox()
+    expect(target?.width).toBeGreaterThanOrEqual(44)
+    expect(target?.height).toBeGreaterThanOrEqual(44)
+    await account.click()
 
     await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible()
     await expect(

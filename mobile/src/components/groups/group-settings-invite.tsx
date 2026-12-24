@@ -3,7 +3,7 @@ import { INVITE_COPY_FAILED } from "@chipin/core/group-invite"
 import { useQueryClient } from "@tanstack/react-query"
 import * as Clipboard from "expo-clipboard"
 import { useState } from "react"
-import { Share, View } from "react-native"
+import { View } from "react-native"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { ConfirmSheet } from "@/components/confirm-sheet"
 import { SkeletonBlock } from "@/components/skeleton"
@@ -16,6 +16,8 @@ import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
 import { SettingsSection, SettingsSectionSkeleton } from "./settings-section"
+
+import { shareGroupInvite } from "./share-group-invite"
 
 export function GroupSettingsInvite({ group }: { group: GroupBody }) {
   const { colors } = useTheme()
@@ -42,7 +44,7 @@ export function GroupSettingsInvite({ group }: { group: GroupBody }) {
       return
     }
     try {
-      await Share.share({ message: inviteUrl })
+      await shareGroupInvite(group.name, inviteUrl)
     } catch (error) {
       toast.show({ message: describeError(error) })
     }

@@ -8,7 +8,7 @@ import {
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
 import { useFocusEffect, usePreventRemove } from "expo-router"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { BackHandler, View } from "react-native"
 import { Button, ButtonSkeleton } from "@/components/button"
 import { ConfirmSheet } from "@/components/confirm-sheet"
@@ -32,6 +32,7 @@ import type { PullToRefresh } from "@/lib/use-pull-to-refresh"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
+import { ProfilePhotoEditor, ProfilePhotoEditorSkeleton } from "./profile-photo"
 import { SettingsBlock, SettingsGroup } from "./rows"
 
 export function ProfileForm({
@@ -59,7 +60,6 @@ export function ProfileForm({
 
   const [discardOpen, setDiscardOpen] = useState(false)
   const [discarding, setDiscarding] = useState(false)
-  const [discardAction, setDiscardAction] = useState<(() => void) | null>(null)
   const pendingDiscard = useRef<(() => void) | null>(null)
 
   const askDiscard = useCallback((onDiscard: () => void) => {
@@ -84,14 +84,6 @@ export function ProfileForm({
       onBack()
     })
   }, [askDiscard, disablePrevention, isDirty, onBack])
-
-  useEffect(() => {
-    if (!discarding || !discardAction) {
-      return
-    }
-    setDiscardAction(null)
-    discardAction()
-  }, [discardAction, discarding])
 
   useFocusEffect(
     useCallback(() => {
@@ -175,6 +167,8 @@ export function ProfileForm({
 
       <SettingsGroup>
         <SettingsBlock>
+          <ProfilePhotoEditor me={me} />
+
           <TextField
             autoCapitalize="words"
             error={nameError}
@@ -248,7 +242,7 @@ export function ProfileForm({
           setDiscardOpen(false)
           if (run) {
             setDiscarding(true)
-            setDiscardAction(() => run)
+            run()
           }
         }}
         title={DISCARD_PROFILE_TITLE}
@@ -263,6 +257,7 @@ export function ProfileFormSkeleton() {
     <View style={{ gap: 20 }}>
       <SettingsGroup>
         <SettingsBlock>
+          <ProfilePhotoEditorSkeleton />
           <View style={{ gap: 6 }}>
             <TextFieldSkeleton label={40} />
           </View>

@@ -52,7 +52,7 @@ export const noteModalClosed = (): void => {
 
 export const isModalOpen = (): boolean => modalCount > 0
 
-const subscribeModal = (listener: () => void): (() => void) => {
+export const subscribeModalOpen = (listener: () => void): (() => void) => {
   modalListeners.add(listener)
   return () => {
     modalListeners.delete(listener)
@@ -60,4 +60,4 @@ const subscribeModal = (listener: () => void): (() => void) => {
 }
 
 export const useModalOpen = (): boolean =>
-  useSyncExternalStore(subscribeModal, isModalOpen, () => false)
+  useSyncExternalStore(subscribeModalOpen, isModalOpen, () => false)

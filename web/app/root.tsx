@@ -1,6 +1,13 @@
+import { resetExpenseComments } from "@chipin/core/comments"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ThemeProvider } from "next-themes"
-import { type ReactNode, useEffect, useState } from "react"
+import {
+  type ReactNode,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
 import {
   isRouteErrorResponse,
   Links,
@@ -9,6 +16,7 @@ import {
   Scripts,
   ScrollRestoration,
   useLoaderData,
+  useRouteLoaderData,
 } from "react-router"
 
 import type { Route } from "./+types/root"
@@ -42,19 +50,23 @@ export function Layout({ children }: { children: ReactNode }) {
   )
 }
 
-function AppProviders({ children }: { children: ReactNode }) {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            retry: 1,
-            staleTime: 30_000,
-          },
-        },
-      })
-  )
+const createQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: 1,
+        staleTime: 30_000,
+      },
+    },
+  })
 
+function AppProviders({
+  children,
+  queryClient,
+}: {
+  children: ReactNode
+  queryClient: QueryClient
+}) {
   return (
     <ThemeProvider
       attribute="class"
@@ -74,9 +86,33 @@ function AppProviders({ children }: { children: ReactNode }) {
 
 export default function App() {
   const { telemetry } = useLoaderData<typeof loader>()
+  const sessionId =
+    useRouteLoaderData<{ me: { id: string } }>("routes/app-layout")?.me.id ??
+    "signed-out"
+  // Each signed-in account gets its own query cache and comment write window.
+  const [session, setSession] = useState(() => ({
+    id: sessionId,
+    queryClient: createQueryClient(),
+  }))
+  const previousClient = useRef(session.queryClient)
+
+  useLayoutEffect(() => {
+    const previous = previousClient.current
+    if (previous === session.queryClient) {
+      return
+    }
+    previousClient.current = session.queryClient
+    previous.clear()
+    resetExpenseComments(previous)
+  }, [session.queryClient])
+
+  if (session.id !== sessionId) {
+    setSession({ id: sessionId, queryClient: createQueryClient() })
+    return null
+  }
 
   return (
-    <AppProviders>
+    <AppProviders key={session.id} queryClient={session.queryClient}>
       <AnalyticsBoot telemetry={telemetry} />
       <Outlet />
     </AppProviders>
@@ -84,11 +120,21 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  useEffect(() => {
-    if (!isRouteErrorResponse(error) || error.status >= 500) {
+  const reported = useRef<unknown>(null)
+  const report = useCallback(
+    (node: HTMLElement | null) => {
+      if (
+        node === null ||
+        reported.current === error ||
+        (isRouteErrorResponse(error) && error.status < 500)
+      ) {
+        return
+      }
+      reported.current = error
       handleClientError(error)
-    }
-  }, [error])
+    },
+    [error]
+  )
   let message = "Oops!"
   let details = "An unexpected error occurred."
   let stack: string | undefined
@@ -105,7 +151,10 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-xl flex-col justify-center gap-3 px-6">
+    <main
+      className="mx-auto flex min-h-svh max-w-xl flex-col justify-center gap-3 px-6"
+      ref={report}
+    >
       <p className="font-mono text-muted-foreground text-xs uppercase tracking-[0.2em]">
         {message}
       </p>

@@ -104,6 +104,7 @@ import type {
   PreviewInviteResponseBody,
   PreviewResponseBody,
   PutV1ExpensesByExpenseIdReceiptBody,
+  PutV1MeAvatarBody,
   RatesResponseBody,
   RegisterDeviceRequestBody,
   RemoveFriendOutputBody,
@@ -1495,6 +1496,132 @@ export function useGetV1AuthSignup<TData = Awaited<ReturnType<typeof getV1AuthSi
   const queryOptions = getGetV1AuthSignupQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1AuthSignup>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type getV1AvatarsByIdResponse200ImageJpeg = {
+  data: Blob
+  status: 200
+}
+
+export type getV1AvatarsByIdResponse200ImagePng = {
+  data: Blob
+  status: 200
+}
+
+export type getV1AvatarsByIdResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type getV1AvatarsByIdResponseSuccess = (getV1AvatarsByIdResponse200ImageJpeg | getV1AvatarsByIdResponse200ImagePng) & {
+  headers: Headers;
+};
+export type getV1AvatarsByIdResponseError = (getV1AvatarsByIdResponseDefault) & {
+  headers: Headers;
+};
+
+export type getV1AvatarsByIdResponse = (getV1AvatarsByIdResponseSuccess | getV1AvatarsByIdResponseError)
+
+export const getGetV1AvatarsByIdUrl = (id: string,) => {
+
+
+
+
+  return `/v1/avatars/${id}`
+}
+
+/**
+ * @summary Get v1 avatars by ID
+ */
+export const getV1AvatarsById = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getV1AvatarsByIdResponse> => {
+
+  return customFetch<getV1AvatarsByIdResponse>(getGetV1AvatarsByIdUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetV1AvatarsByIdQueryKey = (id: string,) => {
+    const queryKey = [
+    `/v1/avatars/${id}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getV1AvatarsById>>, ErrorType<ErrorModel>>;
+    }
+
+
+export const getGetV1AvatarsByIdQueryOptions = <TData = Awaited<ReturnType<typeof getV1AvatarsById>>, TError = ErrorType<ErrorModel>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AvatarsById>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetV1AvatarsByIdQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getV1AvatarsById>>> = ({ signal }) => getV1AvatarsById(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getV1AvatarsById>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1AvatarsById>>, TError> }
+}
+
+export type GetV1AvatarsByIdQueryResult = NonNullable<Awaited<ReturnType<typeof getV1AvatarsById>>>
+export type GetV1AvatarsByIdQueryError = ErrorType<ErrorModel>
+
+
+/** @summary Get v1 avatars by ID */
+export function useGetV1AvatarsById<TData = Awaited<ReturnType<typeof getV1AvatarsById>>, TError = ErrorType<ErrorModel>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AvatarsById>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1AvatarsById>>,
+          TError,
+          Awaited<ReturnType<typeof getV1AvatarsById>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1AvatarsById>>, TError> }
+/** @summary Get v1 avatars by ID */
+export function useGetV1AvatarsById<TData = Awaited<ReturnType<typeof getV1AvatarsById>>, TError = ErrorType<ErrorModel>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AvatarsById>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getV1AvatarsById>>,
+          TError,
+          Awaited<ReturnType<typeof getV1AvatarsById>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1AvatarsById>>, TError> }
+/** @summary Get v1 avatars by ID */
+export function useGetV1AvatarsById<TData = Awaited<ReturnType<typeof getV1AvatarsById>>, TError = ErrorType<ErrorModel>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AvatarsById>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1AvatarsById>>, TError> }
+/** @summary Get v1 avatars by ID */
+export function useGetV1AvatarsById<TData = Awaited<ReturnType<typeof getV1AvatarsById>>, TError = ErrorType<ErrorModel>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getV1AvatarsById>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1AvatarsById>>, TError> } {
+
+  const queryOptions = getGetV1AvatarsByIdQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getV1AvatarsById>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -7088,6 +7215,197 @@ export const usePatchV1Me = <TError = ErrorType<ErrorModel>,
         TContext
       > => {
       return useMutation(getPatchV1MeMutationOptions(options), queryClient);
+    }
+
+export type deleteV1MeAvatarResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteV1MeAvatarResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 204>
+}
+
+export type deleteV1MeAvatarResponseSuccess = (deleteV1MeAvatarResponse204) & {
+  headers: Headers;
+};
+export type deleteV1MeAvatarResponseError = (deleteV1MeAvatarResponseDefault) & {
+  headers: Headers;
+};
+
+export type deleteV1MeAvatarResponse = (deleteV1MeAvatarResponseSuccess | deleteV1MeAvatarResponseError)
+
+export const getDeleteV1MeAvatarUrl = () => {
+
+
+
+
+  return `/v1/me/avatar`
+}
+
+export const deleteV1MeAvatar = async ( options?: Parameters<typeof customFetch>[1]): Promise<deleteV1MeAvatarResponse> => {
+
+  return customFetch<deleteV1MeAvatarResponse>(getDeleteV1MeAvatarUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteV1MeAvatarMutationKey = () => ['deleteV1MeAvatar'] as const;
+
+export const getDeleteV1MeAvatarMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1MeAvatar>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteV1MeAvatar>>, TError,void, TContext> => {
+
+const mutationKey = getDeleteV1MeAvatarMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteV1MeAvatar>>, void> = () => {
+
+
+          return  deleteV1MeAvatar(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteV1MeAvatarMutationResult = NonNullable<Awaited<ReturnType<typeof deleteV1MeAvatar>>>
+
+    export type DeleteV1MeAvatarMutationError = ErrorType<ErrorModel>
+
+
+    export const useDeleteV1MeAvatar = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteV1MeAvatar>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteV1MeAvatar>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDeleteV1MeAvatarMutationOptions(options), queryClient);
+    }
+
+export type putV1MeAvatarResponse204 = {
+  data: void
+  status: 204
+}
+
+export type putV1MeAvatarResponse408 = {
+  data: ErrorModel
+  status: 408
+}
+
+export type putV1MeAvatarResponse413 = {
+  data: ErrorModel
+  status: 413
+}
+
+export type putV1MeAvatarResponse422 = {
+  data: ErrorModel
+  status: 422
+}
+
+export type putV1MeAvatarResponse500 = {
+  data: ErrorModel
+  status: 500
+}
+
+export type putV1MeAvatarResponseSuccess = (putV1MeAvatarResponse204) & {
+  headers: Headers;
+};
+export type putV1MeAvatarResponseError = (putV1MeAvatarResponse408 | putV1MeAvatarResponse413 | putV1MeAvatarResponse422 | putV1MeAvatarResponse500) & {
+  headers: Headers;
+};
+
+export type putV1MeAvatarResponse = (putV1MeAvatarResponseSuccess | putV1MeAvatarResponseError)
+
+export const getPutV1MeAvatarUrl = () => {
+
+
+
+
+  return `/v1/me/avatar`
+}
+
+export const putV1MeAvatar = async (putV1MeAvatarBody: PutV1MeAvatarBody, options?: Parameters<typeof customFetch>[1]): Promise<putV1MeAvatarResponse> => {
+    const formData = new FormData();
+formData.append(`file`, putV1MeAvatarBody.file);
+
+  return customFetch<putV1MeAvatarResponse>(getPutV1MeAvatarUrl(),
+  {
+    ...options,
+    method: 'PUT'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getPutV1MeAvatarMutationKey = () => ['putV1MeAvatar'] as const;
+
+export const getPutV1MeAvatarMutationOptions = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putV1MeAvatar>>, TError,PutV1MeAvatarMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putV1MeAvatar>>, TError,PutV1MeAvatarMutationVariables, TContext> => {
+
+const mutationKey = getPutV1MeAvatarMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putV1MeAvatar>>, PutV1MeAvatarMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putV1MeAvatar(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutV1MeAvatarMutationResult = NonNullable<Awaited<ReturnType<typeof putV1MeAvatar>>>
+    export type PutV1MeAvatarMutationBody = BodyType<PutV1MeAvatarBody>
+    export type PutV1MeAvatarMutationError = ErrorType<ErrorModel>
+    export type PutV1MeAvatarMutationVariables = {data: BodyType<PutV1MeAvatarBody>}
+
+    export const usePutV1MeAvatar = <TError = ErrorType<ErrorModel>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putV1MeAvatar>>, TError,PutV1MeAvatarMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putV1MeAvatar>>,
+        TError,
+        PutV1MeAvatarMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutV1MeAvatarMutationOptions(options), queryClient);
     }
 
 export type getV1MeNotificationPreferencesResponse200 = {

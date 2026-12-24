@@ -1,12 +1,24 @@
-import { describeActivity } from "@chipin/core/activity"
-import { localDateISO } from "@chipin/core/date"
+import { commentForActivity, describeActivity } from "@chipin/core/activity"
+import {
+  commentDraftAfterFailure,
+  isOptimisticComment,
+  listComments,
+  optimisticCommentAuthor,
+  optimisticCommentId,
+  sendExpenseComment,
+} from "@chipin/core/comments"
+import { localDateISO, shortDateLabel } from "@chipin/core/date"
 import { deleteExpenseMutationKey } from "@chipin/core/delete-expense"
 import { SPLIT_METHOD_SENTENCE } from "@chipin/core/expense-editor"
 import { expenseEffect } from "@chipin/core/expense-effect"
-import type { CommentBody, Expense, Person } from "@chipin/core/generated/model"
+import type { Expense, Person } from "@chipin/core/generated/model"
 import { type PaymentDetails, paymentDetails } from "@chipin/core/payment"
 import { displayName, midSentenceName } from "@chipin/core/person"
-import { useIsMutating, useQueryClient } from "@tanstack/react-query"
+import {
+  type InfiniteData,
+  useIsMutating,
+  useQueryClient,
+} from "@tanstack/react-query"
 import {
   ArrowRight,
   ChevronDown,
@@ -20,7 +32,14 @@ import {
   Send,
   Trash2,
 } from "lucide-react"
-import { useMemo, useRef, useState } from "react"
+import {
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { CategoryIcon } from "~/components/category-icon"
@@ -45,21 +64,21 @@ import {
   SheetTitle,
 } from "~/components/ui/sheet"
 import { Skeleton } from "~/components/ui/skeleton"
-import {
-  convertedAtRates,
-  ratesDateLabel,
-} from "~/features/conversion/conversion"
+import { ratesDateLabel } from "~/features/conversion/conversion"
 import { ConversionDetail } from "~/features/conversion/conversion-detail"
 import { useOptionalExpenseEditor } from "~/features/expense-editor/editor-context"
 import { isClaimChecklist } from "~/features/expenses/item-claims"
 import { BlockPersonDialog } from "~/features/people/block-person-dialog"
 import { ReportDialog } from "~/features/people/report-dialog"
+import { StopRecurringDialog } from "~/features/settings/stop-recurring-dialog"
 import { useOptionalSettleUp } from "~/features/settle-up/settle-up-context"
 import { errorMessage } from "~/features/shell/error-message"
 import {
+  getGetV1ActivityQueryKey,
+  getGetV1ExpensesByExpenseIdCommentsQueryKey,
+  type getV1ActivityResponse,
   useDeleteV1ExpensesByExpenseId,
   useDeleteV1ExpensesByExpenseIdCommentsByCommentId,
-  useDeleteV1RecurringByScheduleId,
   useGetV1ExpensesByExpenseId,
   useGetV1ExpensesByExpenseIdComments,
   useGetV1ExpensesByExpenseIdHistory,
@@ -74,21 +93,63 @@ import { pluralize } from "~/lib/plural"
 import { cn } from "~/lib/utils"
 
 import { ClaimLines } from "./claim-lines"
+import {
+  commentsFor,
+  commentsQueryFn,
+  updateCachedComments,
+} from "./comments-cache"
 
 export function ExpenseDetailSheetHost() {
   const [searchParams, setSearchParams] = useSearchParams()
   const expenseId = searchParams.get("expense")
   const conversionId = searchParams.get("conversion")
+  const activityId = searchParams.get("activity")
+  const commentsRequested = searchParams.get("section") === "comments"
+  const previousRoute = useRef({ expenseId, activityId, commentsRequested })
+  const previous = previousRoute.current
+  const inheritedTarget =
+    previous.expenseId !== null &&
+    previous.expenseId !== expenseId &&
+    previous.activityId === activityId &&
+    previous.commentsRequested
+  const openComments =
+    expenseId !== null &&
+    conversionId === null &&
+    commentsRequested &&
+    !inheritedTarget
+
+  useLayoutEffect(() => {
+    if (!inheritedTarget) {
+      previousRoute.current = { expenseId, activityId, commentsRequested }
+    }
+    if (openComments || (!commentsRequested && activityId === null)) return
+
+    const next = new URLSearchParams(searchParams)
+    next.delete("section")
+    next.delete("activity")
+    setSearchParams(next, { preventScrollReset: true, replace: true })
+  }, [
+    activityId,
+    commentsRequested,
+    expenseId,
+    inheritedTarget,
+    openComments,
+    searchParams,
+    setSearchParams,
+  ])
 
   const close = () => {
     const next = new URLSearchParams(searchParams)
     next.delete("expense")
     next.delete("conversion")
+    next.delete("section")
+    next.delete("activity")
     setSearchParams(next, { preventScrollReset: true, replace: true })
   }
 
   return (
     <ExpenseDetailSheet
+      commentsTarget={openComments ? { activityId } : null}
       conversionId={conversionId}
       expenseId={expenseId}
       onClose={close}
@@ -129,7 +190,10 @@ const repeatLabel: Record<string, string> = {
   yearly: "yearly",
 }
 
+type CommentsTarget = { activityId: string | null }
+
 export type ExpenseDetailSheetProps = {
+  commentsTarget?: CommentsTarget | null
   conversionId?: string | null
   expenseId: string | null
   onClose: () => void
@@ -137,36 +201,68 @@ export type ExpenseDetailSheetProps = {
 }
 
 export function ExpenseDetailSheet({
+  commentsTarget = null,
   conversionId,
   expenseId,
   onClose,
   open,
 }: ExpenseDetailSheetProps) {
+  const [retained, setRetained] = useState<{
+    commentsTarget: CommentsTarget | null
+    conversionId: string | null
+    expenseId: string | null
+  } | null>(null)
+  const [entered, setEntered] = useState(false)
+  const selectedConversionId = conversionId ?? null
+  if (
+    open &&
+    (retained?.expenseId !== expenseId ||
+      retained?.conversionId !== selectedConversionId ||
+      retained?.commentsTarget?.activityId !== commentsTarget?.activityId)
+  ) {
+    setRetained({
+      commentsTarget,
+      expenseId,
+      conversionId: selectedConversionId,
+    })
+  }
+  const detailExpenseId = open ? expenseId : (retained?.expenseId ?? null)
+  const detailConversionId = open
+    ? selectedConversionId
+    : (retained?.conversionId ?? null)
   const meQuery = useGetV1Me()
-  const expenseQuery = useGetV1ExpensesByExpenseId(expenseId ?? "", {
-    query: { enabled: open && expenseId !== null },
+  const expenseQuery = useGetV1ExpensesByExpenseId(detailExpenseId ?? "", {
+    query: {
+      enabled: detailExpenseId !== null && detailConversionId === null,
+    },
   })
   const expense = successData(expenseQuery.data?.data)
   const me = successData(meQuery.data?.data)
-  const openExpenseRef = useRef(expenseId)
-  openExpenseRef.current = expenseId
-
-  const isLoading = open && expenseId !== null && expenseQuery.isLoading
+  const openExpenseRef = useRef<string | null>(null)
+  openExpenseRef.current = open && !selectedConversionId ? expenseId : null
 
   return (
-    <Sheet onOpenChange={(next) => !next && onClose()} open={open}>
+    <Sheet
+      onOpenChange={(next) => !next && onClose()}
+      onOpenChangeComplete={(next) => {
+        setEntered(next)
+        if (!next && !open) setRetained(null)
+      }}
+      open={open}
+    >
       <SheetContent
         className="ph-no-capture overflow-hidden p-0 data-[side=right]:w-full sm:data-[side=right]:max-w-lg"
         onKeyDown={stopHotkeyPropagation}
         side="right"
       >
-        {conversionId ? (
+        {detailConversionId ? (
           <ConversionDetail
-            conversionId={conversionId}
+            key={detailConversionId}
+            conversionId={detailConversionId}
             meId={me?.id ?? ""}
             onClose={onClose}
           />
-        ) : isLoading ? (
+        ) : detailExpenseId === null ? null : expenseQuery.isLoading ? (
           <div className="space-y-4 p-5">
             <Skeleton className="h-6 w-2/3" />
             <Skeleton className="h-10 w-40" />
@@ -185,17 +281,25 @@ export function ExpenseDetailSheet({
           </div>
         ) : expense.kind === "conversion" && expense.conversion_id ? (
           <ConversionDetail
+            key={expense.conversion_id}
             conversionId={expense.conversion_id}
             meId={me?.id ?? ""}
             onClose={onClose}
           />
         ) : (
           <ExpenseDetail
+            authorError={meQuery.error}
+            commentsTarget={
+              open ? commentsTarget : (retained?.commentsTarget ?? null)
+            }
+            readyToFocus={open && entered}
             isStillOpen={() => openExpenseRef.current === expense.id}
             key={expense.id}
             expense={expense}
+            me={me}
             meId={me?.id ?? ""}
             onClose={onClose}
+            onRetryAuthor={() => void meQuery.refetch()}
           />
         )}
       </SheetContent>
@@ -250,21 +354,34 @@ function PaymentParties({
 }
 
 function ExpenseDetail({
+  authorError,
+  commentsTarget,
   expense,
   isStillOpen,
+  me,
   meId,
   onClose,
+  onRetryAuthor,
+  readyToFocus,
 }: {
+  authorError: unknown
+  commentsTarget: CommentsTarget | null
   expense: Expense
   isStillOpen: () => boolean
+  me: Person | null
   meId: string
   onClose: () => void
+  onRetryAuthor: () => void
+  readyToFocus: boolean
 }) {
   const personName = (person: Person) => displayName(person, meId)
   const editor = useOptionalExpenseEditor()
   const settleUp = useOptionalSettleUp()
   const queryClient = useQueryClient()
   const [commentDraft, setCommentDraft] = useState("")
+  const [commentSending, setCommentSending] = useState(false)
+  const commentSendInFlight = useRef(false)
+  const commentSequence = useRef(0)
   const [reportTarget, setReportTarget] = useState<{
     id: string
     kind: "expense" | "comment"
@@ -275,15 +392,13 @@ function ExpenseDetail({
     null
   )
   const [showHistory, setShowHistory] = useState(false)
-  const [optimisticComments, setOptimisticComments] = useState<CommentBody[]>(
-    []
-  )
-  const commentsQuery = useGetV1ExpensesByExpenseIdComments(expense.id)
+  const commentsQuery = useGetV1ExpensesByExpenseIdComments(expense.id, {
+    query: { queryFn: commentsQueryFn(queryClient, expense.id) },
+  })
   const historyQuery = useGetV1ExpensesByExpenseIdHistory(expense.id)
   const recurringQuery = useGetV1Recurring()
   const addComment = usePostV1ExpensesByExpenseIdComments()
   const deleteComment = useDeleteV1ExpensesByExpenseIdCommentsByCommentId()
-  const stopRecurring = useDeleteV1RecurringByScheduleId()
   const deleteExpense = useDeleteV1ExpensesByExpenseId({
     mutation: { mutationKey: deleteExpenseMutationKey(expense.id) },
   })
@@ -291,10 +406,67 @@ function ExpenseDetail({
     useIsMutating({ mutationKey: deleteExpenseMutationKey(expense.id) }) > 0
   const restoreExpense = usePostV1ExpensesByExpenseIdRestore()
 
-  const comments = useMemo(() => {
-    const server = successData(commentsQuery.data?.data)?.comments ?? []
-    return [...server, ...optimisticComments]
-  }, [commentsQuery.data, optimisticComments])
+  const commentListBody = successData(commentsQuery.data?.data)
+  const commentsReady = commentListBody !== null
+  const authorReady = me !== null && meId !== ""
+  const canSendComment = commentsReady && authorReady
+  const visibleComments = commentListBody?.comments
+  const comments = listComments(commentListBody)
+  const activityId = commentsTarget?.activityId ?? null
+  const activity = useMemo(() => {
+    if (!activityId) return undefined
+
+    const feeds = queryClient.getQueriesData<
+      InfiniteData<getV1ActivityResponse>
+    >({
+      queryKey: getGetV1ActivityQueryKey(),
+    })
+    return feeds
+      .flatMap(([, feed]) => feed?.pages ?? [])
+      .flatMap((page) => successData(page.data)?.activities ?? [])
+      .find(
+        (event) =>
+          event.id === activityId &&
+          event.expense_id === expense.id &&
+          event.kind === "comment_added"
+      )
+  }, [activityId, expense.id, queryClient])
+  const highlightedCommentId =
+    activity && visibleComments
+      ? commentForActivity(activity, expense.id, visibleComments)
+      : null
+
+  const commentsHeadingRef = useRef<HTMLHeadingElement>(null)
+  const activityCommentRef = useRef<HTMLElement>(null)
+  const lastJump = useRef<string | null | undefined>(undefined)
+  const highlightedCommentLabel = useId()
+  const jumpToComments = useCallback(() => {
+    const target = activityCommentRef.current ?? commentsHeadingRef.current
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: "start", behavior: "instant" })
+  }, [])
+  const commentsRequested = commentsTarget !== null
+  const waitingForComment =
+    activity !== undefined &&
+    visibleComments === undefined &&
+    commentsQuery.isLoading
+
+  useLayoutEffect(() => {
+    if (!commentsRequested || !readyToFocus) {
+      lastJump.current = undefined
+      return
+    }
+    if (waitingForComment || lastJump.current === activityId) return
+    lastJump.current = activityId
+    jumpToComments()
+  }, [
+    activityId,
+    commentsRequested,
+    readyToFocus,
+    waitingForComment,
+    jumpToComments,
+  ])
+
   const history = successData(historyQuery.data?.data)?.activities ?? []
   const schedule = (
     successData(recurringQuery.data?.data)?.schedules ?? []
@@ -305,38 +477,54 @@ function ExpenseDetail({
 
   const effect = expenseEffect(expense, meId)
 
-  const submitComment = async () => {
-    const body = commentDraft.trim()
-    if (body === "") {
+  const commentsKey = getGetV1ExpensesByExpenseIdCommentsQueryKey(expense.id)
+  const commentWrites = commentsFor(queryClient)
+
+  const submitComment = async (body: string) => {
+    if (!canSendComment || me === null) {
       return
     }
-    setCommentDraft("")
-    const temp: CommentBody = {
-      author: {
-        avatar_url: "",
-        email: null,
-        id: meId,
-        is_deleted: false,
-        is_placeholder: false,
-        name: "You",
-      },
+    await sendExpenseComment({
+      author: optimisticCommentAuthor(me),
       body,
-      created_at: new Date().toISOString(),
-      id: `optimistic-${Date.now()}`,
+      canSend: () => canSendComment,
+      cancelReads: () => queryClient.cancelQueries({ queryKey: commentsKey }),
+      comments: commentWrites,
+      createdAt: new Date().toISOString(),
+      expenseId: expense.id,
+      id: optimisticCommentId(commentSequence.current++),
+      isCurrent: () => !commentWrites.closed,
+      post: async (draft) => {
+        const response = await addComment.mutateAsync({
+          data: { body: draft },
+          expenseId: expense.id,
+        })
+        return successData(response.data)
+      },
+      refresh: () => queryClient.invalidateQueries(),
+      updateComments: (update) =>
+        updateCachedComments(queryClient, expense.id, update),
+    })
+  }
+
+  const sendComment = async () => {
+    const body = commentDraft.trim()
+    if (!canSendComment || body === "" || commentSendInFlight.current) {
+      return
     }
-    setOptimisticComments((current) => [...current, temp])
+    commentSendInFlight.current = true
+    setCommentSending(true)
+    setCommentDraft("")
     try {
-      await addComment.mutateAsync({ data: { body }, expenseId: expense.id })
-      await queryClient.invalidateQueries()
-      setOptimisticComments((current) =>
-        current.filter((comment) => comment.id !== temp.id)
-      )
+      await submitComment(body)
     } catch (error) {
-      setOptimisticComments((current) =>
-        current.filter((comment) => comment.id !== temp.id)
-      )
-      setCommentDraft(body)
-      toast.error(errorMessage(error))
+      if (!commentWrites.closed) {
+        setCommentDraft((current) => commentDraftAfterFailure(current, body))
+        toast.error(errorMessage(error))
+      }
+    } finally {
+      commentSendInFlight.current = false
+      setCommentSending(false)
     }
   }
 
@@ -396,98 +584,116 @@ function ExpenseDetail({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <SheetHeader className="shrink-0 gap-3 border-border border-b px-5 py-4">
-        <div className="flex items-start gap-3 pr-8">
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2 pr-9">
           <CategoryIcon category={expense.category} size="md" />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start gap-2">
-              <SheetTitle className="line-clamp-2 min-w-0 flex-1 break-words text-xl">
-                {payment ? payment.title : expense.description}
-              </SheetTitle>
-              <div className="flex shrink-0 items-center gap-1">
-                {!deleted ? (
+          <div className="min-w-[88px] flex-1 basis-0">
+            <SheetTitle className="line-clamp-2 break-words text-xl">
+              {payment ? payment.title : expense.description}
+            </SheetTitle>
+            <SheetDescription className="mt-1 break-words">
+              {isPayment ? (
+                <>
+                  Payment date{" "}
+                  <time dateTime={expense.date}>
+                    {formatDate(expense.date)}
+                  </time>
+                  {expense.group_name
+                    ? ` · ${expense.group_name}`
+                    : " · Direct"}
+                </>
+              ) : (
+                <>
+                  {expense.group_name || "Direct"} ·{" "}
+                  <span className="sr-only">Expense date </span>
+                  <time dateTime={expense.date}>
+                    <span aria-hidden="true">
+                      {shortDateLabel(expense.date)}
+                    </span>
+                    <span className="sr-only">{formatDate(expense.date)}</span>
+                  </time>
+                </>
+              )}
+            </SheetDescription>
+          </div>
+          <div className="flex max-w-full flex-wrap items-center gap-1">
+            {!deleted ? (
+              <Button
+                className="min-h-11 px-2 sm:h-8"
+                disabled={!editor || menuLocked}
+                onClick={openEdit}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                <Pencil />
+                <span className="hidden sm:inline">Edit</span>
+                <span className="sr-only sm:hidden">Edit</span>
+              </Button>
+            ) : null}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
                   <Button
-                    className="min-h-11 px-2 sm:h-8"
-                    disabled={!editor || menuLocked}
-                    onClick={openEdit}
-                    size="sm"
+                    aria-label="More actions"
+                    className="size-11 sm:size-8"
+                    disabled={menuLocked}
+                    size="icon-sm"
                     type="button"
                     variant="ghost"
+                  />
+                }
+              >
+                <MoreHorizontal />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {!deleted && !isPayment ? (
+                  <DropdownMenuItem
+                    disabled={!editor}
+                    onClick={() => {
+                      // Keeps the source in the URL so browser Back returns to it.
+                      editor?.open({ duplicateOfId: expense.id })
+                    }}
                   >
-                    <Pencil />
-                    <span className="hidden sm:inline">Edit</span>
-                    <span className="sr-only sm:hidden">Edit</span>
-                  </Button>
+                    <Copy />
+                    Duplicate
+                  </DropdownMenuItem>
                 ) : null}
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        aria-label="More actions"
-                        className="size-11 sm:size-8"
-                        disabled={menuLocked}
-                        size="icon-sm"
-                        type="button"
-                        variant="ghost"
-                      />
-                    }
+                {!deleted ? (
+                  <DropdownMenuItem
+                    className="text-destructive"
+                    onClick={() => void deleteExpenseWithUndo()}
                   >
-                    <MoreHorizontal />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {!deleted && !isPayment ? (
-                      <DropdownMenuItem
-                        disabled={!editor}
-                        onClick={() => {
-                          // Keeps the source in the URL so browser Back returns to it.
-                          editor?.open({ duplicateOfId: expense.id })
-                        }}
-                      >
-                        <Copy />
-                        Duplicate
-                      </DropdownMenuItem>
-                    ) : null}
-                    {!deleted ? (
-                      <DropdownMenuItem
-                        className="text-destructive"
-                        onClick={() => void deleteExpenseWithUndo()}
-                      >
-                        <Trash2 />
-                        Delete
-                      </DropdownMenuItem>
-                    ) : null}
-                    {!deleted ? <DropdownMenuSeparator /> : null}
-                    <DropdownMenuItem
-                      onClick={() =>
-                        setReportTarget({
-                          id: expense.id,
-                          kind: "expense",
-                          title: "Report expense",
-                        })
-                      }
-                    >
-                      Report
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </div>
-            <SheetDescription className="mt-1 break-words">
-              {formatDate(expense.date)}
-              {expense.group_name ? ` · ${expense.group_name}` : " · Direct"}
-            </SheetDescription>
+                    <Trash2 />
+                    Delete
+                  </DropdownMenuItem>
+                ) : null}
+                {!deleted ? <DropdownMenuSeparator /> : null}
+                <DropdownMenuItem
+                  onClick={() =>
+                    setReportTarget({
+                      id: expense.id,
+                      kind: "expense",
+                      title: "Report expense",
+                    })
+                  }
+                >
+                  Report
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <Money
             amountMinor={expense.total_minor}
-            className="font-heading font-semibold text-3xl tracking-tight"
+            className="wrap-anywhere min-w-0 max-w-full font-heading font-semibold text-3xl tracking-tight"
             currency={expense.currency}
             tone={deleted ? "muted" : "ink"}
           />
           {effect && effect.tone !== "muted" ? (
             <span
               className={cn(
-                "flex items-baseline gap-1 pb-1 text-sm",
+                "flex min-w-0 max-w-full flex-wrap items-baseline gap-1 pb-1 text-sm",
                 deleted
                   ? "text-muted-foreground"
                   : effect.tone === "owed"
@@ -498,38 +704,56 @@ function ExpenseDetail({
               {effect.label}
               <Money
                 amountMinor={effect.amountMinor}
-                className="font-medium"
+                className="wrap-anywhere min-w-0 max-w-full font-medium"
                 currency={expense.currency}
                 tone={deleted ? "muted" : effect.tone}
               />
             </span>
           ) : null}
         </div>
-        {!isPayment && expense.converted ? (
-          <p
-            className="flex flex-wrap items-baseline gap-x-1.5 text-muted-foreground text-sm"
-            title={convertedAtRates(expense.converted.rates_date)}
+        {commentsRequested ? (
+          <Button
+            className="min-h-11 self-start"
+            onClick={jumpToComments}
+            size="sm"
+            type="button"
+            variant="outline"
           >
-            <span aria-hidden>≈</span>
-            <Money
-              amountMinor={expense.converted.total_minor}
-              currency={expense.converted.currency}
-              tone="muted"
-            />
-            <span>total</span>
-            <span aria-hidden>·</span>
-            <span>your share</span>
-            <span aria-hidden>≈</span>
-            <Money
-              amountMinor={expense.converted.my_share_minor}
-              currency={expense.converted.currency}
-              tone="muted"
-            />
-            <span className="sr-only">
-              , converted at rates of{" "}
-              {ratesDateLabel(expense.converted.rates_date)}
-            </span>
-          </p>
+            {highlightedCommentId ? "Jump to comment" : "Jump to comments"}
+          </Button>
+        ) : null}
+        {!isPayment && expense.converted ? (
+          <div className="@container w-full space-y-2 rounded-md border border-border bg-muted/40 px-3 py-2">
+            <p className="text-muted-foreground text-xs">
+              Estimated in {expense.converted.currency}
+            </p>
+            <div className="grid @min-[18rem]:grid-cols-2 grid-cols-1 gap-x-3 gap-y-2">
+              <div className="min-w-0">
+                <p className="text-muted-foreground text-xs">Your share</p>
+                <Money
+                  amountMinor={expense.converted.my_share_minor}
+                  className="wrap-anywhere block text-base"
+                  currency={expense.converted.currency}
+                  tone="ink"
+                />
+              </div>
+              <div className="min-w-0 border-border border-t @min-[18rem]:border-t-0 @min-[18rem]:border-l @min-[18rem]:pt-0 pt-2 @min-[18rem]:pl-3">
+                <p className="text-muted-foreground text-xs">Expense total</p>
+                <Money
+                  amountMinor={expense.converted.total_minor}
+                  className="wrap-anywhere block text-base"
+                  currency={expense.converted.currency}
+                  tone="ink"
+                />
+              </div>
+            </div>
+            <p className="text-muted-foreground text-xs">
+              Rates of{" "}
+              <time dateTime={expense.converted.rates_date}>
+                {ratesDateLabel(expense.converted.rates_date)}
+              </time>
+            </p>
+          </div>
         ) : null}
         {deleted ? (
           <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm">
@@ -665,7 +889,7 @@ function ExpenseDetail({
         ) : null}
 
         {expense.receipt_url ? (
-          <ReceiptPreview url={expense.receipt_url} />
+          <ReceiptPreview key={expense.receipt_url} url={expense.receipt_url} />
         ) : null}
 
         {expense.repeat !== "none" ? (
@@ -674,33 +898,38 @@ function ExpenseDetail({
             <div className="min-w-0 flex-1">
               <p>
                 Repeats {repeatLabel[expense.repeat] ?? expense.repeat}
-                {schedule ? `, next on ${formatDate(schedule.next_date)}` : ""}
+                {schedule?.next_date
+                  ? `, next on ${formatDate(schedule.next_date)}`
+                  : ""}
               </p>
               <p className="text-muted-foreground text-xs">
                 Editing this expense updates the schedule.
               </p>
             </div>
             {expense.recurring_schedule_id ? (
-              <Button
-                disabled={stopRecurring.isPending}
-                onClick={() =>
-                  stopRecurring.mutate(
-                    { scheduleId: expense.recurring_schedule_id ?? "" },
-                    {
-                      onError: (error) => toast.error(errorMessage(error)),
-                      onSuccess: async () => {
-                        await queryClient.invalidateQueries()
-                        toast.success("Recurrence stopped")
-                      },
-                    }
-                  )
+              <StopRecurringDialog
+                active={isStillOpen()}
+                key={expense.recurring_schedule_id}
+                schedule={{
+                  amountMinor:
+                    schedule?.template.total_minor ?? expense.total_minor,
+                  currency: schedule?.template.currency ?? expense.currency,
+                  description:
+                    schedule?.template.description ?? expense.description,
+                  id: expense.recurring_schedule_id,
+                  nextDate: schedule?.next_date,
+                }}
+                trigger={
+                  <Button
+                    className="min-h-11"
+                    size="xs"
+                    type="button"
+                    variant="outline"
+                  >
+                    Stop
+                  </Button>
                 }
-                className="min-h-11 sm:h-7"
-                size="xs"
-                variant="outline"
-              >
-                Stop
-              </Button>
+              />
             ) : null}
           </section>
         ) : null}
@@ -708,7 +937,11 @@ function ExpenseDetail({
         <Separator />
 
         <section className="space-y-3">
-          <h3 className="font-medium text-sm">
+          <h3
+            className="scroll-mt-3 rounded-sm font-medium text-sm focus-visible:ring-2 focus-visible:ring-ring"
+            ref={commentsHeadingRef}
+            tabIndex={commentsRequested ? -1 : undefined}
+          >
             Comments
             {comments.length > 0 ? (
               <span className="ml-1.5 font-normal text-muted-foreground text-xs">
@@ -716,107 +949,175 @@ function ExpenseDetail({
               </span>
             ) : null}
           </h3>
+          {!commentsReady ? (
+            <div className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm">
+              <span className="text-muted-foreground">
+                {commentsQuery.isLoading
+                  ? "Loading comments…"
+                  : "Comments could not load."}
+              </span>
+              {!commentsQuery.isLoading ? (
+                <Button
+                  className="min-h-11 sm:h-8"
+                  onClick={() => void commentsQuery.refetch()}
+                  size="xs"
+                  type="button"
+                  variant="outline"
+                >
+                  Retry
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          {!authorReady ? (
+            <div className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm">
+              <span className="text-muted-foreground">
+                {authorError
+                  ? `Your profile could not load. ${errorMessage(authorError)}`
+                  : "Loading your profile…"}
+              </span>
+              {authorError ? (
+                <Button
+                  className="min-h-11 sm:h-8"
+                  onClick={onRetryAuthor}
+                  size="xs"
+                  type="button"
+                  variant="outline"
+                >
+                  Retry
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           <div className="space-y-3">
-            {comments.map((comment) => (
-              <div className="flex gap-2" key={comment.id}>
-                <PersonAvatar
-                  id={comment.author.id}
-                  isPlaceholder={comment.author.is_placeholder}
-                  name={comment.author.name}
-                  size="sm"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm">
-                    <span className="font-medium">
-                      {displayName(comment.author, meId)}
-                    </span>{" "}
-                    <span className="text-muted-foreground text-xs">
-                      {formatTime(comment.created_at)}
-                    </span>
-                  </p>
-                  <p className="whitespace-pre-wrap text-sm">{comment.body}</p>
-                </div>
-                {comment.author.id === meId &&
-                !comment.id.startsWith("optimistic-") ? (
-                  <Button
-                    aria-label="Delete comment"
-                    onClick={() =>
-                      deleteComment.mutate(
-                        {
-                          commentId: comment.id,
-                          expenseId: expense.id,
-                        },
-                        {
-                          onError: (error) => toast.error(errorMessage(error)),
-                          onSuccess: async () => {
-                            await queryClient.invalidateQueries()
-                          },
-                        }
-                      )
-                    }
-                    className="size-11 sm:size-6"
-                    size="icon-xs"
-                    variant="ghost"
+            {comments.map((comment) => {
+              const highlighted = comment.id === highlightedCommentId
+              return (
+                <article
+                  aria-labelledby={
+                    highlighted ? highlightedCommentLabel : undefined
+                  }
+                  className={cn(
+                    "flex gap-2",
+                    highlighted &&
+                      "scroll-mt-3 rounded-md bg-accent/50 p-2 ring-1 ring-ring focus-visible:ring-2"
+                  )}
+                  key={comment.id}
+                  ref={highlighted ? activityCommentRef : undefined}
+                  tabIndex={highlighted ? -1 : undefined}
+                >
+                  <PersonAvatar
+                    avatarUrl={comment.author.avatar_url}
+                    id={comment.author.id}
+                    isPlaceholder={comment.author.is_placeholder}
+                    name={comment.author.name}
+                    size="sm"
+                  />
+                  <div
+                    className="min-w-0 flex-1"
+                    id={highlighted ? highlightedCommentLabel : undefined}
                   >
-                    <Trash2 />
-                  </Button>
-                ) : null}
-                {comment.author.id !== meId &&
-                !comment.id.startsWith("optimistic-") ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          aria-label="Comment actions"
-                          className="size-11 sm:size-7"
-                          size="icon-sm"
-                          variant="ghost"
-                        />
+                    <p className="text-sm">
+                      <span className="font-medium">
+                        {displayName(comment.author, meId)}
+                      </span>{" "}
+                      <span className="text-muted-foreground text-xs">
+                        {formatTime(comment.created_at)}
+                      </span>
+                    </p>
+                    <p className="whitespace-pre-wrap text-sm">
+                      {comment.body}
+                    </p>
+                  </div>
+                  {comment.author.id === meId &&
+                  !isOptimisticComment(comment) ? (
+                    <Button
+                      aria-label="Delete comment"
+                      onClick={() =>
+                        deleteComment.mutate(
+                          {
+                            commentId: comment.id,
+                            expenseId: expense.id,
+                          },
+                          {
+                            onError: (error) => {
+                              if (!commentWrites.closed) {
+                                toast.error(errorMessage(error))
+                              }
+                            },
+                            onSuccess: async () => {
+                              if (!commentWrites.closed) {
+                                await queryClient.invalidateQueries()
+                              }
+                            },
+                          }
+                        )
                       }
+                      className="size-11 sm:size-6"
+                      size="icon-xs"
+                      variant="ghost"
                     >
-                      <MoreHorizontal />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        onClick={() =>
-                          setReportTarget({
-                            id: comment.id,
-                            kind: "comment",
-                            title: "Report comment",
-                            reportedName: displayName(comment.author, meId),
-                          })
+                      <Trash2 />
+                    </Button>
+                  ) : null}
+                  {comment.author.id !== meId &&
+                  !isOptimisticComment(comment) ? (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            aria-label="Comment actions"
+                            className="size-11 sm:size-7"
+                            size="icon-sm"
+                            variant="ghost"
+                          />
                         }
                       >
-                        Report comment
-                      </DropdownMenuItem>
-                      {!comment.author.is_deleted ? (
+                        <MoreHorizontal />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
                         <DropdownMenuItem
                           onClick={() =>
-                            setBlocking({
-                              id: comment.author.id,
-                              name: displayName(comment.author, meId),
+                            setReportTarget({
+                              id: comment.id,
+                              kind: "comment",
+                              title: "Report comment",
+                              reportedName: displayName(comment.author, meId),
                             })
                           }
                         >
-                          Block {displayName(comment.author, meId)}
+                          Report comment
                         </DropdownMenuItem>
-                      ) : null}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : null}
-              </div>
-            ))}
+                        {!comment.author.is_deleted ? (
+                          <DropdownMenuItem
+                            onClick={() =>
+                              setBlocking({
+                                id: comment.author.id,
+                                name: displayName(comment.author, meId),
+                              })
+                            }
+                          >
+                            Block {displayName(comment.author, meId)}
+                          </DropdownMenuItem>
+                        ) : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  ) : null}
+                </article>
+              )
+            })}
           </div>
           <form
             className="flex items-center gap-2"
             onSubmit={(event) => {
               event.preventDefault()
-              void submitComment()
+              void sendComment()
             }}
           >
             <Input
               aria-label="Add a comment"
               className="h-9"
+              disabled={!canSendComment}
               onChange={(event) => setCommentDraft(event.target.value)}
               placeholder="Add a comment"
               value={commentDraft}
@@ -824,20 +1125,20 @@ function ExpenseDetail({
             <Button
               aria-label="Send comment"
               className="size-11 shrink-0 sm:size-9"
-              disabled={addComment.isPending || commentDraft.trim() === ""}
+              disabled={
+                !canSendComment || commentSending || commentDraft.trim() === ""
+              }
               size="icon-sm"
               title={
-                commentDraft.trim() === ""
-                  ? "Write a comment to send it"
-                  : undefined
+                !canSendComment
+                  ? "Comments are unavailable"
+                  : commentDraft.trim() === ""
+                    ? "Write a comment to send it"
+                    : undefined
               }
               type="submit"
             >
-              {addComment.isPending ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                <Send />
-              )}
+              {commentSending ? <Loader2 className="animate-spin" /> : <Send />}
             </Button>
           </form>
         </section>

@@ -17,16 +17,16 @@ tags: [store]
     commands:
       - tapOn: "Continue"
 - extendedWaitUntil:
-    visible: "(.*, )?Overall, you are owed [$]684[.]63( *≈)?(, .*)?"
+    visible: '(.*, )?(Overall, you are owed|Estimated total in USD[\s.,]+(Overall, you are owed|You are owed)) [$]684[.]63[.]?(, .*)?'
     timeout: 45000
 - tapOn: "(.*, )?Activity(, .*)?"
 - extendedWaitUntil:
-    visible: "Today"
+    visible: "(New since your last visit|Today|Yesterday)"
     timeout: 45000
 - waitForAnimationToEnd
 - tapOn: "(.*, )?Home(, .*)?"
 - extendedWaitUntil:
-    visible: "(.*, )?Overall, you are owed [$]684[.]63( *≈)?(, .*)?"
+    visible: '(.*, )?(Overall, you are owed|Estimated total in USD[\s.,]+(Overall, you are owed|You are owed)) [$]684[.]63[.]?(, .*)?'
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 01-home
@@ -40,7 +40,7 @@ tags: [store]
     timeout: 45000
 - waitForAnimationToEnd
 - extendedWaitUntil:
-    visible: "More actions"
+    visible: "More (group )?actions"
     timeout: 45000
 - takeScreenshot: 02-group
 - runFlow:
@@ -77,15 +77,25 @@ tags: [store]
     timeout: 45000
 - waitForAnimationToEnd
 - extendedWaitUntil:
-    visible: "More actions"
+    visible: "More (group )?actions"
     timeout: 45000
 - takeScreenshot: 04-currency
 - runFlow: ../subflows/back.yaml
 - tapOn: "(.*, )?Home(, .*)?"
 - extendedWaitUntil:
-    visible: "(.*, )?Overall, you are owed [$]684[.]63( *≈)?(, .*)?"
+    visible: '(.*, )?(Overall, you are owed|Estimated total in USD[\s.,]+(Overall, you are owed|You are owed)) [$]684[.]63[.]?(, .*)?'
     timeout: 60000
-- tapOn: "Settle up with Noor Haddad"
+- runFlow:
+    file: ../subflows/open-row.yaml
+    env:
+      ROW: "balance-row"
+      NAME: "Noor Haddad"
+      VALUE: ".*366[.]96.*"
+- extendedWaitUntil:
+    visible: "Settle up"
+    timeout: 45000
+- waitForAnimationToEnd
+- tapOn: "Settle up"
 - extendedWaitUntil:
     visible: "(.*, )?Other payment(, .*)?"
     timeout: 45000

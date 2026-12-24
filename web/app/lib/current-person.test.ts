@@ -7,7 +7,11 @@ import {
 } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
 
-import { type CurrentPerson, updateCurrentPerson } from "./current-person"
+import {
+  type CurrentPerson,
+  reloadCurrentPerson,
+  updateCurrentPerson,
+} from "./current-person"
 
 const person = (defaultCurrency: string): CurrentPerson => ({
   avatar_url: "/people/me/avatar",
@@ -131,6 +135,63 @@ describe("updateCurrentPerson", () => {
     ).rejects.toThrow("bad currency")
 
     expect(cachedMe(queryClient)?.default_currency).toBe("USD")
+    expect(revalidate).not.toHaveBeenCalled()
+  })
+})
+
+describe("reloadCurrentPerson", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("reads the profile again and replaces the cached person", async () => {
+    const loaded = { ...person("USD"), avatar_url: "/v1/avatars/fresh" }
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json(loaded))
+    vi.stubGlobal("fetch", fetchMock)
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(getGetV1MeQueryKey(), {
+      data: person("USD"),
+      headers: new Headers(),
+      status: 200,
+    })
+    const revalidate = vi.fn(async () => {})
+
+    const result = await reloadCurrentPerson({ queryClient, revalidate })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/v1/me",
+      expect.objectContaining({ method: "GET" })
+    )
+    expect(result.avatar_url).toBe("/v1/avatars/fresh")
+    expect(cachedMe(queryClient)?.avatar_url).toBe("/v1/avatars/fresh")
+    expect(revalidate).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps the cached person when the reload fails", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json(
+          { key: "internal_error", detail: "unavailable" },
+          { status: 503 }
+        )
+      )
+    vi.stubGlobal("fetch", fetchMock)
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(getGetV1MeQueryKey(), {
+      data: person("USD"),
+      headers: new Headers(),
+      status: 200,
+    })
+    const revalidate = vi.fn(async () => {})
+
+    await expect(
+      reloadCurrentPerson({ queryClient, revalidate })
+    ).rejects.toThrow("unavailable")
+
+    expect(cachedMe(queryClient)?.avatar_url).toBe("/people/me/avatar")
     expect(revalidate).not.toHaveBeenCalled()
   })
 })

@@ -70,30 +70,49 @@ tags: [groups]
     visible: "Default split weights saved[.]"
     timeout: 20000
 
-# Simplify debts counts what it will change and previews the debts first.
+# Both directions preview before writing. Cancel preserves the saved switch state.
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "Simplify debts"
+      TARGET: "Changes 10 suggested payments[.]"
+- assertVisible: "Simplify debts, On"
+- tapOn:
+    id: "simplify-debts-switch"
 - extendedWaitUntil:
-    visible: "Changes 10 balances[.]"
+    visible: "Suggested payments after this change"
     timeout: 20000
-- tapOn: "Preview"
-- extendedWaitUntil:
-    visible: "Debts after this change"
-    timeout: 20000
+- assertVisible: "Each person’s net balance stays the same[.]"
+- assertVisible: "Changes 10 suggested payments[.]"
 - assertVisible: "Keep every pair"
 - tapOn: "Cancel"
-- tapOn: "(On|Off)"
+- assertVisible: "Simplify debts, On"
+- tapOn:
+    id: "simplify-debts-switch"
+- tapOn: "Keep every pair"
 - extendedWaitUntil:
-    visible: "Changes 10 balances[.]"
+    visible: "Simplify debts, Off"
     timeout: 20000
-- assertVisible: "Off"
-- tapOn: "(On|Off)"
 - extendedWaitUntil:
-    visible: "Changes 10 balances[.]"
+    visible: "Changes 10 suggested payments[.]"
     timeout: 20000
-- assertVisible: "On"
+- tapOn:
+    id: "simplify-debts-switch"
+- extendedWaitUntil:
+    visible: "Suggested payments after this change"
+    timeout: 20000
+- tapOn: "Cancel"
+- assertVisible: "Simplify debts, Off"
+- tapOn:
+    id: "simplify-debts-switch"
+- tapOn:
+    text: "Simplify debts"
+    below: "Cancel"
+- extendedWaitUntil:
+    visible: "Simplify debts, On"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "Changes 10 suggested payments[.]"
+    timeout: 20000
 
 # Members: a person can be added from here.
 - runFlow:
@@ -136,7 +155,7 @@ tags: [groups]
       platform: Android
     commands:
       - extendedWaitUntil:
-          visible: "Sharing (text|link)"
+          visible: "Join Sunday dinners on ChipIn|Sharing (text|link)"
           timeout: 30000
       - pressKey: BACK
 - runFlow:
@@ -219,8 +238,29 @@ tags: [groups]
     file: ../subflows/top.yaml
     env:
       TARGET: "This group is archived"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Only possible when every balance is zero[.]"
+- assertVisible:
+    text: "Delete group"
+    enabled: false
+- tapOn:
+    text: "View balances"
+    below: "Only possible when every balance is zero[.]"
+- extendedWaitUntil:
+    visible: "Debts"
+    timeout: 20000
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Unarchive group"
+    timeout: 20000
 
 # The list hides the archived group until it is asked for.
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Back"
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
     visible: "More actions"
@@ -250,11 +290,16 @@ tags: [groups]
     env:
       TARGET: "Show 1 archived group"
 - tapOn: "Show 1 archived group"
+- scrollUntilVisible:
+    element:
+      text: "(Archived|Sunday dinners, .*Archived.*)"
+    direction: DOWN
+    timeout: 20000
 - runFlow:
     file: ../subflows/open-row.yaml
     env:
       ROW: "group-row"
-      NAME: "Sunday dinners · archived"
+      NAME: "Sunday dinners"
       VALUE: ".*[$]386[.]21.*"
 - extendedWaitUntil:
     visible: "More actions"

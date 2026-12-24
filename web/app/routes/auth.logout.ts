@@ -1,5 +1,5 @@
 import type { ActionFunctionArgs } from "react-router"
-import { redirect } from "react-router"
+import { redirectDocument } from "react-router"
 
 import { logoutUser } from "~/lib/api.server"
 
@@ -14,5 +14,5 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     })
   }
 
-  return redirect("/", { headers: result.headers })
+  return redirectDocument("/", { headers: result.headers })
 }

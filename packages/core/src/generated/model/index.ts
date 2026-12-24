@@ -119,6 +119,7 @@ export * from './previewInviteResponseBody';
 export * from './previewResponseBody';
 export * from './previewShareBody';
 export * from './putV1ExpensesByExpenseIdReceiptBody';
+export * from './putV1MeAvatarBody';
 export * from './ratesResponseBody';
 export * from './ratesResponseBodyRates';
 export * from './registerDeviceRequestBody';

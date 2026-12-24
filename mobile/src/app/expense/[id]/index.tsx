@@ -1,13 +1,43 @@
+import { commentForActivity } from "@chipin/core/activity"
 import type { ClaimChange } from "@chipin/core/claim-changes"
+import {
+  listComments,
+  optimisticCommentAuthor,
+  optimisticCommentId,
+  sendExpenseComment,
+} from "@chipin/core/comments"
 import { deleteExpenseMutationKey } from "@chipin/core/delete-expense"
 import type { CommentBody, Expense, Item } from "@chipin/core/generated/model"
+import { formatMoney } from "@chipin/core/money"
 import { paymentDetails } from "@chipin/core/payment"
 import { displayName } from "@chipin/core/person"
-import { useIsMutating, useQueryClient } from "@tanstack/react-query"
+import {
+  type InfiniteData,
+  useIsMutating,
+  useQueryClient,
+} from "@tanstack/react-query"
 import * as Haptics from "expo-haptics"
-import { useLocalSearchParams, useNavigation, useRouter } from "expo-router"
-import { useState } from "react"
-import { Alert, ScrollView, View } from "react-native"
+import {
+  type NativeStackNavigationProp,
+  useLocalSearchParams,
+  useNavigation,
+  useRouter,
+} from "expo-router"
+import {
+  type ComponentRef,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
+import {
+  AccessibilityInfo,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  View,
+} from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Divider } from "@/components/divider"
 import { EmptyState } from "@/components/empty-state"
@@ -18,6 +48,12 @@ import {
   ClaimShareFooter,
 } from "@/components/expense-detail/claim-lines"
 import {
+  commentsFor,
+  commentsQueryFn,
+  updateCachedComments,
+} from "@/components/expense-detail/comments-cache"
+import {
+  CommentsHeading,
   CommentsSection,
   CommentsSectionSkeleton,
 } from "@/components/expense-detail/comments-section"
@@ -48,17 +84,26 @@ import {
 import { ActionSheet } from "@/components/groups/action-sheet"
 import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
-import { useKeyboardHeight } from "@/components/keyboard"
+import {
+  keyboardPresentation,
+  keyboardViewportPadding,
+  useKeyboardHeight,
+  useKeyboardVisible,
+  useScrollToFocused,
+} from "@/components/keyboard"
 import { ReportFormSheet } from "@/components/report-form-sheet"
 import { ContentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
 import { useToast } from "@/components/toast"
 import { useBlockPerson } from "@/components/use-block-person"
 import type {
+  getV1ActivityResponse,
   getV1ExpensesByExpenseIdResponse,
   getV1ExpensesByExpenseIdResponseSuccess,
 } from "@/generated/api/client"
 import {
+  getGetV1ActivityQueryKey,
+  getGetV1ExpensesByExpenseIdCommentsQueryKey,
   getGetV1ExpensesByExpenseIdQueryKey,
   postV1ExpensesByExpenseIdRestore,
   useDeleteV1ExpensesByExpenseId,
@@ -76,7 +121,9 @@ import {
   usePostV1ExpensesByExpenseIdItemsByItemIdClaims,
   usePostV1ExpensesByExpenseIdRestore,
 } from "@/generated/api/client"
+import { cachedCommentActivity } from "@/lib/activity-feed"
 import { successData } from "@/lib/api-response"
+import { getConversionSession } from "@/lib/conversion-session"
 import { describeError } from "@/lib/errors"
 import {
   claimablePeople,
@@ -84,6 +131,8 @@ import {
   showsClaimLines,
   withItemClaim,
 } from "@/lib/expense-detail"
+import { revealScrollDelta } from "@/lib/scroll-offset"
+import { stopScheduleMessage } from "@/lib/settings-recurring"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 import { useTheme } from "@/theme/use-theme"
@@ -99,25 +148,144 @@ export default function ExpenseDetailScreen() {
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const keyboardHeight = useKeyboardHeight()
-  const params = useLocalSearchParams<{ id: string }>()
+  const keyboardVisible = useKeyboardVisible()
+  const params = useLocalSearchParams<{ activity?: string; id: string }>()
   const expenseId = typeof params.id === "string" ? params.id : ""
 
+  const activityId =
+    typeof params.activity === "string" ? params.activity : null
+  const composerFocused = useRef(false)
+  const layoutRevealSuppressed = useRef(false)
+  const scrollContentRef =
+    useRef<ReturnType<ComponentRef<typeof ScrollView>["getInnerViewRef"]>>(null)
+  const commentsHeadingRef = useRef<ComponentRef<typeof View>>(null)
+  const composerRowRef = useRef<ComponentRef<typeof View>>(null)
+  const jumpCommentRef = useRef<ComponentRef<typeof View>>(null)
+  const jumpedTo = useRef<string | null>(null)
+  const composerLayoutY = useRef<number | null>(null)
+  const transitionCleanup = useRef<(() => void) | null>(null)
+  const [transitionComplete, setTransitionComplete] = useState(false)
   const subscribed = useScreenSubscribed()
   const meQuery = useGetV1Me({ query: { subscribed } })
   const expenseQuery = useGetV1ExpensesByExpenseId(expenseId, {
     query: { subscribed },
   })
   const commentsQuery = useGetV1ExpensesByExpenseIdComments(expenseId, {
-    query: { subscribed },
+    query: { queryFn: commentsQueryFn(queryClient, expenseId), subscribed },
   })
   const historyQuery = useGetV1ExpensesByExpenseIdHistory(expenseId, {
     query: { subscribed },
   })
   const recurringQuery = useGetV1Recurring({ query: { subscribed } })
 
+  const me = successData(meQuery.data?.data)
+  const meId = me?.id ?? ""
+  const expense = successData(expenseQuery.data?.data)
+  const loading = !expense && (expenseQuery.isLoading || meQuery.isLoading)
+  const claimFooterExpense =
+    !loading && expense !== null && showsClaimLines(expense) ? expense : null
+  const hasClaimFooter = claimFooterExpense !== null
+  const keyboardMode = keyboardPresentation(Platform.OS, hasClaimFooter)
+  const nativeKeyboardInsets = keyboardMode === "native-scroll"
+  const animatedColumnInset = keyboardMode === "animated-column"
+  const { releaseOnBlur, remember, revealOnFocus, scrollRef } =
+    useScrollToFocused(keyboardHeight, nativeKeyboardInsets)
+
   const addComment = usePostV1ExpensesByExpenseIdComments()
   const removeComment = useDeleteV1ExpensesByExpenseIdCommentsByCommentId()
-  const navigation = useNavigation()
+  const navigation =
+    useNavigation<
+      NativeStackNavigationProp<{ "expense/[id]/index": { id: string } }>
+    >()
+
+  const bindTransition = useCallback(
+    (node: ComponentRef<typeof View> | null) => {
+      transitionCleanup.current?.()
+      transitionCleanup.current = null
+      if (node === null || !activityId) {
+        return
+      }
+      const complete = () => setTransitionComplete(true)
+      const unsubscribe = navigation.addListener("transitionEnd", (event) => {
+        if (!event.data.closing) {
+          complete()
+        }
+      })
+      // An initial route can mount without a native push transition.
+      const timer = setTimeout(complete, 500)
+      transitionCleanup.current = () => {
+        unsubscribe()
+        clearTimeout(timer)
+      }
+    },
+    [activityId, navigation]
+  )
+
+  const jumpToComment = useCallback(
+    (onRevealed?: () => void) => {
+      const scroll = scrollRef.current
+      const content = scrollContentRef.current
+      const heading = commentsHeadingRef.current
+      const target = jumpCommentRef.current ?? heading
+      if (!scroll || !content || !target) {
+        return
+      }
+      const reveal = (node: ComponentRef<typeof View>, onFailure: () => void) =>
+        node.measureLayout(
+          content,
+          (_x, y) => {
+            if (composerFocused.current) {
+              layoutRevealSuppressed.current = true
+            }
+            scroll.scrollTo({ animated: false, y: Math.max(0, y - 12) })
+            onRevealed?.()
+            requestAnimationFrame(() => {
+              if (
+                node === commentsHeadingRef.current ||
+                node === jumpCommentRef.current
+              ) {
+                AccessibilityInfo.sendAccessibilityEvent(node, "focus")
+              }
+            })
+          },
+          onFailure
+        )
+
+      reveal(target, () => {
+        if (heading && heading !== target) {
+          reveal(heading, () => undefined)
+        }
+      })
+    },
+    [scrollRef]
+  )
+  const revealComposerIfClipped = () => {
+    const scrollView = scrollRef.current
+    if (!scrollView) {
+      return
+    }
+    const scroll = scrollView.getNativeScrollRef()
+    const composer = composerRowRef.current
+    if (!scroll || !composer) {
+      return
+    }
+    const viewport = scroll.getBoundingClientRect()
+    const row = composer.getBoundingClientRect()
+    const delta = revealScrollDelta({
+      composerTop: row.top,
+      composerBottom: row.bottom,
+      viewportTop: viewport.top,
+      viewportBottom: viewport.bottom,
+      keyboardOverlap: nativeKeyboardInsets ? keyboardHeight : 0,
+    })
+    if (delta === null) {
+      return
+    }
+    scrollView.scrollTo({
+      animated: true,
+      y: Math.max(0, scroll.scrollTop + delta),
+    })
+  }
   const removeExpense = useDeleteV1ExpensesByExpenseId({
     mutation: { mutationKey: deleteExpenseMutationKey(expenseId) },
   })
@@ -127,12 +295,11 @@ export default function ExpenseDetailScreen() {
   const stopRecurring = useDeleteV1RecurringByScheduleId()
   const claimItem = usePostV1ExpensesByExpenseIdItemsByItemIdClaims()
   const toast = useToast()
-  const confirmItemClaims = usePostV1ExpensesByExpenseIdItemClaimsConfirm({
-    mutation: {
-      onSuccess: () => queryClient.invalidateQueries(),
-      onError: (error) => toast.show({ message: describeError(error) }),
-    },
-  })
+  const confirmItemClaims = usePostV1ExpensesByExpenseIdItemClaimsConfirm()
+  const [claimError, setClaimError] = useState<{
+    message: string
+    scope: "confirm" | "for" | "line" | "mine"
+  } | null>(null)
   const unclaimItem =
     useDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId()
 
@@ -144,25 +311,65 @@ export default function ExpenseDetailScreen() {
     name?: string
   } | null>(null)
   const { confirmBlock } = useBlockPerson()
-  const [pendingComments, setPendingComments] = useState<CommentBody[]>([])
   const [claimSheetItemId, setClaimSheetItemId] = useState<string | null>(null)
   const [claimSheetSession, setClaimSheetSession] = useState(0)
   const [pendingClaimItemId, setPendingClaimItemId] = useState<string | null>(
     null
   )
 
-  const me = successData(meQuery.data?.data)
-  const meId = me?.id ?? ""
-  const expense = successData(expenseQuery.data?.data)
   const payment = expense ? paymentDetails(expense, meId) : null
-  const serverComments = successData(commentsQuery.data?.data)?.comments ?? []
-  const comments = [...serverComments, ...pendingComments]
+  const commentListBody = successData(commentsQuery.data?.data)
+  const commentsReady = commentListBody !== null
+  const authorReady = me !== null && meId !== ""
+  const canSendComments = commentsReady && authorReady
+  const comments = listComments(commentListBody)
+  const serverComments = comments
+  const cachePages = activityId
+    ? queryClient
+        .getQueriesData<InfiniteData<getV1ActivityResponse>>({
+          queryKey: getGetV1ActivityQueryKey(),
+        })
+        .flatMap(([, feed]) =>
+          Array.isArray(feed?.pages)
+            ? [{ pages: feed.pages.filter((page) => page.status === 200) }]
+            : []
+        )
+    : []
+  const commentEvent = activityId
+    ? cachedCommentActivity(cachePages, activityId, expenseId)
+    : undefined
+  const jumpCommentId = commentEvent
+    ? commentForActivity(commentEvent, expenseId, serverComments)
+    : null
+  const jumpTarget =
+    expense && activityId && !commentsQuery.isFetching
+      ? `${expense.id}:${activityId}`
+      : null
+
+  useLayoutEffect(() => {
+    if (
+      !transitionComplete ||
+      !subscribed ||
+      !jumpTarget ||
+      jumpedTo.current === jumpTarget
+    ) {
+      return
+    }
+    const frame = requestAnimationFrame(() => {
+      if (jumpedTo.current === jumpTarget) {
+        return
+      }
+      jumpToComment(() => {
+        jumpedTo.current = jumpTarget
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [jumpTarget, jumpToComment, subscribed, transitionComplete])
   const activities = successData(historyQuery.data?.data)?.activities ?? []
   const schedule = (
     successData(recurringQuery.data?.data)?.schedules ?? []
   ).find((candidate) => candidate.id === expense?.recurring_schedule_id)
   const error = expenseQuery.error ?? meQuery.error
-  const loading = !expense && (expenseQuery.isLoading || meQuery.isLoading)
 
   const groupId = expense?.group_id ?? ""
   const groupQuery = useGetV1GroupsByGroupId(groupId, {
@@ -265,10 +472,19 @@ export default function ExpenseDetailScreen() {
     }
   }
 
-  const confirmStop = (scheduleId: string) => {
+  const confirmStop = () => {
+    const scheduleId = expense?.recurring_schedule_id
+    if (!expense || !scheduleId) {
+      return
+    }
+    const template = schedule?.template ?? expense
     Alert.alert(
       "Stop repeating?",
-      "This expense stays. It just stops repeating.",
+      stopScheduleMessage(
+        template.description,
+        formatMoney(template.total_minor, template.currency),
+        schedule?.next_date ?? null
+      ),
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -306,6 +522,33 @@ export default function ExpenseDetailScreen() {
   const claimsLocked =
     savingMyClaims || pendingClaimItemId !== null || confirmItemClaims.isPending
 
+  const confirmClaims = async () => {
+    if (!expense || claimsLocked) {
+      return
+    }
+    setClaimError(null)
+    AccessibilityInfo.announceForAccessibility("Confirming…")
+    try {
+      await confirmItemClaims.mutateAsync({ expenseId: expense.id })
+      queryClient.setQueryData<getV1ExpensesByExpenseIdResponse>(
+        getGetV1ExpensesByExpenseIdQueryKey(expense.id),
+        (current) =>
+          isExpenseResponse(current)
+            ? {
+                ...current,
+                data: { ...current.data, needs_item_claim_confirmation: false },
+              }
+            : current
+      )
+      void queryClient.invalidateQueries()
+    } catch (caught) {
+      setClaimError({
+        message: `Could not confirm your items. ${describeError(caught)}`,
+        scope: "confirm",
+      })
+    }
+  }
+
   const writeClaim = async (item: Item, personId: string, claimed: boolean) => {
     if (!expense) {
       return
@@ -334,6 +577,7 @@ export default function ExpenseDetailScreen() {
     if (!expense || claimsLocked) {
       return
     }
+    setClaimError(null)
     void Haptics.selectionAsync()
     setPendingClaimItemId(item.id)
     if ("personId" in change) {
@@ -359,7 +603,13 @@ export default function ExpenseDetailScreen() {
       }
       void queryClient.invalidateQueries()
     } catch (caught) {
-      toast.show({ message: describeError(caught) })
+      if ("personId" in change) {
+        cacheExpense(expense)
+      }
+      setClaimError({
+        message: `Could not update ${item.name}. ${describeError(caught)}`,
+        scope: claimSheetItemId === null ? "line" : "for",
+      })
       void queryClient.invalidateQueries({
         queryKey: getGetV1ExpensesByExpenseIdQueryKey(expense.id),
       })
@@ -374,6 +624,7 @@ export default function ExpenseDetailScreen() {
     if (!expense || claimsLocked) {
       return false
     }
+    setClaimError(null)
     setSavingMyClaims(true)
     let savedCount = 0
     try {
@@ -391,48 +642,60 @@ export default function ExpenseDetailScreen() {
     void queryClient.invalidateQueries()
     if (savedCount < changes.length) {
       const failed = changes[savedCount]
-      toast.show({
+      setClaimError({
         message: failed
-          ? savedCount === 0
-            ? `${failed.item.name} did not save.`
-            : `${failed.item.name} did not save. The earlier items did.`
-          : "Some items did not save.",
+          ? `Could not save ${failed.item.name}.${savedCount > 0 ? " The earlier items saved." : ""}`
+          : "Could not save all your items.",
+        scope: "mine",
       })
       return false
     }
     return true
   }
 
+  const commentSequence = useRef(0)
   const submitComment = async (body: string) => {
-    if (!expense) {
+    if (!expense || !canSendComments || me === null) {
       return
     }
-
-    const temp: CommentBody = {
-      author: {
-        avatar_url: "",
-        email: null,
-        id: meId,
-        is_deleted: false,
-        is_placeholder: false,
-        name: "You",
-      },
-      body,
-      created_at: new Date().toISOString(),
-      id: `optimistic-${Date.now()}`,
-    }
-    setPendingComments((current) => [...current, temp])
-
+    const commentsKey = getGetV1ExpensesByExpenseIdCommentsQueryKey(expense.id)
+    const owner = getConversionSession()
+    const isCurrent = () => getConversionSession() === owner
     try {
-      await addComment.mutateAsync({ data: { body }, expenseId: expense.id })
-      await queryClient.invalidateQueries()
-      setPendingComments((current) =>
-        current.filter((comment) => comment.id !== temp.id)
-      )
+      await sendExpenseComment({
+        author: optimisticCommentAuthor(me),
+        body,
+        canSend: () => isCurrent() && canSendComments,
+        cancelReads: () => queryClient.cancelQueries({ queryKey: commentsKey }),
+        comments: commentsFor(queryClient),
+        createdAt: new Date().toISOString(),
+        expenseId: expense.id,
+        id: optimisticCommentId(commentSequence.current++),
+        isCurrent,
+        post: async (draft) => {
+          const response = await addComment.mutateAsync({
+            data: { body: draft },
+            expenseId: expense.id,
+          })
+          return successData(response.data)
+        },
+        refresh: () => {
+          if (!isCurrent()) {
+            return undefined
+          }
+          return queryClient.invalidateQueries()
+        },
+        updateComments: (update) => {
+          if (!isCurrent()) {
+            return
+          }
+          updateCachedComments(queryClient, expense.id, update)
+        },
+      })
     } catch (caught) {
-      setPendingComments((current) =>
-        current.filter((comment) => comment.id !== temp.id)
-      )
+      if (!isCurrent()) {
+        return
+      }
       toast.show({ message: describeError(caught) })
       throw caught
     }
@@ -452,15 +715,22 @@ export default function ExpenseDetailScreen() {
           text: "Delete",
           style: "destructive",
           onPress: () => {
+            const owner = getConversionSession()
+            const isCurrent = () => getConversionSession() === owner
             void (async () => {
               try {
                 await removeComment.mutateAsync({
                   commentId: comment.id,
                   expenseId: expense.id,
                 })
+                if (!isCurrent()) {
+                  return
+                }
                 await queryClient.invalidateQueries()
               } catch (caught) {
-                toast.show({ message: describeError(caught) })
+                if (isCurrent()) {
+                  toast.show({ message: describeError(caught) })
+                }
               }
             })()
           },
@@ -470,298 +740,405 @@ export default function ExpenseDetailScreen() {
     )
   }
 
-  return (
-    <SafeAreaView
-      edges={["top", "left", "right"]}
-      style={{ backgroundColor: colors.page, flex: 1 }}
+  const column = (
+    <ContentColumn
+      style={{
+        flex: 1,
+        paddingBottom: keyboardViewportPadding(Platform.OS, keyboardHeight),
+      }}
     >
-      <ContentColumn style={{ flex: 1 }}>
-        <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
-          <ScreenHeader
-            onBack={goBack}
-            right={
-              expense && (expense.deleted_at !== null || !deletePending) ? (
+      <View
+        ref={bindTransition}
+        style={{ paddingHorizontal: 20, paddingTop: 8 }}
+      >
+        <ScreenHeader
+          onBack={goBack}
+          right={
+            expense && (expense.deleted_at !== null || !deletePending) ? (
+              <View style={{ flexDirection: "row" }}>
+                {activityId ? (
+                  <HeaderAction
+                    accessibilityLabel={
+                      jumpCommentId ? "Jump to comment" : "Jump to Comments"
+                    }
+                    disabled={commentsQuery.isLoading}
+                    name="chatbubble-outline"
+                    onPress={() => jumpToComment()}
+                  />
+                ) : null}
                 <HeaderAction
                   accessibilityLabel="More actions"
                   name="ellipsis-horizontal"
                   onPress={() => setMenuOpen(true)}
                 />
-              ) : undefined
-            }
+              </View>
+            ) : undefined
+          }
+        />
+      </View>
+
+      <ScrollView
+        automaticallyAdjustKeyboardInsets={nativeKeyboardInsets}
+        contentContainerStyle={{
+          gap: 24,
+          // Clears the claim footer, so the last split row scrolls into view.
+          paddingBottom: 40,
+          paddingHorizontal: 20,
+          paddingTop: 2,
+        }}
+        innerViewRef={scrollContentRef}
+        key={refresh.scrollKey}
+        keyboardShouldPersistTaps="handled"
+        onMomentumScrollEnd={() => {
+          if (composerFocused.current && !layoutRevealSuppressed.current) {
+            revealComposerIfClipped()
+          }
+        }}
+        onScrollBeginDrag={() => {
+          if (composerFocused.current) {
+            layoutRevealSuppressed.current = true
+          }
+        }}
+        ref={scrollRef}
+        refreshControl={refresh.control}
+      >
+        {loading ? (
+          <>
+            <ExpenseSummarySkeleton />
+            <PayersSectionSkeleton />
+            <SharesSectionSkeleton rows={2} />
+            <Divider />
+            <CommentsSectionSkeleton />
+          </>
+        ) : null}
+
+        {!loading && !expense && error ? (
+          <ErrorNotice message={describeError(error)} onRetry={refresh.retry} />
+        ) : null}
+
+        {!loading && !expense && !error ? (
+          <EmptyState
+            actionLabel="Go back"
+            body="It may have been removed, or you no longer have access."
+            onAction={goBack}
+            title="Expense not found"
           />
-        </View>
+        ) : null}
 
-        <ScrollView
-          automaticallyAdjustKeyboardInsets
-          contentContainerStyle={{
-            gap: 24,
-            // Clears the claim footer, so the last split row scrolls into view.
-            paddingBottom: 40,
-            paddingHorizontal: 20,
-            paddingTop: 2,
-          }}
-          key={refresh.scrollKey}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={refresh.control}
-        >
-          {loading ? (
-            <>
-              <ExpenseSummarySkeleton />
-              <PayersSectionSkeleton />
-              <SharesSectionSkeleton rows={2} />
-              <Divider />
-              <CommentsSectionSkeleton />
-            </>
-          ) : null}
-
-          {!loading && !expense && error ? (
-            <ErrorNotice
-              message={describeError(error)}
-              onRetry={refresh.retry}
+        {expense ? (
+          <>
+            <ExpenseSummary
+              expense={expense}
+              meId={meId}
+              onRestore={() => void restore(expense.id)}
+              payment={payment}
+              restoring={restoreExpense.isPending}
+              viaAgent={createdViaAgent(activities)}
             />
-          ) : null}
-
-          {!loading && !expense && !error ? (
-            <EmptyState
-              actionLabel="Go back"
-              body="It may have been removed, or you no longer have access."
-              onAction={goBack}
-              title="Expense not found"
-            />
-          ) : null}
-
-          {expense ? (
-            <>
-              <ExpenseSummary
-                expense={expense}
-                meId={meId}
-                onRestore={() => void restore(expense.id)}
-                payment={payment}
-                restoring={restoreExpense.isPending}
-                viaAgent={createdViaAgent(activities)}
-              />
-              {payment ? (
-                <PaymentParties meId={meId} payment={payment} />
-              ) : (
-                <>
-                  <PayersSection expense={expense} meId={meId} />
-                  {showsClaimLines(expense) ? (
-                    <ClaimLines
-                      claimBusy={claimsLocked}
-                      expense={expense}
-                      meId={meId}
-                      onSaveMyClaims={saveMyClaims}
-                      savingMine={savingMyClaims}
-                      onConfirm={() => {
-                        if (!claimsLocked) {
-                          confirmItemClaims.mutate({ expenseId: expense.id })
-                        }
-                      }}
-                      onLongPress={(item) => {
-                        setClaimSheetSession((session) => session + 1)
-                        setClaimSheetItemId(item.id)
-                      }}
-                      onToggle={(item) =>
-                        void setClaim(item, {
-                          personId: meId,
-                          claimed: !(item.person_ids ?? []).includes(meId),
-                        })
-                      }
-                      people={claimPeople}
-                    />
-                  ) : null}
-                  <SharesSection expense={expense} meId={meId} />
-                  {expense.split_method === "itemized" &&
-                  !showsClaimLines(expense) ? (
-                    <ItemsSection expense={expense} meId={meId} />
-                  ) : null}
-                </>
-              )}
-              {expense.notes.trim() !== "" ? (
-                payment ? (
-                  <PaymentNote note={expense.notes} />
-                ) : (
-                  <DetailSection title="Notes">
-                    <AppText variant="small">{expense.notes}</AppText>
-                  </DetailSection>
-                )
-              ) : null}
-              {expense.receipt_url ? (
-                <ReceiptSection expense={expense} />
-              ) : null}
-              {expense.repeat !== "none" ? (
-                <RecurrenceSection
-                  expense={expense}
-                  nextDate={schedule?.next_date ?? null}
-                  onStop={() => {
-                    if (expense.recurring_schedule_id) {
-                      confirmStop(expense.recurring_schedule_id)
+            {payment ? (
+              <PaymentParties meId={meId} payment={payment} />
+            ) : (
+              <>
+                <PayersSection expense={expense} meId={meId} />
+                {showsClaimLines(expense) ? (
+                  <ClaimLines
+                    claimBusy={claimsLocked}
+                    confirming={confirmItemClaims.isPending}
+                    error={
+                      claimError?.scope === "for" && claimSheetItem
+                        ? null
+                        : claimError
                     }
-                  }}
-                  stopping={stopRecurring.isPending}
-                />
-              ) : null}
-
-              <Divider />
-
-              {commentsQuery.isLoading ? (
-                <CommentsSectionSkeleton />
+                    expense={expense}
+                    meId={meId}
+                    onSaveMyClaims={saveMyClaims}
+                    savingMine={savingMyClaims}
+                    onConfirm={() => void confirmClaims()}
+                    onLongPress={(item) => {
+                      setClaimSheetSession((session) => session + 1)
+                      setClaimSheetItemId(item.id)
+                    }}
+                    onToggle={(item) =>
+                      void setClaim(item, {
+                        personId: meId,
+                        claimed: !(item.person_ids ?? []).includes(meId),
+                      })
+                    }
+                    people={claimPeople}
+                  />
+                ) : null}
+                <SharesSection expense={expense} meId={meId} />
+                {expense.split_method === "itemized" &&
+                !showsClaimLines(expense) ? (
+                  <ItemsSection expense={expense} meId={meId} />
+                ) : null}
+              </>
+            )}
+            {expense.notes.trim() !== "" ? (
+              payment ? (
+                <PaymentNote note={expense.notes} />
               ) : (
+                <DetailSection title="Notes">
+                  <AppText variant="small">{expense.notes}</AppText>
+                </DetailSection>
+              )
+            ) : null}
+            {expense.receipt_url ? <ReceiptSection expense={expense} /> : null}
+            {expense.repeat !== "none" ? (
+              <RecurrenceSection
+                expense={expense}
+                nextDate={schedule?.next_date ?? null}
+                onStop={confirmStop}
+                stopping={stopRecurring.isPending}
+              />
+            ) : null}
+
+            <Divider />
+
+            {commentsQuery.isLoading ? (
+              <CommentsSectionSkeleton />
+            ) : !commentsReady ? (
+              <View style={{ gap: 10 }}>
+                <CommentsHeading headingRef={commentsHeadingRef} />
+                <ErrorNotice
+                  message={
+                    commentsQuery.error
+                      ? describeError(commentsQuery.error)
+                      : "Comments could not load."
+                  }
+                  onRetry={() => void commentsQuery.refetch()}
+                />
+              </View>
+            ) : (
+              <View onLayout={remember("comments")}>
+                {!authorReady && meQuery.error ? (
+                  <ErrorNotice
+                    message={describeError(meQuery.error)}
+                    onRetry={() => void meQuery.refetch()}
+                  />
+                ) : null}
                 <CommentsSection
+                  canSend={canSendComments}
                   comments={comments}
+                  composerRef={composerRowRef}
+                  headingRef={commentsHeadingRef}
+                  jumpCommentId={jumpCommentId}
+                  jumpRef={jumpCommentRef}
                   meId={meId}
                   onAdd={submitComment}
+                  onComposerBlur={() => {
+                    composerFocused.current = false
+                    layoutRevealSuppressed.current = false
+                    releaseOnBlur("composer")()
+                  }}
+                  onComposerFocus={() => {
+                    const alreadyFocused = composerFocused.current
+                    composerFocused.current = true
+                    if (alreadyFocused) {
+                      revealComposerIfClipped()
+                      if (keyboardVisible) {
+                        return
+                      }
+                    }
+                    if (!nativeKeyboardInsets) {
+                      revealOnFocus("composer")()
+                    }
+                  }}
+                  onComposerLayout={(event) => {
+                    remember("composer", "comments")(event)
+                    const y = event.nativeEvent.layout.y
+                    const moved = composerLayoutY.current !== y
+                    composerLayoutY.current = y
+                    if (
+                      composerFocused.current &&
+                      !layoutRevealSuppressed.current &&
+                      moved
+                    ) {
+                      if (keyboardVisible) {
+                        revealComposerIfClipped()
+                      } else {
+                        revealOnFocus("composer")()
+                      }
+                    }
+                  }}
+                  onComposerTextChange={() => {
+                    if (!composerFocused.current) {
+                      return
+                    }
+                    layoutRevealSuppressed.current = false
+                    revealComposerIfClipped()
+                  }}
                   onDelete={confirmDeleteComment}
                   onLongPressComment={setCommentMenu}
                   readOnly={expense.deleted_at !== null}
                 />
-              )}
-            </>
-          ) : null}
-
-          {expense || loading ? (
-            historyQuery.isLoading ||
-            expenseQuery.isLoading ||
-            meQuery.isLoading ? (
-              <HistorySectionSkeleton />
-            ) : (
-              <HistorySection activities={activities} meId={meId} />
-            )
-          ) : null}
-        </ScrollView>
-
-        {!loading && expense && showsClaimLines(expense) ? (
-          <View
-            style={{
-              borderTopColor: colors.border,
-              borderTopWidth: 1,
-              paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
-              paddingHorizontal: 20,
-              paddingTop: 12,
-            }}
-          >
-            <ClaimShareFooter expense={expense} meId={meId} />
-          </View>
+              </View>
+            )}
+          </>
         ) : null}
 
-        {expense ? (
-          <ActionSheet
-            actions={
-              expense.deleted_at !== null
-                ? [
-                    {
-                      label: "Report",
-                      onPress: () =>
-                        setReportTarget({ kind: "expense", id: expense.id }),
-                    },
-                  ]
-                : [
-                    {
-                      label: "Edit",
-                      onPress: () => {
-                        if (expense.kind === "payment") {
-                          router.push(
-                            `/settle-up?paymentId=${encodeURIComponent(expense.id)}`
-                          )
-                          return
-                        }
-                        router.push(`/expense/${expense.id}/edit`)
-                      },
-                    },
-                    ...(expense.kind !== "payment"
-                      ? [
-                          {
-                            label: "Duplicate",
-                            onPress: () =>
-                              router.push(
-                                `/expense/new?duplicateOf=${encodeURIComponent(expense.id)}`
-                              ),
-                          },
-                        ]
-                      : []),
-                    {
-                      destructive: true,
-                      label: "Delete",
-                      onPress: () => confirmDelete(expense.id),
-                    },
-                    {
-                      label: "Report",
-                      onPress: () =>
-                        setReportTarget({ kind: "expense", id: expense.id }),
-                    },
-                  ]
-            }
-            onClose={() => setMenuOpen(false)}
-            visible={menuOpen}
-          />
+        {expense || loading ? (
+          historyQuery.isLoading ||
+          expenseQuery.isLoading ||
+          meQuery.isLoading ? (
+            <HistorySectionSkeleton />
+          ) : (
+            <HistorySection activities={activities} meId={meId} />
+          )
         ) : null}
+      </ScrollView>
 
+      {claimFooterExpense !== null ? (
+        <View
+          style={{
+            borderTopColor: colors.border,
+            borderTopWidth: 1,
+            paddingBottom: keyboardHeight > 0 ? 12 : insets.bottom,
+            paddingHorizontal: 20,
+            paddingTop: 12,
+          }}
+        >
+          <ClaimShareFooter expense={claimFooterExpense} meId={meId} />
+        </View>
+      ) : null}
+
+      {expense ? (
         <ActionSheet
           actions={
-            commentMenu
+            expense.deleted_at !== null
               ? [
                   {
-                    label: "Report comment",
+                    label: "Report",
                     onPress: () =>
-                      setReportTarget({
-                        kind: "comment",
-                        id: commentMenu.id,
-                        name: displayName(commentMenu.author, meId),
-                      }),
+                      setReportTarget({ kind: "expense", id: expense.id }),
                   },
-                  ...(!commentMenu.author.is_deleted
+                ]
+              : [
+                  {
+                    label: "Edit",
+                    onPress: () => {
+                      if (expense.kind === "payment") {
+                        router.push(
+                          `/settle-up?paymentId=${encodeURIComponent(expense.id)}`
+                        )
+                        return
+                      }
+                      router.push(`/expense/${expense.id}/edit`)
+                    },
+                  },
+                  ...(expense.kind !== "payment"
                     ? [
                         {
-                          label: `Block ${displayName(commentMenu.author, meId)}`,
+                          label: "Duplicate",
                           onPress: () =>
-                            confirmBlock(
-                              commentMenu.author.id,
-                              displayName(commentMenu.author, meId)
+                            router.push(
+                              `/expense/new?duplicateOf=${encodeURIComponent(expense.id)}`
                             ),
                         },
                       ]
                     : []),
+                  {
+                    destructive: true,
+                    label: "Delete",
+                    onPress: () => confirmDelete(expense.id),
+                  },
+                  {
+                    label: "Report",
+                    onPress: () =>
+                      setReportTarget({ kind: "expense", id: expense.id }),
+                  },
                 ]
-              : []
           }
-          onClose={() => setCommentMenu(null)}
-          visible={commentMenu !== null}
+          onClose={() => setMenuOpen(false)}
+          visible={menuOpen}
         />
+      ) : null}
 
-        {reportTarget ? (
-          <ReportFormSheet
-            displayName={reportTarget.name}
-            kind={reportTarget.kind}
-            onClose={() => setReportTarget(null)}
-            targetId={reportTarget.id}
-            visible={reportTarget !== null}
-          />
-        ) : null}
+      <ActionSheet
+        actions={
+          commentMenu
+            ? [
+                {
+                  label: "Report comment",
+                  onPress: () =>
+                    setReportTarget({
+                      kind: "comment",
+                      id: commentMenu.id,
+                      name: displayName(commentMenu.author, meId),
+                    }),
+                },
+                ...(!commentMenu.author.is_deleted
+                  ? [
+                      {
+                        label: `Block ${displayName(commentMenu.author, meId)}`,
+                        onPress: () =>
+                          confirmBlock(
+                            commentMenu.author.id,
+                            displayName(commentMenu.author, meId)
+                          ),
+                      },
+                    ]
+                  : []),
+              ]
+            : []
+        }
+        onClose={() => setCommentMenu(null)}
+        visible={commentMenu !== null}
+      />
 
-        <ClaimForSheet
-          item={claimSheetItem}
-          key={`claimfor-${claimSheetSession}`}
-          loading={groupQuery.isLoading}
-          meId={meId}
-          onClose={() => setClaimSheetItemId(null)}
-          onSetClaim={(personId, claimed) => {
-            if (claimSheetItem) {
-              void setClaim(claimSheetItem, { personId, claimed })
-            }
-          }}
-          onSplitAmongEveryone={() => {
-            if (claimSheetItem) {
-              void setClaim(claimSheetItem, { everyone: true })
-            }
-          }}
-          people={members.map((member) => ({
-            id: member.id,
-            isPlaceholder: member.is_placeholder,
-            name: member.name,
-          }))}
-          pendingItemId={pendingClaimItemId}
+      {reportTarget ? (
+        <ReportFormSheet
+          displayName={reportTarget.name}
+          kind={reportTarget.kind}
+          onClose={() => setReportTarget(null)}
+          targetId={reportTarget.id}
+          visible={reportTarget !== null}
         />
-      </ContentColumn>
+      ) : null}
+
+      <ClaimForSheet
+        error={claimError?.scope === "for" ? claimError.message : undefined}
+        item={claimSheetItem}
+        key={`claimfor-${claimSheetSession}`}
+        loading={groupQuery.isLoading}
+        meId={meId}
+        onClose={() => setClaimSheetItemId(null)}
+        onSetClaim={(personId, claimed) => {
+          if (claimSheetItem) {
+            void setClaim(claimSheetItem, { personId, claimed })
+          }
+        }}
+        onSplitAmongEveryone={() => {
+          if (claimSheetItem) {
+            void setClaim(claimSheetItem, { everyone: true })
+          }
+        }}
+        people={members.map((member) => ({
+          id: member.id,
+          isPlaceholder: member.is_placeholder,
+          name: member.name,
+        }))}
+        pendingItemId={pendingClaimItemId}
+      />
+    </ContentColumn>
+  )
+
+  return (
+    <SafeAreaView
+      edges={["top", "left", "right"]}
+      style={{ backgroundColor: colors.page, flex: 1 }}
+    >
+      {Platform.OS === "ios" ? (
+        <KeyboardAvoidingView
+          behavior="padding"
+          enabled={animatedColumnInset}
+          style={{ flex: 1 }}
+        >
+          {column}
+        </KeyboardAvoidingView>
+      ) : (
+        column
+      )}
     </SafeAreaView>
   )
 }

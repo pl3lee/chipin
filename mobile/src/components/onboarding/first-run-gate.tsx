@@ -1,6 +1,6 @@
 import type { Href } from "expo-router"
-import { usePathname, useRouter } from "expo-router"
-import { useEffect, useRef } from "react"
+import { useFocusEffect, usePathname, useRouter } from "expo-router"
+import { useCallback, useRef } from "react"
 
 import { useGetV1Me } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
@@ -35,110 +35,112 @@ export function FirstRunGate() {
   const decided = useRef(false)
   const joinToken = inviteTokenFromPath(pathname)
 
-  useEffect(() => {
-    if (!signedIn) {
-      decided.current = false
-    }
-  }, [signedIn])
-
   // One decision for every screen: the invite effect and the join-token effect
   // disagreed on a cold start, and the introduction won over the join screen.
-  useEffect(() => {
-    const action = firstRunAction({
-      decided: decided.current,
-      done: session.onboardingDone,
-      invite,
-      joinToken,
-      me,
-      origin: session.origin,
-      pathname,
-      pushPath,
-      signedIn,
-    })
+  useFocusEffect(
+    useCallback(() => {
+      if (!signedIn) {
+        decided.current = false
+        return
+      }
+      const action = firstRunAction({
+        decided: decided.current,
+        done: session.onboardingDone,
+        invite,
+        joinToken,
+        me,
+        origin: session.origin,
+        pathname,
+        pushPath,
+        signedIn,
+      })
 
-    switch (action.kind) {
-      case "wait":
-      case "none":
-        return
-      case "intro":
-        decided.current = true
-        router.push("/onboarding" as Href)
-        return
-      case "about":
-        decided.current = true
-        keepPendingInvite(
-          action.invite === invite && session.pendingInvite
-            ? session.pendingInvite
-            : { pasted: null, token: action.invite }
-        )
-        router.replace(
-          `/onboarding/about?invite=${action.invite}${pendingPasted && action.invite === invite ? `&pasted=${encodeURIComponent(pendingPasted)}` : ""}` as Href
-        )
-        return
-      case "join":
-        if (pendingPasted && action.invite === invite) {
-          router.replace({
-            params: { pasted: pendingPasted, token: action.invite },
-            pathname: "/join/[token]",
-          })
-        } else {
-          router.replace(`/join/${action.invite}` as Href)
-        }
-        return
-      case "push":
-        router.push(action.path as Href)
-        return
-    }
-  }, [
-    invite,
-    pendingPasted,
-    session.pendingInvite,
-    joinToken,
-    pushPath,
-    me,
-    pathname,
-    router,
-    session.onboardingDone,
-    session.origin,
-    signedIn,
-  ])
+      switch (action.kind) {
+        case "wait":
+        case "none":
+          return
+        case "intro":
+          decided.current = true
+          router.push("/onboarding" as Href)
+          return
+        case "about":
+          decided.current = true
+          keepPendingInvite(
+            action.invite === invite && session.pendingInvite
+              ? session.pendingInvite
+              : { pasted: null, token: action.invite }
+          )
+          router.replace(
+            `/onboarding/about?invite=${action.invite}${pendingPasted && action.invite === invite ? `&pasted=${encodeURIComponent(pendingPasted)}` : ""}` as Href
+          )
+          return
+        case "join":
+          if (pendingPasted && action.invite === invite) {
+            router.replace({
+              params: { pasted: pendingPasted, token: action.invite },
+              pathname: "/join/[token]",
+            })
+          } else {
+            router.replace(`/join/${action.invite}` as Href)
+          }
+          return
+        case "push":
+          router.push(action.path as Href)
+          return
+      }
+    }, [
+      invite,
+      pendingPasted,
+      session.pendingInvite,
+      joinToken,
+      pushPath,
+      me,
+      pathname,
+      router,
+      session.onboardingDone,
+      session.origin,
+      signedIn,
+    ])
+  )
 
   // The finish call is sent once per launch, and only for the person the phone
   // recorded: a late answer must not clear another person's record.
-  useEffect(() => {
-    if (me === null) {
-      return
-    }
-    if (session.pendingSetupSkip) {
-      recordSetupSkipped(me.id)
-      finish(me)
-      clearPendingSetupSkip()
-    }
-    if (!needsOnboarding(me)) {
-      clearOnboardingDone()
-      return
-    }
-    const done = session.onboardingDone
-    if (done === null) {
-      return
-    }
-    if (
-      completionPending({
-        done,
-        me,
-        origin: session.origin,
-        sent: completionSent(done),
-      })
-    ) {
-      finish(me)
-    }
-  }, [
-    finish,
-    me,
-    session.onboardingDone,
-    session.origin,
-    session.pendingSetupSkip,
-  ])
+  useFocusEffect(
+    useCallback(() => {
+      if (me === null) {
+        return
+      }
+      if (session.pendingSetupSkip) {
+        recordSetupSkipped(me.id)
+        finish(me)
+        clearPendingSetupSkip()
+      }
+      if (!needsOnboarding(me)) {
+        clearOnboardingDone()
+        return
+      }
+      const done = session.onboardingDone
+      if (done === null) {
+        return
+      }
+      if (
+        completionPending({
+          done,
+          me,
+          origin: session.origin,
+          sent: completionSent(done),
+        })
+      ) {
+        finish(me)
+      }
+    }, [
+      finish,
+      me,
+      session.onboardingDone,
+      session.origin,
+      session.pendingSetupSkip,
+    ])
+  )
 
   return null
 }

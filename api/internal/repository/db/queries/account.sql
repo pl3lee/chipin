@@ -4,8 +4,9 @@
 -- the group row and then takes one on this row through the payer foreign key.
 -- A full row lock here, taken before the group locks, closes a wait cycle with
 -- that add and Postgres kills one side with 40P01. NO KEY UPDATE still conflicts
--- with itself, so a second deletion waits.
-SELECT id FROM users WHERE id = sqlc.arg(id)::uuid FOR NO KEY UPDATE;
+-- with itself, so a second deletion waits. The avatar URL is read under the lock
+-- so the committed deletion can clean up the local profile photo.
+SELECT id, avatar_url FROM users WHERE id = sqlc.arg(id)::uuid FOR NO KEY UPDATE;
 
 -- name: LockMemberGroups :many
 -- Locks every group the person is or ever was in, in one order, so a join or an

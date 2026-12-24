@@ -18,13 +18,6 @@ import {
 import { describeError } from "@/lib/errors"
 import { endSession } from "@/session/lifecycle"
 
-const staysLines = [
-  "Your name, email and photo are removed. Everything you shared stays: groups, expenses, payments and comments keep their history, and the people you shared them with keep the same balances.",
-  "You stay in shared groups as Deleted user. Someone you owe can still record a payment to settle up.",
-  "Groups nobody else ever shared are deleted with their expenses. Your connected agents and recurring expenses are removed, and you are signed out everywhere.",
-  "You cannot undo this. You can sign up again later with the same account, and you start fresh.",
-] as const
-
 export default function DeleteAccountScreen() {
   const router = useRouter()
   const deleteAccount = useDeleteV1Me()
@@ -64,22 +57,41 @@ export default function DeleteAccountScreen() {
       <ScreenHeader onBack={busy ? undefined : goBack} title="Delete account" />
 
       <View style={{ gap: 8 }}>
-        <AppText variant="heading">This deletes your account for good.</AppText>
+        <AppText accessibilityRole="header" variant="heading">
+          Deleted
+        </AppText>
         <AppText tone="muted">
-          ChipIn keeps the records you shared so other people's balances stay
-          correct. Here is what happens:
+          Your name, email, photo, sign-in methods, connected agents and
+          recurring schedules are removed. You are signed out everywhere.
+        </AppText>
+        <AppText tone="muted">
+          Groups nobody else ever shared are deleted with their expenses.
         </AppText>
       </View>
 
-      <View style={{ gap: 10 }}>
-        {staysLines.map((line) => (
-          <View key={line} style={{ flexDirection: "row", gap: 8 }}>
-            <AppText tone="muted">•</AppText>
-            <AppText style={{ flex: 1 }} tone="muted" variant="small">
-              {line}
-            </AppText>
-          </View>
-        ))}
+      <View style={{ gap: 8 }}>
+        <AppText accessibilityRole="header" variant="heading">
+          Kept for others
+        </AppText>
+        <AppText tone="muted">
+          Shared groups, expenses, payments and comments keep their history.
+          Other people's balances stay the same.
+        </AppText>
+        <AppText tone="muted">
+          You stay in shared groups as{" "}
+          <AppText tone="muted">Deleted user</AppText>. Someone you owe can
+          still record a payment to settle up.
+        </AppText>
+      </View>
+
+      <View style={{ gap: 8 }}>
+        <AppText accessibilityRole="header" variant="heading">
+          This deletes your account for good.
+        </AppText>
+        <AppText tone="muted">
+          You cannot undo this. If you sign up again with the same account, you
+          start fresh.
+        </AppText>
       </View>
 
       {state.error ? <ErrorNotice message={state.error} /> : null}

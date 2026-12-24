@@ -1,3 +1,4 @@
+import { isLocalAvatarUrl } from "@chipin/core/avatar"
 import { moderationMessage } from "@chipin/core/moderation"
 import { diagnosticEvents } from "@chipin/core/telemetry"
 
@@ -10,6 +11,7 @@ import {
 } from "~/lib/telemetry-relay"
 
 const NO_BODY_STATUS_CODES = new Set([204, 205, 304])
+const AVATAR_IMAGE_TYPES = new Set(["image/jpeg", "image/png"])
 
 const getErrorDetail = (data: unknown) => {
   if (
@@ -27,6 +29,29 @@ const getErrorDetail = (data: unknown) => {
   }
 
   return null
+}
+
+const isAvatarImageRead = (
+  url: string,
+  init: RequestInit | undefined,
+  response: Response
+): boolean => {
+  if ((init?.method ?? "GET").toUpperCase() !== "GET" || !response.ok) {
+    return false
+  }
+  const contentType = response.headers
+    .get("content-type")
+    ?.split(";")[0]
+    ?.trim()
+    .toLowerCase()
+  if (!contentType || !AVATAR_IMAGE_TYPES.has(contentType)) {
+    return false
+  }
+  try {
+    return isLocalAvatarUrl(new URL(url, "https://chipin.invalid").pathname)
+  } catch {
+    return false
+  }
 }
 
 const parseResponseData = async (response: Response) => {
@@ -143,7 +168,9 @@ export const customFetch = async <T>(
   const requestId = response.headers.get("x-request-id") ?? undefined
   // Report before reading the body: a slow body is not a call failure.
   reportDiagnostics(context, response.status, requestId)
-  const data = await parseResponseData(response)
+  const data = isAvatarImageRead(url, init, response)
+    ? await response.blob()
+    : await parseResponseData(response)
 
   if (!response.ok) {
     throw new ApiError({

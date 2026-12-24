@@ -1,5 +1,5 @@
 import * as Clipboard from "expo-clipboard"
-import { useEffect, useRef, useState } from "react"
+import { type ComponentRef, useCallback, useRef, useState } from "react"
 import { Pressable } from "react-native"
 
 import { AppText } from "@/components/text"
@@ -20,10 +20,11 @@ export function CopyButton({
   const [status, setStatus] = useState<CopyStatus>("idle")
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  useEffect(
-    () => () => {
-      if (timer.current) {
+  const releaseTimer = useCallback(
+    (node: ComponentRef<typeof Pressable> | null) => {
+      if (node === null && timer.current) {
         clearTimeout(timer.current)
+        timer.current = null
       }
     },
     []
@@ -49,6 +50,7 @@ export function CopyButton({
       accessibilityRole="button"
       hitSlop={8}
       onPress={() => void copy()}
+      ref={releaseTimer}
       style={({ pressed }) => ({
         justifyContent: "center",
         minHeight: 44,

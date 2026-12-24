@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react"
+import { useState, useSyncExternalStore } from "react"
+
+import { createCountdownStore } from "./countdown"
 
 export const useCountdown = (initialSeconds: number) => {
-  const [seconds, setSeconds] = useState(initialSeconds)
-  useEffect(() => {
-    if (seconds === 0) return
-    const timer = setTimeout(() => setSeconds((value) => value - 1), 1000)
-    return () => clearTimeout(timer)
-  }, [seconds])
-  return { seconds, reset: setSeconds }
+  const [countdown] = useState(() => createCountdownStore(initialSeconds))
+  const seconds = useSyncExternalStore(
+    countdown.subscribe,
+    countdown.getSnapshot,
+    countdown.getSnapshot
+  )
+  return { seconds, reset: countdown.reset }
 }

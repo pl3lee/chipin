@@ -60,11 +60,11 @@ tags: [expenses]
     point: "90%,50%"
 - eraseText: 10
 - inputText: "40"
+- assertVisible: "Payers paid [$]70[.]00, [$]20[.]00 short of the [$]90[.]00 total[.]"
+- assertVisible:
+    text: "Save"
+    enabled: false
 - pressKey: Enter
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: ".*[$]20[.]00 left.*"
 - tapOn:
     text: "Alex Chen paid"
     point: "90%,50%"

@@ -1,6 +1,5 @@
 import type { Person } from "@chipin/core/generated/model"
 import { Ionicons } from "@expo/vector-icons"
-import { useState } from "react"
 import { Pressable, TextInput, View } from "react-native"
 import { Avatar } from "@/components/avatar"
 import { AppText } from "@/components/text"
@@ -32,9 +31,10 @@ export function PersonSearch({
   placeholder?: string
 }) {
   const { colors } = useTheme()
-  const [query, setQuery] = useState("")
+  const search = useDebouncedValue("", 200)
+  const query = search.value
   const typed = query.trim()
-  const debounced = useDebouncedValue(typed, 200)
+  const debounced = search.debounced.trim()
   const subscribed = useScreenSubscribed()
   const peopleQuery = useGetV1People(
     { q: debounced },
@@ -45,7 +45,7 @@ export function PersonSearch({
     .filter((person) => !excluded.has(person.id))
     .slice(0, MAX_RESULTS)
 
-  const reset = () => setQuery("")
+  const reset = () => search.setValue("")
 
   return (
     <View style={{ gap: 8 }}>
@@ -68,7 +68,7 @@ export function PersonSearch({
           autoCapitalize="words"
           autoCorrect={false}
           editable={!disabled}
-          onChangeText={setQuery}
+          onChangeText={search.setValue}
           placeholder={placeholder}
           placeholderTextColor={colors.muted}
           returnKeyType="search"
@@ -181,17 +181,9 @@ export function PersonSearch({
               <Ionicons color={colors.muted} name="add" size={16} />
             </View>
             <View style={{ flex: 1 }}>
-              <AppText numberOfLines={1} variant="body">
-                Add{" "}
-                <AppText
-                  style={{ fontFamily: "Geist_500Medium" }}
-                  variant="body"
-                >
-                  {typed}
-                </AppText>
-              </AppText>
+              <AppText variant="body">Add {typed} as a placeholder</AppText>
               <AppText tone="muted" variant="caption">
-                new placeholder
+                They can join the group later.
               </AppText>
             </View>
           </Pressable>

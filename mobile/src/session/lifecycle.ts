@@ -1,3 +1,5 @@
+import { resetExpenseComments } from "@chipin/core/comments"
+
 import { queryClient } from "@/api/query-client"
 import { DELETED_ACCOUNT_NOTICE } from "@/lib/account-delete"
 import {
@@ -8,12 +10,14 @@ import { stopTelemetry } from "@/telemetry/client"
 
 import type { Discovery } from "./api"
 import { requestLogout } from "./api"
+import { registerExpiredSessionHandler } from "./expiry"
 import {
   adoptServer,
   clearPendingPushPath,
   clearServer,
   clearToken,
   getSession,
+  hydrateSession,
   markAccountDeleted,
   markNeedsSignIn,
   markReady,
@@ -31,6 +35,11 @@ export type SessionServer = {
   origin: string
 }
 
+const clearSessionCache = (): void => {
+  queryClient.clear()
+  resetExpenseComments(queryClient)
+}
+
 /**
  * Starts a signed-in session. Pass the server when the token arrives for a
  * server the app has not adopted yet: the switch and the token then land in one
@@ -40,7 +49,7 @@ export const beginSession = async (
   token: string,
   onServer?: SessionServer
 ): Promise<void> => {
-  queryClient.clear()
+  clearSessionCache()
   if (onServer) {
     await adoptServer(onServer.origin, onServer.discovery, token)
     return
@@ -91,7 +100,7 @@ const tearDown = async (reason: SessionEndReason): Promise<void> => {
       throw new Error(`Unhandled session end reason: ${unhandled}`)
     }
   }
-  queryClient.clear()
+  clearSessionCache()
 }
 
 let running: Promise<void> | null = null
@@ -122,4 +131,13 @@ export const endSession = async (reason: SessionEndReason): Promise<void> => {
       running = null
     }
   }
+}
+
+/**
+ * Wires the app's session runtime once at startup: the API's 401 path ends the
+ * session here, and the stored session hydrates before the first request.
+ */
+export const startSessionLifecycle = (): void => {
+  registerExpiredSessionHandler(() => endSession("expired"))
+  void hydrateSession()
 }

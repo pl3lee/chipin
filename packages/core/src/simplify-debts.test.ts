@@ -53,9 +53,9 @@ describe("simplifyChangeCount", () => {
 
 describe("simplifyChangeLine", () => {
   it("words the count for the settings card", () => {
-    expect(simplifyChangeLine(0)).toBe("No balances change.")
-    expect(simplifyChangeLine(1)).toBe("Changes 1 balance.")
-    expect(simplifyChangeLine(3)).toBe("Changes 3 balances.")
+    expect(simplifyChangeLine(0)).toBe("No suggested payments change.")
+    expect(simplifyChangeLine(1)).toBe("Changes 1 suggested payment.")
+    expect(simplifyChangeLine(3)).toBe("Changes 3 suggested payments.")
   })
 })
 

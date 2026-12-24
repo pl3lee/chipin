@@ -26,9 +26,10 @@ type AppleTokenRevocation struct {
 }
 
 // DeleteResult carries what the deletion removed outside the database: the
-// receipt files of the expenses that went with the person's private groups, and
-// the Apple tokens queued in the same transaction.
+// receipt files of the expenses that went with the person's private groups, the
+// avatar URL it cleared, and the Apple tokens queued in the same transaction.
 type DeleteResult struct {
 	ReceiptPaths          []string
+	AvatarURL             string
 	AppleTokenRevocations []AppleTokenRevocation
 }

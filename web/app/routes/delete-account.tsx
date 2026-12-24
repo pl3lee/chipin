@@ -39,15 +39,15 @@ export default function DeleteAccountPage() {
   const { signedIn } = useLoaderData<typeof loader>()
   return (
     <main className="min-h-svh bg-background text-foreground">
-      <div className="mx-auto flex min-h-svh w-full max-w-2xl flex-col px-5 py-6 sm:px-8">
+      <div className="wrap-anywhere mx-auto flex min-h-svh w-full min-w-0 max-w-2xl flex-col px-4 py-6 sm:px-8">
         <BrandLogo className="mb-10 sm:mb-12" />
 
-        <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+        <div className="flex items-start gap-2 sm:items-center sm:gap-3">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive sm:size-10">
             <Trash2 className="size-5" />
           </span>
-          <div>
-            <h1 className="font-heading font-semibold text-2xl tracking-tight">
+          <div className="min-w-0">
+            <h1 className="wrap-normal font-heading font-semibold text-xl tracking-tight sm:text-2xl">
               Delete your account
             </h1>
             <p className="text-muted-foreground text-sm">
@@ -57,8 +57,8 @@ export default function DeleteAccountPage() {
           </div>
         </div>
 
-        <div className="mt-8 overflow-hidden rounded-[10px] border border-border bg-card text-sm shadow-[0_1px_0_0_var(--border)]">
-          <section className="space-y-4 px-6 py-5">
+        <div className="mt-8 rounded-[10px] border border-border bg-card text-sm shadow-[0_1px_0_0_var(--border)]">
+          <section className="space-y-4 px-3 py-5 sm:px-6">
             <h2 className="font-heading font-semibold text-lg tracking-tight">
               In the app
             </h2>
@@ -93,24 +93,20 @@ export default function DeleteAccountPage() {
                 in the section at the bottom of the page.
               </p>
             </div>
-            {signedIn ? (
-              <Link
-                className={cn(buttonVariants({ variant: "outline" }), "w-fit")}
-                to="/app/settings"
-              >
-                Open settings
-              </Link>
-            ) : (
-              <Link
-                className={cn(buttonVariants({ variant: "outline" }), "w-fit")}
-                to="/"
-              >
-                Sign in to open Settings
-              </Link>
-            )}
+            <Link
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                "h-auto min-h-11 w-fit max-w-full whitespace-normal px-3 py-2 text-left sm:px-4"
+              )}
+              to={signedIn ? "/app/settings" : "/"}
+            >
+              <span className="min-w-0">
+                {signedIn ? "Open settings" : "Sign in to open Settings"}
+              </span>
+            </Link>
           </section>
 
-          <section className="space-y-4 border-border border-t px-6 py-5">
+          <section className="space-y-4 border-border border-t px-3 py-5 sm:px-6">
             <h2 className="font-heading font-semibold text-lg tracking-tight">
               What is deleted and what stays
             </h2>
@@ -134,7 +130,7 @@ export default function DeleteAccountPage() {
             </div>
           </section>
 
-          <section className="space-y-3 border-border border-t px-6 py-5">
+          <section className="space-y-3 border-border border-t px-3 py-5 sm:px-6">
             <h2 className="font-heading font-semibold text-lg tracking-tight">
               Cannot sign in?
             </h2>
@@ -144,10 +140,10 @@ export default function DeleteAccountPage() {
             </p>
             <div className="flex gap-2">
               <Mail className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <p className="leading-relaxed">
+              <p className="min-w-0 leading-relaxed">
                 Email{" "}
                 <a
-                  className="font-medium underline underline-offset-4"
+                  className="rounded-sm font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                   href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Delete my ChipIn account")}`}
                 >
                   {SUPPORT_EMAIL}

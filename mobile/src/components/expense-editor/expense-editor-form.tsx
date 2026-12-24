@@ -25,7 +25,7 @@ import {
 } from "@chipin/core/expense-editor"
 import { setExpenseHighlight } from "@chipin/core/expense-highlight"
 import type { Expense, PreviewShareBody } from "@chipin/core/generated/model"
-import { fromMinor } from "@chipin/core/money"
+import { formatMoney, fromMinor } from "@chipin/core/money"
 import {
   displayName,
   type EditorPerson,
@@ -33,14 +33,14 @@ import {
 } from "@chipin/core/person"
 import { rateHintTarget } from "@chipin/core/rate-hint"
 import { Ionicons } from "@expo/vector-icons"
-import { useQueryClient } from "@tanstack/react-query"
-import { useRouter } from "expo-router"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useFocusEffect, useRouter } from "expo-router"
 import {
   type ComponentRef,
   type Dispatch,
-  useEffect,
+  useCallback,
+  useLayoutEffect,
   useMemo,
-  useReducer,
   useRef,
   useState,
 } from "react"
@@ -49,6 +49,7 @@ import {
   Alert,
   BackHandler,
   Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -96,6 +97,44 @@ import { useRateHint } from "./use-rate-hint"
 import { WithPicker } from "./with-picker"
 
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024
+const PREVIEW_DEBOUNCE_MS = 150
+const WITH_QUERY_DEBOUNCE_MS = 180
+const ALLOCATION_ANNOUNCE_MS = 500
+
+type PreviewResult = {
+  error?: string
+  expenseId: string | null
+  key: string
+  shares?: PreviewShareBody[]
+}
+
+const waitForPreview = (ms: number, signal: AbortSignal): Promise<void> =>
+  new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new Error("Preview cancelled."))
+      return
+    }
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const abort = () => {
+      if (timer !== null) {
+        clearTimeout(timer)
+      }
+      reject(new Error("Preview cancelled."))
+    }
+    timer = setTimeout(() => {
+      signal.removeEventListener("abort", abort)
+      resolve()
+    }, ms)
+    signal.addEventListener("abort", abort, { once: true })
+  })
+
+const allocationAnnouncementFor = (
+  state: ExpenseEditorState<EditorReceipt>
+): string =>
+  validateExpenseEditorErrors(state)
+    .filter((error) => error.field === "payer" || error.field === "split")
+    .map((error) => error.message)
+    .join(" ")
 
 export const EDITOR_HEADER_FRAME = {
   paddingHorizontal: 20,
@@ -132,6 +171,7 @@ export function ExpenseEditorForm({
   me,
   onClose,
   onSaved,
+  originalDate,
   previousExpense,
   seedPeople = [],
   title,
@@ -141,6 +181,7 @@ export function ExpenseEditorForm({
   me: EditorPerson
   onClose: () => void
   onSaved?: (saved: Expense) => void
+  originalDate?: string
   previousExpense: Expense | null
   seedPeople?: EditorPerson[]
   title?: string
@@ -152,7 +193,10 @@ export function ExpenseEditorForm({
   const queryClient = useQueryClient()
   const screenTitle = title ?? editorTitle(initialState.mode)
   const [seed] = useState(() => ({ previousExpense, state: initialState }))
-  const [state, dispatchRaw] = useReducer(expenseEditorReducer, seed.state)
+  const [state, setState] = useState<ExpenseEditorState<EditorReceipt>>(
+    seed.state
+  )
+  const stateRef = useRef(state)
   const [withQuery, setWithQuery] = useState("")
   const [debouncedQuery, setDebouncedQuery] = useState("")
   const [extraPeople, setExtraPeople] = useState<EditorPerson[]>(seedPeople)
@@ -167,14 +211,15 @@ export function ExpenseEditorForm({
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const addingPersonRef = useRef(false)
-  const stateRef = useRef(state)
-  stateRef.current = state
   const mountedRef = useRef(true)
+  const queryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const queryRef = useRef("")
+  const allocationTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const announcedRef = useRef<{ saving: boolean; text: string }>({
+    saving: false,
+    text: "",
+  })
   const [footerHeight, setFooterHeight] = useState(0)
-  const [previewShares, setPreviewShares] = useState<PreviewShareBody[] | null>(
-    null
-  )
-  const [previewError, setPreviewError] = useState<string | null>(null)
   const [errorScroll, setErrorScroll] = useState<{ key: string } | null>(null)
   const [moreOpen, setMoreOpen] = useState(
     initialState.notes.trim() !== "" ||
@@ -182,6 +227,50 @@ export function ExpenseEditorForm({
       initialState.receipt !== null ||
       initialState.repeat !== "none"
   )
+
+  const syncAllocationAnnouncement = useCallback(
+    (nextState: ExpenseEditorState<EditorReceipt>, savingNow: boolean) => {
+      const text = allocationAnnouncementFor(nextState)
+      const announced = announcedRef.current
+      if (announced.text === text && announced.saving === savingNow) {
+        return
+      }
+      announcedRef.current = { saving: savingNow, text }
+      if (allocationTimer.current !== null) {
+        clearTimeout(allocationTimer.current)
+        allocationTimer.current = null
+      }
+      if (
+        !mountedRef.current ||
+        Platform.OS !== "ios" ||
+        text === "" ||
+        savingNow
+      ) {
+        return
+      }
+      allocationTimer.current = setTimeout(() => {
+        allocationTimer.current = null
+        AccessibilityInfo.announceForAccessibilityWithOptions(text, {
+          queue: true,
+        })
+      }, ALLOCATION_ANNOUNCE_MS)
+    },
+    []
+  )
+
+  const applyState = (next: ExpenseEditorState<EditorReceipt>) => {
+    stateRef.current = next
+    setState(next)
+    syncAllocationAnnouncement(next, savingRef.current)
+  }
+
+  const dispatchRaw = (action: ExpenseEditorAction<EditorReceipt>) => {
+    const current = stateRef.current
+    const next = expenseEditorReducer(current, action)
+    if (next !== current) {
+      applyState(next)
+    }
+  }
 
   // The draft and every panel control are frozen while a save runs, so what was
   // submitted is what lands; a refused save thaws them and keeps its field error.
@@ -192,13 +281,43 @@ export function ExpenseEditorForm({
     dispatchRaw(action)
   }
 
-  useEffect(() => {
-    mountedRef.current = true
-
-    return () => {
-      mountedRef.current = false
+  const scheduleDebouncedQuery = useCallback((value: string) => {
+    if (queryTimer.current !== null) {
+      clearTimeout(queryTimer.current)
     }
+    queryTimer.current = setTimeout(() => {
+      queryTimer.current = null
+      setDebouncedQuery(value)
+    }, WITH_QUERY_DEBOUNCE_MS)
   }, [])
+
+  const changeQuery = (value: string) => {
+    if (queryRef.current === value) {
+      return
+    }
+    queryRef.current = value
+    setWithQuery(value)
+    scheduleDebouncedQuery(value)
+  }
+
+  const attachRoot = useCallback(
+    (node: ComponentRef<typeof View> | null) => {
+      mountedRef.current = node !== null
+      if (node === null) {
+        if (queryTimer.current !== null) {
+          clearTimeout(queryTimer.current)
+          queryTimer.current = null
+        }
+        if (allocationTimer.current !== null) {
+          clearTimeout(allocationTimer.current)
+          allocationTimer.current = null
+        }
+        return
+      }
+      syncAllocationAnnouncement(stateRef.current, savingRef.current)
+    },
+    [syncAllocationAnnouncement]
+  )
 
   const directoryQuery = useEditorDirectory(debouncedQuery)
   const directory = useMemo(() => {
@@ -237,11 +356,6 @@ export function ExpenseEditorForm({
   const deleteReceipt = useDeleteV1ExpensesByExpenseIdReceipt()
   const createFriend = usePostV1Friends()
 
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQuery(withQuery), 180)
-    return () => clearTimeout(timer)
-  }, [withQuery])
-
   const amountResult = evaluateAmountExpression(state.amount, state.currency)
   const targetCurrency = rateHintTarget({
     groupCurrency: activeGroup?.currency ?? null,
@@ -266,45 +380,52 @@ export function ExpenseEditorForm({
       type: "setAmount",
       value: fromMinor(rateHint.convertedMinor, rateHint.targetCurrency),
     })
+    AccessibilityInfo.announceForAccessibility(
+      `Amount changed to ${formatMoney(rateHint.convertedMinor, rateHint.targetCurrency)} in ${rateHint.targetCurrency}.`
+    )
   }
 
   const previewable = canPreview(state)
-
-  useEffect(() => {
-    let cancelled = false
-    setPreviewError(null)
-    if (!previewable) {
-      setPreviewShares(null)
-      setPreviewError(null)
-      return
-    }
-
-    const timer = setTimeout(() => {
-      void (async () => {
-        try {
-          const response = await postV1ExpensesPreview(
-            buildExpenseInput(state),
-            state.expenseId ? { expense_id: state.expenseId } : undefined
-          )
-          const body = successData(response.data)
-          if (body && !cancelled) {
-            setPreviewShares(body.shares ?? [])
-            setPreviewError(null)
-          }
-        } catch (error) {
-          if (!cancelled) {
-            setPreviewShares(null)
-            setPreviewError(describeError(error))
-          }
-        }
-      })()
-    }, 150)
-
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [previewable, state])
+  const previewKey = JSON.stringify(buildExpenseInput(state))
+  const editingExpenseId = state.expenseId
+  const previewQuery = useQuery({
+    enabled: previewable,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      await waitForPreview(PREVIEW_DEBOUNCE_MS, signal)
+      const response = await postV1ExpensesPreview(
+        JSON.parse(previewKey) as ReturnType<typeof buildExpenseInput>,
+        editingExpenseId ? { expense_id: editingExpenseId } : undefined,
+        { signal }
+      )
+      const body = successData(response.data)
+      const result: PreviewResult = {
+        expenseId: editingExpenseId,
+        key: previewKey,
+        ...(body
+          ? { shares: body.shares ?? [] }
+          : { error: "Couldn't preview this split." }),
+      }
+      return result
+    },
+    queryKey: ["expense-preview", editingExpenseId, previewKey],
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+    retry: false,
+    staleTime: Number.POSITIVE_INFINITY,
+  })
+  const matchingPreview =
+    previewable &&
+    previewQuery.data?.key === previewKey &&
+    previewQuery.data.expenseId === editingExpenseId
+      ? previewQuery.data
+      : null
+  const previewShares = matchingPreview?.shares
+  const previewError =
+    matchingPreview?.error ??
+    (previewable && previewQuery.error
+      ? describeError(previewQuery.error)
+      : null)
 
   const previewByPerson = useMemo(() => {
     if (!previewShares) {
@@ -339,6 +460,12 @@ export function ExpenseEditorForm({
             ),
       ]
 
+  const localErrors = useMemo(() => validateExpenseEditorErrors(state), [state])
+  const allocationErrors = localErrors.filter(
+    (error) => error.field === "payer" || error.field === "split"
+  )
+
+  const allocationBlocked = allocationErrors.length > 0
   const fieldErrors = useMemo(() => {
     if (saveError === null) {
       return []
@@ -346,11 +473,13 @@ export function ExpenseEditorForm({
     if (saveError.field === "general") {
       return [saveError]
     }
-    const errors = validateExpenseEditorErrors(state)
-    return errors.some((error) => error.field === saveError.field)
-      ? errors
-      : [saveError, ...errors]
-  }, [saveError, state])
+    const otherErrors = localErrors.filter(
+      (error) => error.field !== "payer" && error.field !== "split"
+    )
+    return localErrors.some((error) => error.field === saveError.field)
+      ? otherErrors
+      : [saveError, ...otherErrors]
+  }, [saveError, localErrors])
 
   const errorFor = (field: FieldError["field"]) =>
     fieldErrors.find((error) => error.field === field)?.message ?? null
@@ -358,17 +487,34 @@ export function ExpenseEditorForm({
   // The preview's refusal is guidance until submitting shows the same sentence
   // at its own control; saying it twice on one screen is a duplicate.
   const shownPreviewError =
-    previewError !== null && previewError === saveError?.message
+    allocationBlocked || previewError === saveError?.message
       ? null
       : previewError
 
   const revealedRef = useRef<FieldError | null>(null)
 
+  const revealSaveError = (error: FieldError) => {
+    dispatchRaw({ type: "setSubmitError", error })
+    if (error.field === "repeat" && !moreOpen) {
+      setMoreOpen(true)
+      return
+    }
+    const panel =
+      error.field === "payer"
+        ? "paid"
+        : error.field === "split"
+          ? "split"
+          : null
+    if (panel !== null && stateRef.current.activePanel !== panel) {
+      dispatchRaw({ type: "setPanel", panel })
+    }
+  }
+
   // The error's owner is opened first when it is collapsed, so the measured
   // scroll runs against the render that holds the message. It is spent for this
   // error, and a draft change clears the error, which cancels a reveal that has
   // not run yet.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (saveError === null) {
       revealedRef.current = null
       setErrorScroll(null)
@@ -384,16 +530,6 @@ export function ExpenseEditorForm({
       return
     }
     const anchor: EditorErrorAnchor = saveError.field
-    if (anchor === "repeat" && !moreOpen) {
-      setMoreOpen(true)
-      return
-    }
-    const panel =
-      anchor === "payer" ? "paid" : anchor === "split" ? "split" : null
-    if (panel !== null && state.activePanel !== panel) {
-      dispatchRaw({ type: "setPanel", panel })
-      return
-    }
     revealedRef.current = saveError
     if (anchor === "description") {
       descriptionRef.current?.focus()
@@ -403,9 +539,9 @@ export function ExpenseEditorForm({
     }
     AccessibilityInfo.announceForAccessibility(saveError.message)
     setErrorScroll({ key: ERROR_SCROLL_KEYS[anchor] })
-  }, [saveError, state.activePanel, moreOpen, scrollRef])
+  }, [saveError, scrollRef])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (errorScroll === null) {
       return
     }
@@ -450,20 +586,22 @@ export function ExpenseEditorForm({
   const closeRef = useRef(close)
   closeRef.current = close
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => {
-        if (Keyboard.isVisible()) {
-          Keyboard.dismiss()
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          if (Keyboard.isVisible()) {
+            Keyboard.dismiss()
+            return true
+          }
+          closeRef.current()
           return true
         }
-        closeRef.current()
-        return true
-      }
-    )
-    return () => subscription.remove()
-  }, [])
+      )
+      return () => subscription.remove()
+    }, [])
+  )
 
   const addPerson = async (name: string) => {
     addingPersonRef.current = true
@@ -482,7 +620,7 @@ export function ExpenseEditorForm({
         type: "setPeople",
         personIds: [...stateRef.current.peopleIds, person.id],
       })
-      setWithQuery("")
+      changeQuery("")
       void queryClient.invalidateQueries()
     } catch (error) {
       toast.show({ message: describeError(error) })
@@ -540,12 +678,13 @@ export function ExpenseEditorForm({
     }
     const [localError] = validateExpenseEditorErrors(state)
     if (localError) {
-      dispatchRaw({ type: "setSubmitError", error: localError })
+      revealSaveError(localError)
       return
     }
 
     savingRef.current = true
     setSaving(true)
+    syncAllocationAnnouncement(stateRef.current, true)
     Keyboard.dismiss()
     const editing = state.expenseId !== null
     try {
@@ -603,8 +742,7 @@ export function ExpenseEditorForm({
         })
         setSavedNotice(notice)
         setMoreOpen(false)
-        setPreviewShares(null)
-        setWithQuery("")
+        changeQuery("")
         scrollRef.current?.scrollTo({ animated: false, y: 0 })
       } else {
         setExpenseHighlight({
@@ -648,13 +786,14 @@ export function ExpenseEditorForm({
     } catch (error) {
       const field = errorField(error)
       if (mountedRef.current) {
-        dispatchRaw({ type: "setSubmitError", error: field })
+        revealSaveError(field)
       } else {
         toast.show({ message: field.message })
       }
     } finally {
       savingRef.current = false
       setSaving(false)
+      syncAllocationAnnouncement(stateRef.current, false)
     }
   }
 
@@ -680,426 +819,504 @@ export function ExpenseEditorForm({
 
   if (directoryQuery.isLoading) {
     return (
-      <ExpenseEditorSkeleton
-        mode={state.mode}
-        onCancel={onClose}
-        title={screenTitle}
-      />
+      <View ref={attachRoot} style={{ flex: 1 }}>
+        <ExpenseEditorSkeleton
+          mode={state.mode}
+          onCancel={onClose}
+          title={screenTitle}
+        />
+      </View>
     )
   }
 
   return (
-    <SafeAreaView
-      edges={["top", "left", "right"]}
-      style={{ backgroundColor: colors.page, flex: 1 }}
-    >
-      <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
-        <View style={[{ flex: 1 }, contentColumn]}>
-          <View style={EDITOR_HEADER_FRAME}>
-            <ScreenHeader
-              right={
-                <HeaderAction
-                  accessibilityLabel="Cancel"
-                  label="Cancel"
-                  onPress={close}
-                />
-              }
-              title={screenTitle}
-            />
-          </View>
+    <View ref={attachRoot} style={{ flex: 1 }}>
+      <SafeAreaView
+        edges={["top", "left", "right"]}
+        style={{ backgroundColor: colors.page, flex: 1 }}
+      >
+        <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
+          <View style={[{ flex: 1 }, contentColumn]}>
+            <View style={EDITOR_HEADER_FRAME}>
+              <ScreenHeader
+                right={
+                  <HeaderAction
+                    accessibilityLabel="Cancel"
+                    label="Cancel"
+                    onPress={close}
+                  />
+                }
+                title={screenTitle}
+              />
+            </View>
 
-          {/* Frozen while a save runs: touches and assistive edits cannot reach
+            {/* Frozen while a save runs: touches and assistive edits cannot reach
               the draft, so what was submitted is what lands. The header's
               Cancel and the Save row stay usable. */}
-          <ScrollView
-            accessibilityElementsHidden={saving}
-            contentContainerStyle={[
-              EDITOR_CONTENT_FRAME,
-              { paddingBottom: 32 + footerHeight },
-            ]}
-            importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
-            keyboardShouldPersistTaps="handled"
-            pointerEvents={saving ? "none" : "auto"}
-            ref={scrollRef}
-            scrollEnabled={!saving}
-            style={{ flex: 1 }}
-          >
-            {savedNotice ? (
-              <View
-                style={{
-                  alignItems: "center",
-                  backgroundColor: colors.owedSoft,
-                  borderRadius: radii.card,
-                  flexDirection: "row",
-                  gap: 8,
-                  paddingHorizontal: 12,
-                  paddingVertical: 10,
-                }}
-              >
-                <Ionicons
-                  color={colors.owed}
-                  name="checkmark-circle"
-                  size={18}
-                />
-                <AppText style={{ flex: 1 }} variant="small">
-                  {savedNoticeText?.lead}
-                  <AppText variant="money">{savedNoticeText?.amount}</AppText>
-                </AppText>
-                <Pressable
-                  accessibilityLabel="Undo"
-                  accessibilityRole="button"
-                  hitSlop={8}
-                  onPress={() => void undoSavedNotice()}
-                  style={({ pressed }) => ({
+            <ScrollView
+              accessibilityElementsHidden={saving}
+              contentContainerStyle={[
+                EDITOR_CONTENT_FRAME,
+                { paddingBottom: 32 + footerHeight },
+              ]}
+              importantForAccessibility={
+                saving ? "no-hide-descendants" : "auto"
+              }
+              keyboardShouldPersistTaps="handled"
+              pointerEvents={saving ? "none" : "auto"}
+              ref={scrollRef}
+              scrollEnabled={!saving}
+              style={{ flex: 1 }}
+            >
+              {savedNotice ? (
+                <View
+                  style={{
                     alignItems: "center",
+                    backgroundColor: colors.owedSoft,
+                    borderRadius: radii.card,
                     flexDirection: "row",
-                    gap: 4,
-                    minHeight: 44,
-                    opacity: pressed ? 0.6 : 1,
-                    paddingHorizontal: 6,
-                  })}
+                    gap: 8,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                  }}
                 >
-                  <Ionicons color={colors.accent} name="arrow-undo" size={16} />
-                  <AppText tone="accent" variant="heading">
-                    Undo
+                  <Ionicons
+                    color={colors.owed}
+                    name="checkmark-circle"
+                    size={18}
+                  />
+                  <AppText style={{ flex: 1 }} variant="small">
+                    {savedNoticeText?.lead}
+                    <AppText variant="money">{savedNoticeText?.amount}</AppText>
                   </AppText>
-                </Pressable>
-              </View>
-            ) : null}
-
-            {saveError?.field === "general" ? (
-              <ErrorNotice message={saveError.message} />
-            ) : null}
-
-            <View onLayout={remember("with")}>
-              <WithPicker
-                adding={createFriend.isPending}
-                directory={directory}
-                error={errorFor("with")}
-                groupId={state.groupId}
-                groups={directoryQuery.groups}
-                meId={me.id}
-                onAddPerson={(name) => void addPerson(name)}
-                onChange={(personIds, groupId) => {
-                  if (groupId === null && state.groupId !== null) {
-                    const warning = groupRemovalWarning(state)
-                    if (warning !== null) {
-                      Alert.alert(
-                        "Remove the group?",
-                        warning,
-                        [
-                          { style: "cancel", text: "Keep group" },
-                          {
-                            onPress: () =>
-                              dispatch({
-                                personIds,
-                                type: "removeGroup",
-                              }),
-                            style: "destructive",
-                            text: "Remove items",
-                          },
-                        ],
-                        { cancelable: true }
-                      )
-                      return
-                    }
-                  }
-                  if (groupId !== state.groupId) {
-                    const group = groupId
-                      ? directoryQuery.groups.find(
-                          (group) => group.id === groupId
-                        )
-                      : undefined
-                    dispatch({
-                      currency: group?.currency,
-                      groupId,
-                      members: group
-                        ? liveMembers(group.members)
-                        : personIds.map((id) => ({ id, weight: null })),
-                      type: "setGroup",
-                    })
-                  } else {
-                    dispatch({ type: "setPeople", personIds })
-                  }
-                }}
-                onQueryChange={setWithQuery}
-                onSelectGroup={(group) => {
-                  dispatch({
-                    currency: group.currency,
-                    groupId: group.id,
-                    members: liveMembers(group.members),
-                    type: "setGroup",
-                  })
-                  setWithQuery("")
-                }}
-                people={peoplePool}
-                peopleLoading={directoryQuery.peopleLoading}
-                personIds={state.peopleIds}
-                query={withQuery}
-              />
-            </View>
-
-            <View onLayout={remember("description")} style={{ gap: 6 }}>
-              <View
-                style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
-              >
-                <CategoryPicker
-                  categories={categories}
-                  invalid={errorFor("category") !== null}
-                  onChange={(categoryId) =>
-                    dispatch({ type: "setCategory", categoryId })
-                  }
-                  picked={state.categoryId !== null}
-                  value={effectiveCategory}
-                />
-                <TextInput
-                  accessibilityLabel="Description"
-                  autoCapitalize="sentences"
-                  autoCorrect
-                  onChangeText={(value) =>
-                    dispatch({ type: "setDescription", value })
-                  }
-                  onBlur={releaseOnBlur("description")}
-                  onFocus={revealOnFocus("description")}
-                  placeholder="What was it for?"
-                  placeholderTextColor={colors.muted}
-                  ref={descriptionRef}
-                  selectionColor={colors.accent}
-                  style={[
-                    styles.description,
-                    {
-                      backgroundColor: colors.card,
-                      borderColor: errorFor("description")
-                        ? colors.owe
-                        : colors.fieldBorder,
-                      color: colors.ink,
-                      fontFamily: fonts.body,
-                    },
-                  ]}
-                  value={state.description}
-                />
-              </View>
-              {errorFor("category") ? (
-                <View onLayout={remember("category-error", "description")}>
-                  {fieldErrorText(errorFor("category") ?? "")}
-                </View>
-              ) : null}
-              {errorFor("description")
-                ? fieldErrorText(errorFor("description") ?? "")
-                : null}
-            </View>
-
-            <View onLayout={remember("amount")}>
-              <AmountField
-                amount={state.amount}
-                currency={state.currency}
-                error={errorFor("amount")}
-                itemized={state.splitMethod === "itemized"}
-                itemizedTotalMinor={itemTotalMinor(state)}
-                onAmountChange={(value) =>
-                  dispatch({ type: "setAmount", value })
-                }
-                onBlur={releaseOnBlur("amount")}
-                onCurrencyChange={(currency) =>
-                  dispatch({ type: "setCurrency", currency })
-                }
-                onFocus={revealOnFocus("amount")}
-                inputRef={amountRef}
-                onUseRateHint={applyRateHint}
-                rateHint={rateHint}
-              />
-            </View>
-
-            <View onLayout={remember("sentence")} style={{ gap: 10 }}>
-              <SentenceSummary
-                onTogglePaid={() =>
-                  dispatch({
-                    panel: state.activePanel === "paid" ? null : "paid",
-                    type: "setPanel",
-                  })
-                }
-                onToggleSplit={() =>
-                  dispatch({
-                    panel: state.activePanel === "split" ? null : "split",
-                    type: "setPanel",
-                  })
-                }
-                payerNames={payerNames}
-                splitMethod={state.splitMethod}
-              />
-              {state.activePanel === "paid" ? (
-                <View onLayout={remember("paid-panel", "sentence")}>
-                  <PaidByPanel
-                    currency={state.currency}
-                    onErrorLayout={remember("payer-error", "paid-panel")}
-                    directory={directory}
-                    dispatch={dispatch}
-                    error={errorFor("payer")}
-                    meId={me.id}
-                    state={state}
-                  />
-                </View>
-              ) : null}
-              {state.activePanel === "split" ? (
-                <View onLayout={remember("split-panel", "sentence")}>
-                  <SplitPanel
-                    currency={state.currency}
-                    onErrorLayout={remember("split-error", "split-panel")}
-                    defaultSplitGroup={defaultSplitGroup}
-                    directory={directory}
-                    dispatch={dispatch}
-                    error={errorFor("split")}
-                    previewError={shownPreviewError}
-                    meId={me.id}
-                    pending={
-                      previewable &&
-                      previewByPerson === null &&
-                      previewError === null
-                    }
-                    preview={previewByPerson}
-                    state={state}
-                  />
-                </View>
-              ) : null}
-              {errorFor("payer") && state.activePanel !== "paid"
-                ? fieldErrorText(errorFor("payer") ?? "")
-                : null}
-              {errorFor("split") && state.activePanel !== "split"
-                ? fieldErrorText(errorFor("split") ?? "")
-                : null}
-            </View>
-
-            <View onLayout={remember("date")} style={{ gap: 10 }}>
-              <DateRow
-                date={state.date}
-                onChange={(date) => dispatch({ type: "setDate", value: date })}
-                trailing={
                   <Pressable
+                    accessibilityLabel="Undo"
                     accessibilityRole="button"
-                    accessibilityState={{ expanded: moreOpen }}
                     hitSlop={8}
-                    onPress={() => setMoreOpen((current) => !current)}
+                    onPress={() => void undoSavedNotice()}
                     style={({ pressed }) => ({
                       alignItems: "center",
                       flexDirection: "row",
                       gap: 4,
-                      justifyContent: "center",
                       minHeight: 44,
-                      minWidth: 44,
                       opacity: pressed ? 0.6 : 1,
-                      paddingHorizontal: 8,
+                      paddingHorizontal: 6,
                     })}
                   >
-                    <AppText tone="accent" variant="small">
-                      {moreOpen ? "Less" : "More"}
-                    </AppText>
                     <Ionicons
                       color={colors.accent}
-                      name={moreOpen ? "chevron-up" : "chevron-down"}
-                      size={14}
+                      name="arrow-undo"
+                      size={16}
                     />
+                    <AppText tone="accent" variant="heading">
+                      Undo
+                    </AppText>
                   </Pressable>
-                }
-              />
-              {errorFor("date") ? fieldErrorText(errorFor("date") ?? "") : null}
-            </View>
-
-            {moreOpen ? (
-              <View onLayout={remember("notes")} style={{ gap: 16 }}>
-                <TextInput
-                  accessibilityLabel="Notes"
-                  multiline
-                  onChangeText={(value) =>
-                    dispatch({ type: "setNotes", value })
-                  }
-                  onBlur={releaseOnBlur("notes")}
-                  onFocus={revealOnFocus("notes")}
-                  placeholder="Notes (optional)"
-                  placeholderTextColor={colors.muted}
-                  selectionColor={colors.accent}
-                  style={[
-                    styles.notes,
-                    {
-                      backgroundColor: colors.card,
-                      borderColor: colors.fieldBorder,
-                      color: colors.ink,
-                      fontFamily: fonts.body,
-                    },
-                  ]}
-                  textAlignVertical="top"
-                  value={state.notes}
-                />
-
-                <View onLayout={remember("repeat", "notes")}>
-                  <SectionLabel>Repeats</SectionLabel>
-                  <View
-                    style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
-                  >
-                    {REPEAT_OPTIONS.map((option) => (
-                      <Chip
-                        key={option}
-                        label={REPEAT_LABELS[option]}
-                        onPress={() =>
-                          dispatch({ type: "setRepeat", repeat: option })
-                        }
-                        selected={state.repeat === option}
-                      />
-                    ))}
-                  </View>
-                  {errorFor("repeat") ? (
-                    <View
-                      onLayout={remember("repeat-error", "repeat")}
-                      style={{ marginTop: 6 }}
-                    >
-                      {fieldErrorText(errorFor("repeat") ?? "")}
-                    </View>
-                  ) : null}
                 </View>
+              ) : null}
 
-                <ReceiptField
-                  onRemove={removeReceipt}
-                  onSelect={acceptReceipt}
-                  receipt={state.receipt}
-                  receiptUrl={state.receiptUrl}
-                  removeReceipt={state.removeReceipt}
-                />
-              </View>
-            ) : null}
-          </ScrollView>
+              {saveError?.field === "general" ? (
+                <ErrorNotice message={saveError.message} />
+              ) : null}
 
-          <View
-            onLayout={(event) =>
-              setFooterHeight(event.nativeEvent.layout.height)
-            }
-          >
-            <FormFooter>
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                {state.mode === "create" ? (
-                  <Button
-                    accessibilityLabel={SAVE_AND_ADD_LABEL}
-                    disabled={saving || createFriend.isPending}
-                    label="Save & new"
-                    onPress={() => void save("another")}
-                    style={{ opacity: previewable ? undefined : 0.6 }}
-                    variant="ghost"
-                  />
-                ) : null}
-                <Button
-                  disabled={createFriend.isPending}
-                  label="Save"
-                  loading={saving}
-                  onPress={() => void save("close")}
-                  style={{
-                    flex: 1,
-                    opacity: previewable ? undefined : 0.6,
+              <View onLayout={remember("with")}>
+                <WithPicker
+                  adding={createFriend.isPending}
+                  directory={directory}
+                  error={errorFor("with")}
+                  groupId={state.groupId}
+                  groups={directoryQuery.groups}
+                  meId={me.id}
+                  onAddPerson={(name) => void addPerson(name)}
+                  onChange={(personIds, groupId) => {
+                    if (groupId === null && state.groupId !== null) {
+                      const warning = groupRemovalWarning(state)
+                      if (warning !== null) {
+                        Alert.alert(
+                          "Remove the group?",
+                          warning,
+                          [
+                            { style: "cancel", text: "Keep group" },
+                            {
+                              onPress: () =>
+                                dispatch({
+                                  personIds,
+                                  type: "removeGroup",
+                                }),
+                              style: "destructive",
+                              text: "Remove items",
+                            },
+                          ],
+                          { cancelable: true }
+                        )
+                        return
+                      }
+                    }
+                    if (groupId !== state.groupId) {
+                      const group = groupId
+                        ? directoryQuery.groups.find(
+                            (group) => group.id === groupId
+                          )
+                        : undefined
+                      dispatch({
+                        currency: group?.currency,
+                        groupId,
+                        members: group
+                          ? liveMembers(group.members)
+                          : personIds.map((id) => ({ id, weight: null })),
+                        type: "setGroup",
+                      })
+                    } else {
+                      dispatch({ type: "setPeople", personIds })
+                    }
                   }}
+                  onQueryChange={changeQuery}
+                  onSelectGroup={(group) => {
+                    dispatch({
+                      currency: group.currency,
+                      groupId: group.id,
+                      members: liveMembers(group.members),
+                      type: "setGroup",
+                    })
+                    changeQuery("")
+                  }}
+                  people={peoplePool}
+                  peopleLoading={directoryQuery.peopleLoading}
+                  personIds={state.peopleIds}
+                  query={withQuery}
                 />
               </View>
-            </FormFooter>
+
+              <View onLayout={remember("description")} style={{ gap: 6 }}>
+                <View
+                  style={{
+                    alignItems: "center",
+                    flexDirection: "row",
+                    gap: 10,
+                  }}
+                >
+                  <CategoryPicker
+                    categories={categories}
+                    invalid={errorFor("category") !== null}
+                    onChange={(categoryId) =>
+                      dispatch({ type: "setCategory", categoryId })
+                    }
+                    picked={state.categoryId !== null}
+                    value={effectiveCategory}
+                  />
+                  <TextInput
+                    accessibilityLabel="Description"
+                    autoCapitalize="sentences"
+                    autoCorrect
+                    onChangeText={(value) =>
+                      dispatch({ type: "setDescription", value })
+                    }
+                    onBlur={releaseOnBlur("description")}
+                    onFocus={revealOnFocus("description")}
+                    placeholder="What was it for?"
+                    placeholderTextColor={colors.muted}
+                    ref={descriptionRef}
+                    selectionColor={colors.accent}
+                    style={[
+                      styles.description,
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: errorFor("description")
+                          ? colors.owe
+                          : colors.fieldBorder,
+                        color: colors.ink,
+                        fontFamily: fonts.body,
+                      },
+                    ]}
+                    value={state.description}
+                  />
+                </View>
+                {errorFor("category") ? (
+                  <View onLayout={remember("category-error", "description")}>
+                    {fieldErrorText(errorFor("category") ?? "")}
+                  </View>
+                ) : null}
+                {errorFor("description")
+                  ? fieldErrorText(errorFor("description") ?? "")
+                  : null}
+              </View>
+
+              <View onLayout={remember("amount")}>
+                <AmountField
+                  amount={state.amount}
+                  currency={state.currency}
+                  error={errorFor("amount")}
+                  itemized={state.splitMethod === "itemized"}
+                  itemizedTotalMinor={itemTotalMinor(state)}
+                  onAmountChange={(value) =>
+                    dispatch({ type: "setAmount", value })
+                  }
+                  onBlur={releaseOnBlur("amount")}
+                  onCurrencyChange={(currency) =>
+                    dispatch({ type: "setCurrency", currency })
+                  }
+                  onFocus={revealOnFocus("amount")}
+                  inputRef={amountRef}
+                  onUseRateHint={applyRateHint}
+                  rateHint={rateHint}
+                />
+              </View>
+
+              <View onLayout={remember("sentence")} style={{ gap: 10 }}>
+                <SentenceSummary
+                  onTogglePaid={() =>
+                    dispatch({
+                      panel: state.activePanel === "paid" ? null : "paid",
+                      type: "setPanel",
+                    })
+                  }
+                  onToggleSplit={() =>
+                    dispatch({
+                      panel: state.activePanel === "split" ? null : "split",
+                      type: "setPanel",
+                    })
+                  }
+                  activePanel={state.activePanel}
+                  payerNames={payerNames}
+                  splitMethod={state.splitMethod}
+                />
+                {state.activePanel === "paid" ? (
+                  <View onLayout={remember("paid-panel", "sentence")}>
+                    <PaidByPanel
+                      onErrorLayout={remember("payer-error", "paid-panel")}
+                      directory={directory}
+                      dispatch={dispatch}
+                      error={errorFor("payer")}
+                      showAllocation={
+                        !allocationErrors.some(
+                          (error) => error.field === "payer"
+                        )
+                      }
+                      rememberFields={remember("paid-fields", "paid-panel")}
+                      fieldFocus={(personId) => {
+                        const key = `paid-${personId}`
+                        return {
+                          onBlur: releaseOnBlur(key),
+                          onFocus: revealOnFocus(key),
+                          onLayout: remember(key, "paid-fields"),
+                        }
+                      }}
+                      meId={me.id}
+                      state={state}
+                    />
+                  </View>
+                ) : null}
+                {state.activePanel === "split" ? (
+                  <View onLayout={remember("split-panel", "sentence")}>
+                    <SplitPanel
+                      currency={state.currency}
+                      onErrorLayout={remember("split-error", "split-panel")}
+                      defaultSplitGroup={defaultSplitGroup}
+                      directory={directory}
+                      dispatch={dispatch}
+                      error={errorFor("split")}
+                      showAllocation={
+                        !allocationErrors.some(
+                          (error) => error.field === "split"
+                        )
+                      }
+                      rememberFields={remember("split-fields", "split-panel")}
+                      fieldFocus={(personId) => {
+                        const key = `split-${personId}`
+                        return {
+                          onBlur: releaseOnBlur(key),
+                          onFocus: revealOnFocus(key),
+                          onLayout: remember(key, "split-fields"),
+                        }
+                      }}
+                      previewError={shownPreviewError}
+                      meId={me.id}
+                      pending={
+                        previewable &&
+                        previewByPerson === null &&
+                        previewError === null
+                      }
+                      preview={previewByPerson}
+                      state={state}
+                    />
+                  </View>
+                ) : null}
+                {errorFor("payer") && state.activePanel !== "paid"
+                  ? fieldErrorText(errorFor("payer") ?? "")
+                  : null}
+                {errorFor("split") && state.activePanel !== "split"
+                  ? fieldErrorText(errorFor("split") ?? "")
+                  : null}
+              </View>
+
+              <View onLayout={remember("date")} style={{ gap: 10 }}>
+                <DateRow
+                  date={state.date}
+                  originalDate={originalDate}
+                  onChange={(date) =>
+                    dispatch({ type: "setDate", value: date })
+                  }
+                  trailing={
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: moreOpen }}
+                      hitSlop={8}
+                      onPress={() => setMoreOpen((current) => !current)}
+                      style={({ pressed }) => ({
+                        alignItems: "center",
+                        flexDirection: "row",
+                        gap: 4,
+                        justifyContent: "center",
+                        minHeight: 44,
+                        minWidth: 44,
+                        opacity: pressed ? 0.6 : 1,
+                        paddingHorizontal: 8,
+                      })}
+                    >
+                      <AppText tone="accent" variant="small">
+                        {moreOpen ? "Less" : "More"}
+                      </AppText>
+                      <Ionicons
+                        color={colors.accent}
+                        name={moreOpen ? "chevron-up" : "chevron-down"}
+                        size={14}
+                      />
+                    </Pressable>
+                  }
+                />
+                {errorFor("date")
+                  ? fieldErrorText(errorFor("date") ?? "")
+                  : null}
+              </View>
+
+              {moreOpen ? (
+                <View onLayout={remember("notes")} style={{ gap: 16 }}>
+                  <TextInput
+                    accessibilityLabel="Notes"
+                    multiline
+                    onChangeText={(value) =>
+                      dispatch({ type: "setNotes", value })
+                    }
+                    onBlur={releaseOnBlur("notes")}
+                    onFocus={revealOnFocus("notes")}
+                    placeholder="Notes (optional)"
+                    placeholderTextColor={colors.muted}
+                    selectionColor={colors.accent}
+                    style={[
+                      styles.notes,
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: colors.fieldBorder,
+                        color: colors.ink,
+                        fontFamily: fonts.body,
+                      },
+                    ]}
+                    textAlignVertical="top"
+                    value={state.notes}
+                  />
+
+                  <View onLayout={remember("repeat", "notes")}>
+                    <SectionLabel>Repeats</SectionLabel>
+                    <View
+                      style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
+                    >
+                      {REPEAT_OPTIONS.map((option) => (
+                        <Chip
+                          key={option}
+                          label={REPEAT_LABELS[option]}
+                          onPress={() =>
+                            dispatch({ type: "setRepeat", repeat: option })
+                          }
+                          selected={state.repeat === option}
+                        />
+                      ))}
+                    </View>
+                    {errorFor("repeat") ? (
+                      <View
+                        onLayout={remember("repeat-error", "repeat")}
+                        style={{ marginTop: 6 }}
+                      >
+                        {fieldErrorText(errorFor("repeat") ?? "")}
+                      </View>
+                    ) : null}
+                  </View>
+
+                  <ReceiptField
+                    onRemove={removeReceipt}
+                    onSelect={acceptReceipt}
+                    receipt={state.receipt}
+                    receiptUrl={state.receiptUrl}
+                    removeReceipt={state.removeReceipt}
+                  />
+                </View>
+              ) : null}
+            </ScrollView>
+
+            <View
+              onLayout={(event) =>
+                setFooterHeight(event.nativeEvent.layout.height)
+              }
+            >
+              <FormFooter>
+                {saving
+                  ? null
+                  : allocationErrors.map((error) => (
+                      <Pressable
+                        accessibilityHint="Shows the fields to correct"
+                        accessibilityLiveRegion="polite"
+                        accessibilityRole="button"
+                        key={error.field}
+                        onPress={() => {
+                          const panel =
+                            error.field === "payer" ? "paid" : "split"
+                          dispatchRaw({ type: "setPanel", panel })
+                          setErrorScroll({ key: `${panel}-panel` })
+                        }}
+                        style={({ pressed }) => ({
+                          justifyContent: "center",
+                          minHeight: 44,
+                          opacity: pressed ? 0.6 : 1,
+                        })}
+                      >
+                        <AppText tone="owe" variant="small">
+                          {error.message}
+                        </AppText>
+                      </Pressable>
+                    ))}
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  {state.mode === "create" ? (
+                    <Button
+                      accessibilityLabel={SAVE_AND_ADD_LABEL}
+                      disabled={
+                        saving || createFriend.isPending || allocationBlocked
+                      }
+                      label="Save & new"
+                      onPress={() => void save("another")}
+                      style={{
+                        opacity:
+                          previewable || allocationBlocked ? undefined : 0.6,
+                      }}
+                      variant="ghost"
+                    />
+                  ) : null}
+                  <Button
+                    disabled={createFriend.isPending || allocationBlocked}
+                    label="Save"
+                    loading={saving}
+                    onPress={() => void save("close")}
+                    style={{
+                      flex: 1,
+                      opacity:
+                        previewable || allocationBlocked ? undefined : 0.6,
+                    }}
+                  />
+                </View>
+              </FormFooter>
+            </View>
           </View>
         </View>
-      </View>
-    </SafeAreaView>
+      </SafeAreaView>
+    </View>
   )
 }
 

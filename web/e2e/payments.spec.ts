@@ -41,7 +41,12 @@ test.describe("payments", () => {
     await dialog.getByRole("button", { name: "Record $100.00 payment" }).click()
 
     await expectToast(page, "Recorded · Sam Rivera owes you $100.00 now")
-    await expect(page.getByText(/you owe Sam \$286\.21/)).toBeVisible()
+    await expect(
+      page.getByText("You owe Sam $286.21", { exact: true })
+    ).toBeVisible()
+    await expect(
+      page.getByText("Sam owes you ฿600.00", { exact: true })
+    ).toBeVisible()
     await expect(
       page.getByRole("link", { name: /You paid Sam Rivera.*\$100\.00/ })
     ).toBeVisible()

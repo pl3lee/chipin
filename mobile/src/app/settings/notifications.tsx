@@ -4,9 +4,17 @@ import type {
 } from "@chipin/core/generated/model"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
+import Constants, { ExecutionEnvironment } from "expo-constants"
 import { useFocusEffect, useRouter } from "expo-router"
-import { useCallback, useEffect, useState } from "react"
-import { AppState, Linking, Pressable, Switch, View } from "react-native"
+import { useCallback, useState } from "react"
+import {
+  AppState,
+  Linking,
+  Platform,
+  Pressable,
+  Switch,
+  View,
+} from "react-native"
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
 import { ScreenHeader } from "@/components/header"
@@ -77,7 +85,9 @@ function PreferenceRow({
 
   return (
     <Pressable
-      accessible={false}
+      accessibilityLabel={`${label}, ${detail}`}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value, disabled }}
       disabled={disabled}
       onPress={() => onChange(!value)}
       style={({ pressed }) => ({
@@ -88,24 +98,32 @@ function PreferenceRow({
         opacity: pressed || disabled ? 0.65 : 1,
         paddingVertical: 12,
       })}
+      testID={testID}
     >
-      <View style={{ flex: 1, gap: 2 }}>
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{ flex: 1, gap: 2 }}
+      >
         <AppText variant="body">{label}</AppText>
         <AppText tone="muted" variant="caption">
           {detail}
         </AppText>
       </View>
-      <Switch
-        accessibilityLabel={label}
-        disabled={disabled}
-        ios_backgroundColor={colors.cardAlt}
-        onValueChange={onChange}
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
         pointerEvents="none"
-        testID={testID}
-        thumbColor={value ? colors.accent : colors.card}
-        trackColor={{ false: colors.cardAlt, true: colors.accentSoft }}
-        value={value}
-      />
+      >
+        <Switch
+          accessible={false}
+          disabled={disabled}
+          ios_backgroundColor={colors.cardAlt}
+          thumbColor={value ? colors.accent : colors.card}
+          trackColor={{ false: colors.cardAlt, true: colors.accentSoft }}
+          value={value}
+        />
+      </View>
     </Pressable>
   )
 }
@@ -136,21 +154,26 @@ export default function NotificationsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void readPushPermission().then(setPermission)
+      let live = true
+      const read = () => {
+        void readPushPermission().then((value) => {
+          if (live) {
+            setPermission(value)
+          }
+        })
+      }
+      read()
+      const subscription = AppState.addEventListener("change", (status) => {
+        if (status === "active") {
+          read()
+        }
+      })
+      return () => {
+        live = false
+        subscription.remove()
+      }
     }, [])
   )
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (status) => {
-      if (status === "active") {
-        void readPushPermission().then(setPermission)
-      }
-    })
-
-    return () => {
-      subscription.remove()
-    }
-  }, [])
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -180,6 +203,35 @@ export default function NotificationsScreen() {
 
   const ask = async () => {
     setPermission(await askPushPermission())
+  }
+
+  const openNotificationSettings = async () => {
+    const packageName = Constants.expoConfig?.android?.package
+    if (
+      Platform.OS === "android" &&
+      Platform.Version >= 26 &&
+      Constants.executionEnvironment !== ExecutionEnvironment.StoreClient &&
+      packageName
+    ) {
+      try {
+        await Linking.sendIntent("android.settings.APP_NOTIFICATION_SETTINGS", [
+          { key: "android.provider.extra.APP_PACKAGE", value: packageName },
+        ])
+        return
+      } catch {
+        // Some Android builds do not expose the notification settings activity.
+      }
+    }
+
+    try {
+      await Linking.openSettings()
+    } catch {
+      setMessage(
+        Platform.OS === "android"
+          ? "In phone settings, open Apps, choose ChipIn, then tap Notifications."
+          : "In phone settings, choose ChipIn and allow notifications."
+      )
+    }
   }
 
   return (
@@ -214,6 +266,11 @@ export default function NotificationsScreen() {
               <AppText tone="muted" variant="caption">
                 The app cannot send anything until you allow it.
               </AppText>
+              {Platform.OS === "android" && permission === "denied" ? (
+                <AppText tone="muted" variant="caption">
+                  If App info opens, tap Notifications.
+                </AppText>
+              ) : null}
             </View>
           </View>
           <Button
@@ -227,7 +284,7 @@ export default function NotificationsScreen() {
                 void ask()
                 return
               }
-              void Linking.openSettings()
+              void openNotificationSettings()
             }}
             variant="secondary"
           />

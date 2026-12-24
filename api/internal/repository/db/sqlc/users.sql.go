@@ -11,6 +11,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const avatarIsCurrent = `-- name: AvatarIsCurrent :one
+SELECT EXISTS (
+    SELECT 1
+    FROM users
+    WHERE avatar_url = $1::text
+      AND deleted_at IS NULL
+)
+`
+
+func (q *Queries) AvatarIsCurrent(ctx context.Context, avatarUrl string) (bool, error) {
+	row := q.db.QueryRow(ctx, avatarIsCurrent, avatarUrl)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const completeOnboarding = `-- name: CompleteOnboarding :one
 UPDATE users u
 SET onboarded_at = COALESCE(u.onboarded_at, $2)
@@ -227,6 +243,38 @@ func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (GetUserByIDR
 		&i.HasIdentity,
 	)
 	return i, err
+}
+
+const setUserAvatar = `-- name: SetUserAvatar :one
+WITH previous AS (
+    SELECT id, avatar_url
+    FROM users
+    WHERE id = $3::uuid
+      AND deleted_at IS NULL
+    FOR UPDATE
+)
+UPDATE users u
+SET avatar_url = $1::text,
+    updated_at = $2
+FROM previous
+WHERE u.id = previous.id
+RETURNING previous.avatar_url
+`
+
+type SetUserAvatarParams struct {
+	AvatarUrl string             `json:"avatar_url"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	ID        pgtype.UUID        `json:"id"`
+}
+
+// Replaces the person's avatar and returns the URL it replaced. Locking the
+// person row inside the same statement makes concurrent replacements return a
+// unique previous URL, so each cleanup retires only the file it replaced.
+func (q *Queries) SetUserAvatar(ctx context.Context, arg SetUserAvatarParams) (string, error) {
+	row := q.db.QueryRow(ctx, setUserAvatar, arg.AvatarUrl, arg.UpdatedAt, arg.ID)
+	var avatar_url string
+	err := row.Scan(&avatar_url)
+	return avatar_url, err
 }
 
 const updateUserProfile = `-- name: UpdateUserProfile :one

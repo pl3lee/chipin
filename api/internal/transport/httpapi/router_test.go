@@ -122,3 +122,67 @@ func TestEveryUnauthenticatedRequestCarriesTheResourceMetadataChallenge(t *testi
 		})
 	}
 }
+
+func TestOpenAPIDocumentsProfilePhotoContract(t *testing.T) {
+	t.Parallel()
+
+	handler := New(config.Config{}, Dependencies{AuthService: sharedapi.NewAuthServiceMock(t)})
+	req := httptest.NewRequest(http.MethodGet, "/openapi.json", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	var spec struct {
+		Paths map[string]json.RawMessage `json:"paths"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &spec))
+
+	var putPath struct {
+		Put struct {
+			RequestBody struct {
+				Required bool `json:"required"`
+				Content  map[string]struct {
+					Schema struct {
+						Required   []string                     `json:"required"`
+						Properties map[string]map[string]string `json:"properties"`
+					} `json:"schema"`
+				} `json:"content"`
+			}
+			Responses map[string]struct {
+				Content map[string]struct {
+					Schema map[string]string `json:"schema"`
+				} `json:"content"`
+			} `json:"responses"`
+		} `json:"put"`
+	}
+	require.NoError(t, json.Unmarshal(spec.Paths["/v1/me/avatar"], &putPath))
+	put := putPath.Put
+	require.True(t, put.RequestBody.Required)
+	multipartMedia, ok := put.RequestBody.Content["multipart/form-data"]
+	require.True(t, ok)
+	require.Contains(t, multipartMedia.Schema.Required, "file")
+	fileSchema, ok := multipartMedia.Schema.Properties["file"]
+	require.True(t, ok)
+	require.Equal(t, "string", fileSchema["type"])
+	require.Equal(t, "binary", fileSchema["format"])
+	_, ok = put.Responses["422"]
+	require.True(t, ok, "PUT avatar documents validation failures")
+
+	var getPath struct {
+		Get struct {
+			Responses map[string]struct {
+				Content map[string]struct {
+					Schema map[string]string `json:"schema"`
+				} `json:"content"`
+			} `json:"responses"`
+		} `json:"get"`
+	}
+	require.NoError(t, json.Unmarshal(spec.Paths["/v1/avatars/{id}"], &getPath))
+	content := getPath.Get.Responses["200"].Content
+	for _, mediaType := range []string{"image/jpeg", "image/png"} {
+		media, ok := content[mediaType]
+		require.True(t, ok, mediaType)
+		require.Equal(t, "string", media.Schema["type"])
+		require.Equal(t, "binary", media.Schema["format"])
+	}
+}

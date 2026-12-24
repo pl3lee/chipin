@@ -129,7 +129,7 @@ export type ConvertedAmount = {
 }
 
 export type ConversionLegScope =
-  | { kind: "group" }
+  | { kind: "group"; groupName?: string }
   | { kind: "direct"; friendName: string }
 
 export const conversionHeading = (
@@ -138,8 +138,8 @@ export const conversionHeading = (
 ): string => {
   if (scope.kind === "direct") {
     return scope.friendName.trim() === ""
-      ? `After converting, your balance is in ${currency}`
-      : `After converting, your balance with ${scope.friendName} is in ${currency}`
+      ? `After converting, your direct balance is in ${currency}`
+      : `After converting, your direct balance with ${scope.friendName} is in ${currency}`
   }
   return `After converting, this group holds ${currency}`
 }
@@ -153,8 +153,68 @@ export const conversionActivityLine = (scope: ConversionLegScope): string => {
   return "The conversion is listed in the group's activity, and it can be undone there."
 }
 
-export const conversionToastMessage = (currency: string): string =>
-  `Balances are in ${currency}.`
+export const isDefiniteConversionRejection = (
+  status: number,
+  data: unknown
+): boolean => {
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    !("key" in data) ||
+    typeof data.key !== "string" ||
+    !data.key.trim() ||
+    ("status" in data && data.status !== status)
+  ) {
+    return false
+  }
+  return (
+    [400, 401, 403, 404, 409, 422].includes(status) ||
+    (status === 503 && data.key === "rates_unavailable")
+  )
+}
+
+export const conversionPreviewRateFailure = (status: number, data: unknown) => {
+  if (!isDefiniteConversionRejection(status, data)) {
+    return null
+  }
+  if (status === 503) {
+    return "rates-unavailable"
+  }
+  return status === 422 &&
+    typeof data === "object" &&
+    data !== null &&
+    "key" in data &&
+    data.key === "invalid_currency"
+    ? "missing-rate"
+    : null
+}
+
+export const conversionToastMessage = (
+  currency: string,
+  scope: ConversionLegScope
+): string => {
+  if (scope.kind === "group") {
+    const group = scope.groupName?.trim()
+    return `${group ? `Balances in ${group}` : "Group balances"} converted to ${currency}.`
+  }
+  const friend = scope.friendName.trim()
+  return `Direct balance${friend ? ` with ${friend}` : ""} converted to ${currency}.`
+}
+
+export const conversionUndoDescription = (
+  scope: ConversionLegScope
+): string => {
+  const friend = scope.kind === "direct" ? scope.friendName.trim() : ""
+  const group = scope.kind === "group" ? scope.groupName?.trim() : ""
+  const balance =
+    scope.kind === "group"
+      ? `the balances in ${group || "this group"}`
+      : friend
+        ? `your direct balance with ${friend}`
+        : "this direct balance"
+
+  return `This removes the conversion from ${balance}. The conversion stays in your history as undone.`
+}
 
 export type ConversionLegDirection = "owe" | "owed" | "settled"
 
@@ -211,7 +271,8 @@ type LegPhrase = {
 export const conversionLegText = (
   leg: LegBody,
   meId: string,
-  scope: ConversionLegScope
+  scope: ConversionLegScope,
+  historical = false
 ): ConversionLegText => {
   const mine = leg.person.id === meId
   const name =
@@ -222,6 +283,14 @@ export const conversionLegText = (
       : null
   const now = (leg.from ?? []).map(legAmount)
   const after = legAmount(leg.to)
+  if (historical) {
+    return {
+      after,
+      explanation: "Amounts recorded for this conversion.",
+      now,
+      title: mine ? "Your balance" : `${name}’s balance`,
+    }
+  }
 
   const phraseFor = (direction: ConversionLegDirection): LegPhrase => {
     if (direction === "settled") {

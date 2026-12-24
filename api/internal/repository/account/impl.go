@@ -35,13 +35,15 @@ func (r *AccountRepositoryImpl) DeleteAccount(ctx context.Context, input domaina
 	var result domainaccount.DeleteResult
 
 	txErr := r.transactor.InTx(ctx, r.queries, func(queries *sqlc.Queries) error {
-		if _, err := queries.LockAccount(ctx, pgtypeUUID(input.UserID)); err != nil {
+		locked, err := queries.LockAccount(ctx, pgtypeUUID(input.UserID))
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return domainaccount.ErrPersonNotFound
 			}
 
 			return fmt.Errorf("lock account: %w", err)
 		}
+		result.AvatarURL = locked.AvatarUrl
 		if err := queries.DeleteBlocksByBlocker(ctx, pgtypeUUID(input.UserID)); err != nil {
 			return fmt.Errorf("delete blocks: %w", err)
 		}

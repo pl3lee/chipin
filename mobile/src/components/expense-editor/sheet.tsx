@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons"
+import { useFocusEffect } from "expo-router"
 import type { ReactNode } from "react"
-import { useEffect, useRef } from "react"
+import { useCallback } from "react"
 import {
   BackHandler,
   Modal,
@@ -14,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context"
 
 import { ContentColumn } from "@/components/screen"
 import { AppText } from "@/components/text"
+import { useReducedMotion } from "@/lib/use-reduced-motion"
 import { useTheme } from "@/theme/use-theme"
 
 export function EditorSheet({
@@ -28,26 +30,27 @@ export function EditorSheet({
   visible: boolean
 }) {
   const { colors } = useTheme()
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
+  const reduceMotion = useReducedMotion(visible)
 
-  useEffect(() => {
-    if (!visible) {
-      return
-    }
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => {
-        onCloseRef.current()
-        return true
+  useFocusEffect(
+    useCallback(() => {
+      if (!visible) {
+        return undefined
       }
-    )
-    return () => subscription.remove()
-  }, [visible])
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          onClose()
+          return true
+        }
+      )
+      return () => subscription.remove()
+    }, [onClose, visible])
+  )
 
   return (
     <Modal
-      animationType="slide"
+      animationType={reduceMotion ? "fade" : "slide"}
       onRequestClose={onClose}
       presentationStyle="pageSheet"
       visible={visible}

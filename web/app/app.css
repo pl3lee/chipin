@@ -242,6 +242,21 @@
   }
 }
 
+html:has([data-app-shell]) {
+  --app-header-height: calc(56px + env(safe-area-inset-top));
+  --app-tab-bar-height: calc(57px + env(safe-area-inset-bottom));
+}
+
+@media (width < 64rem) {
+  html:has([data-app-shell]) {
+    scroll-padding-block: var(--app-header-height) var(--app-tab-bar-height);
+  }
+
+  [data-app-shell] main :focus-visible {
+    scroll-margin-block: 4px;
+  }
+}
+
 select,
 input[type="date"] {
   color-scheme: light;
