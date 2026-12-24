@@ -351,3 +351,102 @@ describe("fire-and-forget diagnostics", () => {
     expect(store.getSession().token).toBeNull()
   })
 })
+
+describe("binary avatar responses", () => {
+  it("returns a Blob for a successful JPEG avatar GET", async () => {
+    const { customFetch, store } = await load()
+    await store.adoptServer(origin, discovery, "session-token")
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0])
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(bytes, {
+            headers: { "Content-Type": "image/jpeg" },
+            status: 200,
+          })
+      )
+    )
+
+    const result = await customFetch<{
+      data: Blob
+      headers: Headers
+      status: number
+    }>("/v1/avatars/0195df03-b401-7000-8000-00000000a001")
+
+    expect(result.status).toBe(200)
+    expect(result.data).toBeInstanceOf(Blob)
+    expect(Array.from(new Uint8Array(await result.data.arrayBuffer()))).toEqual(
+      Array.from(bytes)
+    )
+  })
+
+  it("returns a Blob for a successful PNG avatar GET", async () => {
+    const { customFetch, store } = await load()
+    await store.adoptServer(origin, discovery, "session-token")
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(bytes, {
+            headers: { "Content-Type": "image/png; charset=binary" },
+            status: 200,
+          })
+      )
+    )
+
+    const result = await customFetch<{
+      data: Blob
+      headers: Headers
+      status: number
+    }>("/v1/avatars/0195df03-b401-7000-8000-00000000a001")
+
+    expect(result.data).toBeInstanceOf(Blob)
+    expect(Array.from(new Uint8Array(await result.data.arrayBuffer()))).toEqual(
+      Array.from(bytes)
+    )
+  })
+
+  it("keeps a receipt image GET as text rather than an avatar Blob", async () => {
+    const { customFetch, store } = await load()
+    await store.adoptServer(origin, discovery, "session-token")
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response("receipt", {
+            headers: { "Content-Type": "image/png" },
+            status: 200,
+          })
+      )
+    )
+
+    const result = await customFetch<{
+      data: unknown
+      headers: Headers
+      status: number
+    }>("/v1/expenses/0195df03-b401-7000-8000-00000000e001/receipt", {
+      method: "GET",
+    })
+
+    expect(result.data).toBe("receipt")
+  })
+
+  it("keeps JSON parsing for an ordinary successful GET", async () => {
+    const { customFetch, store } = await load()
+    await store.adoptServer(origin, discovery, "session-token")
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ avatar_url: "" }))
+    )
+
+    const result = await customFetch<{
+      data: { avatar_url: string }
+      headers: Headers
+      status: number
+    }>("/v1/me")
+
+    expect(result.data).toEqual({ avatar_url: "" })
+  })
+})

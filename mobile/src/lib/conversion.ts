@@ -1,6 +1,17 @@
-import type { ConvertedAmount } from "@chipin/core/conversion"
-import type { ConvertedExpense, Expense } from "@chipin/core/generated/model"
+import {
+  balancesAlreadyInCurrency,
+  type ConvertedAmount,
+  canConvertBalances,
+  conversionPreviewRateFailure,
+  isDefiniteConversionRejection,
+} from "@chipin/core/conversion"
+import type {
+  ConvertedExpense,
+  Expense,
+  MoneyBody,
+} from "@chipin/core/generated/model"
 import { formatMoney } from "@chipin/core/money"
+import { ApiError } from "@/api/api-error"
 import { formatLongISODate } from "./date"
 
 export const formatRatesDate = (ratesDate: string): string =>
@@ -49,3 +60,67 @@ export const expenseConvertedAmount = (
 
 export const convertedExpenseLine = (converted: ConvertedExpense): string =>
   `${approximateMoney(converted.total_minor, converted.currency)} total · your share ${approximateMoney(converted.my_share_minor, converted.currency)} · rates of ${formatRatesDate(converted.rates_date)}`
+
+export const conversionWriteOutcome = (error: unknown) =>
+  error instanceof ApiError &&
+  (error.status === 0 ||
+    isDefiniteConversionRejection(error.status, error.data))
+    ? "unsaved"
+    : "unknown"
+
+export const previewRateFailure = (error: unknown) =>
+  error instanceof ApiError
+    ? conversionPreviewRateFailure(error.status, error.data)
+    : null
+
+type ConversionSessionIdentity = {
+  origin: string | null
+  token: string | null
+  phase: string
+}
+
+export function createConversionSessionTracker(
+  initial: ConversionSessionIdentity
+) {
+  let session = initial
+  let owner = 0
+  return {
+    current: () => owner,
+    update(next: ConversionSessionIdentity) {
+      if (
+        next.origin !== session.origin ||
+        next.token !== session.token ||
+        next.phase !== session.phase
+      ) {
+        session = next
+        owner += 1
+      }
+      return owner
+    },
+  }
+}
+
+export async function refreshConversionPreview(
+  currency: string,
+  loadBalances: () => Promise<readonly MoneyBody[]>,
+  loadPreview: () => Promise<void>,
+  allowAlternateTarget = false
+) {
+  const balances = await loadBalances()
+  if (
+    canConvertBalances(balances) &&
+    !balancesAlreadyInCurrency(balances, currency)
+  ) {
+    try {
+      await loadPreview()
+    } catch (error) {
+      const rateFailure = allowAlternateTarget
+        ? previewRateFailure(error)
+        : null
+      if (rateFailure) {
+        return rateFailure
+      }
+      throw error
+    }
+  }
+}

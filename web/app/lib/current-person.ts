@@ -6,7 +6,7 @@ import type { QueryClient } from "@tanstack/react-query"
 import { useQueryClient } from "@tanstack/react-query"
 import { useCallback } from "react"
 import { useRevalidator } from "react-router"
-import { getGetV1MeQueryKey, patchV1Me } from "~/generated/api/client"
+import { getGetV1MeQueryKey, getV1Me, patchV1Me } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
 
 export type CurrentPerson = MeResponseBody
@@ -36,6 +36,29 @@ export const updateCurrentPerson = async (
 
   // A GET /v1/me already in flight would land after this write and put the
   // person saved before it back into the cache.
+  await queryClient.cancelQueries({ queryKey: getGetV1MeQueryKey() })
+  queryClient.setQueryData(getGetV1MeQueryKey(), {
+    data: person,
+    headers: response.headers,
+    status: 200,
+  })
+  await revalidate()
+
+  return person
+}
+
+/** Reads the signed-in person again and keeps both readers on the fresh answer. */
+export const reloadCurrentPerson = async ({
+  queryClient,
+  revalidate,
+}: CurrentPersonRefresh): Promise<CurrentPerson> => {
+  const response = await getV1Me()
+  const person = successData(response.data)
+
+  if (!person) {
+    throw new Error("Your profile could not be loaded. Try again.")
+  }
+
   await queryClient.cancelQueries({ queryKey: getGetV1MeQueryKey() })
   queryClient.setQueryData(getGetV1MeQueryKey(), {
     data: person,

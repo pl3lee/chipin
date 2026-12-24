@@ -27,6 +27,9 @@ tags: [currency]
     visible: "Use €32[.]00 in EUR"
     timeout: 30000
 - assertVisible: "Currency: CAD Canadian Dollar"
+- assertVisible: "Amount in CAD"
+- assertVisible: "50[.]00"
+- assertNotVisible: "Amount in EUR"
 
 # Tapping the hint switches the currency and sets the converted amount.
 - tapOn: "Use €32[.]00 in EUR"

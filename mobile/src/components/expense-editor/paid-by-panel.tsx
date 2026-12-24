@@ -2,8 +2,6 @@ import {
   type ExpenseEditorAction,
   type ExpenseEditorState,
   editorTotalMinor,
-  paidMinor,
-  payerRemainingMinor,
 } from "@chipin/core/expense-editor"
 import type { EditorPerson } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
@@ -16,7 +14,6 @@ import {
   View,
 } from "react-native"
 import { Avatar } from "@/components/avatar"
-import { Money } from "@/components/money"
 import { AppText } from "@/components/text"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
@@ -24,25 +21,32 @@ import type { EditorReceipt } from "./receipt-field"
 import { Segmented } from "./segmented"
 
 export function PaidByPanel({
-  currency,
   directory,
   dispatch,
   error,
+  fieldFocus,
+  rememberFields,
+  showAllocation,
   meId,
   onErrorLayout,
   state,
 }: {
-  currency: string
   directory: Record<string, EditorPerson>
   dispatch: Dispatch<ExpenseEditorAction<EditorReceipt>>
   error?: string | null
+  fieldFocus: (key: string) => {
+    onBlur: () => void
+    onFocus: () => void
+    onLayout: (event: LayoutChangeEvent) => void
+  }
+  rememberFields: (event: LayoutChangeEvent) => void
+  showAllocation: boolean
   meId: string
   onErrorLayout?: (event: LayoutChangeEvent) => void
   state: ExpenseEditorState<EditorReceipt>
 }) {
   const { colors, fonts } = useTheme()
   const total = editorTotalMinor(state)
-  const remaining = payerRemainingMinor(state)
 
   const nameOf = (personId: string) =>
     personId === meId ? "You" : (directory[personId]?.name ?? "Unknown")
@@ -64,7 +68,7 @@ export function PaidByPanel({
       />
 
       {state.multiplePayers ? (
-        <View style={{ gap: 8 }}>
+        <View onLayout={rememberFields} style={{ gap: 8 }}>
           {state.peopleIds.map((personId) => {
             const person = directory[personId]
             const payer = state.payers.find(
@@ -73,6 +77,7 @@ export function PaidByPanel({
             return (
               <View
                 key={personId}
+                onLayout={fieldFocus(personId).onLayout}
                 style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
               >
                 <Avatar
@@ -87,6 +92,8 @@ export function PaidByPanel({
                 <TextInput
                   accessibilityLabel={`${nameOf(personId)} paid`}
                   inputMode="decimal"
+                  onBlur={fieldFocus(personId).onBlur}
+                  onFocus={fieldFocus(personId).onFocus}
                   onChangeText={(value) =>
                     dispatch({
                       type: "setPayerAmount",
@@ -111,43 +118,11 @@ export function PaidByPanel({
               </View>
             )
           })}
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
-            {remaining > 0 ? (
-              <AppText tone="owe" variant="caption">
-                <Money
-                  amountMinor={remaining}
-                  currency={currency}
-                  tone="owe"
-                  variant="caption"
-                />{" "}
-                left
-              </AppText>
-            ) : remaining < 0 ? (
-              <AppText tone="owe" variant="caption">
-                <Money
-                  amountMinor={-remaining}
-                  currency={currency}
-                  tone="owe"
-                  variant="caption"
-                />{" "}
-                over
-              </AppText>
-            ) : (
-              <AppText tone="owed" variant="caption">
-                All assigned
-              </AppText>
-            )}
-            {total !== null ? (
-              <AppText tone="muted" variant="caption">
-                {"\u00b7 paid "}
-                <Money
-                  amountMinor={paidMinor(state)}
-                  currency={currency}
-                  variant="caption"
-                />
-              </AppText>
-            ) : null}
-          </View>
+          {showAllocation && total !== null ? (
+            <AppText tone="owed" variant="caption">
+              All assigned
+            </AppText>
+          ) : null}
         </View>
       ) : (
         <View style={{ gap: 2 }}>

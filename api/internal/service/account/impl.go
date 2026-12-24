@@ -8,12 +8,14 @@ import (
 
 	"github.com/google/uuid"
 	domainaccount "github.com/pl3lee/chipin/api/internal/domain/account"
+	domainavatar "github.com/pl3lee/chipin/api/internal/domain/avatar"
 )
 
 type AccountServiceImpl struct {
 	accountRepository        AccountRepository
 	sessionRepository        SessionRepository
 	receipts                 ReceiptStore
+	avatars                  AvatarStore
 	appleTokenRevoker        AppleTokenRevoker
 	revocationRetryPeriod    time.Duration
 	revocationRequestTimeout time.Duration
@@ -24,12 +26,14 @@ func NewAccountService(
 	accountRepository AccountRepository,
 	sessionRepository SessionRepository,
 	receipts ReceiptStore,
+	avatars AvatarStore,
 	appleTokenRevoker AppleTokenRevoker,
 ) *AccountServiceImpl {
 	return &AccountServiceImpl{
 		accountRepository:        accountRepository,
 		sessionRepository:        sessionRepository,
 		receipts:                 receipts,
+		avatars:                  avatars,
 		appleTokenRevoker:        appleTokenRevoker,
 		revocationRetryPeriod:    appleRevocationRetryInterval,
 		revocationRequestTimeout: appleRevocationRequestTimeout,
@@ -49,6 +53,7 @@ func (s *AccountServiceImpl) DeleteAccount(ctx context.Context, input DeleteAcco
 	}
 
 	s.deleteReceipts(ctx, result.ReceiptPaths)
+	s.deleteAvatar(ctx, result.AvatarURL)
 	s.revokeSessions(ctx, input.UserID)
 	if len(result.AppleTokenRevocations) > 0 {
 		revokeCtx, cancel := context.WithTimeout(ctx, s.revocationRequestTimeout)
@@ -121,6 +126,16 @@ func (s *AccountServiceImpl) deleteReceipts(ctx context.Context, paths []string)
 		if err := s.receipts.Delete(ctx, path); err != nil {
 			slog.WarnContext(ctx, "delete receipt of a deleted account failed", "path", path, "error", err.Error())
 		}
+	}
+}
+
+func (s *AccountServiceImpl) deleteAvatar(ctx context.Context, avatarURL string) {
+	id, ok := domainavatar.ParseLocalURL(avatarURL)
+	if !ok {
+		return
+	}
+	if err := s.avatars.Delete(ctx, id); err != nil {
+		slog.WarnContext(ctx, "delete avatar of a deleted account failed", "avatar_url", avatarURL, "error", err.Error())
 	}
 }
 

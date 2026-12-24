@@ -3,9 +3,7 @@ import {
   START_ADD_FRIEND_LABEL,
   START_CREATE_GROUP_BODY,
   START_CREATE_GROUP_LABEL,
-  START_LOOK_AROUND_BODY,
   START_LOOK_AROUND_LABEL,
-  START_WITH_SOMETHING_BODY,
   START_WITH_SOMETHING_TITLE,
 } from "@chipin/core/first-run"
 import { Ionicons } from "@expo/vector-icons"
@@ -24,11 +22,11 @@ import { useFinishOnboarding } from "@/session/onboarding"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
-const CHOICES: readonly {
+const CREATION_CHOICES: readonly {
   body: string
   icon: "compass-outline" | "people-outline" | "person-add-outline"
   label: string
-  value: OnboardingChoice
+  value: Exclude<OnboardingChoice, "look">
 }[] = [
   {
     body: START_CREATE_GROUP_BODY,
@@ -41,12 +39,6 @@ const CHOICES: readonly {
     icon: "person-add-outline",
     label: START_ADD_FRIEND_LABEL,
     value: "friend",
-  },
-  {
-    body: START_LOOK_AROUND_BODY,
-    icon: "compass-outline",
-    label: START_LOOK_AROUND_LABEL,
-    value: "look",
   },
 ]
 
@@ -67,13 +59,16 @@ export default function StartScreen() {
       <FlowBack onPress={() => target({ kind: "back" })} />
 
       <View style={{ gap: 20 }}>
-        <View style={{ gap: 8 }}>
-          <AppText variant="display">{START_WITH_SOMETHING_TITLE}</AppText>
-          <AppText tone="muted">{START_WITH_SOMETHING_BODY}</AppText>
-        </View>
+        <AppText variant="display">{START_WITH_SOMETHING_TITLE}</AppText>
+        <ChoiceRow
+          body="Open Home"
+          icon="compass-outline"
+          label={START_LOOK_AROUND_LABEL}
+          onPress={() => choose("look")}
+        />
 
         <View style={{ gap: 10 }}>
-          {CHOICES.map((choice) => (
+          {CREATION_CHOICES.map((choice) => (
             <ChoiceRow
               body={choice.body}
               icon={choice.icon}
@@ -82,6 +77,9 @@ export default function StartScreen() {
               onPress={() => choose(choice.value)}
             />
           ))}
+          <AppText tone="muted" variant="small">
+            Creating a group or adding a friend takes about a minute.
+          </AppText>
         </View>
       </View>
     </Screen>

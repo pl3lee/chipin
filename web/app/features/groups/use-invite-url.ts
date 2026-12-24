@@ -1,12 +1,15 @@
 import { absoluteInviteUrl } from "@chipin/core/group-invite"
-import { useEffect, useState } from "react"
+import { useSyncExternalStore } from "react"
+
+const subscribe = () => () => undefined
+const getServerOrigin = () => null
 
 export const useGroupInviteUrl = (inviteUrl: string): string => {
-  const [origin, setOrigin] = useState<string | null>(null)
-
-  useEffect(() => {
-    setOrigin(window.location.origin)
-  }, [])
+  const origin = useSyncExternalStore(
+    subscribe,
+    () => window.location.origin,
+    getServerOrigin
+  )
 
   return absoluteInviteUrl(inviteUrl, origin)
 }

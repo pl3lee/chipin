@@ -99,14 +99,19 @@ tags: [expenses]
     timeout: 30000
 - tapOn: "Exact"
 - runFlow:
-    file: ../subflows/split-value.yaml
-    env:
-      NAME: "You"
-      VALUE: "10"
-- runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "[$]10[.]00 left to assign"
+      TARGET: "You split value"
+- tapOn:
+    text: "You split value"
+    point: "90%,50%"
+- eraseText: 10
+- inputText: "10"
+- assertVisible: "Amounts add up to [$]90[.]00, [$]10[.]00 short"
+- assertVisible:
+    text: "Save"
+    enabled: false
+- pressKey: Enter
 - runFlow:
     file: ../subflows/top.yaml
     env:
@@ -266,6 +271,7 @@ tags: [expenses]
     visible: "Equally"
     timeout: 30000
 - tapOn: "Adjust"
+- assertVisible: "Split the amount left after adjustments equally, then add each person’s adjustment to their share[.]"
 - runFlow:
     file: ../subflows/split-value.yaml
     env:

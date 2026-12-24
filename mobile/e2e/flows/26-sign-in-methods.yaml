@@ -6,8 +6,8 @@ tags: [settings]
 - runFlow:
     file: ../subflows/open-tab.yaml
     env:
-      TAB: "Settings"
-      MARKER: "(Dev User|Dev User, .*|Settings)"
+      TAB: "Account"
+      MARKER: "(Dev User|Dev User, .*)"
 - extendedWaitUntil:
     visible: "(Dev User|Dev User, .*)"
     timeout: 45000
@@ -32,12 +32,12 @@ tags: [settings]
     visible: "Connected · your only sign-in method"
     timeout: 20000
 - assertVisible: "Connect another method before you can disconnect Google[.]"
-- assertVisible: "^Connect$"
-- assertNotVisible: "^Disconnect$"
+- assertVisible: "^Connect Apple$"
+- assertNotVisible: "^Disconnect( Google)?$"
 - assertNotVisible: "Could not disconnect"
 - assertNotVisible: "OK"
 
-# Back on Settings the row is still the way in to this screen.
+# Back on Account the row is still the way in to this screen.
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
     visible: "Sign-in methods(, .*)?"

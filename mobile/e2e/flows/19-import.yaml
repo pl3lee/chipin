@@ -6,8 +6,8 @@ tags: [settings]
 - runFlow:
     file: ../subflows/open-tab.yaml
     env:
-      TAB: "Settings"
-      MARKER: "(Dev User|Dev User, .*|Settings)"
+      TAB: "Account"
+      MARKER: "(Dev User|Dev User, .*)"
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -56,10 +56,32 @@ tags: [settings]
     env:
       TARGET: "Import 2 expenses"
 - tapOn: "Import 2 expenses"
+- extendedWaitUntil:
+    visible: "Imported 2 expenses into Sunday suppers[.]"
+    timeout: 20000
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Open group"
+- tapOn: "Open group"
+- extendedWaitUntil:
+    visible: "More actions"
+    timeout: 20000
+- assertVisible: "Sunday suppers"
+- runFlow: ../subflows/back.yaml
+- assertVisible: "Imported 2 expenses into Sunday suppers[.]"
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "Imported 2 expenses"
+      TARGET: "Into group: Sunday suppers"
+- tapOn: "Into group: Sunday suppers"
+- tapOn: "Sunday suppers"
+- assertVisible: "Imported 2 expenses into Sunday suppers[.]"
+- tapOn: "Into group: Sunday suppers"
+- tapOn: "Maple Street"
+- assertVisible: "Into group: Maple Street"
+- assertNotVisible: "Imported 2 expenses into Sunday suppers[.]"
+- assertNotVisible: "Open group"
 
 # Farm shop: $60 paid by you, $12 each. Cinema: $25 paid by Sam, $5 each.
 # $386.21 owed, less $48 lent, plus $5 borrowed.
@@ -153,7 +175,7 @@ tags: [settings]
     file: ../subflows/open-tab.yaml
     env:
       TAB: "Home"
-      MARKER: "Overall, .*"
+      MARKER: "Estimated total in USD.*"
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]698[.]86( *≈)?"
+    visible: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]698[.]86[.]?"
     timeout: 20000

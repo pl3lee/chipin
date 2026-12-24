@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons"
 import { useLocalSearchParams, useRouter } from "expo-router"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 
 import { ScreenHeader } from "@/components/header"
 import { Screen } from "@/components/screen"
@@ -28,21 +28,23 @@ export default function AgentsScreen() {
   })
   const connections = successData(connectionsQuery.data?.data) ?? []
 
-  const [approving, setApproving] = useState(false)
-  const [prefill, setPrefill] = useState("")
-
   const linkedCode =
     typeof params.user_code === "string" ? formatUserCode(params.user_code) : ""
+  const [approval, setApproval] = useState(() => ({
+    open: linkedCode !== "",
+    prefill: linkedCode,
+    seenCode: linkedCode,
+  }))
 
   // A chipin://device link lands here with the code on the URL, so opening the
   // approval sheet is the whole purpose of that link.
-  useEffect(() => {
-    if (linkedCode === "") {
-      return
-    }
-    setPrefill(linkedCode)
-    setApproving(true)
-  }, [linkedCode])
+  if (approval.seenCode !== linkedCode) {
+    setApproval({
+      open: linkedCode === "" ? approval.open : true,
+      prefill: linkedCode === "" ? approval.prefill : linkedCode,
+      seenCode: linkedCode,
+    })
+  }
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -53,8 +55,7 @@ export default function AgentsScreen() {
   }
 
   const openApproval = () => {
-    setPrefill("")
-    setApproving(true)
+    setApproval((current) => ({ ...current, open: true, prefill: "" }))
   }
 
   const refresh = usePullToRefresh([connectionsQuery.refetch])
@@ -85,9 +86,9 @@ export default function AgentsScreen() {
       />
 
       <ApproveDeviceSheet
-        initialCode={prefill}
-        onClose={() => setApproving(false)}
-        visible={approving}
+        initialCode={approval.prefill}
+        onClose={() => setApproval((current) => ({ ...current, open: false }))}
+        visible={approval.open}
       />
     </Screen>
   )

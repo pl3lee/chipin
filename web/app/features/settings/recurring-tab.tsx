@@ -1,6 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query"
 import { CircleStop, Repeat } from "lucide-react"
-import { toast } from "sonner"
 
 import { CategoryIcon } from "~/components/category-icon"
 import { EmptyState } from "~/components/empty-state"
@@ -9,31 +7,16 @@ import { Button } from "~/components/ui/button"
 import { Skeleton } from "~/components/ui/skeleton"
 import { useExpenseEditor } from "~/features/expense-editor/editor-context"
 import { SettingsSection } from "~/features/settings/settings-section"
-import { errorMessage } from "~/features/shell/error-message"
-import {
-  useDeleteV1RecurringByScheduleId,
-  useGetV1Recurring,
-} from "~/generated/api/client"
+import { useGetV1Recurring } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
 
 import { scheduleCadence } from "./recurring"
+import { StopRecurringDialog } from "./stop-recurring-dialog"
 
 export function RecurringTab() {
-  const queryClient = useQueryClient()
   const { openExpenseEditor } = useExpenseEditor()
   const recurringQuery = useGetV1Recurring()
-  const stopSchedule = useDeleteV1RecurringByScheduleId()
   const schedules = successData(recurringQuery.data?.data)?.schedules ?? []
-
-  const stop = async (scheduleId: string, description: string) => {
-    try {
-      await stopSchedule.mutateAsync({ scheduleId })
-      await queryClient.invalidateQueries()
-      toast.success(`Stopped repeating "${description}".`)
-    } catch (error) {
-      toast.error(errorMessage(error))
-    }
-  }
 
   return (
     <SettingsSection>
@@ -42,9 +25,9 @@ export function RecurringTab() {
           {[0, 1].map((row) => (
             <div className="flex items-center gap-3" key={row}>
               <Skeleton className="size-8 rounded-[9px]" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-4 w-40" />
-                <Skeleton className="h-3 w-52" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-4 w-40 max-w-full" />
+                <Skeleton className="h-3 w-52 max-w-full" />
               </div>
               <Skeleton className="h-8 w-16" />
             </div>
@@ -67,7 +50,10 @@ export function RecurringTab() {
       ) : (
         <ul className="divide-y divide-border border-border border-t">
           {schedules.map((schedule) => (
-            <li className="flex items-center gap-3 py-4" key={schedule.id}>
+            <li
+              className="flex flex-wrap items-start gap-3 py-4 sm:flex-nowrap sm:items-center"
+              key={schedule.id}
+            >
               <CategoryIcon category={schedule.template.category} />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium text-sm">
@@ -80,27 +66,28 @@ export function RecurringTab() {
                     : " · Direct"}
                 </span>
               </span>
-              <span className="flex shrink-0 flex-col items-end gap-1.5">
+              <span className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end">
                 <Money
                   amountMinor={schedule.template.total_minor}
                   className="font-medium text-sm"
                   currency={schedule.template.currency}
                   tone="ink"
                 />
-                <Button
-                  className="h-11"
-                  disabled={stopSchedule.isPending}
-                  onClick={() =>
-                    void stop(
-                      schedule.id,
-                      schedule.template.description || "this expense"
-                    )
+                <StopRecurringDialog
+                  schedule={{
+                    amountMinor: schedule.template.total_minor,
+                    currency: schedule.template.currency,
+                    description: schedule.template.description,
+                    id: schedule.id,
+                    nextDate: schedule.next_date,
+                  }}
+                  trigger={
+                    <Button className="h-11" type="button" variant="outline">
+                      <CircleStop />
+                      Stop
+                    </Button>
                   }
-                  variant="outline"
-                >
-                  <CircleStop />
-                  Stop
-                </Button>
+                />
               </span>
             </li>
           ))}

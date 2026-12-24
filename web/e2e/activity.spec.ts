@@ -126,12 +126,21 @@ test.describe("activity", () => {
       method: "POST",
     })
 
+    const detailRequests: string[] = []
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname
+      if (request.method() === "GET" && /\/v1\/expenses\/[^/]+$/.test(path)) {
+        detailRequests.push(path)
+      }
+    })
+
     await openApp(page, "/app/activity")
-    await page
-      .getByRole("link", {
-        name: /You recorded a payment.*You received \$42\.15/,
-      })
-      .click()
+    const row = page.getByRole("link", {
+      name: /^You received.*Payment.*Recorded by you.*\$42\.15/i,
+    })
+    await expect(row).toBeVisible()
+    expect(detailRequests).toHaveLength(0)
+    await row.click()
 
     const detail = page.getByRole("dialog", { name: "Alex paid you" })
     await expect(detail.getByText(/You received\s*\$42\.15/)).toBeVisible()

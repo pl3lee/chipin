@@ -10,6 +10,7 @@ import {
   groupExpensesByMonth,
   parseExpenseSearchParams,
   removeExpenseFilter,
+  updateExpenseSearchDates,
 } from "./expense-search"
 
 const expense = (id: string, date: string): Expense => ({
@@ -110,6 +111,43 @@ describe("parseExpenseSearchParams", () => {
       ...EMPTY_EXPENSE_SEARCH_FILTERS,
       includeDeleted: true,
       q: "pizza",
+    })
+  })
+})
+
+describe("updateExpenseSearchDates", () => {
+  const applied = {
+    ...EMPTY_EXPENSE_SEARCH_FILTERS,
+    dateFrom: "2024-03-05",
+    dateTo: "2024-03-31",
+    kind: "conversion" as const,
+  }
+  const initial = { applied, invalidDates: null }
+
+  it("keeps the applied range and remembers which invalid field to reopen", () => {
+    expect(updateExpenseSearchDates(initial, "dateTo", "2024-03-01")).toEqual({
+      applied,
+      invalidDates: {
+        dateFrom: "2024-03-05",
+        dateTo: "2024-03-01",
+        field: "dateTo",
+      },
+    })
+  })
+
+  it("applies a corrected range using the other date from the draft", () => {
+    const invalid = updateExpenseSearchDates(initial, "dateFrom", "2024-04-01")
+    expect(updateExpenseSearchDates(invalid, "dateTo", "2024-04-30")).toEqual({
+      applied: { ...applied, dateFrom: "2024-04-01", dateTo: "2024-04-30" },
+      invalidDates: null,
+    })
+  })
+
+  it("recovers an open-ended range when the conflicting date is cleared", () => {
+    const invalid = updateExpenseSearchDates(initial, "dateTo", "2024-03-01")
+    expect(updateExpenseSearchDates(invalid, "dateTo", "")).toEqual({
+      applied: { ...applied, dateTo: "" },
+      invalidDates: null,
     })
   })
 })

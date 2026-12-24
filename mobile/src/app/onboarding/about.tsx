@@ -234,6 +234,7 @@ function AboutForm({
             <TextField
               autoCapitalize="words"
               error={nameError}
+              hint="Enter your name to continue."
               label="Name"
               maxLength={MAX_PROFILE_NAME_LENGTH}
               onBlur={releaseOnBlur("name")}
@@ -242,7 +243,7 @@ function AboutForm({
                 setNameError(null)
               }}
               onFocus={revealOnFocus("name")}
-              placeholder="Ada Lovelace"
+              placeholder="Your name"
               value={name}
             />
           </View>

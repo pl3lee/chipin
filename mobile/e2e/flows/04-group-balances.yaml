@@ -99,8 +99,12 @@ tags: [groups]
 - extendedWaitUntil:
     visible: "Spent €1,810[.]40 [(]in EUR[)]"
     timeout: 20000
-- assertVisible: "Your share ≈ [$]462[.]21"
+- assertVisible: "Your estimated share [$]462[.]21 [(]in USD[)]"
 - assertVisible: "at January 15, 2026 rates"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Your share by category · USD"
 - runFlow:
     file: ../subflows/line.yaml
     env:
@@ -116,7 +120,27 @@ tags: [groups]
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Your share by month"
+      TARGET: "Your share by month · USD"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Show months with no activity"
+- scrollUntilVisible:
+    element:
+      id: "active-month"
+    direction: DOWN
+    timeout: 20000
+- assertNotVisible:
+    id: "quiet-month"
+- tapOn: "Show months with no activity"
+- assertVisible: "Hide months with no activity"
+- scrollUntilVisible:
+    element:
+      id: "quiet-month"
+      containsDescendants:
+        - text: "My share [$]0[.]00 · I paid [$]0[.]00"
+    direction: DOWN
+    timeout: 20000
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
     visible: "More actions"

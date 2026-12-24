@@ -14,12 +14,13 @@ import {
 import { setExpenseHighlight } from "@chipin/core/expense-highlight"
 import type { Expense } from "@chipin/core/generated/model"
 import { type QueryClient, useQueryClient } from "@tanstack/react-query"
-import { type Dispatch, useEffect, useRef, useState } from "react"
+import { type Dispatch, useCallback, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router"
 import { toast } from "sonner"
 import { errorMessage } from "~/features/shell/error-message"
 import {
   deleteV1ExpensesByExpenseId,
+  getGetV1ExpensesByExpenseIdQueryKey,
   putV1ExpensesByExpenseId,
   useDeleteV1ExpensesByExpenseIdReceipt,
   usePostV1Expenses,
@@ -48,9 +49,55 @@ export type UseExpenseSaveOptions = {
 }
 
 export type UseExpenseSaveResult = {
+  attachMount: (node: HTMLElement | null) => void
   save: (mode: SaveMode) => Promise<void>
   saveError: FieldError | null
   saving: boolean
+}
+
+const fractionalSecond = (timestamp: string) =>
+  Number(`0.${timestamp.match(/\.(\d+)/)?.[1] ?? "0"}`)
+
+const isNewerVersion = (current: string, saved: string) => {
+  const elapsed = Date.parse(current) - Date.parse(saved)
+  return (
+    elapsed > 0 ||
+    (elapsed === 0 && fractionalSecond(current) > fractionalSecond(saved))
+  )
+}
+
+export const cacheSavedExpense = async (
+  queryClient: QueryClient,
+  saved: Expense,
+  headers: Headers
+) => {
+  const queryKey = getGetV1ExpensesByExpenseIdQueryKey(saved.id)
+  await queryClient.cancelQueries({ exact: true, queryKey })
+  queryClient.setQueryData(queryKey, (current) => {
+    const expense = successData(current?.data)
+    if (expense && isNewerVersion(expense.updated_at, saved.updated_at)) {
+      return current
+    }
+    return { data: saved, headers, status: 200 as const }
+  })
+}
+
+export const cacheRemovedReceipt = async (
+  queryClient: QueryClient,
+  expenseId: string
+) => {
+  const queryKey = getGetV1ExpensesByExpenseIdQueryKey(expenseId)
+  await queryClient.cancelQueries({ exact: true, queryKey })
+  queryClient.setQueryData(queryKey, (current) => {
+    const expense = successData(current?.data)
+    return current && expense
+      ? {
+          ...current,
+          data: { ...expense, receipt_url: null },
+          status: 200 as const,
+        }
+      : current
+  })
 }
 
 export const runExpenseUndo = async (
@@ -60,10 +107,14 @@ export const runExpenseUndo = async (
 ): Promise<boolean> => {
   try {
     if (plan.kind === "restore") {
-      await putV1ExpensesByExpenseId(expenseId, {
+      const response = await putV1ExpensesByExpenseId(expenseId, {
         ...plan.input,
         expected_updated_at: plan.expectedUpdatedAt,
       })
+      const restored = successData(response.data)
+      if (restored) {
+        await cacheSavedExpense(queryClient, restored, response.headers)
+      }
     } else {
       await deleteV1ExpensesByExpenseId(expenseId)
     }
@@ -105,13 +156,8 @@ export function useExpenseSave({
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const mountedRef = useRef(true)
-
-  useEffect(() => {
-    mountedRef.current = true
-
-    return () => {
-      mountedRef.current = false
-    }
+  const attachMount = useCallback((node: HTMLElement | null) => {
+    mountedRef.current = node !== null
   }, [])
 
   const save = async (mode: SaveMode): Promise<void> => {
@@ -139,12 +185,21 @@ export function useExpenseSave({
       if (!saved) {
         throw new Error("ChipIn couldn't save that expense.")
       }
+      await cacheSavedExpense(queryClient, saved, response.headers)
       if (state.receipt) {
         try {
-          await uploadReceipt.mutateAsync({
+          const receiptResponse = await uploadReceipt.mutateAsync({
             data: { file: state.receipt },
             expenseId: saved.id,
           })
+          const withReceipt = successData(receiptResponse.data)
+          if (withReceipt?.id === saved.id) {
+            await cacheSavedExpense(
+              queryClient,
+              withReceipt,
+              receiptResponse.headers
+            )
+          }
         } catch (error) {
           toast.error(
             `Expense saved, but the receipt didn't upload: ${errorMessage(error)}`
@@ -153,6 +208,7 @@ export function useExpenseSave({
       } else if (state.removeReceipt && state.expenseId) {
         try {
           await deleteReceipt.mutateAsync({ expenseId: saved.id })
+          await cacheRemovedReceipt(queryClient, saved.id)
         } catch (error) {
           toast.error(
             `Expense saved, but the receipt wasn't removed: ${errorMessage(error)}`
@@ -219,5 +275,5 @@ export function useExpenseSave({
     }
   }
 
-  return { save, saveError: state.submitError, saving }
+  return { attachMount, save, saveError: state.submitError, saving }
 }

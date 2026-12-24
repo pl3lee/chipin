@@ -4,8 +4,15 @@ import type {
 } from "@chipin/core/generated/model"
 import { CreateReportRequestBodyReason as Reason } from "@chipin/core/generated/model"
 import { Ionicons } from "@expo/vector-icons"
-import { useState } from "react"
-import { Pressable, ScrollView, TextInput, View } from "react-native"
+import { useRef, useState } from "react"
+import {
+  Alert,
+  Keyboard,
+  Pressable,
+  ScrollView,
+  TextInput,
+  View,
+} from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { BottomSheetModal } from "@/components/bottom-sheet-modal"
 import { Button } from "@/components/button"
@@ -50,6 +57,7 @@ export function ReportFormSheet({
   )
   const [details, setDetails] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const sending = useRef(false)
   const titles = {
     comment: "Report comment",
     expense: "Report expense",
@@ -64,8 +72,27 @@ export function ReportFormSheet({
     onClose()
   }
 
+  const requestClose = () => {
+    if (sending.current) return
+    if (reason === null && details.length === 0) {
+      close()
+      return
+    }
+    Keyboard.dismiss()
+    Alert.alert(
+      "Discard this report?",
+      "Your selected reason and any details will be lost.",
+      [
+        { style: "cancel", text: "Keep editing" },
+        { onPress: close, style: "destructive", text: "Discard" },
+      ],
+      { cancelable: true }
+    )
+  }
+
   const submit = async () => {
-    if (!reason || report.isPending) return
+    if (!reason || sending.current) return
+    sending.current = true
     setError(null)
     try {
       await report.mutateAsync({
@@ -83,11 +110,13 @@ export function ReportFormSheet({
       })
     } catch (caught) {
       setError(describeError(caught))
+    } finally {
+      sending.current = false
     }
   }
 
   return (
-    <BottomSheetModal onClose={close} visible={visible}>
+    <BottomSheetModal onClose={requestClose} visible={visible}>
       <SafeAreaView
         edges={["bottom", "left", "right"]}
         style={{
@@ -169,6 +198,12 @@ export function ReportFormSheet({
               : "Nobody is told who reported it."}
           </AppText>
           {error ? <ErrorNotice message={error} /> : null}
+          <Button
+            disabled={report.isPending}
+            label="Cancel"
+            onPress={requestClose}
+            variant="secondary"
+          />
           <Button
             disabled={!reason || report.isPending}
             label="Send report"

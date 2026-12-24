@@ -5,7 +5,7 @@ import {
 } from "@chipin/core/friend-form"
 import type { Person } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { Button } from "~/components/ui/button"
 import {
@@ -45,14 +45,23 @@ export function EditPersonDialog({
   const [errors, setErrors] = useState<FriendFormErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const updatePerson = usePatchV1PeopleByPersonId()
-
-  useEffect(() => {
+  const [seenPerson, setSeenPerson] = useState({
+    email: person.email,
+    name: person.name,
+    open,
+  })
+  if (
+    seenPerson.open !== open ||
+    seenPerson.email !== person.email ||
+    seenPerson.name !== person.name
+  ) {
+    setSeenPerson({ email: person.email, name: person.name, open })
     if (open) {
       setInput({ email: person.email ?? "", name: person.name })
       setErrors({})
       setFormError(null)
     }
-  }, [open, person.email, person.name])
+  }
 
   const submit = async () => {
     const nextErrors = validateFriendInput(input)

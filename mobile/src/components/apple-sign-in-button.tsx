@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons"
 import * as AppleAuthentication from "expo-apple-authentication"
-import { useEffect, useState } from "react"
+import { useSyncExternalStore } from "react"
 import { Platform, Pressable, Text } from "react-native"
 
 import { useTheme } from "@/theme/use-theme"
@@ -23,26 +23,51 @@ export const isAppleSignInAvailable = async (): Promise<boolean> => {
   }
 }
 
-export const useAppleSignInAvailable = (): boolean => {
-  const [available, setAvailable] = useState(false)
+let appleSignInAvailable: boolean | null = null
+let appleSignInPending = false
+const appleSignInListeners = new Set<() => void>()
 
-  useEffect(() => {
-    let live = true
-    isAppleSignInAvailable()
-      .then((result) => {
-        if (live) {
-          setAvailable(result)
-        }
-      })
-      .catch(() => undefined)
-
-    return () => {
-      live = false
-    }
-  }, [])
-
-  return available
+const notifyAppleSignIn = () => {
+  for (const listener of appleSignInListeners) {
+    listener()
+  }
 }
+
+const loadAppleSignInAvailability = () => {
+  if (appleSignInPending || appleSignInAvailable !== null) {
+    return
+  }
+  appleSignInPending = true
+  void isAppleSignInAvailable()
+    .then((result) => {
+      appleSignInAvailable = result
+      appleSignInPending = false
+      notifyAppleSignIn()
+    })
+    .catch(() => {
+      appleSignInAvailable = false
+      appleSignInPending = false
+      notifyAppleSignIn()
+    })
+}
+
+const subscribeAppleSignIn = (listener: () => void) => {
+  appleSignInListeners.add(listener)
+  loadAppleSignInAvailability()
+  return () => {
+    appleSignInListeners.delete(listener)
+  }
+}
+
+const getAppleSignInAvailable = () => appleSignInAvailable === true
+const getAppleSignInServerAvailable = () => false
+
+export const useAppleSignInAvailable = (): boolean =>
+  useSyncExternalStore(
+    subscribeAppleSignIn,
+    getAppleSignInAvailable,
+    getAppleSignInServerAvailable
+  )
 
 // Apple's button guidelines: the Apple logo and the exact words "Sign in with
 // Apple", black on a light page and white with a hairline border on a dark one,

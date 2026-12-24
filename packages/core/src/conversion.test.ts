@@ -10,10 +10,13 @@ import {
   conversionDirectionLabels,
   conversionHeading,
   conversionLegText,
+  conversionPreviewRateFailure,
   conversionRateLine,
   conversionRateText,
   conversionToastMessage,
+  conversionUndoDescription,
   debtBalances,
+  isDefiniteConversionRejection,
   visibleConversionLegs,
 } from "./conversion"
 import type {
@@ -320,12 +323,12 @@ describe("conversionRateText", () => {
 })
 
 describe("conversion copy", () => {
-  it("heads, footnotes and toasts by scope", () => {
+  it("heads and footnotes by scope", () => {
     expect(conversionHeading(group, "USD")).toBe(
       "After converting, this group holds USD"
     )
     expect(conversionHeading(directWithZoe, "USD")).toBe(
-      "After converting, your balance with Zoe is in USD"
+      "After converting, your direct balance with Zoe is in USD"
     )
     expect(conversionActivityLine(group)).toBe(
       "The conversion is listed in the group's activity, and it can be undone there."
@@ -333,7 +336,6 @@ describe("conversion copy", () => {
     expect(conversionActivityLine(directWithZoe)).toBe(
       "The conversion is listed in your activity with Zoe, and it can be undone there."
     )
-    expect(conversionToastMessage("USD")).toBe("Balances are in USD.")
   })
 })
 
@@ -357,7 +359,7 @@ describe("visibleConversionLegs", () => {
   it("falls back to the unnamed copy when the friend is not named", () => {
     const unnamed: ConversionLegScope = { friendName: "", kind: "direct" }
     expect(conversionHeading(unnamed, "USD")).toBe(
-      "After converting, your balance is in USD"
+      "After converting, your direct balance is in USD"
     )
     expect(conversionActivityLine(unnamed)).toBe(
       "The conversion is listed in your activity, and it can be undone there."
@@ -452,5 +454,109 @@ describe("conversionAlreadyInCurrencyNotice", () => {
     expect(conversionAlreadyInCurrencyNotice("eur")).toBe(
       "These balances are already in euros. Pick another currency to convert them."
     )
+  })
+})
+
+describe("conversion write rejection", () => {
+  it("requires a structured error for statuses known to reject before saving", () => {
+    expect(
+      isDefiniteConversionRejection(422, { key: "invalid_currency" })
+    ).toBe(true)
+    expect(isDefiniteConversionRejection(422, { key: " " })).toBe(false)
+    expect(
+      isDefiniteConversionRejection(422, {
+        key: "invalid_currency",
+        status: 500,
+      })
+    ).toBe(false)
+    expect(isDefiniteConversionRejection(408, { key: "timeout" })).toBe(false)
+  })
+
+  it("distinguishes a confirmed rate rejection from an ambiguous outage", () => {
+    expect(
+      isDefiniteConversionRejection(503, {
+        key: "rates_unavailable",
+        status: 503,
+      })
+    ).toBe(true)
+    expect(
+      isDefiniteConversionRejection(503, { key: "rates_unavailable" })
+    ).toBe(true)
+    expect(
+      isDefiniteConversionRejection(503, {
+        key: "rates_unavailable",
+        status: 422,
+      })
+    ).toBe(false)
+    expect(isDefiniteConversionRejection(503, { key: "unavailable" })).toBe(
+      false
+    )
+    expect(isDefiniteConversionRejection(503, "Service unavailable")).toBe(
+      false
+    )
+    expect(
+      isDefiniteConversionRejection(502, { key: "rates_unavailable" })
+    ).toBe(false)
+  })
+
+  it("recognizes a structured temporary outage and keeps ambiguous errors blocked", () => {
+    expect(
+      conversionPreviewRateFailure(503, {
+        key: "rates_unavailable",
+        status: 503,
+      })
+    ).toBe("rates-unavailable")
+    expect(conversionPreviewRateFailure(422, { key: "invalid_currency" })).toBe(
+      "missing-rate"
+    )
+    expect(conversionPreviewRateFailure(503, "Service unavailable")).toBeNull()
+    expect(
+      conversionPreviewRateFailure(503, {
+        key: "rates_unavailable",
+        status: 502,
+      })
+    ).toBeNull()
+    expect(conversionPreviewRateFailure(503, { key: "unavailable" })).toBeNull()
+  })
+})
+
+describe("scoped conversion history", () => {
+  it("names the scope in success and undo copy", () => {
+    expect(conversionToastMessage("USD", directWithZoe)).toBe(
+      "Direct balance with Zoe converted to USD."
+    )
+    expect(conversionToastMessage("USD", group)).toBe(
+      "Group balances converted to USD."
+    )
+    expect(conversionUndoDescription(directWithZoe)).toContain(
+      "your direct balance with Zoe"
+    )
+    expect(conversionUndoDescription(group)).toContain("this group")
+  })
+
+  it("identifies the group in conversion success and undo copy", () => {
+    const named = { ...group, groupName: "  Maple Street  " }
+    expect(conversionToastMessage("USD", named)).toBe(
+      "Balances in Maple Street converted to USD."
+    )
+    expect(conversionUndoDescription(named)).toContain(
+      "the balances in Maple Street"
+    )
+    expect(conversionToastMessage("USD", { ...group, groupName: " " })).toBe(
+      "Group balances converted to USD."
+    )
+  })
+
+  it("labels a historical leg with its recorded amounts", () => {
+    const text = conversionLegText(
+      leg(me, [money("CAD", 100)], money("USD", 80)),
+      meId,
+      directWithZoe,
+      true
+    )
+    expect(text.title).toBe("Your balance")
+    expect(text.explanation).toBe("Amounts recorded for this conversion.")
+    expect(text.now[0]?.currency).toBe("CAD")
+    expect(text.after.currency).toBe("USD")
   })
 })

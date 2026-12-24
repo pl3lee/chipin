@@ -87,6 +87,8 @@ export default function GroupSettingsScreen() {
     retry: () => void alternateQuery.refetch(),
   }
   const balancesSettled =
+    balancesQuery.isSuccess &&
+    !balancesQuery.isFetching &&
     balances != null &&
     (balances.members ?? []).every((member) =>
       (member.balances ?? []).every((balance) => balance.amount_minor === 0)
@@ -158,6 +160,7 @@ export default function GroupSettingsScreen() {
 
           <GroupSettingsDetails key={group.id} group={group} />
           <GroupSettingsSplit
+            key={group.id}
             alternate={alternateRead}
             current={currentRead}
             group={group}
@@ -182,6 +185,7 @@ export default function GroupSettingsScreen() {
             balancesSettled={balancesSettled}
             group={group}
             onDeleted={() => router.replace("/(tabs)/groups")}
+            onOpenBalances={() => router.push(`/group/${group.id}/balances`)}
           />
         </>
       ) : null}

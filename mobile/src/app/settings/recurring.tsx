@@ -1,4 +1,5 @@
 import type { ScheduleBody } from "@chipin/core/generated/model"
+import { formatMoney } from "@chipin/core/money"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
 import { useState } from "react"
@@ -17,7 +18,7 @@ import {
 } from "@/generated/api/client"
 import { successData } from "@/lib/api-response"
 import { describeError } from "@/lib/errors"
-import { scheduleTitle } from "@/lib/settings-recurring"
+import { scheduleTitle, stopScheduleMessage } from "@/lib/settings-recurring"
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh"
 import { useScreenSubscribed } from "@/lib/use-screen-subscribed"
 
@@ -56,9 +57,11 @@ export default function RecurringScreen() {
   const confirmStop = (schedule: ScheduleBody) => {
     Alert.alert(
       "Stop repeating?",
-      `"${scheduleTitle(
-        schedule.template.description
-      )}" stays. It just stops repeating.`,
+      stopScheduleMessage(
+        schedule.template.description,
+        formatMoney(schedule.template.total_minor, schedule.template.currency),
+        schedule.next_date
+      ),
       [
         { style: "cancel", text: "Cancel" },
         {

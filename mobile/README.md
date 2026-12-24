@@ -4,20 +4,63 @@
 
 - Ship features on web and mobile together. Record the reason for each deliberate exception here and in the PR.
 - Mobile has no landing page, so it needs a replayable introduction. It can use the phone locale for the initial currency, while web's server-rendered flow leaves that choice to the person.
-- Keep the labelled floating add action on mobile. Web already has a narrow-layout add button and a desktop sidebar action.
+- Keep Add expense floating on Home at standard text sizes and reserve a footer for it
+  at larger system text sizes so it clears the balances. Keep the Add expense button
+  in the group ledger.
+  Native All expenses is a pushed search screen with an Add expense entry when the ledger
+  is empty and a header share action for CSV. Narrow web puts Add expense beside Filters
+  to keep the amount column clear.
+- Open expense and conversion details as pushed screens and the expense editor as a
+  dedicated screen. The native back stack keeps the source detail available after editing
+  or duplicating. Pushed screens use platform navigation, while native sheets and editor
+  pickers fade in reduced motion.
+- Use the native date pickers for Filters so date entry follows the platform. Edit dates
+  reopens the affected picker.
+- Keep group debts and spending on Balances & totals so the group ledger has room for expenses.
+  Confirm payments in the native Settle up modal and conversions in the native preview, where
+  the old and resulting balances are visible. The shared conversion notice offers Undo
+  and View conversion, which opens the pushed detail. The ledger keeps that detail reachable.
+- Store the target currency of an unresolved conversion in mobile SecureStore, scoped to
+  the server, signed-in person and affected group or direct balance. This keeps the ledger
+  check available after an app restart. Web uses the tab's session storage across reloads.
 - Ask for onboarding notification permission on mobile. Web has no push permission to request.
 - Persist incomplete onboarding on each client using its own storage so a server outage does not block entry.
 - Mobile follows the system theme. Web has a theme switch.
 - Keep the category list on mobile, which has no chart library.
-- Keep browser-agent consent on web. Mobile handles device approval for clients without a browser.
+- Keep browser-agent consent on web. Mobile handles device approval in a sheet with a
+  camera action for approval QR links and a code keyboard with autocorrect off.
 - Offer invite paste on mobile for links copied from messages. Web invite links already open in the browser.
 - For a failed pasted invite, let the person edit it. Send tapped dead links back to Groups.
-- Offer app handoff on web, where the person may still be in a browser.
-- Use native receipt capture and sharing on mobile. Web uploads files and copies links.
-- Keep explicit claim buttons on mobile so the actions are discoverable alongside tap and long-press.
-- Leave server choice to mobile. The web app already has a serving origin.
-- Keep push on mobile. Web already shows unread activity and would need a service worker and browser permission flow to deliver pushes.
+- Offer app handoff on phone browsers, with continuing in the browser as the primary action.
+  Mobile handles incoming invites in the app, including a confirmation before changing servers.
+- Use the native camera, photo and file pickers for receipts. View PDF uses Expo's `File.preview`
+  to open the selected file in Quick Look on iOS or an installed PDF viewer on Android, with
+  a prompt to try a different file if the preview is unavailable. Offer Share receipt on expense
+  detail and in the full-screen image viewer so the person can inspect and share in place.
+  Use the share sheet for group invites and pass the group name where the chooser supports it.
+  Copy remains available.
+- Use full-row claim toggles, with an explicit Claim for action alongside long-press so both
+  touch and assistive technology can reach the person picker.
+- Leave server choice to mobile. Connect keeps the address and field feedback available for
+  retry with the keyboard open. The web app already has a serving origin.
+- Use pushed email address and code screens so Back can return to the retained address.
+  Use the system keyboards and autofill for address and code entry.
+- Keep push on mobile. Web already shows unread activity and would need a service worker
+  and browser permission flow to deliver pushes. When Android permission is blocked, open
+  app notification settings where supported and explain how to reach Notifications from
+  App info on fallback. Keep category choices while permission is off.
 - Publish a deletion request URL for the stores and keep signed-in account deletion in native Settings.
+- Use native iOS tabs with SF Symbols and system glass. Android uses the JS tab navigator.
+  Both label the tab and its landing screen Account and show the member's circular photo
+  or a person icon on the tab. Settings destinations use the native stack for Back.
+- Use native alerts for stopping a recurring expense and disconnecting a sign-in method
+  or agent, where the confirmation names the target. Keep the CSV mapping summary,
+  import action and errors in the sheet footer so they stay available through the preview.
+- Give the native report sheet a visible Cancel action. Confirm before discarding a changed
+  draft when Android Back or another dismissal gesture would close the sheet.
+- Manage the focused comment composer inside the native ScrollView on mobile, using the
+  native scroll offset and reported keyboard overlap to reveal it only when clipped. Web
+  leaves the composer's visibility to the browser's own scroll-into-view and keyboard handling.
 
 ## Store listing
 

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { contentOffset, type ScrollLayout } from "./scroll-offset"
+import {
+  contentOffset,
+  revealScrollDelta,
+  type ScrollLayout,
+} from "./scroll-offset"
 
 const layouts = (
   entries: Record<string, ScrollLayout>
@@ -42,5 +46,69 @@ describe("contentOffset", () => {
     })
 
     expect(contentOffset(loop, "a")).toBe(30)
+  })
+})
+
+const revealBounds = {
+  composerTop: 120,
+  composerBottom: 166,
+  viewportTop: 100,
+  viewportBottom: 500,
+  keyboardOverlap: 0,
+}
+
+describe("revealScrollDelta", () => {
+  it("returns null when the whole row is visible including exact edges", () => {
+    expect(revealScrollDelta(revealBounds)).toBeNull()
+    expect(
+      revealScrollDelta({
+        ...revealBounds,
+        composerTop: 100,
+      })
+    ).toBeNull()
+    expect(
+      revealScrollDelta({
+        ...revealBounds,
+        composerBottom: 500,
+      })
+    ).toBeNull()
+  })
+
+  it("scrolls up by the clipped amount plus an 8dp margin when above", () => {
+    expect(
+      revealScrollDelta({
+        ...revealBounds,
+        composerTop: 80,
+        composerBottom: 126,
+      })
+    ).toBe(-28)
+  })
+
+  it("scrolls down by the clipped amount plus an 8dp margin when below", () => {
+    expect(
+      revealScrollDelta({
+        ...revealBounds,
+        composerTop: 460,
+        composerBottom: 520,
+      })
+    ).toBe(28)
+  })
+
+  it("uses the keyboard inset as the visible bottom edge", () => {
+    expect(
+      revealScrollDelta({
+        ...revealBounds,
+        composerTop: 260,
+        composerBottom: 310,
+        keyboardOverlap: 200,
+      })
+    ).toBe(18)
+    expect(
+      revealScrollDelta({
+        ...revealBounds,
+        composerBottom: 300,
+        keyboardOverlap: 200,
+      })
+    ).toBeNull()
   })
 })

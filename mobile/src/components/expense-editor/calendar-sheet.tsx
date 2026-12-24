@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons"
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { Pressable, View } from "react-native"
 import { Sheet } from "@/components/people/sheet"
 import { AppText } from "@/components/text"
@@ -71,13 +71,15 @@ export function CalendarSheet({
 }) {
   const { colors } = useTheme()
   const [cursor, setCursor] = useState<Cursor>(() => cursorOf(value))
+  const [entry, setEntry] = useState({ value, visible })
   const today = dateToISO(new Date())
 
-  useEffect(() => {
+  if (entry.visible !== visible || entry.value !== value) {
+    setEntry({ value, visible })
     if (visible) {
       setCursor(cursorOf(value))
     }
-  }, [value, visible])
+  }
 
   const cells = useMemo(() => cellsFor(cursor), [cursor])
   const monthLabel = MONTH_YEAR.format(new Date(cursor.year, cursor.month, 1))
