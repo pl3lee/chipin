@@ -44,6 +44,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
   const connectionsQuery = useListV1OauthConnections()
   const disconnectConnection = useDeleteV1OauthConnectionsConnectionId()
   const [clientId, setClientId] = useState<McpClientId>("claude-code")
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const [confirming, setConfirming] = useState<ConnectionResponseBody | null>(
     null
   )
@@ -61,7 +62,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
   }
 
   const disconnect = async (connection: ConnectionResponseBody) => {
-    setConfirming(null)
+    setConfirmOpen(false)
 
     try {
       await disconnectConnection.mutateAsync({ connectionId: connection.id })
@@ -98,7 +99,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
 
           <div className="flex flex-col gap-3">
             <ToggleGroup
-              className="grid w-full grid-cols-3 overflow-visible"
+              className="flex w-full flex-wrap justify-start overflow-visible"
               onValueChange={(value) => {
                 const next = value[0]
                 if (next) {
@@ -109,7 +110,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
             >
               {MCP_CLIENTS.map((option) => (
                 <ToggleGroupItem
-                  className="min-w-0 shrink whitespace-normal px-1 text-center leading-tight"
+                  className="h-auto min-h-11 max-w-full whitespace-normal px-2 text-center leading-tight"
                   key={option.id}
                   value={option.id}
                 >
@@ -120,9 +121,44 @@ export function AgentsTab({ origin }: AgentsTabProps) {
 
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <p className="break-all text-muted-foreground text-xs">
-                  {client.configPath}
-                </p>
+                {clientId === "claude-code" ? (
+                  <p className="text-muted-foreground text-xs">
+                    {client.configPath}
+                  </p>
+                ) : (
+                  <ul className="flex min-w-0 flex-col gap-2 text-muted-foreground text-xs">
+                    {client.configPath.split(" · ").map((entry) => {
+                      const [platform, path] = entry.includes(": ")
+                        ? entry.split(": ")
+                        : ["", entry]
+                      return (
+                        <li
+                          className="flex flex-wrap items-center gap-2"
+                          key={entry}
+                        >
+                          {platform ? <span>{platform}</span> : null}
+                          <code className="wrap-anywhere min-w-0">{path}</code>
+                          <Button
+                            aria-label={
+                              platform
+                                ? `Copy ${platform} config path`
+                                : "Copy config path"
+                            }
+                            className="h-11"
+                            onClick={() =>
+                              void copyText(path, "Config path copied.")
+                            }
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            Copy path
+                          </Button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
                 <Button
                   className="h-11 sm:h-8"
                   onClick={() =>
@@ -136,7 +172,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
                   Copy config
                 </Button>
               </div>
-              <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed">
+              <pre className="wrap-anywhere whitespace-pre-wrap font-mono text-xs leading-relaxed">
                 <code>{snippet}</code>
               </pre>
             </div>
@@ -145,7 +181,8 @@ export function AgentsTab({ origin }: AgentsTabProps) {
               <strong className="font-medium text-foreground">
                 Approve a device
               </strong>
-              .{" "}
+              . Only enter a code shown by an agent you set up. Approving a code
+              gives that agent the access listed on the approval screen.{" "}
               <a
                 className="inline-flex items-center gap-1 text-primary underline underline-offset-4"
                 href="/auth.md"
@@ -165,7 +202,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
           <Link
             className={cn(
               buttonVariants({ variant: "outline" }),
-              "w-fit shrink-0"
+              "h-auto min-h-11 w-fit max-w-full whitespace-normal"
             )}
             to="/device"
           >
@@ -180,16 +217,16 @@ export function AgentsTab({ origin }: AgentsTabProps) {
             <div className="space-y-2">
               {[0, 1].map((row) => (
                 <div className="flex items-center gap-3" key={row}>
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-4 w-32" />
-                    <Skeleton className="h-3 w-44" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-4 w-32 max-w-full" />
+                    <Skeleton className="h-3 w-44 max-w-full" />
                   </div>
                   <Skeleton className="h-8 w-24" />
                 </div>
               ))}
             </div>
           ) : connectionsQuery.isError ? (
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-muted-foreground text-sm">
                 {errorMessage(connectionsQuery.error)}
               </p>
@@ -219,7 +256,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
                         {connection.client.name}
                       </p>
                       {host ? (
-                        <p className="truncate font-mono text-muted-foreground text-xs">
+                        <p className="font-mono text-muted-foreground text-xs">
                           {host}
                         </p>
                       ) : null}
@@ -233,9 +270,12 @@ export function AgentsTab({ origin }: AgentsTabProps) {
                       </p>
                     </div>
                     <Button
-                      className="w-fit"
+                      className="h-auto min-h-11 max-w-full whitespace-normal"
                       disabled={disconnectConnection.isPending}
-                      onClick={() => setConfirming(connection)}
+                      onClick={() => {
+                        setConfirming(connection)
+                        setConfirmOpen(true)
+                      }}
                       type="button"
                       variant="outline"
                     >
@@ -251,14 +291,15 @@ export function AgentsTab({ origin }: AgentsTabProps) {
       </SettingsSection>
 
       <Dialog
-        onOpenChange={(open) => {
+        onOpenChange={setConfirmOpen}
+        onOpenChangeComplete={(open) => {
           if (!open) {
             setConfirming(null)
           }
         }}
-        open={confirming !== null}
+        open={confirmOpen}
       >
-        <DialogContent>
+        <DialogContent className="wrap-anywhere overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {confirming
@@ -273,7 +314,7 @@ export function AgentsTab({ origin }: AgentsTabProps) {
           </DialogHeader>
           <DialogFooter>
             <Button
-              onClick={() => setConfirming(null)}
+              onClick={() => setConfirmOpen(false)}
               type="button"
               variant="ghost"
             >

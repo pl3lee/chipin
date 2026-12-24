@@ -33,21 +33,29 @@ tags: [account]
     notVisible: "Wren Diaz is on your list[.] Add an expense with them, or share an invite so they can sign in[.]"
     timeout: 15000
 
-# Settings → Delete account states what stays and what goes.
+# Account → Delete account states what stays and what goes.
 - runFlow:
     file: ../subflows/open-tab.yaml
     env:
       TAB: "Account"
-      MARKER: "(Dev User|Dev User, .*|Settings)"
+      MARKER: "(Dev User|Dev User, .*)"
 - runFlow:
     file: ../subflows/down.yaml
     env:
       TARGET: "Delete account(, .*)?"
 - tapOn: "Delete account(, .*)?"
 - extendedWaitUntil:
-    visible: "This deletes your account for good[.]"
+    visible: "^Deleted$"
     timeout: 20000
+- assertVisible: ".*Your name, email, photo, sign-in methods, connected agents and recurring schedules are removed.*"
+- assertVisible: "Groups nobody else ever shared are deleted with their expenses[.]"
+- assertVisible: "Kept for others"
+- assertVisible: ".*Other people's balances stay the same.*"
 - assertVisible: ".*You stay in shared groups as Deleted user.*"
+- scrollUntilVisible:
+    element:
+      text: "This deletes your account for good[.]"
+    direction: DOWN
 
 # Any other word does not delete anything.
 - scrollUntilVisible:

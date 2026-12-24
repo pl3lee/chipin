@@ -11,8 +11,8 @@ import {
   type GroupKind,
 } from "@chipin/core/group-kind"
 import { useQueryClient } from "@tanstack/react-query"
-import { useEffect, useRef, useState } from "react"
-import { useBlocker, useNavigate } from "react-router"
+import { useLayoutEffect, useRef, useState } from "react"
+import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import { PersonAvatar } from "~/components/person-avatar"
 import { Alert, AlertDescription } from "~/components/ui/alert"
@@ -44,6 +44,7 @@ import {
 import { Input } from "~/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group"
 import { CurrencyCombobox } from "~/features/settings/currency-combobox"
+import { useDraftNavigationGuard } from "~/features/shell/draft-navigation"
 import { errorMessage } from "~/features/shell/error-message"
 import { useGetV1Me, usePostV1Groups } from "~/generated/api/client"
 import { GROUP_KIND_ICONS } from "./group-kind-icon"
@@ -101,6 +102,16 @@ export function CreateGroupDialog({
   const [locked, setLocked] = useState(false)
   const closingRef = useRef(false)
   const createdRef = useRef(false)
+  const isOpen = open ?? false
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      return
+    }
+    createdRef.current = false
+    closingRef.current = false
+    setLocked(false)
+  }, [isOpen])
 
   const createGroup = usePostV1Groups()
 
@@ -122,33 +133,25 @@ export function CreateGroupDialog({
     members.length > 0 ||
     newPeople.length > 0
 
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      Boolean(open) &&
-      (dirty || locked) &&
-      !createdRef.current &&
-      !closingRef.current &&
-      (currentLocation.pathname !== nextLocation.pathname ||
-        currentLocation.search !== nextLocation.search)
-  )
-
-  useEffect(() => {
-    if (open) {
-      createdRef.current = false
-      closingRef.current = false
-      setLocked(false)
-    }
-  }, [open])
-
-  useEffect(() => {
-    if (blocker.state === "blocked") {
-      if (locked) {
-        blocker.reset()
-        return
+  useDraftNavigationGuard(
+    "group",
+    ({ currentLocation, nextLocation }) => {
+      if (
+        !open ||
+        createdRef.current ||
+        closingRef.current ||
+        (currentLocation.pathname === nextLocation.pathname &&
+          currentLocation.search === nextLocation.search)
+      ) {
+        return false
       }
-      setDiscardOpen(true)
+      return locked ? "locked" : dirty ? "discard" : false
+    },
+    () => {
+      setDiscardOpen(false)
+      reset()
     }
-  }, [blocker, blocker.state, locked])
+  )
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
@@ -450,15 +453,7 @@ export function CreateGroupDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
-      <AlertDialog
-        onOpenChange={(next) => {
-          setDiscardOpen(next)
-          if (!next && !closingRef.current && blocker.state === "blocked") {
-            blocker.reset()
-          }
-        }}
-        open={discardOpen}
-      >
+      <AlertDialog onOpenChange={setDiscardOpen} open={discardOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{DISCARD_GROUP_TITLE}</AlertDialogTitle>
@@ -467,24 +462,12 @@ export function CreateGroupDialog({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel
-              onClick={() => {
-                if (blocker.state === "blocked") {
-                  blocker.reset()
-                }
-              }}
-            >
-              {DISCARD_GROUP_KEEP_EDITING}
-            </AlertDialogCancel>
+            <AlertDialogCancel>{DISCARD_GROUP_KEEP_EDITING}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-white hover:bg-destructive/90"
               onClick={() => {
                 closingRef.current = true
                 setDiscardOpen(false)
-                if (blocker.state === "blocked") {
-                  blocker.proceed()
-                  return
-                }
                 handleOpenChange(false)
               }}
             >

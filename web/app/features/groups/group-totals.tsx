@@ -94,15 +94,16 @@ const niceTicks = (maxValue: number): number[] => {
   return Array.from({ length: count + 1 }, (_, index) => index * step)
 }
 
-const monthLabel = (month: string) => {
+const monthLabel = (month: string, withYear = false) => {
   const match = /^(\d{4})-(\d{2})$/.exec(month)
   if (!match) {
     return month
   }
 
-  return new Intl.DateTimeFormat("en-US", { month: "short" }).format(
-    new Date(Number(match[1]), Number(match[2]) - 1, 1)
-  )
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    year: withYear ? "numeric" : undefined,
+  }).format(new Date(Number(match[1]), Number(match[2]) - 1, 1))
 }
 
 function ChartTooltip({
@@ -219,7 +220,7 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
         }))
     : []
 
-  const monthData = insights
+  const months = insights
     ? (insights.by_month ?? []).map((entry) => ({
         label: monthLabel(entry.month),
         month: entry.month,
@@ -227,6 +228,12 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
         paid_minor: entry.paid_minor,
       }))
     : []
+  const monthData = months.filter(
+    (entry) => entry.my_share_minor !== 0 || entry.paid_minor !== 0
+  )
+  const quietMonths = months.filter(
+    (entry) => entry.my_share_minor === 0 && entry.paid_minor === 0
+  )
   const leftOutNote = leftOutCurrenciesNote(insights?.left_out_currencies)
 
   return (
@@ -302,12 +309,15 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
             ))}
             <div>
               <p>
-                Your share {totalsSection.data.insights.rates_date ? "≈ " : ""}
+                {totalsSection.data.insights.rates_date
+                  ? "Your estimated share "
+                  : "Your share "}
                 <Money
                   amountMinor={totalsSection.data.insights.my_share_minor}
                   className="font-medium text-foreground"
                   currency={totalsSection.data.insights.currency}
-                />
+                />{" "}
+                (in {totalsSection.data.insights.currency})
               </p>
               {totalsSection.data.insights.rates_date ? (
                 <p className="text-xs">
@@ -324,7 +334,9 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
 
           <div className="mt-5 grid min-w-0 gap-8 md:grid-cols-2">
             <section className="min-w-0">
-              <h3 className="font-medium text-sm">Your share by category</h3>
+              <h3 className="font-medium text-sm">
+                Your share by category ({totalsSection.data.insights.currency})
+              </h3>
               {categoryData.length === 0 ? (
                 <p className="mt-2 text-muted-foreground text-sm">
                   No expenses in this range involve you.
@@ -387,10 +399,12 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
             </section>
 
             <section className="min-w-0">
-              <h3 className="font-medium text-sm">Your share by month</h3>
+              <h3 className="font-medium text-sm">
+                Your share by month ({totalsSection.data.insights.currency})
+              </h3>
               {monthData.length === 0 ? (
                 <p className="mt-2 text-muted-foreground text-sm">
-                  No expenses in this range.
+                  No share or amount paid in this range.
                 </p>
               ) : (
                 <>
@@ -475,6 +489,18 @@ export function GroupTotals({ groupId }: GroupTotalsProps) {
                   </div>
                 </>
               )}
+              {quietMonths.length > 0 ? (
+                <details className="mt-3 text-muted-foreground text-sm">
+                  <summary className="min-h-11 cursor-pointer py-3">
+                    Show months with zero share and zero paid
+                  </summary>
+                  <ul className="grid gap-1 pl-5">
+                    {quietMonths.map((entry) => (
+                      <li key={entry.month}>{monthLabel(entry.month, true)}</li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
             </section>
           </div>
         </>

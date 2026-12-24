@@ -19,6 +19,12 @@ const AVATAR_SIZE = 30
 const CARD_GAP = 12
 const TEXT_GAP = 2
 
+const historicalDirectionLabels = {
+  owe: "owed",
+  owed: "was owed",
+  settled: "settled up",
+}
+
 const toneFor = (mine: boolean, part: ConversionLegAmount) =>
   part.direction === "settled" ? "muted" : mine ? part.direction : "ink"
 
@@ -60,7 +66,7 @@ export function ConversionLegs({
   return (
     <View style={{ gap: CARD_GAP }}>
       {visibleLegs.map((leg) => {
-        const text = conversionLegText(leg, meId, scope)
+        const text = conversionLegText(leg, meId, scope, detail)
         const mine = leg.person.id === meId
         return (
           <View
@@ -84,7 +90,7 @@ export function ConversionLegs({
                 name={(directOther ?? leg.person).name}
                 size={AVATAR_SIZE}
               />
-              <AppText numberOfLines={1} variant="heading">
+              <AppText style={{ flex: 1 }} variant="heading">
                 {text.title}
               </AppText>
             </View>
@@ -97,15 +103,17 @@ export function ConversionLegs({
             >
               <View style={{ flex: 1, gap: TEXT_GAP }}>
                 <AppText tone="muted" variant="caption">
-                  {detail ? "Before" : "Now"}
+                  {detail ? "Original amounts" : "Now"}
                 </AppText>
                 {text.now.map((part) => (
                   <View
                     key={part.currency}
-                    style={{ flexDirection: "row", gap: 6 }}
+                    style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
                   >
                     <AppText tone="muted" variant="small">
-                      {conversionDirectionLabels[part.direction]}
+                      {detail
+                        ? historicalDirectionLabels[part.direction]
+                        : conversionDirectionLabels[part.direction]}
                     </AppText>
                     <LegAmount mine={mine} part={part} />
                   </View>
@@ -119,9 +127,18 @@ export function ConversionLegs({
               />
               <View style={{ flex: 1, gap: TEXT_GAP }}>
                 <AppText tone="muted" variant="caption">
-                  {detail ? "After" : "After converting"}
+                  {detail ? "Converted amount" : "After converting"}
                 </AppText>
-                <LegAmount mine={mine} part={text.after} />
+                <View
+                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
+                >
+                  {detail ? (
+                    <AppText tone="muted" variant="small">
+                      {historicalDirectionLabels[text.after.direction]}
+                    </AppText>
+                  ) : null}
+                  <LegAmount mine={mine} part={text.after} />
+                </View>
               </View>
             </View>
             <View

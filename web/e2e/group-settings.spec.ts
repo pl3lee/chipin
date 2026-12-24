@@ -58,10 +58,20 @@ test.describe("group settings", () => {
     await openSettings(page, "Sunday suppers")
     const simplify = page.getByRole("switch", { name: "Simplify debts" })
     await expect(simplify).toBeChecked()
+    const preview = page.getByRole("dialog", {
+      name: "Suggested payments after this change",
+    })
     await simplify.click()
+    await expect(preview).toBeVisible()
+    await preview.getByRole("button", { name: "Cancel" }).click()
+    await expect(simplify).toBeChecked()
+
+    await simplify.click()
+    await preview.getByRole("button", { name: "Keep every pair" }).click()
     await expectToast(page, "Debts now follow each expense.")
     await expect(simplify).not.toBeChecked()
     await simplify.click()
+    await preview.getByRole("button", { name: "Simplify debts" }).click()
     await expectToast(page, "Debts are now simplified.")
     await expect(simplify).toBeChecked()
 

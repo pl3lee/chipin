@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  importApiError,
   importButtonLabel,
   importErrorParts,
   importedLabel,
   importMappingBody,
   importMappingIssue,
+  importMappingSummary,
   importMappingTarget,
   importPayerLabel,
   importPreviewRows,
@@ -323,5 +325,94 @@ describe("importMappingTarget", () => {
         "me"
       )
     ).toBe("Choose a member")
+  })
+})
+
+describe("importApiError", () => {
+  it.each([
+    ["Fix the file and choose it again. Nothing was imported.", "file"],
+    ["Review the mapping and try again. Nothing was imported.", "mapping"],
+    ["Please correct the import.", "file-or-mapping"],
+  ])("separates the API recovery %j from the correction", (recovery, correction) => {
+    const data = {
+      detail: "Import rejected.",
+      key: "invalid_request",
+      recovery,
+    }
+    expect(importApiError(422, data, "Fallback")).toEqual({
+      correction,
+      display: { headline: data.detail, recovery },
+    })
+  })
+
+  it("requires a changed submission for a 422 without a recovery field", () => {
+    expect(importApiError(422, null, "Fallback")).toEqual({
+      correction: "file-or-mapping",
+      display: {
+        headline: "Fallback",
+        recovery: "Choose a corrected CSV or change the people mapping.",
+      },
+    })
+  })
+
+  it("offers file recovery for a preview 422 without recovery copy", () => {
+    expect(
+      importApiError(422, { recovery: " " }, "Bad preview", "preview")
+    ).toEqual({
+      correction: "file-or-mapping",
+      display: { headline: "Bad preview", recovery: "Choose a corrected CSV." },
+    })
+  })
+
+  it.each([503, undefined])("leaves status %s retryable", (status) => {
+    expect(importApiError(status, null, "Try again.")).toEqual({
+      correction: null,
+      display: { headline: "Try again.", recovery: "" },
+    })
+  })
+})
+
+describe("importMappingSummary", () => {
+  it("counts only complete mappings in their current mode", () => {
+    expect(
+      importMappingSummary([
+        { column: "Sam", mode: "person", personId: "sam", placeholderName: "" },
+        {
+          column: "Alex",
+          mode: "placeholder",
+          personId: "old",
+          placeholderName: " Alex ",
+        },
+        {
+          column: "Pat",
+          mode: "person",
+          personId: " ",
+          placeholderName: "Pat",
+        },
+        {
+          column: "Jo",
+          mode: "placeholder",
+          personId: "old",
+          placeholderName: " ",
+        },
+      ])
+    ).toBe("1 existing match · 1 new placeholder")
+  })
+
+  it("uses the plural copy for zero and multiple mappings", () => {
+    expect(importMappingSummary([])).toBe(
+      "0 existing matches · 0 new placeholders"
+    )
+    expect(
+      importMappingSummary([
+        { column: "Sam", mode: "person", personId: "sam", placeholderName: "" },
+        {
+          column: "Alex",
+          mode: "person",
+          personId: "alex",
+          placeholderName: "",
+        },
+      ])
+    ).toBe("2 existing matches · 0 new placeholders")
   })
 })

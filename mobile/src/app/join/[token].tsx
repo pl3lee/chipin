@@ -1,13 +1,10 @@
 import type { Person } from "@chipin/core/generated/model"
 import {
-  INVITE_CLAIM_INFO_TITLE,
   INVITE_CLAIM_TITLE,
   INVITE_MATCH_BADGE,
   INVITE_NEW_PERSON_LABEL,
-  INVITE_PLACEHOLDER_DESCRIPTION,
   inviteChoice,
   inviteClaimBody,
-  inviteClaimInfoBody,
   inviteJoinedMessage,
   inviteJoinLabel,
   inviteNewPersonDescription,
@@ -21,7 +18,7 @@ import {
   useNavigation,
   useRouter,
 } from "expo-router"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import type { ViewStyle } from "react-native"
 import { BackHandler, Pressable, View } from "react-native"
 import { Avatar } from "@/components/avatar"
@@ -146,7 +143,7 @@ const ClaimOption = ({
             </View>
           ) : null}
         </View>
-        <AppText numberOfLines={2} tone="muted" variant="caption">
+        <AppText tone="muted" variant="caption">
           {description}
         </AppText>
       </View>
@@ -225,11 +222,13 @@ export default function JoinTokenScreen() {
     })
   }
 
-  useEffect(() => {
-    if (inviteReached(session.pendingInvite?.token ?? null, token)) {
-      void clearPendingInvite()
-    }
-  }, [session.pendingInvite, token])
+  useFocusEffect(
+    useCallback(() => {
+      if (inviteReached(session.pendingInvite?.token ?? null, token)) {
+        void clearPendingInvite()
+      }
+    }, [session.pendingInvite, token])
+  )
 
   const leave = () => {
     if (pastedText) {
@@ -269,7 +268,13 @@ export default function JoinTokenScreen() {
     id: string
   } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const accepting = useRef(false)
   const [joining, setJoining] = useState(false)
+  const [joined, setJoined] = useState<{
+    token: string
+    message: string
+  } | null>(null)
+  const joinedMessage = joined?.token === token ? joined.message : null
 
   const invite = successData(inviteQuery.data?.data)
   const group = invite?.group ?? null
@@ -290,9 +295,14 @@ export default function JoinTokenScreen() {
   const claimLayout = claimable.length > 0 && !alreadyMember
 
   const join = async () => {
-    if (choice.kind === "pending" || joining) {
+    if (
+      choice.kind === "pending" ||
+      accepting.current ||
+      joinedMessage !== null
+    ) {
       return
     }
+    accepting.current = true
     setError(null)
     setJoining(true)
     try {
@@ -305,23 +315,31 @@ export default function JoinTokenScreen() {
         throw new Error("Could not join this group.")
       }
 
-      void queryClient.invalidateQueries()
-      toast.show({
-        check: true,
-        message: inviteJoinedMessage(
-          response.data.name,
-          selectedPerson?.name ?? null
-        ),
-      })
+      const message = inviteJoinedMessage(
+        response.data.name,
+        selectedPerson?.name ?? null
+      )
+      setJoined({ token, message })
+      toast.show({ check: true, message })
       router.replace(`/group/${response.data.id}`)
+      void queryClient.invalidateQueries()
       if (!firstRun) {
         void askPushPermission()
       }
     } catch (joinError) {
+      accepting.current = false
       setError(describeError(joinError))
-    } finally {
       setJoining(false)
     }
+  }
+
+  if (joinedMessage !== null) {
+    return (
+      <Screen>
+        <ScreenHeader title="Join a group" />
+        <AppText variant="heading">{joinedMessage}</AppText>
+      </Screen>
+    )
   }
 
   const signedInAs = me?.email ?? me?.name ?? "your ChipIn account"
@@ -470,7 +488,9 @@ export default function JoinTokenScreen() {
                           active={selectedPerson?.id === person.id}
                           badge={matchedPersonId === person.id}
                           description={
-                            person.email ?? INVITE_PLACEHOLDER_DESCRIPTION
+                            person.email
+                              ? `Hasn't joined yet · ${person.email}`
+                              : "Hasn't joined yet"
                           }
                           label={person.name}
                           onPress={() => select(person.id)}
@@ -497,10 +517,12 @@ export default function JoinTokenScreen() {
                       }}
                     >
                       <AppText variant="small">
-                        {INVITE_CLAIM_INFO_TITLE}
+                        {`What you take on as ${selectedPerson.name}`}
                       </AppText>
                       <AppText tone="muted" variant="small">
-                        {inviteClaimInfoBody(selectedPerson.name)}
+                        You will appear as {selectedPerson.name} in this group
+                        and keep their expenses, including what they owe and
+                        what they are owed.
                       </AppText>
                     </View>
                   ) : null}

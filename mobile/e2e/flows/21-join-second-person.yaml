@@ -38,13 +38,14 @@ tags: [join]
           visible: "Which one is you[?]"
           timeout: 60000
 - tapOn: "(.*, )?Casey(, .*)?"
-- assertVisible: "Claiming keeps their expenses"
-- assertVisible: "You will see every expense Casey added, and their balances move to you[.]"
+- assertVisible: "What you take on as Casey"
+- assertVisible: "You will appear as Casey in this group and keep their expenses, including what they owe and what they are owed[.]"
 - tapOn: "Join as Casey"
 - extendedWaitUntil:
     visible: "More actions"
     timeout: 20000
 - assertVisible: "You are Casey in Ski cabin[.]"
+- assertNotVisible: "You are already a member of Ski cabin[.]"
 - waitForAnimationToEnd
 - assertVisible: "Ski cabin"
 - assertVisible: "2 people · Trip"
@@ -60,9 +61,9 @@ tags: [join]
     file: ../subflows/open-tab.yaml
     env:
       TAB: "Home"
-      MARKER: "Overall, .*"
+      MARKER: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]791[.]86[.]?"
 - extendedWaitUntil:
-    visible: "Overall, you owe [$]791[.]86( *≈)?"
+    visible: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]791[.]86[.]?"
     timeout: 20000
 - runFlow:
     file: ../subflows/row.yaml
@@ -75,7 +76,7 @@ tags: [join]
 - runFlow:
     file: ../subflows/top.yaml
     env:
-      TARGET: "Overall, you owe [$]791[.]86( *≈)?"
+      TARGET: "Estimated total in USD[\\s.,]+(Overall, you owe|You owe) [$]791[.]86[.]?"
 - runFlow:
     file: ../subflows/open-tab.yaml
     env:
@@ -122,6 +123,7 @@ tags: [join]
     visible: "More actions"
     timeout: 20000
 - assertVisible: "You joined Book club[.]"
+- assertNotVisible: "You are already a member of Book club[.]"
 - waitForAnimationToEnd
 - assertVisible: "Book club"
 - assertVisible: "2 people · Other"

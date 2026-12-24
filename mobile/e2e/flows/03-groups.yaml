@@ -55,9 +55,9 @@ tags: [groups]
 - inputText: "Zoe"
 - pressKey: Enter
 - extendedWaitUntil:
-    visible: "([\\uE000-\\uF8FF], )?Add Zoe.*"
+    visible: "([\\uE000-\\uF8FF], )?Add Zoe as a placeholder(, .*)?"
     timeout: 20000
-- tapOn: "([\\uE000-\\uF8FF], )?Add Zoe.*"
+- tapOn: "([\\uE000-\\uF8FF], )?Add Zoe as a placeholder(, .*)?"
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -163,11 +163,31 @@ tags: [groups]
 - runFlow:
     file: ../subflows/down.yaml
     env:
+      TARGET: "No suggested payments change[.]"
+- tapOn:
+    id: "simplify-debts-switch"
+- extendedWaitUntil:
+    visible: "Suggested payments after this change"
+    timeout: 20000
+- assertVisible: "No suggested payments change[.]"
+- assertVisible: "No payments are suggested[.]"
+- tapOn: "Cancel"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
       TARGET: "Archive group"
 - assertVisible: "Archive this group before you delete it[.]"
+- runFlow:
+    file: ../subflows/down.yaml
+    env:
+      TARGET: "Delete group"
 - assertVisible:
     text: "Delete group"
     enabled: false
+- runFlow:
+    file: ../subflows/top.yaml
+    env:
+      TARGET: "Archive group"
 - tapOn: "Archive group"
 - extendedWaitUntil:
     visible: "Archived Beach house[.]"

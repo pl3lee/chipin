@@ -11,5 +11,13 @@ tags: [groups]
 - tapOn: "More actions"
 - tapOn: "Share invite link"
 - extendedWaitUntil:
-    visible: "Sharing (text|link)|Copy( link)?"
+    visible: "Join Lisbon trip on ChipIn|Sharing (text|link)|Copy( link)?"
     timeout: 20000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: BACK
+      - extendedWaitUntil:
+          visible: "More actions"
+          timeout: 20000

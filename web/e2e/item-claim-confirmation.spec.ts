@@ -34,7 +34,9 @@ test("creates an item claim checklist and pins it until that person confirms", a
     await editor
       .getByRole("textbox", { name: "Description" })
       .fill("Dinner for claiming")
-    await editor.getByRole("button", { name: "equally", exact: true }).click()
+    await editor
+      .getByRole("button", { name: "Split equally", exact: true })
+      .click()
     await editor.getByRole("button", { name: "Itemize", exact: true }).click()
     await editor.getByRole("button", { name: "Add item", exact: true }).click()
     await editor.getByRole("textbox", { name: "Item name" }).fill("Salad")
@@ -70,14 +72,12 @@ test("creates an item claim checklist and pins it until that person confirms", a
     const saladRow = samDetail
       .getByRole("listitem")
       .filter({ hasText: "Salad" })
-    const salad = saladRow.getByRole("checkbox", { name: "I had this" })
+    const salad = saladRow.getByRole("checkbox", { name: "I had this · Salad" })
     await expect(
       samDetail.getByText("Unclaimed", { exact: true })
     ).toBeVisible()
     await expect(salad).not.toBeChecked()
-    await samDetail
-      .getByRole("button", { name: "Claim options for Salad" })
-      .click()
+    await samDetail.getByRole("button", { name: "Claim for… · Salad" }).click()
     const claimFor = sam.page.getByRole("group", { name: "Claim for…" })
     const everyone = claimFor.getByRole("menuitem", {
       name: "Everyone",

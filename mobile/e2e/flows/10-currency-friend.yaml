@@ -15,16 +15,19 @@ tags: [currency]
       NAME: "Alex Chen"
       VALUE: ".*CA[$]200[.]00.*"
 - extendedWaitUntil:
-    visible: "Alex owes you CA[$]200[.]00 and €127[.]73, and you owe Alex [$]780[.]31"
+    visible: "You are owed CA[$]200[.]00 and €127[.]73"
     timeout: 20000
+- assertVisible: "Original balances"
+- assertVisible: "You owe [$]780[.]31"
+- assertVisible: "Estimated net in USD.*January 15, 2026.*"
 - assertVisible: "Direct: owes you CA[$]200[.]00"
 
 # The direct balance converts to the default currency of the person converting.
 - waitForAnimationToEnd
 - tapOn: "More actions"
-- tapOn: "([\\uE000-\\uF8FF], )?Convert balances"
+- tapOn: "([\\uE000-\\uF8FF], )?Convert direct balances"
 - extendedWaitUntil:
-    visible: "After converting"
+    visible: "After converting, your direct balance with Alex Chen is in USD"
     timeout: 20000
 - runFlow:
     file: ../subflows/line.yaml
@@ -40,15 +43,22 @@ tags: [currency]
       VALUE: "[$]160[.]00"
 - tapOn: "Convert to USD"
 - extendedWaitUntil:
-    visible: "Balances are in USD[.]"
+    visible: "Direct balance with Alex Chen converted to USD[.]"
     timeout: 20000
 
 # The direct balance now reads in USD and nets with the USD one.
 - extendedWaitUntil:
     visible: "Direct: owes you [$]160[.]00"
     timeout: 20000
-- assertVisible: "Alex owes you €127[.]73, and you owe Alex [$]620[.]31"
-- assertNotVisible: "(Direct: |Alex owes you ).*CA[$]200[.]00.*"
+- assertVisible: "You are owed €127[.]73"
+- assertVisible: "You owe [$]620[.]31"
+- assertNotVisible: "(Direct: |You are owed ).*CA[$]200[.]00.*"
+- assertVisible: "Undo"
+- assertVisible: "View conversion"
+- tapOn: "Dismiss conversion notice"
+- extendedWaitUntil:
+    notVisible: "Direct balance with Alex Chen converted to USD[.]"
+    timeout: 5000
 - runFlow:
     file: ../subflows/down.yaml
     env:
@@ -60,5 +70,6 @@ tags: [currency]
 - assertVisible: "Converted to USD"
 - assertVisible: "Direct with Alex Chen"
 - assertVisible: "Rates of January 15, 2026"
-- assertVisible: "Before"
-- assertVisible: "After"
+- assertVisible: "Original amounts"
+- assertVisible: "Converted amount"
+- assertNotVisible: ".*will (owe|be owed).*"

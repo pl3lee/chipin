@@ -109,11 +109,25 @@ describe("formatDetailTime", () => {
 })
 
 describe("expenseSubtitle", () => {
-  it("says Direct outside a group", () => {
-    expect(expenseSubtitle(expense())).toBe("November 20, 2024 · Maple Street")
-    expect(expenseSubtitle(expense({ group_name: "" }))).toBe(
-      "November 20, 2024 · Direct"
-    )
+  it("shows Today, Yesterday, and earlier calendar dates", () => {
+    inZone("UTC", () => {
+      const now = new Date(2026, 2, 20, 12)
+      expect(expenseSubtitle(expense({ date: "2026-03-20" }), now)).toBe(
+        "Maple Street · Today"
+      )
+      expect(expenseSubtitle(expense({ date: "2026-03-19" }), now)).toBe(
+        "Maple Street · Yesterday"
+      )
+      expect(expenseSubtitle(expense({ date: "2026-03-15" }), now)).toBe(
+        "Maple Street · Mar 15"
+      )
+      expect(expenseSubtitle(expense({ date: "2025-03-15" }), now)).toBe(
+        "Maple Street · Mar 15, 2025"
+      )
+      expect(
+        expenseSubtitle(expense({ date: "2026-03-19", group_name: "" }), now)
+      ).toBe("Direct · Yesterday")
+    })
   })
 })
 

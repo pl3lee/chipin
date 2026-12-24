@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest"
 import {
-  BALANCE_OWES_YOU,
-  BALANCE_SETTLED,
-  BALANCE_YOU_OWE,
   friendBalanceApproxParts,
   friendBalanceApproxSentence,
   friendBalanceClaims,
@@ -19,6 +16,7 @@ import {
   friendSections,
   friendShortName,
   outstandingBalances,
+  partitionOriginalBalances,
 } from "./friend"
 import type {
   FriendBalanceBody,
@@ -53,6 +51,30 @@ describe("outstandingBalances", () => {
       ])
     ).toEqual([{ amount_minor: 1200, currency: "EUR" }])
     expect(outstandingBalances(null)).toEqual([])
+  })
+})
+
+describe("partitionOriginalBalances", () => {
+  it("keeps original signed amounts and metadata in direction and input order", () => {
+    const debt = { amount_minor: -500, currency: "USD", source: "Direct" }
+    const credit = { amount_minor: 500, currency: "EUR", source: "Paris" }
+    const otherCredit = { amount_minor: 100, currency: "CAD", source: "Home" }
+    const groups = partitionOriginalBalances([
+      debt,
+      { amount_minor: 0, currency: "JPY", source: "Tokyo" },
+      credit,
+      otherCredit,
+    ])
+
+    expect(groups).toEqual([
+      { direction: "owed", balances: [credit, otherCredit] },
+      { direction: "owe", balances: [debt] },
+    ])
+    expect(groups[0]?.balances[0]?.source).toBe("Paris")
+    expect(partitionOriginalBalances([debt])).toEqual([
+      { direction: "owe", balances: [debt] },
+    ])
+    expect(partitionOriginalBalances(null)).toEqual([])
   })
 })
 
@@ -289,7 +311,7 @@ describe("friendSections", () => {
     person: { ...person, id, name: id },
   })
 
-  it("orders sections, hides empty ones and files a mixed friend under Owes you", () => {
+  it("orders sections, hides empty ones and gives a mixed friend its own section", () => {
     const friends = [
       { id: "mixed" },
       { id: "owe" },
@@ -313,19 +335,22 @@ describe("friendSections", () => {
       line("even", [{ amount_minor: 0, currency: "USD" }]),
     ])
     expect(sections.map((section) => section.title)).toEqual([
-      BALANCE_OWES_YOU,
-      BALANCE_YOU_OWE,
-      BALANCE_SETTLED,
-    ])
-    expect(sections.map((section) => section.title)).toEqual([
-      "Owes you",
       "You owe",
+      "Mixed balances",
       "Settled",
     ])
     expect(
       sections.map((section) => section.rows.map((row) => row.friend.id))
-    ).toEqual([["mixed"], ["owe"], ["even", "ghost"]])
-    expect(sections[0]?.rows[0]?.balanceLine?.person.id).toBe("mixed")
+    ).toEqual([["owe"], ["mixed"], ["even", "ghost"]])
+    const mixed = sections[1]?.rows[0]?.balanceLine
+    expect(sections[1]?.direction).toBe("mixed")
+    expect(mixed?.balances).toEqual([
+      { amount_minor: 500, currency: "EUR" },
+      { amount_minor: -700, currency: "USD" },
+    ])
+    expect(friendRemindAmounts(mixed?.balances)).toEqual([
+      { amountMinor: 500, currency: "EUR" },
+    ])
     expect(sections[2]?.rows[1]?.balanceLine).toBeUndefined()
   })
 
@@ -340,15 +365,17 @@ describe("friendSections", () => {
             { amount_minor: 500, currency: "EUR" },
             { amount_minor: -700, currency: "USD" },
           ],
-          { amount_minor: -1200, currency: "USD", rates_date: "2026-01-15" }
+          { amount_minor: 0, currency: "USD", rates_date: "2026-01-15" }
         ),
       ]
     )
-    expect(sections.map((section) => section.title)).toEqual(["Owes you"])
-    expect(sections[0]?.rows.map((row) => row.friend.id)).toEqual([
-      "owed",
-      "stillOwed",
+    expect(sections.map((section) => section.title)).toEqual([
+      "Owes you",
+      "Mixed balances",
     ])
+    expect(
+      sections.map((section) => section.rows.map((row) => row.friend.id))
+    ).toEqual([["owed"], ["stillOwed"]])
   })
 
   it("omits the You owe section when nobody is only owed by me", () => {

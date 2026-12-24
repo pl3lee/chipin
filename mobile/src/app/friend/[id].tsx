@@ -7,6 +7,7 @@ import {
   friendRemindLabelParts,
   friendSeeAllExpensesLabel,
   friendShortName,
+  outstandingBalances,
 } from "@chipin/core/friend"
 import { listState } from "@chipin/core/list-state"
 import { canRemind, PLACEHOLDER_STATUS_LABEL } from "@chipin/core/person"
@@ -29,6 +30,7 @@ import { ScreenHeader } from "@/components/header"
 import { HeaderAction } from "@/components/header-action"
 import { Money } from "@/components/money"
 import { FriendFormSheet } from "@/components/people/friend-form-sheet"
+import { OriginalBalanceGroups } from "@/components/people/original-balance-groups"
 import { Sheet } from "@/components/people/sheet"
 import { ReportFormSheet } from "@/components/report-form-sheet"
 import { Screen } from "@/components/screen"
@@ -187,8 +189,11 @@ export default function FriendScreen() {
     person && canRemind(person)
       ? friendRemindLabelParts(firstName, body?.balances)
       : []
-  const settled =
-    sentenceParts.length === 1 && sentenceParts[0]?.kind === "text"
+  const balances = outstandingBalances(body?.balances)
+  const settled = balances.length === 0
+  const mixed =
+    balances.some((balance) => balance.amount_minor > 0) &&
+    balances.some((balance) => balance.amount_minor < 0)
   const emptyHistoryTitle = firstName
     ? `No expenses with ${firstName} yet`
     : "No expenses yet"
@@ -253,27 +258,36 @@ export default function FriendScreen() {
               size={BALANCE_AVATAR_SIZE}
             />
             <View style={{ flex: 1, gap: 3 }}>
-              <AppText variant="body">
-                {sentenceParts.map((part, index) =>
-                  part.kind === "text" ? (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
-                    <AppText key={index} variant="body">
-                      {part.text}
-                    </AppText>
-                  ) : (
-                    <Money
+              {mixed ? (
+                <>
+                  <AppText tone="muted" variant="caption">
+                    Original balances
+                  </AppText>
+                  <OriginalBalanceGroups balances={balances} variant="body" />
+                </>
+              ) : (
+                <AppText variant="body">
+                  {sentenceParts.map((part, index) =>
+                    part.kind === "text" ? (
                       // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
-                      key={index}
-                      amountMinor={part.amountMinor}
-                      currency={part.currency}
-                      tone={part.direction}
-                    />
-                  )
-                )}
-              </AppText>
+                      <AppText key={index} variant="body">
+                        {part.text}
+                      </AppText>
+                    ) : (
+                      <Money
+                        // biome-ignore lint/suspicious/noArrayIndexKey: sentence parts are in a fixed order
+                        key={index}
+                        amountMinor={part.amountMinor}
+                        currency={part.currency}
+                        tone={part.direction}
+                      />
+                    )
+                  )}
+                </AppText>
+              )}
               <ConvertedAmount
                 converted={toConvertedAmount(body?.converted)}
-                direction="fragment"
+                estimatedNet
               />
               {person.is_deleted ? (
                 <AppText tone="muted" variant="caption">
@@ -316,10 +330,7 @@ export default function FriendScreen() {
                       </AppText>
                     ))}
                   </AppText>
-                  <ConvertedAmount
-                    converted={line.converted}
-                    direction="sentence"
-                  />
+                  <ConvertedAmount converted={line.converted} estimatedNet />
                 </View>
               ))}
             </View>
@@ -460,7 +471,7 @@ export default function FriendScreen() {
             {canConvertDirect ? (
               <FriendSheetRow
                 icon="swap-horizontal-outline"
-                label="Convert balances"
+                label="Convert direct balances"
                 onPress={() =>
                   router.push({
                     pathname: "/convert",

@@ -17,7 +17,7 @@ import { useTabsBadge } from "./use-tabs-badge"
 
 export function IosNativeTabsLayout() {
   const { colors } = useTheme()
-  const { badgeValue } = useTabsBadge()
+  const { badgeValue, sync } = useTabsBadge()
   const meQuery = useGetV1Me()
   const me = successData(meQuery.data?.data)
   const avatarSource = useAvatarSource(me?.avatar_url)
@@ -25,6 +25,7 @@ export function IosNativeTabsLayout() {
 
   return (
     <View style={{ flex: 1 }}>
+      {sync}
       <NativeTabs
         badgeBackgroundColor={colors.accent}
         iconColor={{ default: colors.muted, selected: colors.accent }}

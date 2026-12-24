@@ -3,7 +3,9 @@ import { CURRENCY_OPTIONS } from "@chipin/core/currencies"
 import { currencySymbol, formatMoney } from "@chipin/core/money"
 import { rateHintSwitchLabel } from "@chipin/core/rate-hint"
 import { CircleAlert } from "lucide-react"
+import { useRef } from "react"
 import { Money } from "~/components/money"
+import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
 import { nativeControlClassName } from "~/components/ui/native-field"
 import { cn } from "~/lib/utils"
@@ -19,6 +21,7 @@ export type AmountFieldProps = {
   onCurrencyChange: (currency: string) => void
   onUseRateHint: () => void
   rateHint: RateHint | null
+  rateStatus: string
 }
 
 const EXPRESSION_PATTERN = /[+\-*/()]/
@@ -33,7 +36,9 @@ export function AmountField({
   onCurrencyChange,
   onUseRateHint,
   rateHint,
+  rateStatus,
 }: AmountFieldProps) {
+  const amountRef = useRef<HTMLInputElement>(null)
   const result = evaluateAmountExpression(amount, currency)
   const evaluated =
     !itemized && EXPRESSION_PATTERN.test(amount) && result.ok
@@ -67,6 +72,7 @@ export function AmountField({
             inputMode="decimal"
             onChange={(event) => onAmountChange(event.target.value)}
             placeholder="0.00"
+            ref={amountRef}
             value={
               itemized ? formatMoney(itemizedTotalMinor, currency) : amount
             }
@@ -93,24 +99,31 @@ export function AmountField({
         </select>
       </div>
       {rateHint ? (
-        <button
+        <Button
           aria-label={rateHintSwitchLabel(
             rateHint.convertedMinor,
             rateHint.targetCurrency
           )}
-          className="text-left text-muted-foreground text-xs hover:underline"
-          onClick={onUseRateHint}
+          className="min-h-11 max-w-full gap-1.5 whitespace-normal text-left"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            onUseRateHint()
+            amountRef.current?.focus()
+          }}
           type="button"
         >
-          Use{" "}
+          <span>Use</span>
           <Money
             amountMinor={rateHint.convertedMinor}
             currency={rateHint.targetCurrency}
-            tone="muted"
-          />{" "}
-          in {rateHint.targetCurrency}
-        </button>
+          />
+          <span>in {rateHint.targetCurrency}</span>
+        </Button>
       ) : null}
+      <p className="sr-only" role="status">
+        {rateStatus}
+      </p>
       {error ? (
         <p
           className="flex items-center gap-1.5 text-destructive text-xs"

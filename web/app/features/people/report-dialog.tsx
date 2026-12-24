@@ -3,8 +3,18 @@ import type {
   CreateReportRequestBodyKind,
   CreateReportRequestBodyReason,
 } from "@chipin/core/generated/model"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { toast } from "sonner"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
 import {
   Dialog,
@@ -48,17 +58,31 @@ export function ReportDialog({
   const [reason, setReason] = useState<CreateReportRequestBodyReason | "">("")
   const [details, setDetails] = useState("")
   const [error, setError] = useState("")
+  const [discardOpen, setDiscardOpen] = useState(false)
+  const submitting = useRef(false)
   const report = usePostV1Reports()
-  const close = (nextOpen: boolean) => {
-    if (!nextOpen) {
-      setReason("")
-      setDetails("")
-      setError("")
-    }
-    onOpenChange(nextOpen)
+
+  const close = () => {
+    setDiscardOpen(false)
+    setReason("")
+    setDetails("")
+    setError("")
+    onOpenChange(false)
   }
+
+  const attemptClose = () => {
+    if (submitting.current) return
+    if (reason || details) {
+      setDiscardOpen(true)
+      return
+    }
+    close()
+  }
+
   const submit = async () => {
-    if (!reason) return
+    if (!reason || submitting.current || discardOpen) return
+    submitting.current = true
+    setError("")
     const body: CreateReportRequestBody = {
       kind,
       target_id: targetId,
@@ -67,23 +91,32 @@ export function ReportDialog({
     }
     try {
       await report.mutateAsync({ data: body })
-      close(false)
+      close()
       toast.success("Report sent. Thanks for telling us.")
-      setReason("")
-      setDetails("")
-      setError("")
     } catch (cause) {
       setError(errorMessage(cause))
+    } finally {
+      submitting.current = false
     }
   }
   return (
-    <Dialog onOpenChange={close} open={open}>
-      <DialogContent>
+    <Dialog
+      onOpenChange={(nextOpen, event) => {
+        if (nextOpen) {
+          onOpenChange(true)
+        } else {
+          event.cancel()
+          attemptClose()
+        }
+      }}
+      open={open}
+    >
+      <DialogContent showCloseButton={!report.isPending}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-4 px-6">
-          <fieldset className="space-y-2">
+          <fieldset className="space-y-2" disabled={report.isPending}>
             <legend className="font-medium">Why are you reporting this?</legend>
             {reasons.map((item) => (
               <label className="flex items-center gap-2" key={item.value}>
@@ -101,6 +134,7 @@ export function ReportDialog({
           <label className="block space-y-2" htmlFor="report-details">
             Anything else we should know?
             <Textarea
+              disabled={report.isPending}
               id="report-details"
               maxLength={1000}
               onChange={(event) => setDetails(event.target.value)}
@@ -119,12 +153,40 @@ export function ReportDialog({
             <p aria-live="polite" className="text-destructive text-sm">
               {error}
             </p>
-            <Button disabled={!reason || report.isPending} onClick={submit}>
-              Send report
-            </Button>
+            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <Button
+                disabled={report.isPending}
+                onClick={attemptClose}
+                variant="outline"
+              >
+                Cancel
+              </Button>
+              <Button disabled={!reason || report.isPending} onClick={submit}>
+                {report.isPending ? "Sending…" : "Send report"}
+              </Button>
+            </div>
           </div>
         </DialogFooter>
       </DialogContent>
+      <AlertDialog onOpenChange={setDiscardOpen} open={open && discardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard this report?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your reason and any details you entered will be lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-white hover:bg-destructive/90"
+              onClick={close}
+            >
+              Discard
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   )
 }

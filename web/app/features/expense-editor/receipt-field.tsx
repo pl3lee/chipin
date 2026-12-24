@@ -4,6 +4,14 @@ import { useRef, useState } from "react"
 import { Button } from "~/components/ui/button"
 import { cn } from "~/lib/utils"
 
+const previewableTypes = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "application/pdf",
+]
+
 export type ReceiptFieldProps = {
   file: File | null
   onFile: (file: File) => void
@@ -22,6 +30,18 @@ export function ReceiptField({
   removeReceipt,
 }: ReceiptFieldProps) {
   const [dragOver, setDragOver] = useState(false)
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const pdf = file?.type === "application/pdf"
+  const canViewFile = file !== null && previewableTypes.includes(file.type)
+  const showImage =
+    canViewFile && previewUrl !== null && !pdf && failedUrl !== previewUrl
+  const viewUrl = file
+    ? canViewFile
+      ? previewUrl
+      : null
+    : removeReceipt
+      ? null
+      : receiptUrl
   const inputRef = useRef<HTMLInputElement>(null)
   const attached = file !== null || (receiptUrl !== null && !removeReceipt)
 
@@ -31,7 +51,7 @@ export function ReceiptField({
     <div className="flex items-center gap-3 border-border border-t pt-3">
       <button
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-3 text-left transition-colors",
+          "flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left transition-colors",
           dragOver && "bg-accent/60"
         )}
         onClick={pick}
@@ -50,19 +70,20 @@ export function ReceiptField({
         }}
         type="button"
       >
-        {previewUrl ? (
+        {showImage ? (
           <img
             alt="Receipt preview"
             className="size-8 shrink-0 rounded-md object-cover"
+            onError={() => setFailedUrl(previewUrl)}
             src={previewUrl}
           />
-        ) : receiptUrl && !removeReceipt ? (
+        ) : attached ? (
           <FileText className="size-4 shrink-0 text-muted-foreground" />
         ) : (
           <ImagePlus className="size-4 shrink-0 text-muted-foreground" />
         )}
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm">
+          <span className="block break-words text-sm">
             {file
               ? file.name
               : receiptUrl && !removeReceipt
@@ -70,12 +91,17 @@ export function ReceiptField({
                 : "Attach a receipt"}
           </span>
           <span className="block text-muted-foreground text-xs">
-            Drag, drop or paste an image or PDF up to 10 MB.
+            {pdf
+              ? "PDF document"
+              : file &&
+                  (!canViewFile || (failedUrl === previewUrl && previewUrl))
+                ? "Preview unavailable"
+                : "Drag, drop or paste an image or PDF up to 10 MB."}
           </span>
         </span>
       </button>
       <input
-        accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
+        accept={previewableTypes.join(",")}
         className="hidden"
         onChange={(event) => {
           const picked = event.target.files?.[0]
@@ -93,10 +119,10 @@ export function ReceiptField({
         </Button>
         {attached ? (
           <span className="flex items-center gap-1">
-            {receiptUrl && !removeReceipt ? (
+            {viewUrl ? (
               <a
-                className="text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
-                href={receiptUrl}
+                className="inline-flex min-h-11 min-w-11 items-center justify-center text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
+                href={viewUrl}
                 rel="noreferrer"
                 target="_blank"
               >

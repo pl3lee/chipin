@@ -9,7 +9,7 @@ import {
 } from "@chipin/core/friend-form"
 import type { Person } from "@chipin/core/generated/model"
 import { useQueryClient } from "@tanstack/react-query"
-import { useEffect, useRef, useState } from "react"
+import { type ComponentRef, useCallback, useRef, useState } from "react"
 import { Keyboard, View } from "react-native"
 import { Button } from "@/components/button"
 import { ConfirmSheet } from "@/components/confirm-sheet"
@@ -44,43 +44,45 @@ export function FriendFormSheet({
   const [formError, setFormError] = useState<string | null>(null)
   const [discardOpen, setDiscardOpen] = useState(false)
   const formGeneration = useRef(0)
-  const wasVisible = useRef(false)
-  const openPersonId = useRef<string | undefined>(undefined)
+  const committedSession = useRef<string | null | undefined>(null)
+  const [formSession, setFormSession] = useState<{
+    open: boolean
+    personId: string | undefined
+  }>({
+    open: false,
+    personId: undefined,
+  })
 
   const editing = person !== undefined
 
-  const keyboardOpen = useRef(false)
-
-  useEffect(() => {
-    const show = Keyboard.addListener("keyboardDidShow", () => {
-      keyboardOpen.current = true
-    })
-    const hide = Keyboard.addListener("keyboardDidHide", () => {
-      keyboardOpen.current = false
-    })
-    return () => {
-      show.remove()
-      hide.remove()
-    }
-  }, [])
-
-  useEffect(() => {
-    const sessionStarted =
-      visible && (!wasVisible.current || openPersonId.current !== person?.id)
-    wasVisible.current = visible
+  if (formSession.open !== visible || formSession.personId !== person?.id) {
+    setFormSession({ open: visible, personId: person?.id })
     if (!visible) {
-      openPersonId.current = undefined
       setDiscardOpen(false)
-      return
+    } else {
+      setInput({ email: person?.email ?? "", name: person?.name ?? "" })
+      setErrors({})
+      setFormError(null)
     }
-    openPersonId.current = person?.id
-    if (sessionStarted) {
+  }
+
+  // Generation advances only after a session commits, so an abandoned render
+  // cannot invalidate a save that belongs to the committed session.
+  const commitSession = useCallback(
+    (node: ComponentRef<typeof View> | null) => {
+      if (node === null || !visible) {
+        committedSession.current = null
+        return
+      }
+      const sessionKey = person?.id
+      if (committedSession.current === sessionKey) {
+        return
+      }
+      committedSession.current = sessionKey
       formGeneration.current += 1
-    }
-    setInput({ email: person?.email ?? "", name: person?.name ?? "" })
-    setErrors({})
-    setFormError(null)
-  }, [person?.email, person?.name, person?.id, visible])
+    },
+    [person?.id, visible]
+  )
 
   const finishClose = () => {
     setInput({ email: "", name: "" })
@@ -104,7 +106,7 @@ export function FriendFormSheet({
   }
 
   const requestSheetClose = () => {
-    if (keyboardOpen.current) {
+    if (Keyboard.isVisible()) {
       Keyboard.dismiss()
       return
     }
@@ -170,7 +172,7 @@ export function FriendFormSheet({
         title={editing ? "Edit details" : "Add a friend"}
         visible={visible}
       >
-        <View onLayout={sheetScroll?.remember("name")}>
+        <View onLayout={sheetScroll?.remember("name")} ref={commitSession}>
           <TextField
             autoCapitalize="words"
             autoFocus={!editing}

@@ -4,10 +4,11 @@ import {
   UNVERIFIED_CLIENT,
 } from "@chipin/core/agent-connection"
 import { useQueryClient } from "@tanstack/react-query"
-import { useEffect, useState } from "react"
-import { View } from "react-native"
+import { useState } from "react"
+import { Platform, View } from "react-native"
 import { Button } from "@/components/button"
 import { ErrorNotice } from "@/components/error-notice"
+import { Notice } from "@/components/notice"
 import { Sheet } from "@/components/people/sheet"
 import { AppText } from "@/components/text"
 import { TextField } from "@/components/text-field"
@@ -53,6 +54,7 @@ export function ApproveDeviceSheet({
   const [decisionError, setDecisionError] = useState<string | null>(null)
   const [codeError, setCodeError] = useState<string | null>(null)
   const [scanning, setScanning] = useState(false)
+  const [entry, setEntry] = useState({ initialCode, visible })
 
   const subscribed = useScreenSubscribed()
   const requestQuery = useGetV1OauthDeviceRequestsByUserCode(lookup ?? "", {
@@ -60,17 +62,18 @@ export function ApproveDeviceSheet({
   })
   const request = lookup === null ? null : successData(requestQuery.data?.data)
 
-  useEffect(() => {
+  if (entry.visible !== visible || entry.initialCode !== initialCode) {
+    setEntry({ initialCode, visible })
     if (!visible) {
       setScanning(false)
-      return
+    } else {
+      setCode(startCode(initialCode))
+      setLookup(startLookup(initialCode))
+      setResult(null)
+      setDecisionError(null)
+      setCodeError(null)
     }
-    setCode(startCode(initialCode))
-    setLookup(startLookup(initialCode))
-    setResult(null)
-    setDecisionError(null)
-    setCodeError(null)
-  }, [initialCode, visible])
+  }
 
   const editCode = (value: string) => {
     setCode(formatUserCode(value))
@@ -132,6 +135,7 @@ export function ApproveDeviceSheet({
           </AppText>
           <TextField
             autoCapitalize="characters"
+            autoComplete="off"
             autoCorrect={false}
             error={
               lookup !== null && requestQuery.error
@@ -139,6 +143,9 @@ export function ApproveDeviceSheet({
                 : codeError
             }
             hint="Enter the eight-character code to continue."
+            keyboardType={
+              Platform.OS === "android" ? "visible-password" : "ascii-capable"
+            }
             label="Code"
             onChangeText={editCode}
             onSubmitEditing={lookUp}
@@ -167,10 +174,13 @@ export function ApproveDeviceSheet({
               {host}
             </AppText>
           )}
-          <AppText tone="muted" variant="caption">
-            {UNVERIFIED_CLIENT}
+          <Notice message={UNVERIFIED_CLIENT} tone="info" />
+          <AppText variant="small">
+            Approve only if you started this request and trust this agent.
           </AppText>
-          <AppText variant="small">wants to use your ChipIn account</AppText>
+          <AppText accessibilityRole="header" variant="heading">
+            Requested permissions
+          </AppText>
           <View style={{ gap: 6 }}>
             {scopeAccessLines(request.scopes).map((line) => (
               <View key={line} style={{ flexDirection: "row", gap: 8 }}>

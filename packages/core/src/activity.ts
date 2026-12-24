@@ -1,4 +1,4 @@
-import type { ActivityBody } from "./generated/model"
+import type { ActivityBody, CommentBody } from "./generated/model"
 import { formatMoney } from "./money"
 import { displayName, midSentenceName } from "./person"
 
@@ -513,4 +513,34 @@ export const activityTarget = (
   }
 
   return null
+}
+
+export const commentForActivity = (
+  activity: Omit<ActivityBody, "actor"> & {
+    actor: ActivityBody["actor"] | null
+  },
+  expenseId: string,
+  visibleComments: readonly CommentBody[]
+): string | null => {
+  const actorId = activity.actor?.id
+  const body = activity.payload.comment_body
+  const createdAt = Date.parse(activity.created_at)
+  if (
+    activity.kind !== "comment_added" ||
+    activity.expense_id !== expenseId ||
+    !actorId ||
+    !body ||
+    !Number.isFinite(createdAt)
+  ) {
+    return null
+  }
+
+  // Both endpoints expose the shared creation timestamp to second precision.
+  const matches = visibleComments.filter(
+    (comment) =>
+      comment.author.id === actorId &&
+      comment.body === body &&
+      Date.parse(comment.created_at) === createdAt
+  )
+  return matches.length === 1 ? (matches[0]?.id ?? null) : null
 }

@@ -168,6 +168,7 @@ export default function DeviceRoute() {
               onDeny={() => void decide(step.request, false)}
             />
           }
+          deviceCode
           request={request}
         />
         {error ? (
