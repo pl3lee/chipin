@@ -111,7 +111,10 @@ export const waitForStack = async () => {
 }
 
 export const requireCurrentWebBuild = async () => {
-  await run(harnessCommand("check-web-build.sh"))
+  await run(harnessCommand("check-web-build.sh"), [
+    e2eEnv.webUrl,
+    e2eEnv.signedOutWebUrl,
+  ])
 }
 
 export const resetSeed = async () => {

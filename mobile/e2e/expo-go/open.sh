@@ -61,8 +61,8 @@ adb reverse "tcp:${E2E_METRO_PORT}" "tcp:${E2E_METRO_PORT}" >/dev/null
 	-e "SERVER_HOST=${E2E_ANDROID_WEB_URL#http://}"
 
 if [ -n "$ROUTE" ]; then
-	adb shell am start -a android.intent.action.VIEW -d "$EXPO_URL/--/$ROUTE" host.exp.exponent >/dev/null
+	adb shell "am start -a android.intent.action.VIEW -d '$EXPO_URL/--/$ROUTE' host.exp.exponent" >/dev/null
 fi
 log "connected to $E2E_ANDROID_WEB_URL as Dev User"
-log "open another screen: adb shell am start -a android.intent.action.VIEW -d '$EXPO_URL/--/<route>' host.exp.exponent"
+log "open another screen: adb shell \"am start -a android.intent.action.VIEW -d '$EXPO_URL/--/<route>' host.exp.exponent\""
 log "stop Metro and the stack: $E2E_DIR/down.sh"

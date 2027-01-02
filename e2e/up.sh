@@ -328,7 +328,7 @@ start_web() {
 		printf '%s\n' "$hash" > "$WEB_BUILD_STAMP"
 	fi
 
-	printf '%s\n' "$hash" > "$SERVED_WEB_BUILD"
+	printf '%s %s %s\n' "$E2E_WEB_URL" "$E2E_SIGNED_OUT_WEB_URL" "$hash" > "$SERVED_WEB_BUILD"
 	run_web web "$E2E_WEB_PORT" "$E2E_API_URL" LOCAL_AUTH_BYPASS=true
 	run_web web-signed-out "$E2E_SIGNED_OUT_WEB_PORT" "$E2E_SIGNED_OUT_API_URL" LOCAL_AUTH_BYPASS=false
 }
