@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test"
 import { openApp, seededGroup } from "./support/app"
 import { todayIso } from "./support/dates"
 import {
+  type ApiGroup,
   apiJson,
   apiJsonAs,
   createItemizedExpense,
@@ -92,22 +93,25 @@ test.describe("activity", () => {
     await expect(page).toHaveURL(/expense=/)
   })
 
-  test("wraps a long unbroken description at 320 pixels", async ({ page }) => {
+  test("wraps long unbroken names at 320 pixels", async ({ page }) => {
     const description = `Order_${"8f2c91ab77d04e5f".repeat(4)}`
-    const group = await seededGroup("Maple Street")
+    const me = await devApi.me()
+    const group = await apiJson<ApiGroup>("/v1/groups", {
+      body: JSON.stringify({
+        default_currency: "USD",
+        kind: "home",
+        name: "G".repeat(80),
+      }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    })
     await createItemizedExpense({
       currency: group.default_currency,
       date: todayIso(),
       description,
       groupId: group.id,
-      items: [
-        {
-          amountMinor: 1200,
-          name: "Parcel",
-          personIds: group.members.map((member) => member.id),
-        },
-      ],
-      payerId: group.members[0].id,
+      items: [{ amountMinor: 1200, name: "Parcel", personIds: [me.id] }],
+      payerId: me.id,
     })
 
     await page.setViewportSize({ height: 800, width: 320 })

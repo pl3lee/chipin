@@ -14,6 +14,7 @@ properties in [`bombadil/specification.ts`](bombadil/specification.ts) after eve
 add up, pages fit the viewport, no request fails on the server, and nothing logs an error.
 
 ```bash
+pnpm --filter web exec playwright install chromium     # once
 e2e/up.sh
 pnpm --filter web test:explore                         # one minute from each start page
 BOMBADIL_TIME_LIMIT=5m pnpm --filter web test:explore -g "group balances"

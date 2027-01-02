@@ -1,4 +1,4 @@
-import { always } from "@antithesishq/bombadil"
+import { always, eventually } from "@antithesishq/bombadil"
 import { isAction } from "@antithesishq/bombadil/actions"
 import { actions, extract, weighted } from "@antithesishq/bombadil/browser"
 import {
@@ -82,6 +82,7 @@ const balances = extract((state) => {
         ...(friend.direct ?? []),
       ])
     ),
+    read: body !== null,
     totals: differences(
       (body?.totals ?? []).map(({ currency, net_minor }) => ({
         amount_minor: net_minor,
@@ -146,6 +147,10 @@ const horizontalOverflow = extract((state) => {
 })
 
 export const noServerErrors = always(() => serverErrors.current.length === 0)
+export const balancesAreRead = eventually(() => balances.current.read).within(
+  20,
+  "seconds"
+)
 export const totalsEqualSumOfFriends = always(
   () => balances.current.totals.length === 0
 )

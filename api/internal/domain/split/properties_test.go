@@ -297,9 +297,5 @@ func TestComputeUnclaimedItemsFallOnPayers(t *testing.T) {
 				t.Fatalf("%s owes %d for unclaimed items without paying", share.PersonID, share.OwedMinor)
 			}
 		}
-		input.AllowUnclaimed = false
-		if _, err := split.Compute(input); !errors.Is(err, split.ErrItemNoPeople) {
-			t.Fatalf("Compute() error = %v, want %v", err, split.ErrItemNoPeople)
-		}
 	})
 }

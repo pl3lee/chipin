@@ -59,11 +59,13 @@ func TestPlanMovesEveryBalanceIntoTheTarget(t *testing.T) {
 		}
 
 		debts := ledger.GroupDebts(entries, simplify)
-		hasSourceDebt := false
+		var sourceDebts []ledger.Debt
 		for _, debt := range debts {
-			hasSourceDebt = hasSourceDebt || debt.Currency != target
+			if debt.Currency != target {
+				sourceDebts = append(sourceDebts, debt)
+			}
 		}
-		if !hasSourceDebt {
+		if len(sourceDebts) == 0 {
 			t.Skip("the entries cancel out")
 		}
 		result, err := Plan(debts, targetBalances, target, rates)
@@ -89,10 +91,22 @@ func TestPlanMovesEveryBalanceIntoTheTarget(t *testing.T) {
 		if targetSum != 0 {
 			t.Fatalf("%s nets sum to %d after the conversion", target, targetSum)
 		}
+		legs := make(map[split.PersonID]bool)
 		for _, leg := range result.Legs {
 			person := split.PersonID(leg.PersonID.String())
+			if legs[person] {
+				t.Fatalf("%s has more than one leg", person)
+			}
+			legs[person] = true
 			if nets[person] != leg.To.AmountMinor {
 				t.Fatalf("%s holds %d, but the leg says %d", person, nets[person], leg.To.AmountMinor)
+			}
+		}
+		for _, debt := range sourceDebts {
+			for _, person := range []split.PersonID{debt.From, debt.To} {
+				if before[debt.Currency][person] != 0 && !legs[person] {
+					t.Fatalf("%s has a %s balance but no leg", person, debt.Currency)
+				}
 			}
 		}
 		for _, person := range people {
