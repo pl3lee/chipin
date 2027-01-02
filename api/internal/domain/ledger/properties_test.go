@@ -2,6 +2,8 @@ package ledger
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -192,9 +194,21 @@ func TestFriendBalancesAgreeAcrossViews(t *testing.T) {
 		totals := make(map[friendship]int64)
 		sums := make(map[Currency]map[PersonID]int64)
 		for _, me := range people {
-			for _, balance := range FriendBalances(me, entries, simplify) {
+			balances := FriendBalances(me, entries, simplify)
+			if !slices.IsSortedFunc(balances, func(a, b FriendBalance) int {
+				if a.PersonID != b.PersonID {
+					return strings.Compare(string(a.PersonID), string(b.PersonID))
+				}
+				return strings.Compare(string(a.Currency), string(b.Currency))
+			}) {
+				t.Fatalf("balances are not sorted by person and currency: %v", balances)
+			}
+			for _, balance := range balances {
 				breakdown := balance.DirectMinor
 				for _, group := range balance.Groups {
+					if group.AmountMinor == 0 {
+						t.Fatalf("%v lists a settled group", balance)
+					}
 					breakdown += group.AmountMinor
 				}
 				if breakdown != balance.TotalMinor {

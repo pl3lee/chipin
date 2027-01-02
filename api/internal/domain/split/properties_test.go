@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -256,26 +257,28 @@ func TestComputeAdjustmentSplitsTheBaseEqually(t *testing.T) {
 			}
 			return
 		}
-		each := base / int64(len(people))
-		if err != nil {
-			if !errors.Is(err, split.ErrNegativeShare) {
-				t.Fatalf("Compute() error: %v", err)
+		each, leftover := base/int64(len(people)), base%int64(len(people))
+		var want []split.Share
+		for i, person := range slices.Sorted(slices.Values(people)) {
+			owed := each + adjustments[person]
+			if int64(i) < leftover {
+				owed++
 			}
-			for _, amount := range adjustments {
-				if each+amount < 0 {
-					return
+			if owed < 0 {
+				if !errors.Is(err, split.ErrNegativeShare) {
+					t.Fatalf("Compute() error = %v, want %v", err, split.ErrNegativeShare)
 				}
+				return
 			}
-			t.Fatalf("Compute() error = %v, but every share is non-negative", err)
-		}
-		owed := make(map[split.PersonID]int64)
-		for _, share := range result.Shares {
-			owed[share.PersonID] = share.OwedMinor
-		}
-		for person, amount := range adjustments {
-			if part := owed[person] - amount; part != each && part != each+1 {
-				t.Fatalf("%s has %d of the base, want %d or %d", person, part, each, each+1)
+			if owed > 0 {
+				want = append(want, split.Share{PersonID: person, OwedMinor: owed})
 			}
+		}
+		if err != nil {
+			t.Fatalf("Compute() error: %v", err)
+		}
+		if diff := cmp.Diff(want, result.Shares); diff != "" {
+			t.Fatalf("shares (-want +got):\n%s", diff)
 		}
 	})
 }

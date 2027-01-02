@@ -1,4 +1,4 @@
-import { always, eventually } from "@antithesishq/bombadil"
+import { always, eventually, now } from "@antithesishq/bombadil"
 import { isAction } from "@antithesishq/bombadil/actions"
 import { actions, extract, weighted } from "@antithesishq/bombadil/browser"
 import {
@@ -93,13 +93,13 @@ const balances = extract((state) => {
   }
 })
 
-const groupResidue = extract((state) => {
+const groupBalances = extract((state) => {
   const window = state.window as ProbedWindow
   const groupId = /^\/app\/groups\/([0-9a-f-]{36})/.exec(
     window.location.pathname
   )?.[1]
   if (!groupId) {
-    return []
+    return { onGroupPage: false, read: false, residue: [] }
   }
   window.groupSnapshots ??= {}
   window.groupSnapshots[groupId] ??= { body: null, pending: false }
@@ -108,10 +108,14 @@ const groupResidue = extract((state) => {
     `/v1/groups/${groupId}/balances?probe=1`,
     window.groupSnapshots[groupId]
   )
-  return differences(
-    (body?.members ?? []).flatMap((member) => member.balances ?? []),
-    []
-  )
+  return {
+    onGroupPage: true,
+    read: body !== null,
+    residue: differences(
+      (body?.members ?? []).flatMap((member) => member.balances ?? []),
+      []
+    ),
+  }
 })
 
 const brokenText = extract(
@@ -151,6 +155,9 @@ export const balancesAreRead = eventually(() => balances.current.read).within(
   20,
   "seconds"
 )
+export const groupBalancesAreRead = now(
+  () => groupBalances.current.onGroupPage
+).implies(eventually(() => groupBalances.current.read).within(20, "seconds"))
 export const totalsEqualSumOfFriends = always(
   () => balances.current.totals.length === 0
 )
@@ -158,7 +165,7 @@ export const friendBalanceEqualsBreakdown = always(
   () => balances.current.breakdown.length === 0
 )
 export const groupNetsSumToZero = always(
-  () => groupResidue.current.length === 0
+  () => groupBalances.current.residue.length === 0
 )
 export const textIsWellFormed = always(() => brokenText.current.length === 0)
 export const pageFitsViewport = always(() => horizontalOverflow.current <= 1)

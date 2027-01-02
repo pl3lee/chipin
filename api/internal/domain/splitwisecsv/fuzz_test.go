@@ -19,9 +19,6 @@ func FuzzParse(f *testing.F) {
 	f.Add([]byte("Date,Description\n"))
 
 	f.Fuzz(func(t *testing.T, export []byte) {
-		if bytes.Contains(export, []byte("\r\r")) {
-			t.Skip("encoding/csv rewrites repeated carriage returns on every read")
-		}
 		parsed, err := Parse(bytes.NewReader(export))
 		if err != nil {
 			if !errors.Is(err, ErrInvalidHeader) && !errors.Is(err, ErrInvalidRow) {
@@ -32,6 +29,9 @@ func FuzzParse(f *testing.F) {
 		var written strings.Builder
 		if err := Write(&written, parsed.People, parsed.Rows); err != nil {
 			t.Fatalf("Write() rejects a parsed export: %v", err)
+		}
+		if strings.Contains(written.String(), "\r\n") {
+			t.Skip("encoding/csv reads a carriage return before a newline as a newline")
 		}
 		reparsed, err := Parse(strings.NewReader(written.String()))
 		if err != nil {
