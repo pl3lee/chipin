@@ -24,7 +24,7 @@ See the [web suite](../web/e2e/README.md) and the [mobile suite](../mobile/e2e/R
 
 ## Troubleshooting
 
-- The stack serves a production web build. After changing `web` or `packages`, run `e2e/up.sh` again; Playwright refuses to run against an older build.
+- The stack serves a production web build. After changing `web` or `packages`, run `e2e/up.sh` again; Playwright refuses to run against an older build or a stack from another checkout.
 - Read logs under `e2e/.run/logs/` when a step fails; `e2e/down.sh` leaves them in place.
 - Test sign-in applies `needs_onboarding` only when it creates the person.
 - After `e2e/reset.sh`, reload any open browser tab before checking seeded data.

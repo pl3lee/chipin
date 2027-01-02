@@ -28,13 +28,29 @@ appId: host.exp.exponent
           env:
             TAB: "Account"
             MARKER: "Account"
+      - evalScript: "${output.devUser = false}"
+      - evalScript: "${output.sameServer = false}"
+      - extendedWaitUntil:
+          visible: "Dev User(, .*)?"
+          timeout: 8000
+          optional: true
+      - runFlow:
+          when:
+            visible: "Dev User(, .*)?"
+          commands:
+            - evalScript: "${output.devUser = true}"
       - scrollUntilVisible:
           element:
             text: "Change server(, .)?"
           direction: DOWN
       - runFlow:
           when:
-            notVisible: "${SERVER_URL}"
+            visible: "${SERVER_URL}"
+          commands:
+            - evalScript: "${output.sameServer = true}"
+      - runFlow:
+          when:
+            true: "${!output.sameServer || !output.devUser}"
           commands:
             - tapOn: "Change server(, .)?"
             - tapOn:

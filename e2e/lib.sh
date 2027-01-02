@@ -8,11 +8,13 @@ RUN_DIR="${E2E_RUN_DIR:-$E2E_DIR/.run}"
 LOG_DIR="$RUN_DIR/logs"
 BIN_DIR="$RUN_DIR/bin"
 WEB_BUILD_STAMP="$ROOT_DIR/web/build/.e2e-stamp"
+SERVED_WEB_BUILD="$RUN_DIR/web-build"
 
 E2E_API_PORT="${E2E_API_PORT:-18080}"
 E2E_INVITED_API_PORT="${E2E_INVITED_API_PORT:-18081}"
 E2E_SIGNED_OUT_API_PORT="${E2E_SIGNED_OUT_API_PORT:-18082}"
 E2E_WEB_PORT="${E2E_WEB_PORT:-15173}"
+E2E_METRO_PORT="${E2E_METRO_PORT:-8082}"
 E2E_SIGNED_OUT_WEB_PORT="${E2E_SIGNED_OUT_WEB_PORT:-15174}"
 E2E_FX_PORT="${E2E_FX_PORT:-18090}"
 E2E_POSTGRES_PORT="${E2E_POSTGRES_PORT:-15442}"
@@ -89,6 +91,11 @@ web_build_matches() {
 
 write_pid() {
 	printf '%s\n' "$2" > "$RUN_DIR/$1.pid"
+}
+
+process_running() {
+	local pid
+	pid="$(cat "$RUN_DIR/$1.pid" 2>/dev/null)" && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
 }
 
 stop_process() {

@@ -8,14 +8,14 @@ mobile/e2e/run.sh android mobile/e2e/flows/07-expense-detail.yaml
 
 ## Driving the app by hand
 
-With `e2e/up.sh` running and an Android emulator booted:
+With `e2e/up.sh` running, `adb` and `maestro` on `PATH`, and an Android emulator booted with Expo Go installed (`pnpm --filter mobile exec expo start --go --android` installs it):
 
 ```bash
 mobile/e2e/expo-go/open.sh                  # connect Expo Go and sign in as Dev User
-mobile/e2e/expo-go/open.sh expense/<id>     # the same, then open a screen
+mobile/e2e/expo-go/open.sh groups           # the same, then open a route from src/app
 ```
 
-It starts Metro on 8082 (`E2E_METRO_PORT`) when nothing answers there and replaces whatever server Expo Go remembered. `e2e/down.sh` stops that Metro too. To tap by label, run a throwaway Maestro flow with `appId: host.exp.exponent`.
+It starts Metro on 8082 (`E2E_METRO_PORT`), or reuses one this checkout already runs there, and replaces any other server or person Expo Go remembered. `e2e/down.sh` stops that Metro too. To tap by label, run a throwaway Maestro flow with `appId: host.exp.exponent`.
 
 ## Store screenshots
 
