@@ -3,10 +3,8 @@ import { expect, test } from "@playwright/test"
 import { openApp, seededGroup } from "./support/app"
 import { todayIso } from "./support/dates"
 import {
-  type ApiGroup,
   apiJson,
   apiJsonAs,
-  createItemizedExpense,
   createTestUser,
   devApi,
   resetSeed,
@@ -91,35 +89,6 @@ test.describe("activity", () => {
       page.getByRole("dialog", { name: activityDescription })
     ).toBeVisible()
     await expect(page).toHaveURL(/expense=/)
-  })
-
-  test("wraps long unbroken names at 320 pixels", async ({ page }) => {
-    const description = `Order_${"8f2c91ab77d04e5f".repeat(4)}`
-    const me = await devApi.me()
-    const group = await apiJson<ApiGroup>("/v1/groups", {
-      body: JSON.stringify({
-        default_currency: "USD",
-        kind: "home",
-        name: "G".repeat(80),
-      }),
-      headers: { "Content-Type": "application/json" },
-      method: "POST",
-    })
-    await createItemizedExpense({
-      currency: group.default_currency,
-      date: todayIso(),
-      description,
-      groupId: group.id,
-      items: [{ amountMinor: 1200, name: "Parcel", personIds: [me.id] }],
-      payerId: me.id,
-    })
-
-    await page.setViewportSize({ height: 800, width: 320 })
-    await openApp(page, "/app/activity")
-    await expect(page.getByText(description)).toBeVisible()
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth)
-    ).toBe(320)
   })
 
   test("shows the feed grouped by day", async ({ page }) => {

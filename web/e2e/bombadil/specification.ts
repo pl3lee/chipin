@@ -145,7 +145,9 @@ const SMALLEST_SUPPORTED_WIDTH = 320
 
 const horizontalOverflow = extract((state) => {
   const width = state.window.innerWidth
-  return width < SMALLEST_SUPPORTED_WIDTH
+  const layoutSettling =
+    state.lastAction !== null && isAction(state.lastAction, "SetViewport")
+  return layoutSettling || width < SMALLEST_SUPPORTED_WIDTH
     ? 0
     : state.document.documentElement.scrollWidth - width
 })

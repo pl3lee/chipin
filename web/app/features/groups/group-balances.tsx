@@ -201,7 +201,7 @@ export function GroupBalances({
   }
 
   return (
-    <div className="grid min-w-0 gap-8">
+    <div className="grid min-w-0 grid-cols-1 gap-8">
       <section>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-heading font-semibold text-lg tracking-tight">
