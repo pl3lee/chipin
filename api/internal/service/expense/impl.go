@@ -639,7 +639,7 @@ func (s *ExpenseServiceImpl) claimItemForEveryone(ctx context.Context, input Cla
 	}
 	claimed, err := s.repository.SetItemClaims(ctx, domainexpense.ItemClaim{
 		ActorUserID: input.Actor.ID, ExpenseID: expense.ID, GroupID: expense.GroupID,
-		ItemID: item.ID, Claim: true, UpdatedAt: now,
+		ItemID: item.ID, Claim: true, Everyone: true, UpdatedAt: now,
 	}, records)
 	if err != nil {
 		return domainexpense.Expense{}, err

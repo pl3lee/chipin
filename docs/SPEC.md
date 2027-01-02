@@ -847,11 +847,13 @@ A line of an itemized group expense can be saved with no people (`person_ids: []
   keep their live balance calculations. Existing open receipts with unclaimed lines also collect
   confirmations after upgrade.
 - `POST /v1/expenses/{id}/item-claims/confirm` returns 204 and records confirmation for the
-  authenticated group member. It works with no claims of their own or with unclaimed lines.
-  A later change to that person's claims reopens their confirmation. Editing the monetary split,
-  payers, currency or group reopens confirmations for everyone.
-- Expense responses include `needs_item_claim_confirmation: true` for a viewer who still needs
-  to confirm. `GET /v1/expenses?group_id=…&prioritize_item_claims=true` returns those expenses
+  authenticated group member, who says that no other line is theirs. It works with no claims of
+  their own. Claiming or unclaiming a line for yourself records the same confirmation. A claim that
+  someone else makes for you, or that `everyone: true` makes, leaves your confirmation as it is.
+  Losing your last line removes your confirmation, whoever unclaims it. Editing the monetary split,
+  payers, currency or group removes the confirmations of everyone.
+- Expense responses include `needs_item_claim_confirmation: true` while a line is unclaimed and the
+  viewer has no confirmation. `GET /v1/expenses?group_id=…&prioritize_item_claims=true` returns those expenses
   ahead of the other matching expenses. Both sets keep their usual date ordering and pagination.
 Balances stay complete at every moment and need no finalize step: whether an expense has open
 lines is read from its items. Rules:

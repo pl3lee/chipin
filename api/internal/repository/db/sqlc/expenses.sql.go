@@ -443,7 +443,12 @@ SELECT
     e.split_method,
     e.extras_minor,
     e.let_people_claim_items,
-    (e.let_people_claim_items AND e.deleted_at IS NULL AND confirmation.user_id IS NULL)::boolean AS needs_item_claim_confirmation,
+    (e.let_people_claim_items AND e.deleted_at IS NULL AND confirmation.user_id IS NULL
+        AND EXISTS (
+            SELECT 1 FROM expense_items i
+            WHERE i.expense_id = e.id
+              AND NOT EXISTS (SELECT 1 FROM expense_item_assignees a WHERE a.item_id = i.id)
+        ))::boolean AS needs_item_claim_confirmation,
     e.expense_date,
     e.notes,
     e.receipt_path,
@@ -963,7 +968,12 @@ SELECT
     e.split_method,
     e.extras_minor,
     e.let_people_claim_items,
-    (e.let_people_claim_items AND e.deleted_at IS NULL AND confirmation.user_id IS NULL)::boolean AS needs_item_claim_confirmation,
+    (e.let_people_claim_items AND e.deleted_at IS NULL AND confirmation.user_id IS NULL
+        AND EXISTS (
+            SELECT 1 FROM expense_items i
+            WHERE i.expense_id = e.id
+              AND NOT EXISTS (SELECT 1 FROM expense_item_assignees a WHERE a.item_id = i.id)
+        ))::boolean AS needs_item_claim_confirmation,
     e.expense_date,
     e.notes,
     e.receipt_path,
@@ -1237,7 +1247,12 @@ FROM expenses e
 LEFT JOIN expense_item_claim_confirmations confirmation
     ON confirmation.expense_id = e.id AND confirmation.user_id = $1
 CROSS JOIN LATERAL (
-    SELECT (e.let_people_claim_items AND e.deleted_at IS NULL AND confirmation.user_id IS NULL) AS pending
+    SELECT (e.let_people_claim_items AND e.deleted_at IS NULL AND confirmation.user_id IS NULL
+        AND EXISTS (
+            SELECT 1 FROM expense_items i
+            WHERE i.expense_id = e.id
+              AND NOT EXISTS (SELECT 1 FROM expense_item_assignees a WHERE a.item_id = i.id)
+        )) AS pending
 ) claim_status
 LEFT JOIN groups g ON g.id = e.group_id
 LEFT JOIN currency_conversions cc ON cc.id = e.conversion_id

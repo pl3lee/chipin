@@ -1,8 +1,15 @@
 import type { Expense, Item, Person } from "@chipin/core/generated/model"
+import {
+  CLAIM_HINT,
+  CLAIMS_DECLINED_NOTE,
+  claimPrompt,
+  EXTRAS_SPLIT_NOTE,
+  type ItemClaimChange,
+  isSavingLine,
+} from "@chipin/core/item-claims"
 import { displayName } from "@chipin/core/person"
-import { useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, UsersRound } from "lucide-react"
-import { useLayoutEffect, useRef } from "react"
+import { useRef } from "react"
 import { AvatarStack } from "~/components/avatar-stack"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -22,15 +29,11 @@ import {
   myShareMinor,
   unclaimedSummary,
 } from "~/features/expenses/item-claims"
-import { errorMessage } from "~/features/shell/error-message"
-import {
-  useGetV1Groups,
-  usePostV1ExpensesByExpenseIdItemClaimsConfirm,
-} from "~/generated/api/client"
+import { useGetV1Groups } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
 import { cn } from "~/lib/utils"
 
-import { type ItemClaimChange, useItemClaim } from "./use-item-claim"
+import { useItemClaim } from "./use-item-claim"
 
 export type ClaimLinesProps = {
   expense: Expense
@@ -50,55 +53,22 @@ const claimPerson = (person: Person): ClaimPerson => ({
   name: person.name,
 })
 
-export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
-  const queryClient = useQueryClient()
+export function ClaimLines({
+  expense: loaded,
+  meId,
+  readOnly,
+}: ClaimLinesProps) {
   const groupsQuery = useGetV1Groups({ include_archived: true })
-  const { change, pending } = useItemClaim(expense.id)
-  const confirmButtonRef = useRef<HTMLButtonElement>(null)
-  const confirmedRef = useRef<HTMLParagraphElement>(null)
-  const confirmationInFlight = useRef(false)
-  const keptButtonFocus = useRef(false)
-  const focusConfirmation = useRef(false)
-  const confirm = usePostV1ExpensesByExpenseIdItemClaimsConfirm({
-    mutation: {
-      onSuccess: async () => {
-        await queryClient.invalidateQueries()
-        const button = confirmButtonRef.current
-        focusConfirmation.current =
-          keptButtonFocus.current &&
-          button !== null &&
-          button.ownerDocument.activeElement === button
-      },
-      onSettled: () => {
-        confirmationInFlight.current = false
-      },
-    },
-  })
-  const confirmationDisabled = pending !== null || confirm.isPending
+  const { change, declineError, declineRest, declining, expense, saves } =
+    useItemClaim(loaded, meId)
+  const declineButtonRef = useRef<HTMLButtonElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
 
-  useLayoutEffect(() => {
-    if (!confirm.isSuccess || !focusConfirmation.current) return
-    focusConfirmation.current = false
-
-    const status = confirmedRef.current
-    const document = status?.ownerDocument
-    if (
-      status?.isConnected &&
-      document?.hasFocus() &&
-      document.activeElement === document.body &&
-      !status.closest('[data-slot="sheet-content"][data-closed]')
-    ) {
-      status.focus({ preventScroll: true })
+  const keepFocusInSection = () => {
+    const button = declineButtonRef.current
+    if (button !== null && button.ownerDocument.activeElement === button) {
+      headingRef.current?.focus({ preventScroll: true })
     }
-  }, [confirm.isSuccess])
-
-  const confirmClaims = () => {
-    if (confirmationDisabled || confirmationInFlight.current) return
-    const button = confirmButtonRef.current
-    keptButtonFocus.current =
-      button !== null && button.ownerDocument.activeElement === button
-    confirmationInFlight.current = true
-    confirm.mutate({ expenseId: expense.id })
   }
 
   const group = (successData(groupsQuery.data?.data)?.groups ?? []).find(
@@ -127,11 +97,20 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
   }
 
   const summary = unclaimedSummary(expense, meId)
-  const iClaimed = items.some((item) => itemPeople(item).includes(meId))
+  const prompt = readOnly ? null : claimPrompt(expense, meId)
 
   return (
     <section className="space-y-2">
-      <h3 className="font-medium text-sm">Items</h3>
+      <h3
+        className="rounded-sm font-medium text-sm focus-visible:ring-2 focus-visible:ring-ring"
+        ref={headingRef}
+        tabIndex={-1}
+      >
+        Items
+      </h3>
+      {readOnly ? null : (
+        <p className="text-muted-foreground text-xs">{CLAIM_HINT}</p>
+      )}
       <ul className="space-y-1.5">
         {items.map((item) => (
           <ClaimLine
@@ -153,7 +132,7 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
             meId={meId}
             members={members}
             onChange={(next) => void change(next)}
-            busy={pending !== null || confirm.isPending}
+            busy={declining || isSavingLine(saves, item.id)}
             readOnly={readOnly}
           />
         ))}
@@ -161,76 +140,46 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
       {summary ? (
         <p className="text-muted-foreground text-xs">{summary}</p>
       ) : null}
-      {expense.let_people_claim_items && !readOnly ? (
-        expense.needs_item_claim_confirmation || confirm.isPending ? (
-          <div className="space-y-1">
-            <p
-              className="text-muted-foreground text-xs"
-              id="item-claim-confirmation-help"
-            >
-              Item choices save as you make them. Done claiming confirms only
-              your choices and removes the expense from your items to confirm.
-            </p>
-            <Button
-              aria-describedby={
-                confirm.isError
-                  ? "item-claim-confirmation-help item-claim-confirmation-error"
-                  : "item-claim-confirmation-help"
-              }
-              className="relative min-h-11"
-              disabled={confirmationDisabled}
-              focusableWhenDisabled
-              onBlur={() => {
-                keptButtonFocus.current = false
-              }}
-              onClick={confirmClaims}
-              ref={confirmButtonRef}
-              size="sm"
-              variant={iClaimed ? "default" : "outline"}
-            >
-              <span
-                aria-hidden={confirm.isPending}
-                className={cn(confirm.isPending && "invisible")}
-              >
-                Done claiming
-              </span>
-              {confirm.isPending ? (
-                <span className="absolute inset-0 grid place-items-center">
-                  Confirming…
-                </span>
-              ) : null}
-            </Button>
-            {confirm.isError ? (
-              <p
-                className="text-destructive text-xs"
-                id="item-claim-confirmation-error"
-                role="alert"
-              >
-                {errorMessage(confirm.error)}
-              </p>
-            ) : null}
-          </div>
-        ) : (
-          <p
-            className="rounded-sm text-muted-foreground text-xs focus-visible:ring-2 focus-visible:ring-ring"
-            ref={confirmedRef}
-            tabIndex={-1}
+      {prompt === "declined" ? (
+        <p className="text-muted-foreground text-xs">{CLAIMS_DECLINED_NOTE}</p>
+      ) : prompt ? (
+        <div className="space-y-1">
+          <Button
+            aria-describedby={
+              declineError ? "item-claim-decline-error" : undefined
+            }
+            className="min-h-11"
+            disabled={declining || saves.pending.length > 0}
+            focusableWhenDisabled
+            onClick={() => void declineRest(keepFocusInSection)}
+            ref={declineButtonRef}
+            size="sm"
+            variant="ghost"
           >
-            Claims confirmed
-          </p>
-        )
+            {prompt.action}
+          </Button>
+          {declineError ? (
+            <p
+              className="text-destructive text-xs"
+              id="item-claim-decline-error"
+              role="alert"
+            >
+              {declineError}
+            </p>
+          ) : null}
+        </div>
       ) : null}
-      <p className="sr-only" role="status">
-        {confirm.isPending ? "Confirming…" : ""}
-      </p>
       {expense.extras_minor > 0 ? (
-        <div className="flex items-center justify-between border-border border-t pt-2 text-sm">
-          <span className="text-muted-foreground">Tax, tip &amp; fees</span>
-          <Money
-            amountMinor={expense.extras_minor}
-            className="text-foreground"
-            currency={expense.currency}
-          />
+        <div className="border-border border-t pt-2">
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">Tax, tip &amp; fees</span>
+            <Money
+              amountMinor={expense.extras_minor}
+              className="text-foreground"
+              currency={expense.currency}
+            />
+          </div>
+          <p className="text-muted-foreground text-xs">{EXTRAS_SPLIT_NOTE}</p>
         </div>
       ) : null}
       <p className="flex flex-wrap items-baseline gap-1.5 border-border border-t pt-2 text-sm">
@@ -241,6 +190,9 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
           currency={expense.currency}
         />
         <span className="text-muted-foreground">incl. tax and tip</span>
+        <span className="ml-auto text-muted-foreground text-xs" role="status">
+          {saves.saved ? "Saved" : ""}
+        </span>
       </p>
     </section>
   )

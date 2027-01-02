@@ -284,9 +284,7 @@ func (r *ExpenseRepositoryImpl) SetItemClaims(ctx context.Context, input domaine
 				return writeErr
 			}
 			if row.LetPeopleClaimItems {
-				if err := queries.DeleteExpenseItemClaimConfirmation(ctx, sqlc.DeleteExpenseItemClaimConfirmationParams{
-					ExpenseID: row.ID, UserID: pgtypeUUID(input.PersonID),
-				}); err != nil {
+				if err := writeItemClaimAnswer(ctx, queries, input, locked[0].AnswerAfterClaim(input)); err != nil {
 					return err
 				}
 			}
@@ -369,6 +367,18 @@ func writeItemClaim(ctx context.Context, queries *sqlc.Queries, input domainexpe
 		UserID: pgtypeUUID(input.PersonID),
 	}); err != nil {
 		return err
+	}
+	return nil
+}
+
+func writeItemClaimAnswer(ctx context.Context, queries *sqlc.Queries, input domainexpense.ItemClaim, answer domainexpense.ItemClaimAnswer) error {
+	expenseID, userID := pgtypeUUID(input.ExpenseID), pgtypeUUID(input.PersonID)
+	switch answer {
+	case domainexpense.ItemClaimAnswered:
+		return queries.ConfirmExpenseItemClaims(ctx, sqlc.ConfirmExpenseItemClaimsParams{ExpenseID: expenseID, UserID: userID})
+	case domainexpense.ItemClaimAnswerCleared:
+		return queries.DeleteExpenseItemClaimConfirmation(ctx, sqlc.DeleteExpenseItemClaimConfirmationParams{ExpenseID: expenseID, UserID: userID})
+	case domainexpense.ItemClaimAnswerKept:
 	}
 	return nil
 }

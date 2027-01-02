@@ -97,13 +97,16 @@ tags: [expenses]
     visible: "Your share so far [$]10[.]00 incl[.] tax and tip"
     timeout: 20000
 
-# Both claim buttons sit under the lines; the top one opens the picker for splitting
-# the second line among everyone. Long-press still works as a shortcut.
+# Claiming a line is the whole answer, so nothing is left to confirm.
+- assertVisible: "Saved"
+- assertNotVisible: "None of these are mine"
+
+# The button under the lines opens the picker for splitting the second line among
+# everyone. Long-press still works as a shortcut.
 - runFlow:
     file: ../subflows/down.yaml
     env:
-      TARGET: "Claim my items"
-- assertVisible: "Claim for someone else"
+      TARGET: "Claim for someone else"
 - tapOn: "Claim for someone else"
 - extendedWaitUntil:
     visible: "Choose a line[.]"
@@ -125,31 +128,6 @@ tags: [expenses]
 - tapOn: "Wine, [$]20[.]00, .*"
 - extendedWaitUntil:
     visible: "Your share so far [$]10[.]00 incl[.] tax and tip"
-    timeout: 20000
-
-# Claim my items: Pasta alone starts ticked; untick it, save, and claim it back.
-- tapOn: "Claim my items"
-- extendedWaitUntil:
-    visible: "Pasta, [$]10[.]00, Claimed by you"
-    timeout: 20000
-- tapOn: "Pasta, [$]10[.]00, Claimed by you"
-- assertVisible: "Tick the lines you had, then save your claims[.]"
-- tapOn: "Save my claims"
-- extendedWaitUntil:
-    visible: "Your share so far [$]0[.]00 incl[.] tax and tip"
-    timeout: 20000
-- tapOn: "Pasta, [$]10[.]00, Unclaimed"
-- extendedWaitUntil:
-    visible: "Your share so far [$]10[.]00 incl[.] tax and tip"
-    timeout: 20000
-- runFlow:
-    file: ../subflows/down.yaml
-    env:
-      TARGET: "Done claiming"
-- assertVisible: "Confirm your item choices[.] You can still change them afterward[.]"
-- tapOn: "Done claiming"
-- extendedWaitUntil:
-    visible: "Claims confirmed"
     timeout: 20000
 
 # Every line is claimed, so the row loses its pill. The group page keeps the

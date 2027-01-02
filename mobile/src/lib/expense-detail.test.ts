@@ -20,7 +20,6 @@ import {
   splitMethodLabel,
   unclaimedItemCount,
   unclaimedLinesNotice,
-  withItemClaim,
 } from "./expense-detail"
 import { inZone } from "./test-zone"
 
@@ -256,26 +255,6 @@ describe("myShareLine", () => {
       )
     ).toEqual({ amountMinor: 2410, currency: "USD" })
     expect(myShareLine(expense(), "me")).toBeNull()
-  })
-})
-
-describe("withItemClaim", () => {
-  it("claims or unclaims one line and leaves the rest alone", () => {
-    const base = expense({
-      items: [item("item-1", "Pasta", []), item("item-2", "Wine", ["alex"])],
-    })
-    const claimed = withItemClaim(base, "item-1", "me", true)
-
-    expect((claimed.items ?? []).map((line) => line.person_ids)).toEqual([
-      ["me"],
-      ["alex"],
-    ])
-    expect(
-      (withItemClaim(claimed, "item-1", "me", false).items ?? []).map(
-        (line) => line.person_ids
-      )
-    ).toEqual([[], ["alex"]])
-    expect(withItemClaim(base, "missing", "me", true)).toBe(base)
   })
 })
 

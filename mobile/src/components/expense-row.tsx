@@ -167,10 +167,7 @@ export function ExpenseRow({
   const payer = ledger
     ? null
     : payerLine(expense, meId, "muted", "caption", deleted)
-  const claimPill = ledger
-    ? null
-    : (claimPillLabel(expense) ??
-      (expense.needs_item_claim_confirmation ? "Confirm items" : null))
+  const claimPill = ledger ? null : claimPillLabel(expense)
   const statusPill = deleted ? deletedExpenseLabel : claimPill
   const group = showGroup && expense.group_name !== "" ? expense.group_name : ""
   const icon = conversion ? "conversion" : ledger ? "payment" : expense.category

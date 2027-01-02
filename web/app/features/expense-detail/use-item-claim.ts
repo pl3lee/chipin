@@ -1,69 +1,79 @@
+import type { Expense } from "@chipin/core/generated/model"
+import {
+  type ClaimSaves,
+  finishClaim,
+  type ItemClaimChange,
+  isSavingLine,
+  noClaimSaves,
+  startClaim,
+  withPendingClaims,
+} from "@chipin/core/item-claims"
 import { useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { errorMessage } from "~/features/shell/error-message"
 import {
   getGetV1ExpensesByExpenseIdQueryKey,
   type getV1ExpensesByExpenseIdResponse,
-  type getV1ExpensesByExpenseIdResponseSuccess,
   useDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId,
+  useGetV1ExpensesByExpenseId,
+  usePostV1ExpensesByExpenseIdItemClaimsConfirm,
   usePostV1ExpensesByExpenseIdItemsByItemIdClaims,
 } from "~/generated/api/client"
-
-export type ItemClaimChange = {
-  itemId: string
-} & ({ claim: boolean; personId: string } | { everyone: true })
+import { successData } from "~/lib/api-response"
 
 export type ItemClaim = {
   change: (change: ItemClaimChange) => Promise<void>
-  pending: ItemClaimChange | null
+  declineError: string | null
+  /** `onAccepted` runs while the decline control is still on the page. */
+  declineRest: (onAccepted: () => void) => Promise<void>
+  declining: boolean
+  expense: Expense
+  saves: ClaimSaves
 }
 
-export function useItemClaim(expenseId: string): ItemClaim {
+/** Saves claims on one expense in the order they are made, each line on its own. */
+export function useItemClaim(loaded: Expense, meId: string): ItemClaim {
+  const expenseId = loaded.id
   const queryClient = useQueryClient()
-  const claimItem = usePostV1ExpensesByExpenseIdItemsByItemIdClaims()
+  const cached = useGetV1ExpensesByExpenseId(expenseId, {
+    query: { enabled: false },
+  })
+  const confirmed = successData(cached.data?.data) ?? loaded
+  const mutation = { scope: { id: `item-claims-${expenseId}` } }
+  const claimItem = usePostV1ExpensesByExpenseIdItemsByItemIdClaims({
+    mutation,
+  })
   const unclaimItem =
-    useDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId()
-  const [pending, setPending] = useState<ItemClaimChange | null>(null)
+    useDeleteV1ExpensesByExpenseIdItemsByItemIdClaimsByPersonId({ mutation })
+  const decline = usePostV1ExpensesByExpenseIdItemClaimsConfirm({ mutation })
+  const latest = useRef(noClaimSaves)
+  const [saves, setSaves] = useState(noClaimSaves)
   const queryKey = getGetV1ExpensesByExpenseIdQueryKey(expenseId)
 
-  const writePeople = (itemId: string, personId: string, present: boolean) => {
+  const update = (next: ClaimSaves) => {
+    latest.current = next
+    setSaves(next)
+  }
+
+  const confirm = async (next: (expense: Expense) => Expense) => {
+    await queryClient.cancelQueries({ queryKey })
     queryClient.setQueryData<getV1ExpensesByExpenseIdResponse>(
       queryKey,
-      (current) => {
-        if (current?.status !== 200) {
-          return current
-        }
-        const body = current.data
-
-        const items = (body.items ?? []).map((item) => {
-          if (item.id !== itemId) {
-            return item
-          }
-          const people = item.person_ids ?? []
-          if (present) {
-            return people.includes(personId)
-              ? item
-              : { ...item, person_ids: [...people, personId] }
-          }
-          return {
-            ...item,
-            person_ids: people.filter((id) => id !== personId),
-          }
-        })
-        return { ...current, data: { ...body, items } }
-      }
+      (current) =>
+        current?.status === 200
+          ? { ...current, data: next(current.data) }
+          : current
     )
   }
 
   const change = async (next: ItemClaimChange) => {
-    setPending(next)
-    await queryClient.cancelQueries({ queryKey })
-    if ("personId" in next) {
-      writePeople(next.itemId, next.personId, next.claim)
+    if (decline.isPending || isSavingLine(latest.current, next.itemId)) {
+      return
     }
-
+    decline.reset()
+    update(startClaim(latest.current, next))
     try {
       const response =
         "personId" in next && !next.claim
@@ -80,25 +90,48 @@ export function useItemClaim(expenseId: string): ItemClaim {
               expenseId,
               itemId: next.itemId,
             })
-      if (response.status === 200) {
-        const saved: getV1ExpensesByExpenseIdResponseSuccess = {
-          data: response.data,
-          headers: response.headers,
-          status: response.status,
-        }
-        queryClient.setQueryData<getV1ExpensesByExpenseIdResponse>(
-          queryKey,
-          saved
-        )
+      const expense = successData(response.data)
+      if (expense) {
+        await confirm(() => expense)
       }
-      await queryClient.invalidateQueries()
+      update(finishClaim(latest.current, next))
     } catch (error) {
-      toast.error(errorMessage(error))
-      await queryClient.invalidateQueries({ queryKey })
-    } finally {
-      setPending(null)
+      const message = errorMessage(error)
+      update(
+        finishClaim(latest.current, next, { itemId: next.itemId, message })
+      )
+      toast.error(message)
+    }
+    if (latest.current.pending.length === 0) {
+      void queryClient.invalidateQueries()
     }
   }
 
-  return { change, pending }
+  const declineRest = async (onAccepted: () => void) => {
+    if (decline.isPending || latest.current.pending.length > 0) {
+      return
+    }
+    update(noClaimSaves)
+    try {
+      await decline.mutateAsync({ expenseId })
+    } catch {
+      return
+    }
+    onAccepted()
+    await confirm((expense) => ({
+      ...expense,
+      needs_item_claim_confirmation: false,
+    }))
+    update({ ...noClaimSaves, saved: true })
+    void queryClient.invalidateQueries()
+  }
+
+  return {
+    change,
+    declineError: decline.isError ? errorMessage(decline.error) : null,
+    declineRest,
+    declining: decline.isPending,
+    expense: withPendingClaims(confirmed, saves, meId),
+    saves,
+  }
 }

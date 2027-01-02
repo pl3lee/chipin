@@ -256,10 +256,6 @@ export function ExpenseRow({
             <Badge className="h-auto min-w-0 whitespace-normal text-[10px]">
               {claimPillLabel(claimCount)}
             </Badge>
-          ) : expense.needs_item_claim_confirmation ? (
-            <Badge className="h-auto min-w-0 whitespace-normal text-[10px]">
-              Confirm items
-            </Badge>
           ) : null}
         </span>
         <span className="wrap-anywhere block min-w-0 text-muted-foreground text-xs">

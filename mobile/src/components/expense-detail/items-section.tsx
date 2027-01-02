@@ -1,4 +1,5 @@
 import type { Expense } from "@chipin/core/generated/model"
+import { EXTRAS_SPLIT_NOTE } from "@chipin/core/item-claims"
 import { midSentenceName } from "@chipin/core/person"
 import { View } from "react-native"
 import { Divider } from "@/components/divider"
@@ -16,18 +17,23 @@ export function ItemsExtrasLine({ expense }: { expense: Expense }) {
   return (
     <View style={{ gap: 10, paddingTop: 2 }}>
       <Divider />
-      <View
-        collapsable={false}
-        style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
-        testID="item-line"
-      >
-        <AppText style={{ flex: 1 }} tone="muted" variant="small">
-          {"Tax, tip & fees"}
+      <View style={{ gap: 2 }}>
+        <View
+          collapsable={false}
+          style={{ alignItems: "center", flexDirection: "row", gap: 10 }}
+          testID="item-line"
+        >
+          <AppText style={{ flex: 1 }} tone="muted" variant="small">
+            {"Tax, tip & fees"}
+          </AppText>
+          <PlainMoney
+            amountMinor={expense.extras_minor}
+            currency={expense.currency}
+          />
+        </View>
+        <AppText tone="muted" variant="caption">
+          {EXTRAS_SPLIT_NOTE}
         </AppText>
-        <PlainMoney
-          amountMinor={expense.extras_minor}
-          currency={expense.currency}
-        />
       </View>
     </View>
   )
