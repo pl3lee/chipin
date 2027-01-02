@@ -1,0 +1,72 @@
+name: explore
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/explore.yml
+      - web/e2e/bombadil/**
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: explore-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Explore the web app (Bombadil)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ./api/go.mod
+          cache-dependency-path: ./api/go.sum
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm --filter web exec playwright install --with-deps chromium
+
+      - name: Start the stack
+        run: e2e/up.sh
+
+      - name: Explore the web app
+        env:
+          BOMBADIL_TIME_LIMIT: 5m
+        run: pnpm --filter web test:explore
+
+      - name: Stop the stack
+        if: always()
+        run: e2e/down.sh
+
+      - name: Upload traces and logs when a property was violated
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: ignore
+          include-hidden-files: true
+          name: explore-failure
+          path: |
+            web/e2e/bombadil/.output
+            e2e/.run/logs
+          retention-days: 14

@@ -2,11 +2,7 @@ package split
 
 import (
 	"errors"
-	"fmt"
 	"math/big"
-	"math/rand/v2"
-	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -199,31 +195,6 @@ func TestAllocate(t *testing.T) {
 				t.Errorf("Allocate() sum = %d, want %d", sum, test.total)
 			}
 		})
-	}
-}
-
-func TestAllocateRandomSumsToTotal(t *testing.T) {
-	t.Parallel()
-
-	random := rand.New(rand.NewPCG(11, 29))
-	for iteration := 0; iteration < 500; iteration++ {
-		count := random.IntN(6) + 1
-		total := int64(random.Int64N(4_000_001)) - 2_000_000
-		weights := make([]Weight, count)
-		for i := range weights {
-			weights[i] = weight(fmt.Sprintf("person-%02d", i), int64(random.IntN(1000)+1), 1)
-		}
-		got, err := Allocate(total, weights)
-		if err != nil {
-			t.Fatalf("Allocate(%d, %d weights) error: %v", total, count, err)
-		}
-		var sum int64
-		for _, amount := range got {
-			sum += amount
-		}
-		if sum != total {
-			t.Fatalf("Allocate(%d, %d weights) sum = %d", total, count, sum)
-		}
 	}
 }
 
@@ -659,128 +630,4 @@ func TestComputeUnclaimedItemized(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestComputeRandomSumsToTotal(t *testing.T) {
-	t.Parallel()
-
-	people := []PersonID{"alice", "bob", "carol", "dave", "erin"}
-	methods := []Method{MethodEqual, MethodExact, MethodPercent, MethodShares, MethodAdjustment, MethodItemized}
-	random := rand.New(rand.NewPCG(7, 13))
-	for iteration := 0; iteration < 200; iteration++ {
-		method := methods[random.IntN(len(methods))]
-		var (
-			total        int64
-			participants []Participant
-			items        []Item
-			extras       int64
-		)
-		switch method {
-		case MethodItemized:
-			count := random.IntN(3) + 1
-			for i := 0; i < count; i++ {
-				amount := int64(random.IntN(10_000) + 1)
-				items = append(items, Item{
-					Name:        fmt.Sprintf("item-%d", i),
-					AmountMinor: amount,
-					PersonIDs:   randomPeople(random, people),
-				})
-				total += amount
-			}
-			extras = int64(random.IntN(5_000))
-			total += extras
-		default:
-			total = int64(random.IntN(50_000) + 5)
-			participants = make([]Participant, 0, len(people))
-			for _, personID := range randomPeople(random, people) {
-				participants = append(participants, Participant{PersonID: personID})
-			}
-			switch method {
-			case MethodExact:
-				amounts := randomComposition(random, total, len(participants))
-				for i := range participants {
-					participants[i].Value = strconv.FormatInt(amounts[i], 10)
-				}
-			case MethodPercent:
-				units := randomComposition(random, 1_000_000, len(participants))
-				for i := range participants {
-					participants[i].Value = fmt.Sprintf("%d.%04d", units[i]/10000, units[i]%10000)
-				}
-			case MethodShares:
-				for i := range participants {
-					participants[i].Value = strconv.FormatInt(int64(random.IntN(1000)+1), 10)
-				}
-			case MethodAdjustment:
-				for i := range participants {
-					participants[i].Value = "0"
-				}
-			}
-		}
-		payers := randomPayers(random, total, people)
-		result, err := Compute(Input{
-			Currency:     money.Currency("USD"),
-			Total:        total,
-			Method:       method,
-			Participants: participants,
-			Items:        items,
-			ExtrasMinor:  extras,
-			Payers:       payers,
-		})
-		if err != nil {
-			t.Fatalf("iteration %d method %s: %v", iteration, method, err)
-		}
-		var sum int64
-		for i, entry := range result.Shares {
-			sum += entry.OwedMinor
-			if entry.OwedMinor <= 0 {
-				t.Fatalf("iteration %d: non-positive share %v", iteration, entry)
-			}
-			if i > 0 && result.Shares[i-1].PersonID >= entry.PersonID {
-				t.Fatalf("iteration %d: shares not sorted: %v", iteration, result.Shares)
-			}
-		}
-		if sum != total {
-			t.Fatalf("iteration %d method %s: shares sum to %d, want %d", iteration, method, sum, total)
-		}
-	}
-}
-
-func randomPeople(random *rand.Rand, people []PersonID) []PersonID {
-	permutation := random.Perm(len(people))
-	count := random.IntN(len(people)) + 1
-	result := make([]PersonID, count)
-	for i := 0; i < count; i++ {
-		result[i] = people[permutation[i]]
-	}
-	slices.Sort(result)
-	return result
-}
-
-func randomComposition(random *rand.Rand, total int64, parts int) []int64 {
-	result := make([]int64, parts)
-	remaining := total
-	for i := 0; i < parts-1; i++ {
-		amount := int64(random.Int64N(remaining + 1))
-		result[i] = amount
-		remaining -= amount
-	}
-	result[parts-1] = remaining
-	return result
-}
-
-func randomPayers(random *rand.Rand, total int64, people []PersonID) []Payer {
-	permutation := random.Perm(len(people))
-	count := random.IntN(min(3, len(people), int(total))) + 1
-	payers := make([]Payer, count)
-	remaining := total
-	for i := 0; i < count; i++ {
-		amount := remaining
-		if i < count-1 {
-			maxAmount := remaining - int64(count-i-1)
-			amount = int64(random.Int64N(maxAmount)) + 1
-		}
-		remaining -= amount
-		payers[i] = Payer{PersonID: people[permutation[i]], PaidMinor: amount}
-	}
-	return payers
 }

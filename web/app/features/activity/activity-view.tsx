@@ -117,7 +117,7 @@ function ActivityRow({
         <ActorAvatar activity={activity} meId={meId} />
       )}
       <div className="min-w-0 flex-1">
-        <p className="text-sm leading-snug">
+        <p className="text-sm leading-snug [overflow-wrap:anywhere]">
           {personalHeading ? (
             <strong className="font-medium">{personalHeading}</strong>
           ) : (

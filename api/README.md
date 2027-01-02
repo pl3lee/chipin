@@ -153,6 +153,13 @@ Command notes:
   the demo data again.
 - `make build` writes the API binary to `bin/api`.
 - `make test` runs unit and integration tests.
+- The `properties_test.go` files check money math with [rapid](https://pkg.go.dev/pgregory.net/rapid)
+  over 100 random inputs per test. To search harder, run for example
+  `go test ./internal/domain/ledger -rapid.checks=10000`. A failure prints the smallest input it
+  found and the `-rapid.failfile` flag that replays it; turn a confirmed bug into a table case and
+  do not commit `testdata/rapid`.
+- `go test ./internal/domain/splitwisecsv -run '^$' -fuzz FuzzParse -fuzztime 1m` fuzzes the
+  Splitwise import. `make test` only replays its seed inputs.
 - `make test-integration` starts a temporary PostgreSQL container named
   `chipin-api-test-postgres` on port `55442` by default, with its data on tmpfs, runs integration
   tests, and removes the container.

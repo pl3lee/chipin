@@ -5,6 +5,7 @@ import { todayIso } from "./support/dates"
 import {
   apiJson,
   apiJsonAs,
+  createItemizedExpense,
   createTestUser,
   devApi,
   resetSeed,
@@ -89,6 +90,32 @@ test.describe("activity", () => {
       page.getByRole("dialog", { name: activityDescription })
     ).toBeVisible()
     await expect(page).toHaveURL(/expense=/)
+  })
+
+  test("wraps a long unbroken description at 320 pixels", async ({ page }) => {
+    const description = `Order_${"8f2c91ab77d04e5f".repeat(4)}`
+    const group = await seededGroup("Maple Street")
+    await createItemizedExpense({
+      currency: group.default_currency,
+      date: todayIso(),
+      description,
+      groupId: group.id,
+      items: [
+        {
+          amountMinor: 1200,
+          name: "Parcel",
+          personIds: group.members.map((member) => member.id),
+        },
+      ],
+      payerId: group.members[0].id,
+    })
+
+    await page.setViewportSize({ height: 800, width: 320 })
+    await openApp(page, "/app/activity")
+    await expect(page.getByText(description)).toBeVisible()
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth)
+    ).toBe(320)
   })
 
   test("shows the feed grouped by day", async ({ page }) => {

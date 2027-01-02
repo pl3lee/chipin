@@ -231,33 +231,3 @@ func TestRescale(t *testing.T) {
 		})
 	}
 }
-
-func TestDecimalRoundTrip(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		minor    int64
-		currency Currency
-	}{
-		{minor: 0, currency: "USD"},
-		{minor: 1, currency: "USD"},
-		{minor: -1, currency: "USD"},
-		{minor: 123456, currency: "EUR"},
-		{minor: -123456, currency: "CAD"},
-		{minor: 1234, currency: "KWD"},
-		{minor: -1, currency: "BHD"},
-		{minor: 1200, currency: "JPY"},
-		{minor: -1200, currency: "JPY"},
-		{minor: math.MaxInt64, currency: "USD"},
-		{minor: math.MinInt64, currency: "USD"},
-	}
-	for _, test := range tests {
-		parsed, err := ParseDecimal(FormatDecimal(test.minor, test.currency), test.currency)
-		if err != nil {
-			t.Fatalf("round trip %d %s: %v", test.minor, test.currency, err)
-		}
-		if parsed != test.minor {
-			t.Errorf("round trip %d %s = %d", test.minor, test.currency, parsed)
-		}
-	}
-}

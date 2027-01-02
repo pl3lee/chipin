@@ -35,6 +35,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.47.0
 	golang.org/x/oauth2 v0.36.0
 	google.golang.org/api v0.276.0
+	pgregory.net/rapid v1.3.0
 )
 
 require (
