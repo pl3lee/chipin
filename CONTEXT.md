@@ -112,10 +112,11 @@ who can see the expense can claim or unclaim a line for themselves or for anothe
 a placeholder.
 _Avoid_: claim (alone; that word means a placeholder claim), assign, pick (prose only)
 
-**Done Claiming**:
-A person's confirmation of their own item choices. An expense set to collect item claims stays
-at the top of that person's expense lists until they confirm. Their confirmation has no effect
-on the expense or other people's confirmations.
+**Claim Reminder**:
+What keeps an expense that collects item claims at the top of a person's expense lists. It ends
+when the person claims a line themselves, says that none of the lines are theirs, or when every
+line is claimed. A claim someone else makes for them does not end it. It has no effect on the
+expense or on other people's reminders.
 
 **Net Balance**:
 For one person in one scope (a group, a friend, everything) and one currency: what they paid

@@ -297,6 +297,7 @@ type ItemClaim struct {
 	ItemID      uuid.UUID
 	PersonID    uuid.UUID
 	Claim       bool
+	Everyone    bool
 	UpdatedAt   time.Time
 }
 
@@ -563,6 +564,32 @@ func (e Expense) ApplyItemClaim(itemID uuid.UUID, personID uuid.UUID, claim bool
 	}
 
 	return true, nil
+}
+
+// ItemClaimAnswer is what a claim change does to a person's answer about which
+// lines of the expense are theirs.
+type ItemClaimAnswer int
+
+const (
+	ItemClaimAnswerKept ItemClaimAnswer = iota
+	ItemClaimAnswered
+	ItemClaimAnswerCleared
+)
+
+// AnswerAfterClaim reports how an applied claim change affects the answer of
+// claim.PersonID. It expects the expense as it was before the change.
+func (e Expense) AnswerAfterClaim(claim ItemClaim) ItemClaimAnswer {
+	hasOtherLine := slices.ContainsFunc(e.Items, func(item Item) bool {
+		return item.ID != claim.ItemID && item.HasPerson(claim.PersonID)
+	})
+	if !claim.Claim && !hasOtherLine {
+		return ItemClaimAnswerCleared
+	}
+	if claim.PersonID == claim.ActorUserID && !claim.Everyone {
+		return ItemClaimAnswered
+	}
+
+	return ItemClaimAnswerKept
 }
 
 // AllowsItemClaims reports whether the expense has claimable lines: only an

@@ -12,6 +12,7 @@ import { deleteExpenseMutationKey } from "@chipin/core/delete-expense"
 import { SPLIT_METHOD_SENTENCE } from "@chipin/core/expense-editor"
 import { expenseEffect } from "@chipin/core/expense-effect"
 import type { Expense, Person } from "@chipin/core/generated/model"
+import { EXTRAS_SPLIT_NOTE } from "@chipin/core/item-claims"
 import { type PaymentDetails, paymentDetails } from "@chipin/core/payment"
 import { displayName, midSentenceName } from "@chipin/core/person"
 import {
@@ -1256,13 +1257,16 @@ function ItemLines({ expense, meId }: { expense: Expense; meId: string }) {
         ))}
       </div>
       {expense.extras_minor > 0 ? (
-        <div className="flex items-center justify-between border-border border-t pt-2 text-sm">
-          <span className="text-muted-foreground">Tax, tip &amp; fees</span>
-          <Money
-            amountMinor={expense.extras_minor}
-            className="text-foreground"
-            currency={expense.currency}
-          />
+        <div className="border-border border-t pt-2">
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">Tax, tip &amp; fees</span>
+            <Money
+              amountMinor={expense.extras_minor}
+              className="text-foreground"
+              currency={expense.currency}
+            />
+          </div>
+          <p className="text-muted-foreground text-xs">{EXTRAS_SPLIT_NOTE}</p>
         </div>
       ) : null}
     </section>

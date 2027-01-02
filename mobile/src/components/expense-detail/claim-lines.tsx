@@ -1,5 +1,9 @@
-import { type ClaimChange, myClaimChanges } from "@chipin/core/claim-changes"
 import type { Expense, Item } from "@chipin/core/generated/model"
+import {
+  CLAIM_HINT,
+  CLAIMS_DECLINED_NOTE,
+  claimPrompt,
+} from "@chipin/core/item-claims"
 import { formatMoney } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
 import { Ionicons } from "@expo/vector-icons"
@@ -21,6 +25,7 @@ import {
   myShareLine,
   unclaimedLinesNotice,
 } from "@/lib/expense-detail"
+import type { ItemClaims } from "@/lib/use-item-claims"
 import { radii } from "@/theme/tokens"
 import { useTheme } from "@/theme/use-theme"
 
@@ -54,123 +59,95 @@ const nameOf = (
  * claim, a long press claims the line for someone else.
  */
 export function ClaimLines({
-  claimBusy,
-  confirming,
-  error,
+  claims,
   expense,
+  hideError,
   meId,
-  onConfirm,
-  onLongPress,
-  onSaveMyClaims,
-  onToggle,
+  onClaimFor,
   people,
-  savingMine,
 }: {
-  claimBusy: boolean
-  confirming: boolean
-  error: { message: string; scope: "confirm" | "for" | "line" | "mine" } | null
+  claims: ItemClaims
   expense: Expense
+  hideError: boolean
   meId: string
-  onConfirm: () => void
-  onLongPress: (item: Item) => void
-  onSaveMyClaims: (changes: readonly ClaimChange<Item>[]) => Promise<boolean>
-  onToggle: (item: Item) => void
+  onClaimFor: (item: Item) => void
   people: readonly ClaimablePerson[]
-  savingMine: boolean
 }) {
   const notice = unclaimedLinesNotice(expense, meId)
-  const busy = claimBusy
+  const prompt = claimPrompt(expense, meId)
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [mineOpen, setMineOpen] = useState(false)
   const [pickerSession, setPickerSession] = useState(0)
-  const [mineSession, setMineSession] = useState(0)
 
   const openPicker = () => {
     setPickerSession((session) => session + 1)
     setPickerOpen(true)
   }
 
-  const openMine = () => {
-    setMineSession((session) => session + 1)
-    setMineOpen(true)
-  }
-
   return (
     <>
       <DetailSection title="Items">
+        <AppText tone="muted" variant="caption">
+          {CLAIM_HINT}
+        </AppText>
         <View style={{ gap: 2 }}>
-          {(expense.items ?? []).map((item) => (
-            <ClaimLine
-              claimed={linePeople(item).includes(meId)}
-              currency={expense.currency}
-              item={item}
-              key={item.id}
-              meId={meId}
-              onLongPress={() => onLongPress(item)}
-              onToggle={() => onToggle(item)}
-              people={people}
-              pending={busy}
-            />
-          ))}
+          {(expense.items ?? []).map((item) => {
+            const claimed = linePeople(item).includes(meId)
+            return (
+              <ClaimLine
+                claimed={claimed}
+                currency={expense.currency}
+                item={item}
+                key={item.id}
+                meId={meId}
+                onLongPress={() => onClaimFor(item)}
+                onToggle={() =>
+                  void claims.change(item, { claim: !claimed, personId: meId })
+                }
+                people={people}
+                pending={
+                  claims.declining || claims.pendingItemIds.includes(item.id)
+                }
+              />
+            )
+          })}
           <ItemsExtrasLine expense={expense} />
-        </View>
-        <View style={{ gap: 10 }}>
-          <Button disabled={busy} label="Claim my items" onPress={openMine} />
-          <Button
-            disabled={busy}
-            label="Claim for someone else"
-            onPress={openPicker}
-            variant="secondary"
-          />
         </View>
         {notice ? (
           <AppText tone="muted" variant="caption">
             {notice}
           </AppText>
         ) : null}
-        {expense.let_people_claim_items && expense.deleted_at === null ? (
-          expense.needs_item_claim_confirmation || confirming ? (
-            <View style={{ gap: 8 }}>
-              <AppText tone="muted" variant="caption">
-                Confirm your item choices. You can still change them afterward.
-              </AppText>
-              <Button
-                disabled={busy}
-                label={confirming ? "Confirming…" : "Done claiming"}
-                onPress={onConfirm}
-              />
-            </View>
-          ) : (
-            <AppText tone="muted" variant="caption">
-              Claims confirmed
-            </AppText>
-          )
+        {prompt === "declined" ? (
+          <AppText tone="muted" variant="caption">
+            {CLAIMS_DECLINED_NOTE}
+          </AppText>
         ) : null}
-        {error && !(error.scope === "mine" && mineOpen) ? (
-          <ErrorNotice message={error.message} />
+        <View style={{ gap: 4 }}>
+          <Button
+            disabled={claims.declining}
+            label="Claim for someone else"
+            onPress={openPicker}
+            variant="secondary"
+          />
+          {prompt !== null && prompt !== "declined" ? (
+            <Button
+              disabled={claims.declining || claims.pendingItemIds.length > 0}
+              label={prompt.action}
+              onPress={() => void claims.declineRest()}
+              variant="ghost"
+            />
+          ) : null}
+        </View>
+        {claims.error && !hideError ? (
+          <ErrorNotice message={claims.error.message} />
         ) : null}
       </DetailSection>
       <ClaimLinePickerSheet
         expense={expense}
         key={`picker-${pickerSession}`}
         onClose={() => setPickerOpen(false)}
-        onPick={onLongPress}
+        onPick={onClaimFor}
         visible={pickerOpen}
-      />
-      <ClaimMineSheet
-        error={error?.scope === "mine" ? error.message : undefined}
-        expense={expense}
-        key={`mine-${mineSession}`}
-        meId={meId}
-        onClose={() => {
-          if (!savingMine) {
-            setMineOpen(false)
-          }
-        }}
-        onSave={onSaveMyClaims}
-        onSaved={() => setMineOpen(false)}
-        saving={savingMine}
-        visible={mineOpen}
       />
     </>
   )
@@ -259,125 +236,6 @@ function ClaimPickerRow({
       <AppText variant="small">{item.name}</AppText>
       <PlainMoney amountMinor={item.amount_minor} currency={currency} />
     </Pressable>
-  )
-}
-
-function ClaimMineSheet({
-  error,
-  expense,
-  meId,
-  onClose,
-  onSave,
-  onSaved,
-  saving,
-  visible,
-}: {
-  error?: string
-  expense: Expense
-  meId: string
-  onClose: () => void
-  onSave: (changes: readonly ClaimChange<Item>[]) => Promise<boolean>
-  onSaved: () => void
-  saving: boolean
-  visible: boolean
-}) {
-  const { colors } = useTheme()
-  const { height } = useWindowDimensions()
-  const [selected, setSelected] = useState<readonly string[]>(() =>
-    (expense.items ?? [])
-      .filter((item) => linePeople(item).includes(meId))
-      .map((item) => item.id)
-  )
-  const [toggled, setToggled] = useState<readonly string[]>([])
-
-  const toggle = (item: Item) => {
-    setSelected((current) =>
-      current.includes(item.id)
-        ? current.filter((id) => id !== item.id)
-        : [...current, item.id]
-    )
-    setToggled((current) =>
-      current.includes(item.id) ? current : [...current, item.id]
-    )
-  }
-
-  const save = async () => {
-    const changes = myClaimChanges(expense.items ?? [], selected, toggled, meId)
-    if (await onSave(changes)) {
-      onSaved()
-    }
-  }
-
-  return (
-    <BottomSheetModal onClose={onClose} visible={visible}>
-      <SafeAreaView
-        edges={["bottom", "left", "right"]}
-        style={{
-          alignSelf: "center",
-          backgroundColor: colors.page,
-          borderTopLeftRadius: 18,
-          borderTopRightRadius: 18,
-          maxHeight: height * 0.7,
-          maxWidth: 560,
-          width: "100%",
-        }}
-      >
-        <SheetHeader onClose={onClose} title="Claim my items" />
-        <View
-          style={{
-            gap: 12,
-            paddingBottom: 20,
-            paddingHorizontal: 20,
-            paddingTop: 4,
-          }}
-        >
-          <AppText tone="muted" variant="small">
-            Tick the lines you had, then save your claims.
-          </AppText>
-          <ScrollView style={{ flexShrink: 1 }}>
-            {(expense.items ?? []).map((item) => {
-              const ticked = selected.includes(item.id)
-              return (
-                <Pressable
-                  accessibilityLabel={`${item.name}, ${formatMoney(item.amount_minor, expense.currency)}, ${ticked ? "Claimed by you" : "Unclaimed by you"}`}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: ticked, disabled: saving }}
-                  disabled={saving}
-                  key={item.id}
-                  onPress={() => toggle(item)}
-                  style={({ pressed }) => ({
-                    alignItems: "center",
-                    flexDirection: "row",
-                    gap: 10,
-                    minHeight: 52,
-                    opacity: pressed || saving ? 0.6 : 1,
-                  })}
-                >
-                  <Ionicons
-                    color={ticked ? colors.accent : colors.muted}
-                    name={ticked ? "checkbox" : "square-outline"}
-                    size={CHECK_SIZE}
-                  />
-                  <AppText style={{ flex: 1 }} variant="small">
-                    {item.name}
-                  </AppText>
-                  <PlainMoney
-                    amountMinor={item.amount_minor}
-                    currency={expense.currency}
-                  />
-                </Pressable>
-              )
-            })}
-          </ScrollView>
-          {error ? <ErrorNotice message={error} /> : null}
-          <Button
-            disabled={saving}
-            label={saving ? "Saving claims…" : "Save my claims"}
-            onPress={() => void save()}
-          />
-        </View>
-      </SafeAreaView>
-    </BottomSheetModal>
   )
 }
 
@@ -519,9 +377,11 @@ function ClaimLine({
 export function ClaimShareFooter({
   expense,
   meId,
+  saved,
 }: {
   expense: Expense
   meId: string
+  saved: boolean
 }) {
   const share = myShareLine(expense, meId) ?? {
     amountMinor: 0,
@@ -529,23 +389,38 @@ export function ClaimShareFooter({
   }
 
   return (
-    <AppText
-      accessibilityLabel={`Your share so far ${formatMoney(share.amountMinor, share.currency)} incl. tax and tip`}
-      accessibilityLiveRegion="polite"
-      accessible
-      style={{ paddingBottom: 10 }}
-      tone="muted"
-      variant="caption"
+    <View
+      style={{
+        alignItems: "baseline",
+        flexDirection: "row",
+        gap: 12,
+        justifyContent: "space-between",
+        paddingBottom: 10,
+      }}
     >
-      Your share so far{" "}
-      <Money
-        amountMinor={share.amountMinor}
-        currency={share.currency}
-        tone="ink"
+      <AppText
+        accessibilityLabel={`Your share so far ${formatMoney(share.amountMinor, share.currency)} incl. tax and tip`}
+        accessibilityLiveRegion="polite"
+        accessible
+        style={{ flexShrink: 1 }}
+        tone="muted"
         variant="caption"
-      />{" "}
-      incl. tax and tip
-    </AppText>
+      >
+        Your share so far{" "}
+        <Money
+          amountMinor={share.amountMinor}
+          currency={share.currency}
+          tone="ink"
+          variant="caption"
+        />{" "}
+        incl. tax and tip
+      </AppText>
+      {saved ? (
+        <AppText tone="muted" variant="caption">
+          Saved
+        </AppText>
+      ) : null}
+    </View>
   )
 }
 
@@ -562,7 +437,7 @@ export function ClaimForSheet({
   onSetClaim,
   onSplitAmongEveryone,
   people,
-  pendingItemId,
+  pending,
 }: {
   error?: string
   item: Item | null
@@ -572,12 +447,11 @@ export function ClaimForSheet({
   onSetClaim: (personId: string, claimed: boolean) => void
   onSplitAmongEveryone: () => void
   people: readonly ClaimablePerson[]
-  pendingItemId: string | null
+  pending: boolean
 }) {
   const { colors } = useTheme()
   const { height } = useWindowDimensions()
   const claimed = new Set(item ? linePeople(item) : [])
-  const pending = pendingItemId !== null
   const everyoneClaimed = !people.some((person) => !claimed.has(person.id))
   const everyoneDimmed = loading || everyoneClaimed
   const everyoneDisabled = everyoneDimmed || pending

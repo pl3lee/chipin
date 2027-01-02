@@ -350,9 +350,9 @@ export function ExpenseList({
       scope={`${location.key}:${hashKey(queryKey)}`}
     >
       {pendingClaims.length > 0 ? (
-        <section aria-label="Items to confirm" data-pinned-expenses>
+        <section aria-label="Items to claim" data-pinned-expenses>
           <h2 className="px-2 pb-1 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]">
-            Items to confirm
+            Items to claim
           </h2>
           <div className="divide-y divide-border/70">
             {pendingClaims.map((expense) => (

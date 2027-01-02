@@ -77,7 +77,7 @@ export function ExpenseSearchList({
     title: group.label,
   }))
   if (pendingClaims.length > 0) {
-    sections.unshift({ data: pendingClaims, title: "Items to confirm" })
+    sections.unshift({ data: pendingClaims, title: "Items to claim" })
   }
 
   const empty = () => {

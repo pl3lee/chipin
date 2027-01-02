@@ -122,36 +122,6 @@ export const myShareLine = (
     : null
 }
 
-/** The expense a claim is about to land on, drawn before the server answers. */
-export const withItemClaim = (
-  expense: Expense,
-  itemId: string,
-  personId: string,
-  claimed: boolean
-): Expense => {
-  const lines = expense.items ?? []
-  if (!lines.some((line) => line.id === itemId)) {
-    return expense
-  }
-
-  return {
-    ...expense,
-    items: lines.map((line) => {
-      if (line.id !== itemId) {
-        return line
-      }
-      const people = itemPeople(line)
-      const personIds = claimed
-        ? people.includes(personId)
-          ? [...people]
-          : [...people, personId]
-        : people.filter((id) => id !== personId)
-
-      return { ...line, person_ids: personIds }
-    }),
-  }
-}
-
 export const createdViaAgent = (activities: readonly ActivityBody[]): boolean =>
   activities.some(
     (activity) => activity.kind === "expense_created" && activity.via_agent

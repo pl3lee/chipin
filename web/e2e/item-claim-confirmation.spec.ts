@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test"
 import { openExpenseDetail } from "./support/expense"
 import { type ApiGroup, apiJsonAs, signInAs } from "./support/harness"
 
-test("creates an item claim checklist and pins it until that person confirms", async ({
+test("creates an item claim checklist and pins it until that person answers", async ({
   browser,
 }) => {
   const alex = await signInAs(
@@ -41,6 +41,9 @@ test("creates an item claim checklist and pins it until that person confirms", a
     await editor.getByRole("button", { name: "Add item", exact: true }).click()
     await editor.getByRole("textbox", { name: "Item name" }).fill("Salad")
     await editor.getByRole("textbox", { name: "Salad amount" }).fill("8.00")
+    await editor.getByRole("button", { name: "Add item", exact: true }).click()
+    await editor.getByRole("textbox", { name: "Item name" }).last().fill("Soup")
+    await editor.getByRole("textbox", { name: "Soup amount" }).fill("6.00")
     await expect(editor.getByText("Unclaimed", { exact: true })).toBeHidden()
     await expect(
       editor.getByRole("checkbox", { name: "Let people claim items" })
@@ -55,10 +58,10 @@ test("creates an item claim checklist and pins it until that person confirms", a
     await expect(editor).toBeHidden()
 
     const alexPending = alex.page.getByRole("region", {
-      name: "Items to confirm",
+      name: "Items to claim",
     })
     const samPending = sam.page.getByRole("region", {
-      name: "Items to confirm",
+      name: "Items to claim",
     })
     await expect(
       alexPending.getByRole("link", { name: /Dinner for claiming/ })
@@ -73,9 +76,7 @@ test("creates an item claim checklist and pins it until that person confirms", a
       .getByRole("listitem")
       .filter({ hasText: "Salad" })
     const salad = saladRow.getByRole("checkbox", { name: "I had this · Salad" })
-    await expect(
-      samDetail.getByText("Unclaimed", { exact: true })
-    ).toBeVisible()
+    await expect(saladRow.getByText("Unclaimed", { exact: true })).toBeVisible()
     await expect(salad).not.toBeChecked()
     await samDetail.getByRole("button", { name: "Claim for… · Salad" }).click()
     const claimFor = sam.page.getByRole("group", { name: "Claim for…" })
@@ -94,13 +95,20 @@ test("creates an item claim checklist and pins it until that person confirms", a
     await expect(
       saladRow.getByRole("img", { name: alex.person.name })
     ).toBeVisible()
+    await expect(
+      samDetail.getByRole("button", { name: "Nothing else is mine" })
+    ).toBeVisible()
     await salad.click()
     await expect(salad).not.toBeChecked()
     await expect(
       saladRow.getByRole("img", { name: alex.person.name })
     ).toBeVisible()
-    await samDetail.getByRole("button", { name: "Done claiming" }).click()
-    await expect(samDetail.getByText("Claims confirmed")).toBeVisible()
+    await samDetail
+      .getByRole("button", { name: "None of these are mine" })
+      .click()
+    await expect(
+      samDetail.getByText("You said none of these are yours.")
+    ).toBeVisible()
     await sam.page.goto(groupPath)
     await expect(
       samPending.getByRole("link", { name: /Dinner for claiming/ })
@@ -113,11 +121,18 @@ test("creates an item claim checklist and pins it until that person confirms", a
     ).toBeVisible()
 
     const alexDetail = await openExpenseDetail(alex.page, "Dinner for claiming")
+    await alexDetail
+      .getByRole("checkbox", { name: "I had this · Soup" })
+      .click()
+    await expect(alexDetail.getByText("Saved", { exact: true })).toBeVisible()
+    await expect(alexDetail.getByRole("button", { name: /mine$/ })).toHaveCount(
+      0
+    )
     await alexDetail.getByRole("button", { name: "Edit", exact: true }).click()
     const edit = alex.page.getByRole("dialog", { name: "Edit expense" })
-    await expect(edit.getByRole("textbox", { name: "Item name" })).toHaveValue(
-      "Salad"
-    )
+    await expect(
+      edit.getByRole("textbox", { name: "Item name" }).first()
+    ).toHaveValue("Salad")
     await expect(
       edit.getByRole("checkbox", { name: /^Split with/ })
     ).toHaveCount(0)

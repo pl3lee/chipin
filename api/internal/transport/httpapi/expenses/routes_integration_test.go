@@ -155,6 +155,7 @@ func TestItemClaimsThroughTheAPI(t *testing.T) {
 		{Person: grandmaPerson, OwedMinor: 1355},
 	}
 	wantReread.MyEffectMinor = 5420
+	wantReread.NeedsItemClaimConfirmation = false
 	wantReread.UpdatedAt = reread.UpdatedAt
 	if diff := cmp.Diff(wantReread, reread); diff != "" {
 		t.Errorf("claimed expense mismatch (-want +got):\n%s", diff)
@@ -234,13 +235,56 @@ func TestItemClaimConfirmationPrioritizesExpensesPerAccount(t *testing.T) {
 	require.False(t, confirmed.NeedsItemClaimConfirmation)
 	require.Equal(t, receipt.Shares, confirmed.Shares)
 	require.True(t, list(sam, listPath).Expenses[0].NeedsItemClaimConfirmation)
+}
 
-	var changed expensetransport.Expense
-	resp = alex.RequestJSON(t, http.MethodPost, "/v1/expenses/"+receipt.ID+"/items/"+lineID(t, receipt, "Wine")+"/claims",
-		expensesapi.ClaimItemRequestBody{}, &changed)
-	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.True(t, changed.NeedsItemClaimConfirmation)
-	require.Equal(t, receipt.ID, list(alex, listPath).Expenses[0].ID)
+func TestItemClaimReminderFollowsEachPersonsOwnClaims(t *testing.T) {
+	t.Parallel()
+	server := apitest.NewServer(t)
+	alex := server.NewAuthenticatedClient(t, "alex@example.com", "Alex Rivera")
+	sam := server.NewAuthenticatedClient(t, "sam@example.com", "Sam Chen")
+	group := createHomeGroup(t, alex, sam.UserID)
+	receipt := createItemizedExpense(t, alex, group.ID, sam.UserID)
+	wine := "/v1/expenses/" + receipt.ID + "/items/" + lineID(t, receipt, "Wine") + "/claims"
+	dessert := "/v1/expenses/" + receipt.ID + "/items/" + lineID(t, receipt, "Dessert") + "/claims"
+	claim := func(client *apitest.Client, path string, body expensesapi.ClaimItemRequestBody) {
+		t.Helper()
+		resp := client.RequestJSON(t, http.MethodPost, path, body, nil)
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+	}
+	unclaim := func(client *apitest.Client, path string, personID string) {
+		t.Helper()
+		resp := client.RequestJSON(t, http.MethodDelete, path+"/"+personID, nil, nil)
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+	}
+	requireReminder := func(client *apitest.Client, want bool) {
+		t.Helper()
+		var expense expensetransport.Expense
+		resp := client.RequestJSON(t, http.MethodGet, "/v1/expenses/"+receipt.ID, nil, &expense)
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Equal(t, want, expense.NeedsItemClaimConfirmation)
+	}
+
+	requireReminder(alex, true)
+	requireReminder(sam, true)
+
+	claim(alex, wine, expensesapi.ClaimItemRequestBody{Everyone: true})
+	requireReminder(alex, true)
+	requireReminder(sam, true)
+
+	unclaim(sam, wine, sam.UserID)
+	requireReminder(sam, false)
+	claim(alex, wine, expensesapi.ClaimItemRequestBody{PersonID: sam.UserID})
+	requireReminder(sam, false)
+
+	unclaim(alex, wine, alex.UserID)
+	requireReminder(alex, true)
+	claim(alex, wine, expensesapi.ClaimItemRequestBody{})
+	requireReminder(alex, false)
+	unclaim(alex, wine, alex.UserID)
+	requireReminder(alex, true)
+
+	claim(sam, dessert, expensesapi.ClaimItemRequestBody{})
+	requireReminder(alex, false)
 }
 
 func TestItemClaimForEveryone(t *testing.T) {
