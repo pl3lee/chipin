@@ -246,15 +246,26 @@ func TestItemClaimReminderFollowsEachPersonsOwnClaims(t *testing.T) {
 	receipt := createItemizedExpense(t, alex, group.ID, sam.UserID)
 	wine := "/v1/expenses/" + receipt.ID + "/items/" + lineID(t, receipt, "Wine") + "/claims"
 	dessert := "/v1/expenses/" + receipt.ID + "/items/" + lineID(t, receipt, "Dessert") + "/claims"
+	requireStored := func(client *apitest.Client, want expensetransport.Expense) {
+		t.Helper()
+		var stored expensetransport.Expense
+		resp := client.RequestJSON(t, http.MethodGet, "/v1/expenses/"+receipt.ID, nil, &stored)
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Equal(t, want, stored)
+	}
 	claim := func(client *apitest.Client, path string, body expensesapi.ClaimItemRequestBody) {
 		t.Helper()
-		resp := client.RequestJSON(t, http.MethodPost, path, body, nil)
+		var claimed expensetransport.Expense
+		resp := client.RequestJSON(t, http.MethodPost, path, body, &claimed)
 		require.Equal(t, http.StatusOK, resp.StatusCode)
+		requireStored(client, claimed)
 	}
 	unclaim := func(client *apitest.Client, path string, personID string) {
 		t.Helper()
-		resp := client.RequestJSON(t, http.MethodDelete, path+"/"+personID, nil, nil)
+		var unclaimed expensetransport.Expense
+		resp := client.RequestJSON(t, http.MethodDelete, path+"/"+personID, nil, &unclaimed)
 		require.Equal(t, http.StatusOK, resp.StatusCode)
+		requireStored(client, unclaimed)
 	}
 	requireReminder := func(client *apitest.Client, want bool) {
 		t.Helper()

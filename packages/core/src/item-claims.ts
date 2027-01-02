@@ -54,15 +54,62 @@ export const withItemClaim = (
   }
 }
 
-/** Puts a line back after the server refuses the change. */
-export const withoutItemClaim = (
-  expense: Expense,
+/** `itemId` is null when the failed save was the answer that no more lines are theirs. */
+export type ClaimFailure = { itemId: string | null; message: string }
+
+export type ClaimSaves = {
+  failures: readonly ClaimFailure[]
+  pending: readonly ItemClaimChange[]
+  saved: boolean
+}
+
+export const noClaimSaves: ClaimSaves = {
+  failures: [],
+  pending: [],
+  saved: false,
+}
+
+export const isSavingLine = (saves: ClaimSaves, itemId: string): boolean =>
+  saves.pending.some((change) => change.itemId === itemId)
+
+/** Failures stay until their line is retried or a new run of saves begins. */
+export const startClaim = (
+  saves: ClaimSaves,
+  change: ItemClaimChange
+): ClaimSaves => ({
+  failures:
+    saves.pending.length === 0
+      ? []
+      : saves.failures.filter((failure) => failure.itemId !== change.itemId),
+  pending: [...saves.pending, change],
+  saved: false,
+})
+
+export const finishClaim = (
+  saves: ClaimSaves,
   change: ItemClaimChange,
+  failure?: ClaimFailure
+): ClaimSaves => {
+  const failures = failure ? [...saves.failures, failure] : saves.failures
+  const pending = saves.pending.filter((other) => other !== change)
+
+  return {
+    failures,
+    pending,
+    saved: pending.length === 0 && failures.length === 0,
+  }
+}
+
+/** The expense the server last confirmed, with the changes still being saved on top. */
+export const withPendingClaims = (
+  confirmed: Expense,
+  saves: ClaimSaves,
   meId: string
 ): Expense =>
-  "personId" in change
-    ? withItemClaim(expense, { ...change, claim: !change.claim }, meId)
-    : expense
+  saves.pending.reduce(
+    (expense, change) => withItemClaim(expense, change, meId),
+    confirmed
+  )
 
 export const CLAIM_HINT = "Pick the items you had. Choices save as you go."
 

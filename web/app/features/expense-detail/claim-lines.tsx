@@ -5,11 +5,11 @@ import {
   claimPrompt,
   EXTRAS_SPLIT_NOTE,
   type ItemClaimChange,
+  isSavingLine,
 } from "@chipin/core/item-claims"
 import { displayName } from "@chipin/core/person"
-import { useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, UsersRound } from "lucide-react"
-import { useLayoutEffect, useRef } from "react"
+import { useRef } from "react"
 import { AvatarStack } from "~/components/avatar-stack"
 import { Money } from "~/components/money"
 import { PersonAvatar } from "~/components/person-avatar"
@@ -29,11 +29,7 @@ import {
   myShareMinor,
   unclaimedSummary,
 } from "~/features/expenses/item-claims"
-import { errorMessage } from "~/features/shell/error-message"
-import {
-  useGetV1Groups,
-  usePostV1ExpensesByExpenseIdItemClaimsConfirm,
-} from "~/generated/api/client"
+import { useGetV1Groups } from "~/generated/api/client"
 import { successData } from "~/lib/api-response"
 import { cn } from "~/lib/utils"
 
@@ -57,55 +53,22 @@ const claimPerson = (person: Person): ClaimPerson => ({
   name: person.name,
 })
 
-export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
-  const queryClient = useQueryClient()
+export function ClaimLines({
+  expense: loaded,
+  meId,
+  readOnly,
+}: ClaimLinesProps) {
   const groupsQuery = useGetV1Groups({ include_archived: true })
-  const { change, pendingItemIds, saved } = useItemClaim(expense.id, meId)
+  const { change, declineError, declineRest, declining, expense, saves } =
+    useItemClaim(loaded, meId)
   const declineButtonRef = useRef<HTMLButtonElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const declineInFlight = useRef(false)
-  const keptButtonFocus = useRef(false)
-  const focusHeading = useRef(false)
-  const decline = usePostV1ExpensesByExpenseIdItemClaimsConfirm({
-    mutation: {
-      onSuccess: async () => {
-        await queryClient.invalidateQueries()
-        const button = declineButtonRef.current
-        focusHeading.current =
-          keptButtonFocus.current &&
-          button !== null &&
-          button.ownerDocument.activeElement === button
-      },
-      onSettled: () => {
-        declineInFlight.current = false
-      },
-    },
-  })
-  const declineDisabled = pendingItemIds.length > 0 || decline.isPending
 
-  useLayoutEffect(() => {
-    if (!decline.isSuccess || !focusHeading.current) return
-    focusHeading.current = false
-
-    const heading = headingRef.current
-    const document = heading?.ownerDocument
-    if (
-      heading?.isConnected &&
-      document?.hasFocus() &&
-      document.activeElement === document.body &&
-      !heading.closest('[data-slot="sheet-content"][data-closed]')
-    ) {
-      heading.focus({ preventScroll: true })
-    }
-  }, [decline.isSuccess])
-
-  const declineRest = () => {
-    if (declineDisabled || declineInFlight.current) return
+  const keepFocusInSection = () => {
     const button = declineButtonRef.current
-    keptButtonFocus.current =
-      button !== null && button.ownerDocument.activeElement === button
-    declineInFlight.current = true
-    decline.mutate({ expenseId: expense.id })
+    if (button !== null && button.ownerDocument.activeElement === button) {
+      headingRef.current?.focus({ preventScroll: true })
+    }
   }
 
   const group = (successData(groupsQuery.data?.data)?.groups ?? []).find(
@@ -168,11 +131,8 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
             key={item.id}
             meId={meId}
             members={members}
-            onChange={(next) => {
-              decline.reset()
-              void change(next)
-            }}
-            busy={decline.isPending || pendingItemIds.includes(item.id)}
+            onChange={(next) => void change(next)}
+            busy={declining || isSavingLine(saves, item.id)}
             readOnly={readOnly}
           />
         ))}
@@ -186,28 +146,25 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
         <div className="space-y-1">
           <Button
             aria-describedby={
-              decline.isError ? "item-claim-decline-error" : undefined
+              declineError ? "item-claim-decline-error" : undefined
             }
             className="min-h-11"
-            disabled={declineDisabled}
+            disabled={declining || saves.pending.length > 0}
             focusableWhenDisabled
-            onBlur={() => {
-              keptButtonFocus.current = false
-            }}
-            onClick={declineRest}
+            onClick={() => void declineRest(keepFocusInSection)}
             ref={declineButtonRef}
             size="sm"
             variant="ghost"
           >
             {prompt.action}
           </Button>
-          {decline.isError ? (
+          {declineError ? (
             <p
               className="text-destructive text-xs"
               id="item-claim-decline-error"
               role="alert"
             >
-              {errorMessage(decline.error)}
+              {declineError}
             </p>
           ) : null}
         </div>
@@ -234,7 +191,7 @@ export function ClaimLines({ expense, meId, readOnly }: ClaimLinesProps) {
         />
         <span className="text-muted-foreground">incl. tax and tip</span>
         <span className="ml-auto text-muted-foreground text-xs" role="status">
-          {saved || decline.isSuccess ? "Saved" : ""}
+          {saves.saved ? "Saved" : ""}
         </span>
       </p>
     </section>

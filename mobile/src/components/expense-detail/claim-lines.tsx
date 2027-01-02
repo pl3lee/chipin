@@ -3,6 +3,7 @@ import {
   CLAIM_HINT,
   CLAIMS_DECLINED_NOTE,
   claimPrompt,
+  isSavingLine,
 } from "@chipin/core/item-claims"
 import { formatMoney } from "@chipin/core/money"
 import { displayName } from "@chipin/core/person"
@@ -105,7 +106,7 @@ export function ClaimLines({
                 }
                 people={people}
                 pending={
-                  claims.declining || claims.pendingItemIds.includes(item.id)
+                  claims.declining || isSavingLine(claims.saves, item.id)
                 }
               />
             )
@@ -131,15 +132,15 @@ export function ClaimLines({
           />
           {prompt !== null && prompt !== "declined" ? (
             <Button
-              disabled={claims.declining || claims.pendingItemIds.length > 0}
+              disabled={claims.declining || claims.saves.pending.length > 0}
               label={prompt.action}
               onPress={() => void claims.declineRest()}
               variant="ghost"
             />
           ) : null}
         </View>
-        {claims.error && !hideError ? (
-          <ErrorNotice message={claims.error.message} />
+        {claims.errors && !hideError ? (
+          <ErrorNotice message={claims.errors} />
         ) : null}
       </DetailSection>
       <ClaimLinePickerSheet

@@ -7,6 +7,7 @@ import {
 } from "@chipin/core/comments"
 import { deleteExpenseMutationKey } from "@chipin/core/delete-expense"
 import type { CommentBody } from "@chipin/core/generated/model"
+import { isSavingLine } from "@chipin/core/item-claims"
 import { formatMoney } from "@chipin/core/money"
 import { paymentDetails } from "@chipin/core/payment"
 import { displayName } from "@chipin/core/person"
@@ -165,7 +166,12 @@ export default function ExpenseDetailScreen() {
 
   const me = successData(meQuery.data?.data)
   const meId = me?.id ?? ""
-  const expense = successData(expenseQuery.data?.data)
+  const claims = useItemClaims(
+    successData(expenseQuery.data?.data),
+    expenseId,
+    meId
+  )
+  const expense = claims.expense
   const loading = !expense && (expenseQuery.isLoading || meQuery.isLoading)
   const claimFooterExpense =
     !loading && expense !== null && showsClaimLines(expense) ? expense : null
@@ -279,7 +285,6 @@ export default function ExpenseDetailScreen() {
   const restoreExpense = usePostV1ExpensesByExpenseIdRestore()
   const stopRecurring = useDeleteV1RecurringByScheduleId()
   const toast = useToast()
-  const claims = useItemClaims(expenseId, meId)
   const [menuOpen, setMenuOpen] = useState(false)
   const [commentMenu, setCommentMenu] = useState<CommentBody | null>(null)
   const [reportTarget, setReportTarget] = useState<{
@@ -665,7 +670,7 @@ export default function ExpenseDetailScreen() {
                     hideError={claimSheetItem !== null}
                     meId={meId}
                     onClaimFor={(item) => {
-                      claims.clearError()
+                      claims.clearErrors()
                       setClaimSheetSession((session) => session + 1)
                       setClaimSheetItemId(item.id)
                     }}
@@ -806,7 +811,7 @@ export default function ExpenseDetailScreen() {
           <ClaimShareFooter
             expense={claimFooterExpense}
             meId={meId}
-            saved={claims.saved}
+            saved={claims.saves.saved}
           />
         </View>
       ) : null}
@@ -906,11 +911,7 @@ export default function ExpenseDetailScreen() {
       ) : null}
 
       <ClaimForSheet
-        error={
-          claims.error && claims.error.itemId === claimSheetItemId
-            ? claims.error.message
-            : undefined
-        }
+        error={claims.errors ?? undefined}
         item={claimSheetItem}
         key={`claimfor-${claimSheetSession}`}
         loading={groupQuery.isLoading}
@@ -934,7 +935,7 @@ export default function ExpenseDetailScreen() {
         pending={
           claims.declining ||
           (claimSheetItemId !== null &&
-            claims.pendingItemIds.includes(claimSheetItemId))
+            isSavingLine(claims.saves, claimSheetItemId))
         }
       />
     </ContentColumn>
