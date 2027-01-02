@@ -43,7 +43,8 @@ export const withItemClaim = (
         : item
     ),
   }
-  if (!next.let_people_claim_items || personId !== meId) {
+  const reminderKnown = personId !== meId && hasUnclaimedLine(expense)
+  if (!next.let_people_claim_items || reminderKnown) {
     return next
   }
 

@@ -87,6 +87,22 @@ describe("withItemClaim", () => {
     expect(peopleByLine(claimed)).toEqual([["alex"], []])
     expect(claimed.needs_item_claim_confirmation).toBe(true)
   })
+
+  it("does not say I declined when a claimed bill gets an open line again", () => {
+    const allClaimed = receipt(
+      { pasta: ["alex"], wine: ["alex"] },
+      { needs_item_claim_confirmation: false }
+    )
+    const reopened = withItemClaim(
+      allClaimed,
+      { claim: false, itemId: "pasta", personId: "alex" },
+      "me"
+    )
+
+    expect(claimPrompt(reopened, "me")).toEqual({
+      action: "None of these are mine",
+    })
+  })
 })
 
 describe("claim saves", () => {
