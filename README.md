@@ -44,7 +44,7 @@ integer minor units plus an ISO 4217 currency code, never as a float.
 | Web | React Router 7 + React 19, TanStack Query, Orval, Base UI + shadcn-style components, Tailwind CSS v4 |
 | Mobile | Expo SDK 58 (React Native 0.88) + Expo Router, TanStack Query, Orval |
 | Agents | Model Context Protocol over Streamable HTTP (`github.com/modelcontextprotocol/go-sdk`) |
-| Local tools | Air, Biome, Vitest, golangci-lint |
+| Local tools | Air, Biome, Vitest, Playwright, Bombadil, rapid, golangci-lint |
 | Deployment | Docker Compose, Caddy, optional Cloudflare Tunnel |
 
 ## Repository layout

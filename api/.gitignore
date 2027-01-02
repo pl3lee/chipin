@@ -5,3 +5,6 @@ tmp/
 # Local runtime data
 data/
 *.log
+
+# Failing inputs saved by rapid
+testdata/rapid/

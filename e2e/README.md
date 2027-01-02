@@ -17,6 +17,7 @@ For a second stack, change every `*_PORT` variable, including both signed-out po
 | --- | --- |
 | web Playwright, Chromium and WebKit | `http://127.0.0.1:15173` |
 | web Playwright, specs that start signed out | `http://127.0.0.1:15174` (`E2E_SIGNED_OUT_WEB_URL`) |
+| web Bombadil exploration | `http://127.0.0.1:15173` |
 | Maestro on an Android emulator | `http://10.0.2.2:15173` |
 | Maestro on an iOS simulator | `http://127.0.0.1:15173` |
 

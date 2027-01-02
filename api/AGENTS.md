@@ -10,7 +10,7 @@
 - Map domain errors to transport responses in handlers.
 - Return 422 for validation failures and name the violated rule in the detail.
 - Use `repository/db.Transactor` for multi-row writes.
-- Prefer table-driven tests where they fit.
+- Prefer table-driven tests where they fit. Put invariants of money math in the package's `properties_test.go`, with inputs from `split/splittest`.
 - Keep database-backed integration tests beside the packages they test.
 - Call `t.Parallel()` in integration tests that own their dependencies.
 - Wrap with %w only the error a caller should match; format adapter causes with %v.

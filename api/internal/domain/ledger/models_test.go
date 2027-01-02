@@ -1,15 +1,11 @@
 package ledger
 
 import (
-	"fmt"
-	"math/big"
-	"math/rand/v2"
 	"slices"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/pl3lee/chipin/api/internal/domain/money"
 	"github.com/pl3lee/chipin/api/internal/domain/split"
 )
 
@@ -439,78 +435,6 @@ func TestFriendBalances(t *testing.T) {
 	assertFriendInvariant(t, "alice", entries, map[GroupID]bool{"g1": true, "g2": false})
 }
 
-func TestFriendBalancesRandomInvariant(t *testing.T) {
-	t.Parallel()
-
-	people := []PersonID{"alice", "bob", "carol", "dave", "erin"}
-	currencies := []Currency{"USD", "EUR"}
-	groups := []GroupID{"", "g1", "g2", "g3"}
-	random := rand.New(rand.NewPCG(101, 202))
-	for iteration := 0; iteration < 200; iteration++ {
-		simplify := map[GroupID]bool{
-			"g1": random.IntN(2) == 0,
-			"g2": random.IntN(2) == 0,
-			"g3": random.IntN(2) == 0,
-		}
-		var entries []Entry
-		count := random.IntN(6) + 1
-		for i := 0; i < count; i++ {
-			total := int64(random.IntN(10_000) + 1)
-			currency := currencies[random.IntN(len(currencies))]
-			participants := randomPeople(random, people)
-			payers := randomPayers(random, total, people)
-			result, err := split.Compute(split.Input{
-				Currency:     money.Currency(currency),
-				Total:        total,
-				Method:       split.MethodEqual,
-				Participants: participants,
-				Payers:       payers,
-			})
-			if err != nil {
-				t.Fatalf("iteration %d: %v", iteration, err)
-			}
-			entries = append(entries, Entry{
-				ID:       fmt.Sprintf("entry-%d", i),
-				GroupID:  groups[random.IntN(len(groups))],
-				Currency: currency,
-				Payers:   payers,
-				Shares:   result.Shares,
-			})
-		}
-		nets := Nets(entries)
-		for _, me := range people {
-			friends := FriendBalances(me, entries, simplify)
-			sums := make(map[Currency]int64)
-			for i, friend := range friends {
-				sums[friend.Currency] += friend.TotalMinor
-				breakdown := friend.DirectMinor
-				for _, group := range friend.Groups {
-					breakdown += group.AmountMinor
-					if group.AmountMinor == 0 {
-						t.Errorf("iteration %d: zero group row %v", iteration, group)
-					}
-				}
-				if breakdown != friend.TotalMinor {
-					t.Errorf("iteration %d: %s breakdown %d != total %d", iteration, friend.PersonID, breakdown, friend.TotalMinor)
-				}
-				if i > 0 {
-					previous := friends[i-1]
-					if previous.PersonID > friend.PersonID ||
-						(previous.PersonID == friend.PersonID && previous.Currency >= friend.Currency) {
-						t.Errorf("iteration %d: friends not sorted: %v", iteration, friends)
-					}
-				}
-			}
-			for _, currency := range currencies {
-				if sums[currency] != nets[currency][me] {
-					t.Fatalf("iteration %d: %s %s friend sum = %d, net = %d (entries %v)",
-						iteration, me, currency, sums[currency], nets[currency][me], entries)
-				}
-			}
-		}
-	}
-}
-
 func assertFriendInvariant(t *testing.T, me PersonID, entries []Entry, simplify map[GroupID]bool) {
 	t.Helper()
 
@@ -579,95 +503,4 @@ func TestControlledMatrix(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestControlledMatrixRandomMargins(t *testing.T) {
-	t.Parallel()
-
-	random := rand.New(rand.NewPCG(17, 19))
-	for iteration := 0; iteration < 300; iteration++ {
-		rows := random.IntN(4) + 1
-		cols := random.IntN(4) + 1
-		rowTotals := make([]int64, rows)
-		for i := range rowTotals {
-			rowTotals[i] = int64(random.IntN(30) + 1)
-		}
-		columnTotals := randomComposition(random, sum(rowTotals), cols)
-		matrix := controlledMatrix(rowTotals, columnTotals)
-		for row := 0; row < rows; row++ {
-			var got int64
-			for col := 0; col < cols; col++ {
-				got += matrix[row][col]
-			}
-			if got != rowTotals[row] {
-				t.Fatalf("iteration %d: row %d sums to %d, want %d", iteration, row, got, rowTotals[row])
-			}
-		}
-		for col := 0; col < cols; col++ {
-			var got int64
-			for row := 0; row < rows; row++ {
-				got += matrix[row][col]
-			}
-			if got != columnTotals[col] {
-				t.Fatalf("iteration %d: column %d sums to %d, want %d", iteration, col, got, columnTotals[col])
-			}
-		}
-		totalAll := sum(rowTotals)
-		for row := 0; row < rows; row++ {
-			for col := 0; col < cols; col++ {
-				exact := big.NewRat(rowTotals[row]*columnTotals[col], totalAll)
-				floor := new(big.Int).Quo(exact.Num(), exact.Denom())
-				if matrix[row][col] != floor.Int64() && matrix[row][col] != floor.Int64()+1 {
-					t.Fatalf("iteration %d: cell (%d,%d) = %d, exact %s", iteration, row, col, matrix[row][col], exact.RatString())
-				}
-			}
-		}
-	}
-}
-
-func sum(values []int64) int64 {
-	var total int64
-	for _, value := range values {
-		total += value
-	}
-	return total
-}
-
-func randomPeople(random *rand.Rand, people []PersonID) []split.Participant {
-	permutation := random.Perm(len(people))
-	count := random.IntN(len(people)) + 1
-	participants := make([]split.Participant, count)
-	for i := 0; i < count; i++ {
-		participants[i] = split.Participant{PersonID: people[permutation[i]]}
-	}
-	return participants
-}
-
-func randomComposition(random *rand.Rand, total int64, parts int) []int64 {
-	result := make([]int64, parts)
-	remaining := total
-	for i := 0; i < parts-1; i++ {
-		amount := int64(random.Int64N(remaining + 1))
-		result[i] = amount
-		remaining -= amount
-	}
-	result[parts-1] = remaining
-	return result
-}
-
-func randomPayers(random *rand.Rand, total int64, people []PersonID) []split.Payer {
-	permutation := random.Perm(len(people))
-	count := random.IntN(min(3, len(people), int(total))) + 1
-	payers := make([]split.Payer, count)
-	remaining := total
-	for i := 0; i < count; i++ {
-		amount := remaining
-		if i < count-1 {
-			maxAmount := remaining - int64(count-i-1)
-			amount = int64(random.Int64N(maxAmount)) + 1
-		}
-		remaining -= amount
-		payers[i] = split.Payer{PersonID: people[permutation[i]], PaidMinor: amount}
-	}
-	return payers
 }
