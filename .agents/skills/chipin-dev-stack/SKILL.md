@@ -127,8 +127,9 @@ ledger first with `GET /v1/groups` and `GET /v1/friends` to copy ids.
   connect screen. For the e2e stack, start Metro with
   `REACT_NATIVE_PACKAGER_HOSTNAME=<host> pnpm --filter mobile exec expo start --lan --go --port 8082`
   (8081 belongs to `pnpm dev:phone`) and enter `http://<host>:15173` on the connect screen.
-- The Android emulator reaches the host as `10.0.2.2`: enter `http://10.0.2.2:5173` and press
-  `a` in Metro to open the app there.
+- The Android emulator reaches the host as `10.0.2.2`. For the e2e stack,
+  `mobile/e2e/expo-go/open.sh <route>` starts Metro, connects, signs in and opens the screen. For
+  the dev stack, press `a` in Metro and enter `http://10.0.2.2:5173`.
 - `pnpm dev:phone` opens the app in Expo Go, and that is the path for agents. `--android` and
   `--ios` run `expo run:android` or `expo run:ios` instead, a Gradle or Xcode build of the
   development app that needs the SDK and RAM for Gradle: leave those two to a human with a big

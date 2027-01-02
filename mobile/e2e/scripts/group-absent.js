@@ -7,6 +7,4 @@ if (response.status !== 200) {
 }
 
 var groups = json(response.body).groups || []
-output.groupAbsent = !groups.some(function (group) {
-  return group.name === NAME
-})
+output.groupAbsent = !groups.some((group) => group.name === NAME)
