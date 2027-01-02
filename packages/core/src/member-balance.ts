@@ -12,10 +12,7 @@ export type MemberBalancePart =
 
 export const canRemoveMember = (
   balances: readonly MoneyBody[] | null | undefined
-): boolean =>
-  balances !== null &&
-  balances !== undefined &&
-  balances.every((balance) => balance.amount_minor === 0)
+): boolean => balances?.every((balance) => balance.amount_minor === 0) ?? false
 
 const moneyParts = (
   person: NamedPerson,

@@ -20,6 +20,7 @@ stop_datastores() {
 	esac
 }
 
+stop_process metro
 stop_process fx
 stop_process mailpit
 stop_process web-signed-out

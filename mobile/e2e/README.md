@@ -6,6 +6,17 @@ mobile/e2e/run.sh android     # or: mobile/e2e/run.sh ios
 mobile/e2e/run.sh android mobile/e2e/flows/07-expense-detail.yaml
 ```
 
+## Driving the app by hand
+
+With `e2e/up.sh` running and an Android emulator booted:
+
+```bash
+mobile/e2e/expo-go/open.sh                  # connect Expo Go and sign in as Dev User
+mobile/e2e/expo-go/open.sh expense/<id>     # the same, then open a screen
+```
+
+It starts Metro on 8082 (`E2E_METRO_PORT`) when nothing answers there and replaces whatever server Expo Go remembered. `e2e/down.sh` stops that Metro too. To tap by label, run a throwaway Maestro flow with `appId: host.exp.exponent`.
+
 ## Store screenshots
 
 Dispatch `e2e-mobile.yml` with `store_screenshots=true` for [Android](../store/README.md) or

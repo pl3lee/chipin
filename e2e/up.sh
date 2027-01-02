@@ -3,6 +3,10 @@ set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
+MAILPIT_IMAGE="axllent/mailpit:v1.27.0"
+POSTGRES_IMAGE="postgres:17"
+REDIS_IMAGE="redis:7"
+
 require_command() {
 	if ! command -v "$1" >/dev/null 2>&1; then
 		log "missing required command: $1"
@@ -29,9 +33,30 @@ detect_platform() {
 	esac
 }
 
+pull_image() {
+	local image="$1" attempt
+	if docker image inspect "$image" >/dev/null 2>&1; then
+		return 0
+	fi
+	for attempt in 1 2 3 4; do
+		if docker pull --quiet "$image" >> "$LOG_DIR/docker-pull.log" 2>&1; then
+			return 0
+		fi
+		log "pulling $image failed (attempt ${attempt} of 4)"
+		if [ "$attempt" -lt 4 ]; then
+			sleep $(( attempt * 5 ))
+		fi
+	done
+	fail_with_log "could not pull $image" "$LOG_DIR/docker-pull.log"
+}
+
 start_docker_datastores() {
+	local image
+	for image in "$MAILPIT_IMAGE" "$POSTGRES_IMAGE" "$REDIS_IMAGE"; do
+		pull_image "$image"
+	done
 	docker rm -fv "$E2E_MAILPIT_CONTAINER" >/dev/null 2>&1 || true
-	docker run -d --name "$E2E_MAILPIT_CONTAINER" -p "127.0.0.1:${E2E_MAILPIT_SMTP_PORT}:1025" -p "127.0.0.1:${E2E_MAILPIT_HTTP_PORT}:8025" axllent/mailpit:v1.27.0 >/dev/null
+	docker run -d --name "$E2E_MAILPIT_CONTAINER" -p "127.0.0.1:${E2E_MAILPIT_SMTP_PORT}:1025" -p "127.0.0.1:${E2E_MAILPIT_HTTP_PORT}:8025" "$MAILPIT_IMAGE" >/dev/null
 	docker rm -fv "$E2E_POSTGRES_CONTAINER" "$E2E_REDIS_CONTAINER" >/dev/null 2>&1 || true
 	log "starting postgres and redis in docker"
 	docker run -d --name "$E2E_POSTGRES_CONTAINER" \
@@ -40,11 +65,11 @@ start_docker_datastores() {
 		-e "POSTGRES_PASSWORD=${E2E_POSTGRES_PASSWORD}" \
 		-p "127.0.0.1:${E2E_POSTGRES_PORT}:5432" \
 		--tmpfs /var/lib/postgresql/data \
-		postgres:17 >/dev/null
+		"$POSTGRES_IMAGE" >/dev/null
 	docker run -d --name "$E2E_REDIS_CONTAINER" \
 		-p "127.0.0.1:${E2E_REDIS_PORT}:6379" \
 		--tmpfs /data \
-		redis:7 redis-server --save '' --appendonly no >/dev/null
+		"$REDIS_IMAGE" redis-server --save '' --appendonly no >/dev/null
 
 	local deadline=$(( $(date +%s) + 60 ))
 	until docker exec "$E2E_POSTGRES_CONTAINER" pg_isready -h 127.0.0.1 -U "$E2E_POSTGRES_USER" -d "$E2E_POSTGRES_DB" >/dev/null 2>&1; do
@@ -265,18 +290,6 @@ start_signed_out_api() {
 	fi
 }
 
-web_sources_hash() {
-	local files
-	files="$(
-		{
-			printf '%s\n' "$ROOT_DIR/package.json" "$ROOT_DIR/pnpm-lock.yaml" "$ROOT_DIR/pnpm-workspace.yaml"
-			find "$ROOT_DIR/web" -name node_modules -prune -o -name build -prune -o -path "$ROOT_DIR/web/e2e/.output" -prune -o -type f -print
-			find "$ROOT_DIR/patches" -type f -print
-		} | sort | xargs shasum -a 256
-	)" || return 1
-	printf '%s\n%s\n' "$(node --version)" "$files" | shasum -a 256 | cut -d' ' -f1
-}
-
 run_web() {
 	local name="$1" port="$2" api_origin="$3"
 	shift 3
@@ -297,7 +310,7 @@ run_web() {
 }
 
 start_web() {
-	local stamp="$ROOT_DIR/web/build/.e2e-stamp" hash
+	local hash
 	if [ ! -d "$ROOT_DIR/node_modules/.pnpm" ]; then
 		log "installing JavaScript dependencies"
 		( cd "$ROOT_DIR" && pnpm install --frozen-lockfile ) > "$LOG_DIR/pnpm-install.log" 2>&1 ||
@@ -305,14 +318,14 @@ start_web() {
 	fi
 
 	hash="$(web_sources_hash)"
-	if [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$hash" ] && [ -f "$ROOT_DIR/web/build/server/index.js" ]; then
+	if web_build_matches "$hash"; then
 		log "reusing the web build from these sources"
 	else
 		log "building the web app"
-		rm -f "$stamp"
+		rm -f "$WEB_BUILD_STAMP"
 		( cd "$ROOT_DIR" && pnpm --filter web build ) > "$LOG_DIR/web-build.log" 2>&1 ||
 			fail_with_log "building the web app failed" "$LOG_DIR/web-build.log"
-		printf '%s\n' "$hash" > "$stamp"
+		printf '%s\n' "$hash" > "$WEB_BUILD_STAMP"
 	fi
 
 	run_web web "$E2E_WEB_PORT" "$E2E_API_URL" LOCAL_AUTH_BYPASS=true

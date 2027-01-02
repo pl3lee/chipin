@@ -7,6 +7,7 @@ ROOT_DIR="$(cd "$E2E_DIR/.." && pwd)"
 RUN_DIR="${E2E_RUN_DIR:-$E2E_DIR/.run}"
 LOG_DIR="$RUN_DIR/logs"
 BIN_DIR="$RUN_DIR/bin"
+WEB_BUILD_STAMP="$ROOT_DIR/web/build/.e2e-stamp"
 
 E2E_API_PORT="${E2E_API_PORT:-18080}"
 E2E_INVITED_API_PORT="${E2E_INVITED_API_PORT:-18081}"
@@ -65,6 +66,25 @@ wait_for_http() {
 		fi
 		sleep 1
 	done
+}
+
+web_sources_hash() {
+	local files
+	files="$(
+		{
+			printf '%s\n' "$ROOT_DIR/package.json" "$ROOT_DIR/pnpm-lock.yaml" "$ROOT_DIR/pnpm-workspace.yaml"
+			find "$ROOT_DIR/web" "$ROOT_DIR/packages" \
+				\( -name node_modules -o -name build -o -name .react-router -o -name playwright-report \
+				-o -path "$ROOT_DIR/web/e2e" \) -prune -o -type f -print
+			find "$ROOT_DIR/patches" -type f -print
+		} | sort | xargs shasum -a 256
+	)" || return 1
+	printf '%s\n%s\n' "$(node --version)" "$files" | shasum -a 256 | cut -d' ' -f1
+}
+
+web_build_matches() {
+	[ -f "$WEB_BUILD_STAMP" ] && [ "$(cat "$WEB_BUILD_STAMP")" = "$1" ] &&
+		[ -f "$ROOT_DIR/web/build/server/index.js" ]
 }
 
 write_pid() {

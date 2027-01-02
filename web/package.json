@@ -10,7 +10,7 @@
     "test": "vitest run",
     "typecheck": "react-router typegen && tsc",
     "format": "biome check --write --unsafe .",
-    "lint": "pnpm run lint:use-effect && pnpm run typecheck && biome ci .",
+    "lint": "pnpm run lint:use-effect && pnpm run typecheck && biome ci --error-on-warnings .",
     "lint:use-effect": "node ../scripts/lint-use-effect.mjs ."
   },
   "dependencies": {

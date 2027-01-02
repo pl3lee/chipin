@@ -110,6 +110,10 @@ export const waitForStack = async () => {
   )
 }
 
+export const requireCurrentWebBuild = async () => {
+  await run(harnessCommand("check-web-build.sh"))
+}
+
 export const resetSeed = async () => {
   await run(harnessCommand("reset.sh"), {
     env: { ...process.env },

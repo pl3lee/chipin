@@ -1,0 +1,60 @@
+appId: host.exp.exponent
+---
+- stopApp
+- openLink: "${EXPO_URL}"
+- extendedWaitUntil:
+    visible: "(Connect to your server|Change server|Home)"
+    timeout: 90000
+# Expo Go remembers the server of an earlier session, which may be offline.
+- runFlow:
+    when:
+      visible: "Change server"
+      notVisible: "to ${SERVER_HOST}"
+    commands:
+      - tapOn: "Change server"
+      - runFlow:
+          when:
+            notVisible: "Connect to your server"
+          commands:
+            - tapOn:
+                text: "Change server"
+                below: ".*this device will forget the server."
+- runFlow:
+    when:
+      visible: "Home"
+    commands:
+      - runFlow:
+          file: ../subflows/open-tab.yaml
+          env:
+            TAB: "Account"
+            MARKER: "Account"
+      - scrollUntilVisible:
+          element:
+            text: "Change server(, .)?"
+          direction: DOWN
+      - runFlow:
+          when:
+            notVisible: "${SERVER_URL}"
+          commands:
+            - tapOn: "Change server(, .)?"
+            - tapOn:
+                text: "Change server"
+                below: "You will be signed out and this device will forget the server."
+            - extendedWaitUntil:
+                visible: "Connect to your server"
+                timeout: 20000
+- runFlow:
+    when:
+      visible: "Connect to your server"
+    file: ../subflows/connect.yaml
+- extendedWaitUntil:
+    visible: "(This server signs you in for local development.|Home)"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "This server signs you in for local development."
+    commands:
+      - tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Home"
+    timeout: 30000
